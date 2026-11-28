@@ -375,6 +375,9 @@ function HotelCamera({
     <div
       className="betrayals-hotel__camera"
       data-shot={beat}
+      data-letter-portrait={
+        Boolean(lookId && (beat === 3 || beat === 4) && current === shot.src) || undefined
+      }
       data-composite={composeGuest || undefined}
       aria-hidden="true"
     >

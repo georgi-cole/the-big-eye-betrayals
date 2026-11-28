@@ -702,6 +702,23 @@
   object-position: 50% 42%;
 }
 
+.betrayals-hotel__camera[data-letter-portrait] {
+  background: radial-gradient(ellipse at 50% 35%, #24191c, #0b0b10 72%);
+}
+
+.betrayals-hotel__camera[data-letter-portrait] .betrayals-cine__backdrop {
+  inset: 0;
+  width: min(100%, 66cqh, 520px);
+  height: auto;
+  aspect-ratio: 380 / 508;
+  margin: auto;
+  object-fit: contain;
+  object-position: center;
+  translate: 0 -5%;
+  mask-image: linear-gradient(transparent, #000 7%, #000 87%, transparent);
+  animation: none;
+}
+
 .betrayals-hotel__camera[data-composite] .betrayals-cine__backdrop {
   object-position: 52% 56%;
   filter: brightness(0.64) blur(2px);
