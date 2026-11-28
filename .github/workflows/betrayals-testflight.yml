@@ -2,7 +2,7 @@ name: Build Betrayals QA for TestFlight
 
 on:
   push:
-    branches: [main]
+    branches: [release/testflight-bulgarian-mobile-polish]
   workflow_dispatch:
 
 permissions:
@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   quality:
-    if: github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/release/testflight-'))
+    if: github.ref == 'refs/heads/release/testflight-bulgarian-mobile-polish'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
