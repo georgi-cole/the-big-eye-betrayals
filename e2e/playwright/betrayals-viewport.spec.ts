@@ -57,6 +57,23 @@ for (const { width, height, topInset, bottomInset } of [
   })
 }
 
+test('Betrayals saves Bulgarian and fits the translated title on a narrow phone', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto('./#/betrayals')
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.getByRole('combobox', { name: 'Language', exact: true }).selectOption('bg')
+  await expect(page).toHaveTitle('The Big Eye: Предателства')
+
+  await page.reload()
+  const title = page.getByRole('heading', { name: 'Предателства', exact: true })
+  await expect(title).toBeVisible()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'bg-BG')
+  await expect(title).toBeInViewport({ ratio: 1 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+})
+
 test('Betrayals keeps the season controls reachable on a short phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await startSeason(page)

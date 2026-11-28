@@ -113,6 +113,36 @@
   height: 44px;
 }
 
+/* Localized provider labels sit beside the artwork's existing brand marks. */
+.player-account .player-account__providers .player-account__localized-provider {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  width: 195px;
+  border: 1px solid #d2d5d9;
+  border-radius: 6px;
+  background: #fff;
+  color: #202124;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.player-account__provider-logo {
+  position: relative;
+  display: block;
+  flex: 0 0 23px;
+  height: 24px;
+  overflow: hidden;
+}
+
+.player-account__provider-logo img {
+  position: absolute;
+  top: -10px;
+  left: -11px;
+  max-width: none;
+}
+
 .player-account form {
   text-align: start;
 }

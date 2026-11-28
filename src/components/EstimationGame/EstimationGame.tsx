@@ -1,3 +1,4 @@
+import { useBetrayalsGameplayText } from '../../betrayals/localization/challengeGameplayBg'
 import { runtimeCompetitionProfile } from '../../ai/competition/seasonAiDifficulty'
 /**
  * EstimationGame — native React minigame component.
@@ -298,6 +299,7 @@ export default function EstimationGame({
   seed: propSeed,
   autoStart = false,
 }: Props) {
+  const bt = useBetrayalsGameplayText()
   const dispatch = useAppDispatch()
   const humanId = useAppSelector((s) => s.game.players.find((p) => p.isUser)?.id)
 
@@ -427,14 +429,14 @@ export default function EstimationGame({
 
       let msg: string
       if (diff === 0) msg = '🎯 Perfect! Exactly right!'
-      else if (diff <= 2) msg = `✨ So close! Off by ${diff}`
-      else if (diff <= 8) msg = `👍 Not bad! Off by ${diff}`
-      else if (diff <= 15) msg = `😬 Off by ${diff}`
-      else msg = `💀 Way off! Off by ${diff}`
+      else if (diff <= 2) msg = bt('✨ So close! Off by {p0}', { p0: diff })
+      else if (diff <= 8) msg = bt('👍 Not bad! Off by {p0}', { p0: diff })
+      else if (diff <= 15) msg = bt('😬 Off by {p0}', { p0: diff })
+      else msg = bt('💀 Way off! Off by {p0}', { p0: diff })
       setFeedbackMsg(msg)
       setPhase('feedback')
     },
-    [phase, guessValue, actualCount, roundIndex]
+    [phase, guessValue, actualCount, roundIndex, bt]
   )
 
   // ── Finish game ────────────────────────────────────────────────────────────
@@ -572,21 +574,22 @@ export default function EstimationGame({
   // ── Render ─────────────────────────────────────────────────────────────────
 
   return (
-    <div className="eg" role="dialog" aria-modal="true" aria-label="Estimation Competition">
+    <div className="eg" role="dialog" aria-modal="true" aria-label={bt('Estimation Competition')}>
       <div className="eg__card">
         {/* ── Header ──────────────────────────────────────────────────── */}
         <header className="eg__header">
-          <h2 className="eg__title">🎯 Estimation</h2>
-          <p className="eg__subtitle">Count fast. Guess smart.</p>
+          <h2 className="eg__title">{bt('🎯 Estimation')}</h2>
+          <p className="eg__subtitle">{bt('Count fast. Guess smart.')}</p>
         </header>
 
         {/* ── Intro phase ─────────────────────────────────────────────── */}
         {phase === 'intro' && (
           <div className="eg__intro">
             <p className="eg__intro-copy">
-              Objects flash briefly on screen — count carefully, then enter your estimate before
-              time runs out! 5 rounds of increasing difficulty, including rounds where you must
-              count <em>only specific shapes</em>.
+              {bt(
+                'Objects flash briefly on screen — count carefully, then enter your estimate before time runs out! 5 rounds of increasing difficulty, including rounds where you must count'
+              )}{' '}
+              <em>{bt('only specific shapes')}</em>.
             </p>
             <div className="eg__rounds-preview">
               {ROUND_CONFIG.map((cfg, i) => (
@@ -596,9 +599,11 @@ export default function EstimationGame({
                 </div>
               ))}
             </div>
-            <p className="eg__intro-metric">Final score = average accuracy across all 5 rounds</p>
+            <p className="eg__intro-metric">
+              {bt('Final score = average accuracy across all 5 rounds')}
+            </p>
             <button className="eg__start-btn" onClick={() => startRound(0)} type="button">
-              Start Competition ▶
+              {bt('Start Competition ▶')}
             </button>
           </div>
         )}
@@ -607,11 +612,11 @@ export default function EstimationGame({
         {phase === 'reveal' && (
           <div className="eg__reveal">
             <div className="eg__round-tag">
-              <span>{currentCfg?.label}</span>
+              <span>{bt(currentCfg?.label ?? '')}</span>
               <span className="eg__theme-label">{(currentCfg?.exposureMs / 1000).toFixed(1)}s</span>
             </div>
             <div className="eg__instruction-banner" aria-live="assertive">
-              {currentCfg?.instruction}
+              {bt(currentCfg?.instruction ?? '')}
             </div>
             <div className="eg__canvas-wrap eg__canvas-wrap--visible">
               <canvas
@@ -619,14 +624,14 @@ export default function EstimationGame({
                 className="eg__canvas"
                 width={300}
                 height={180}
-                aria-label="Figures — count carefully!"
+                aria-label={bt('Figures — count carefully!')}
               />
               <div className="eg__reveal-overlay" aria-hidden="true">
-                <span className="eg__reveal-flash">LOOK!</span>
+                <span className="eg__reveal-flash">{bt('LOOK!')}</span>
               </div>
             </div>
             <p className="eg__reveal-hint">
-              {isMixedRound ? currentCfg?.instruction : 'Count quickly…'}
+              {isMixedRound ? bt(currentCfg?.instruction ?? '') : bt('Count quickly…')}
             </p>
           </div>
         )}
@@ -635,15 +640,17 @@ export default function EstimationGame({
         {phase === 'guess' && (
           <div className="eg__guess">
             <div className="eg__round-tag">
-              <span>{currentCfg?.label}</span>
-              <span className="eg__round-score-running">Avg so far: {runningAvg}%</span>
+              <span>{bt(currentCfg?.label ?? '')}</span>
+              <span className="eg__round-score-running">
+                {bt('Avg so far:')} {runningAvg}%
+              </span>
             </div>
             <div className="eg__instruction-banner eg__instruction-banner--dim" aria-live="polite">
-              {currentCfg?.instruction}
+              {bt(currentCfg?.instruction ?? '')}
             </div>
             <div className="eg__canvas-wrap eg__canvas-wrap--hidden" aria-hidden="true">
               <canvas className="eg__canvas eg__canvas--hidden" width={300} height={180} />
-              <div className="eg__hidden-label">🙈 Hidden!</div>
+              <div className="eg__hidden-label">{bt('🙈 Hidden!')}</div>
             </div>
             <div
               className={['eg__timer-bar', progressPct <= 33 ? 'eg__timer-bar--urgent' : '']
@@ -657,20 +664,20 @@ export default function EstimationGame({
               <div className="eg__timer-fill" style={{ width: `${progressPct}%` }} />
               <span className="eg__timer-label">{guessTimeLeft}s</span>
             </div>
-            <p className="eg__guess-prompt">Your estimate:</p>
+            <p className="eg__guess-prompt">{bt('Your estimate:')}</p>
             <input
               className="eg__guess-input"
               type="number"
               min="0"
               max="200"
               inputMode="numeric"
-              placeholder="Enter your count…"
+              placeholder={bt('Enter your count…')}
               value={guessValue}
               onChange={(e) => setGuessValue(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') handleSubmitGuess()
               }}
-              aria-label="Estimate count"
+              aria-label={bt('Estimate count')}
             />
             <button
               className="eg__submit-btn"
@@ -678,7 +685,7 @@ export default function EstimationGame({
               onClick={() => handleSubmitGuess()}
               disabled={guessValue === ''}
             >
-              Lock In ✅
+              {bt('Lock In ✅')}
             </button>
           </div>
         )}
@@ -698,16 +705,19 @@ export default function EstimationGame({
                 .filter(Boolean)
                 .join(' ')}
             >
-              <p className="eg__feedback-msg">{feedbackMsg}</p>
+              <p className="eg__feedback-msg">{bt(feedbackMsg)}</p>
               <p className="eg__feedback-detail">
-                Actual: <strong>{lastResult.actual}</strong> · Your guess:{' '}
-                <strong>{lastResult.guess}</strong> · +<strong>{lastResult.score}</strong> pts
+                {bt('Actual:')} <strong>{lastResult.actual}</strong> {bt('· Your guess:')}{' '}
+                <strong>{lastResult.guess}</strong> · +<strong>{lastResult.score}</strong>{' '}
+                {bt('pts')}
               </p>
             </div>
             <div className="eg__round-scores">
               {roundResults.map((r) => (
                 <div key={r.round} className="eg__round-score-row">
-                  <span className="eg__round-score-label">Round {r.round}</span>
+                  <span className="eg__round-score-label">
+                    {bt('Round')} {r.round}
+                  </span>
                   <span className="eg__round-score-pts">+{r.score}</span>
                 </div>
               ))}
@@ -715,17 +725,19 @@ export default function EstimationGame({
             {!isLastRound && (
               <div className="eg__next-preview">
                 <p className="eg__next-preview-label">
-                  Up next · {ROUND_CONFIG[roundIndex + 1].label}
+                  {bt('Up next ·')} {bt(ROUND_CONFIG[roundIndex + 1].label)}
                 </p>
-                <p className="eg__next-preview-task">{ROUND_CONFIG[roundIndex + 1].instruction}</p>
+                <p className="eg__next-preview-task">
+                  {bt(ROUND_CONFIG[roundIndex + 1].instruction)}
+                </p>
                 <p className="eg__next-preview-time">
-                  Reveal time:{' '}
+                  {bt('Reveal time:')}{' '}
                   <strong>{(ROUND_CONFIG[roundIndex + 1].exposureMs / 1000).toFixed(1)}s</strong>
                 </p>
               </div>
             )}
             <button className="eg__next-btn" type="button" onClick={handleNextRound}>
-              {isLastRound ? 'See Final Results →' : 'Next Round →'}
+              {isLastRound ? bt('See Final Results →') : bt('Next Round →')}
             </button>
           </div>
         )}
@@ -733,7 +745,9 @@ export default function EstimationGame({
         {/* ── Results phase ───────────────────────────────────────────── */}
         {phase === 'results' && scores.length > 0 && (
           <div className="eg__results">
-            <p className="eg__winner-line">🏆 {scores[0].name} wins!</p>
+            <p className="eg__winner-line">
+              🏆 {scores[0].name} {bt('wins!')}
+            </p>
             <ol className="eg__leaderboard">
               {scores.map((entry, i) => (
                 <li
@@ -752,24 +766,27 @@ export default function EstimationGame({
                   </span>
                   <span className="eg__entry-name">
                     {entry.name}
-                    {entry.isHuman && <span className="eg__you-tag"> (You)</span>}
+                    {entry.isHuman && <span className="eg__you-tag"> {bt('(You)')}</span>}
                   </span>
-                  <span className="eg__entry-score">{entry.totalScore}% avg</span>
+                  <span className="eg__entry-score">
+                    {entry.totalScore}
+                    {bt('% avg')}
+                  </span>
                 </li>
               ))}
             </ol>
             <div className="eg__round-breakdown">
-              <p className="eg__breakdown-title">Your rounds:</p>
+              <p className="eg__breakdown-title">{bt('Your rounds:')}</p>
               {roundResults.map((r) => (
                 <div key={r.round} className="eg__breakdown-row">
                   <span>
-                    Round {r.round}: {r.actual} target · guessed {r.guess}
+                    {bt('Round')} {r.round}: {r.actual} {bt('target · guessed')} {r.guess}
                   </span>
                   <span className="eg__breakdown-pts">+{r.score}</span>
                 </div>
               ))}
               <div className="eg__breakdown-row eg__breakdown-row--total">
-                <span>Average accuracy</span>
+                <span>{bt('Average accuracy')}</span>
                 <span className="eg__breakdown-pts">
                   {computeAverageAccuracy(roundResults.map((r) => r.score))}%
                 </span>
@@ -777,7 +794,7 @@ export default function EstimationGame({
             </div>
             {session && (
               <button className="eg__done-btn" type="button" onClick={handleDone}>
-                Continue ▶
+                {bt('Continue ▶')}
               </button>
             )}
           </div>

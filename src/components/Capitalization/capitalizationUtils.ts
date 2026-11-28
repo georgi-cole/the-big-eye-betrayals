@@ -1,3 +1,4 @@
+import { capitalizationCapitalsBg } from '../../betrayals/localization/capitalizationNamesBg'
 import { mulberry32 } from '../../store/rng'
 import { cryptoSeed } from '../../features/riskWheel/cryptoSpin'
 import {
@@ -126,7 +127,7 @@ export function normalizeCapitalAnswer(value: string): string {
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/\b(capital|city|the)\b/g, '')
-    .replace(/[^a-z0-9]/g, '')
+    .replace(/[^\p{Script=Latin}\p{Script=Cyrillic}0-9]/gu, '')
 }
 
 export function isCapitalAnswerAccepted(
@@ -134,8 +135,15 @@ export function isCapitalAnswerAccepted(
   question: Pick<CapitalizationQuestion, 'accepted'>
 ): boolean {
   const normalizedAnswer = normalizeCapitalAnswer(answer)
-  return question.accepted.some(
-    (acceptedAnswer) => normalizeCapitalAnswer(acceptedAnswer) === normalizedAnswer
+  return (
+    Boolean(normalizedAnswer) &&
+    question.accepted.some((acceptedAnswer) => {
+      const translated = capitalizationCapitalsBg[acceptedAnswer]
+      return (
+        normalizeCapitalAnswer(acceptedAnswer) === normalizedAnswer ||
+        Boolean(translated && normalizeCapitalAnswer(translated) === normalizedAnswer)
+      )
+    })
   )
 }
 

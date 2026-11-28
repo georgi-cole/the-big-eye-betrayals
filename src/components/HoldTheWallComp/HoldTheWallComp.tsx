@@ -1,3 +1,4 @@
+import { useBetrayalsGameplayText } from '../../betrayals/localization/challengeGameplayBg'
 import { useSeasonAiCapability } from '../../ai/competition/SeasonAiContext'
 /**
  * HoldTheWallComp – "Hold the Wall" endurance competition screen.
@@ -167,6 +168,7 @@ export default function HoldTheWallComp({
   seed,
   onComplete,
 }: Props) {
+  const bt = useBetrayalsGameplayText()
   const aiCapability = useSeasonAiCapability()
   const dispatch = useAppDispatch()
   const htw = useAppSelector(
@@ -601,7 +603,7 @@ export default function HoldTheWallComp({
       setNarrativeMsg(pickLine(NARRATION.final_two, rng))
     } else if (droppedPlayer) {
       const template = pickLine(NARRATION.someone_dropped, rng)
-      setNarrativeMsg(template.replace('{name}', droppedPlayer.name))
+      setNarrativeMsg(bt(template, { name: droppedPlayer.name }))
     }
     prevDropCountRef.current = newDropCount
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -696,7 +698,9 @@ export default function HoldTheWallComp({
     dispatch(resolveFinalTwoDeal(accepted))
     if (accepted) {
       setNarrativeMsg(
-        `${playerMap[finalTwoAiId]?.name ?? 'Your rival'} takes the deal and drops! 🤝`
+        bt('{p0} takes the deal and drops! 🤝', {
+          p0: playerMap[finalTwoAiId]?.name ?? bt('Your rival'),
+        })
       )
       dispatch(dropFinalDuelAi(finalTwoAiId))
     } else {
@@ -704,10 +708,12 @@ export default function HoldTheWallComp({
       setFinalTwoResumePending(true)
       setFinalTwoRegripSeconds(Math.ceil(FINAL_TWO_REGRIP_GRACE_MS / 1000))
       setNarrativeMsg(
-        `${playerMap[finalTwoAiId]?.name ?? 'Your rival'} refuses the deal. Back to endurance. 🔥`
+        bt('{p0} refuses the deal. Back to endurance. 🔥', {
+          p0: playerMap[finalTwoAiId]?.name ?? bt('Your rival'),
+        })
       )
     }
-  }, [dispatch, finalTwoAiId, htw.finalTwoDeal, humanId, playerMap, seed, socialRelationships])
+  }, [bt, dispatch, finalTwoAiId, htw.finalTwoDeal, humanId, playerMap, seed, socialRelationships])
 
   const handleSkipDeal = useCallback(() => {
     dispatch(skipFinalTwoDeal())
@@ -760,9 +766,11 @@ export default function HoldTheWallComp({
                 className="htw-fast-forward"
                 onClick={() => setFastForward(true)}
                 disabled={fastForwardActive}
-                aria-label={fastForwardActive ? 'Fast-forward 5x active' : 'Fast-forward 5x'}
+                aria-label={
+                  fastForwardActive ? bt('Fast-forward 5x active') : bt('Fast-forward 5x')
+                }
                 aria-pressed={fastForwardActive}
-                title={fastForwardActive ? '5x speed active' : 'Fast-forward 5x'}
+                title={fastForwardActive ? bt('5x speed active') : bt('Fast-forward 5x')}
               >
                 <span aria-hidden="true">⏩</span>
                 <span>5×</span>
@@ -771,7 +779,7 @@ export default function HoldTheWallComp({
           </div>
         </div>
         <div className="htw-hud-stat">
-          <span className="htw-hud-label">Remaining</span>
+          <span className="htw-hud-label">{bt('Remaining')}</span>
           <span className="htw-hud-value" data-testid="htw-remaining">
             {remaining}
           </span>
@@ -817,37 +825,40 @@ export default function HoldTheWallComp({
       {/* Narration box */}
       <div className="htw-narrative" data-testid="htw-narrative">
         <span className="htw-narrative-icon">📢</span>
-        <span className="htw-narrative-text">{narrativeMsg}</span>
+        <span className="htw-narrative-text">{bt(narrativeMsg)}</span>
       </div>
 
       {finalTwoDealWindowOpen && finalTwoAiId && (
         <div className="htw-deal-card" data-testid="htw-final-two-deal">
-          <span className="htw-deal-card__kicker">FINAL TWO DEAL</span>
+          <span className="htw-deal-card__kicker">{bt('FINAL TWO DEAL')}</span>
           {htw.finalTwoDeal?.offeredBy === 'ai' ? (
             <>
-              <strong>{playerMap[finalTwoAiId]?.name ?? 'Your rival'} offers you safety.</strong>
-              <p>Drop now and they promise not to nominate you today if they become LOH.</p>
+              <strong>
+                {playerMap[finalTwoAiId]?.name ?? bt('Your rival')} {bt('offers you safety.')}
+              </strong>
+              <p>{bt('Drop now and they promise not to nominate you today if they become LOH.')}</p>
               <div className="htw-deal-card__actions">
                 <button type="button" onClick={handleAcceptAiDeal}>
-                  Accept &amp; Drop
+                  {bt('Accept & Drop')}
                 </button>
                 <button type="button" className="is-secondary" onClick={handleRejectAiDeal}>
-                  Reject
+                  {bt('Reject')}
                 </button>
               </div>
             </>
           ) : (
             <>
-              <strong>Want to bargain for the win?</strong>
+              <strong>{bt('Want to bargain for the win?')}</strong>
               <p>
-                Promise {playerMap[finalTwoAiId]?.name ?? 'your rival'} safety today if they drop.
+                {bt('Promise')} {playerMap[finalTwoAiId]?.name ?? bt('your rival')}{' '}
+                {bt('safety today if they drop.')}
               </p>
               <div className="htw-deal-card__actions">
                 <button type="button" onClick={handleOfferHumanDeal}>
-                  Offer Safety
+                  {bt('Offer Safety')}
                 </button>
                 <button type="button" className="is-secondary" onClick={handleSkipDeal}>
-                  Keep Playing
+                  {bt('Keep Playing')}
                 </button>
               </div>
             </>
@@ -870,8 +881,11 @@ export default function HoldTheWallComp({
           role={canHoldWall ? 'button' : 'img'}
           aria-label={
             canHoldWall
-              ? `Hold the wall. Pressure ${pressurePercent}%. Rival fatigue is ${pressureSpeed}.`
-              : 'Wall still in play'
+              ? bt('Hold the wall. Pressure {p0}%. Rival fatigue is {p1}.', {
+                  p0: String(pressurePercent),
+                  p1: String(pressureSpeed),
+                })
+              : bt('Wall still in play')
           }
           aria-pressed={canHoldWall ? isHolding : undefined}
           onPointerDown={canHoldWall ? handleHoldStart : undefined}
@@ -886,21 +900,26 @@ export default function HoldTheWallComp({
             <span />
             <span />
           </div>
-          <div className="htw-wall__pressure" aria-label={`Wall pressure ${pressurePercent}%`}>
+          <div
+            className="htw-wall__pressure"
+            aria-label={bt('Wall pressure {p0}%', { p0: String(pressurePercent) })}
+          >
             <div className="htw-wall__pressure-copy">
-              <span>Wall pressure</span>
+              <span>{bt('Wall pressure')}</span>
               <strong>
                 {pressureState === 'danger'
-                  ? 'CRITICAL'
+                  ? bt('CRITICAL')
                   : pressureState === 'strain'
-                    ? 'RISING'
-                    : 'STABLE'}
+                    ? bt('RISING')
+                    : bt('STABLE')}
               </strong>
             </div>
             <div className="htw-wall__pressure-track" aria-hidden="true">
               <span style={{ width: `${pressurePercent}%` }} />
             </div>
-            <span className="htw-wall__pressure-impact">Rival fatigue: {pressureSpeed}</span>
+            <span className="htw-wall__pressure-impact">
+              {bt('Rival fatigue:')} {pressureSpeed}
+            </span>
           </div>
           <div className="htw-wall__grip-field" aria-hidden="true">
             {aliveIds.map((id, index) => {
@@ -919,7 +938,9 @@ export default function HoldTheWallComp({
                   style={{ '--grip-index': index, '--grip-row': index % 2 } as CSSProperties}
                 >
                   <span className="htw-wall__grip-hand">{isHumanGrip ? '✋' : '●'}</span>
-                  <span className="htw-wall__grip-name">{player?.name ?? `AI ${index}`}</span>
+                  <span className="htw-wall__grip-name">
+                    {player?.name ?? bt('Contestant {p0}', { p0: String(index + 1) })}
+                  </span>
                 </span>
               )
             })}
@@ -931,16 +952,19 @@ export default function HoldTheWallComp({
             <span className="htw-wall__hold-label">
               {canHoldWall
                 ? isHolding
-                  ? 'YOU ARE HOLDING'
-                  : 'PRESS & HOLD YOUR GRIP'
-                : 'SPECTATING THE WALL'}
+                  ? bt('YOU ARE HOLDING')
+                  : bt('PRESS & HOLD YOUR GRIP')
+                : bt('SPECTATING THE WALL')}
             </span>
             <span className="htw-wall__hold-copy">
               {canHoldWall
                 ? finalTwoResumePending
-                  ? `Regrip within ${finalTwoRegripSeconds} second${finalTwoRegripSeconds === 1 ? '' : 's'} to stay in the final duel.`
-                  : 'Hold steady — shocks push rivals closer to the edge.'
-                : `${remaining} still fighting.`}
+                  ? bt('Regrip within {p0} second{p1} to stay in the final duel.', {
+                      p0: String(finalTwoRegripSeconds),
+                      p1: String(finalTwoRegripSeconds === 1 ? '' : 's'),
+                    })
+                  : bt('Hold steady — shocks push rivals closer to the edge.')
+                : bt('{p0} still fighting.', { p0: String(remaining) })}
             </span>
           </div>
         </div>
@@ -950,12 +974,15 @@ export default function HoldTheWallComp({
       {htw.status === 'active' && humanDropped && (
         <div className="htw-spectating" data-testid="htw-spectating">
           <p>
-            You dropped! Watching {remaining} player{remaining !== 1 ? 's' : ''} remaining…
+            {bt('You dropped! Watching {count} player{suffix} remaining…', {
+              count: remaining,
+              suffix: remaining !== 1 ? 's' : '',
+            })}
           </p>
           {/* Auto-drop feedback: shown when eliminated by the 2-second rule */}
           {isAutoDropped && (
             <p className="htw-auto-drop-notice" data-testid="htw-auto-drop-notice">
-              ⏱ Eliminated: you didn't press hold within 2 seconds of round start.
+              {bt("⏱ Eliminated: you didn't press hold within 2 seconds of round start.")}
             </p>
           )}
         </div>
@@ -964,7 +991,7 @@ export default function HoldTheWallComp({
       {/* Auto-drop banner overlay (shown briefly when first eliminated) */}
       {isAutoDropped && humanDropped && (
         <div className="htw-auto-drop-banner" data-testid="htw-auto-drop-banner">
-          ⏱ Too slow — auto-eliminated!
+          {bt('⏱ Too slow — auto-eliminated!')}
         </div>
       )}
 
@@ -973,15 +1000,19 @@ export default function HoldTheWallComp({
         <div className="htw-complete" data-testid="htw-complete">
           <div className="htw-complete-trophy">🏆</div>
           <h2 className="htw-complete-title">
-            {humanIsWinner ? 'You Won!' : `${winnerPlayer?.name ?? 'Unknown'} Wins!`}
+            {humanIsWinner
+              ? bt('You Won!')
+              : bt('{p0} Wins!', { p0: winnerPlayer?.name ?? bt('Unknown') })}
           </h2>
           <p className="htw-complete-subtitle">
-            Last player standing after {formatElapsed(elapsedMs)}
+            {bt('Last player standing after')} {formatElapsed(elapsedMs)}
           </p>
           <p className="htw-complete-prize">
             {title
-              ? `${title} decided!`
-              : `${prizeType === 'LOH' ? '👑 Leader of the Hub' : '🔑 Power of Safety'} awarded!`}
+              ? bt('{p0} decided!', { p0: bt(title) })
+              : bt('{p0} awarded!', {
+                  p0: String(prizeType === 'LOH' ? '👑 Leader of the Hub' : '🔑 Power of Safety'),
+                })}
           </p>
         </div>
       )}

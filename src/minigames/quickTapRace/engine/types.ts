@@ -74,6 +74,7 @@ export interface QTRTimingDiagnostics {
 
 export interface QTREngineOptions {
   seed: number;
+  translate?: (source: string) => string;
   /** Game duration in seconds (default 30). */
   duration?: number;
   /** When true the ready countdown is skipped entirely. */

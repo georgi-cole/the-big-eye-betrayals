@@ -1,6 +1,7 @@
 import { castleAlliances } from './allianceRecords.ts'
 import {
   describeClaim,
+  formatInvestigationMessage,
   guestName,
   investigationFor,
   isVoteClaim,
@@ -37,20 +38,32 @@ export function accountLabel(account: PlayerAccount) {
   }
 }
 
-export function accountText(account: PlayerAccount, name: (id: string) => string) {
-  const speaker = account.speakerId ? name(account.speakerId) : 'You'
-  if (account.claim) return describeClaim(account.claim, name(account.guestId), name)
+export function accountText(
+  account: PlayerAccount,
+  name: (id: string) => string,
+  t = formatInvestigationMessage
+) {
+  const speaker = account.speakerId ? name(account.speakerId) : t('You')
+  const guest = name(account.guestId)
+  if (account.claim) return describeClaim(account.claim, guest, name, t)
   if (account.impression)
-    return `${speaker}'s impression of ${name(account.guestId)}: “${account.impression}”.`
+    return t(`{speaker}'s impression of {guest}: "{impression}".`, {
+      speaker,
+      guest,
+      impression: t(account.impression),
+    })
   if (account.access === 'withheld')
-    return account.method === 'source'
-      ? `${speaker} kept their source to themselves.`
-      : `${speaker} chose to keep the conversation private.`
+    return t(
+      account.method === 'source'
+        ? '{speaker} kept their source to themselves.'
+        : '{speaker} chose to keep the conversation private.',
+      { speaker }
+    )
   if (account.method === 'watch')
-    return `${speaker} did not get a clear look at ${name(account.guestId)}.`
+    return t('{speaker} did not get a clear look at {guest}.', { speaker, guest })
   return account.speakerId
-    ? `${speaker} had nothing specific to share about ${name(account.guestId)}.`
-    : 'The moment passed before you could see what happened.'
+    ? t('{speaker} had nothing specific to share about {guest}.', { speaker, guest })
+    : t('The moment passed before you could see what happened.')
 }
 
 function observedShare(count: number, total: number) {

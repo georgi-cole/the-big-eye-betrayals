@@ -9,7 +9,14 @@ import {
   type BetrayalsProductKey,
 } from './commerce/catalog'
 import { useBetrayalsCommerce } from './commerce/useBetrayalsCommerce'
-import { betrayalsStoreSectionForProduct, type BetrayalsStoreSection } from './betrayalsNavigation'
+import {
+  betrayalsStoreSectionForProduct,
+  type BetrayalsStoreFocus,
+  type BetrayalsStoreSection,
+} from './betrayalsNavigation'
+import { translateBetrayalsCommerceFeedback } from './localization/commerceText'
+import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
+import FeatureDetailsDialog from './BetrayalsStoreFeatureDetails'
 import BetrayalsWallet from './BetrayalsWallet'
 import './BetrayalsStore.css'
 
@@ -32,7 +39,7 @@ export interface BetrayalsStoreProps {
   onOpenLegal?: () => void
   shield?: BetrayalsShieldOffer
   onBuyShield?: () => void | Promise<void>
-  focusProduct?: BetrayalsProductKey
+  focusProduct?: BetrayalsStoreFocus
   initialSection?: BetrayalsStoreSection
   section?: BetrayalsStoreSection
   onSectionChange?: (section: BetrayalsStoreSection) => void
@@ -49,8 +56,20 @@ const featureMarks = {
   myPulse: { tone: 'pulse', icon: 'publicMode' },
   realityMode: { tone: 'reality', icon: 'dramaMode' },
   dramaMode: { tone: 'reality', icon: 'dramaMode' },
+  publicMode: { tone: 'featured', icon: 'publicMode' },
   noAds: { tone: 'noAds', icon: 'noAds' },
 } as const
+
+type MarketFeature = keyof typeof featureMarks
+
+const publicMode = {
+  title: 'Public Mode',
+  description: 'Let the audience award a Public Shield before the Round Table.',
+} as const
+
+function getFeatureCopy(key: MarketFeature) {
+  return key === 'publicMode' ? publicMode : getBetrayalsProduct(key)
+}
 
 type MarketMarkTone =
   | 'featured'
@@ -120,6 +139,7 @@ export default function BetrayalsStore({
   onSectionChange,
 }: BetrayalsStoreProps) {
   const commerce = useBetrayalsCommerce()
+  const { t } = useBetrayalsLanguage()
   const container = useRef<HTMLDivElement>(null)
   const previousSection = useRef(
     section ?? initialSection ?? betrayalsStoreSectionForProduct(focusProduct)
@@ -129,16 +149,19 @@ export default function BetrayalsStore({
   )
   const [handledFocus, setHandledFocus] = useState(focusProduct)
   const [walletTopUp, setWalletTopUp] = useState(() => Boolean(focusProduct?.startsWith('eyeros')))
+  const [featureOpen, setFeatureOpen] = useState<MarketFeature>()
   const [buyingShield, setBuyingShield] = useState(false)
   const [shieldError, setShieldError] = useState<string | null>(null)
   const activeSection = section ?? localSection
   const vip = getBetrayalsProduct('vip')
   const busy = commerce.purchasing !== null
+  const openedFeature = featureOpen && getFeatureCopy(featureOpen)
 
   // A contextual offer is an entry request. Keeping that request in props must
   // not reopen it after the player deliberately goes Back or opens Wallet.
   if (handledFocus !== focusProduct) {
     setHandledFocus(focusProduct)
+    setFeatureOpen(undefined)
     setWalletTopUp(Boolean(focusProduct?.startsWith('eyeros')))
     if (focusProduct) setLocalSection(betrayalsStoreSectionForProduct(focusProduct))
   }
@@ -158,14 +181,21 @@ export default function BetrayalsStore({
       page?.scrollIntoView?.({ block: 'start', behavior: 'instant' })
     }
     if (!focusProduct) return
-    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    container.current
-      ?.querySelector<HTMLElement>(`[data-product="${focusProduct}"]`)
-      ?.scrollIntoView?.({ block: 'nearest', behavior: reducedMotion ? 'auto' : 'smooth' })
+    const reducedMotion =
+      document.body.classList.contains('reduce-motion') ||
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    const focused = container.current?.querySelector<HTMLElement>(
+      `[data-product="${focusProduct}"]`
+    )
+    focused?.querySelector<HTMLButtonElement>('.betrayals-market__feature-preview')?.focus({
+      preventScroll: true,
+    })
+    focused?.scrollIntoView?.({ block: 'nearest', behavior: reducedMotion ? 'auto' : 'smooth' })
   }, [focusProduct, activeSection])
 
   function openSection(next: BetrayalsStoreSection) {
     setWalletTopUp(false)
+    setFeatureOpen(undefined)
     setShieldError(null)
     setLocalSection(next)
     onSectionChange?.(next)
@@ -175,16 +205,18 @@ export default function BetrayalsStore({
     return (
       commerce.products[key]?.price ??
       (commerce.loading
-        ? 'Checking price…'
+        ? t('Checking price…')
         : Capacitor.isNativePlatform()
-          ? 'Currently unavailable'
-          : 'Available in the app')
+          ? t('Currently unavailable')
+          : t('Available in the app'))
     )
   }
 
   function buyButton(key: BetrayalsPermanentProductKey) {
     const product = getBetrayalsProduct(key)
     const owned = commerce[key]
+    const title = t(product.title)
+    const offeredPrice = price(key)
     return (
       <button
         type="button"
@@ -193,15 +225,27 @@ export default function BetrayalsStore({
         onClick={() => {
           void commerce.purchase(key, profileId)
         }}
-        aria-label={owned ? `${product.title} owned` : `${product.title} — ${price(key)}`}
+        aria-label={
+          owned
+            ? t('{title} owned', { title })
+            : t('{title} — {price}', { title, price: offeredPrice })
+        }
       >
         {owned
           ? commerce.vip && key !== 'vip'
-            ? 'Included with VIP'
-            : 'Owned'
+            ? t('Included with VIP')
+            : t('Owned')
           : commerce.purchasing === key
-            ? 'Opening checkout…'
-            : price(key)}
+            ? t('Opening checkout…')
+            : offeredPrice}
+      </button>
+    )
+  }
+
+  function vipFeatureButton() {
+    return (
+      <button type="button" className="betrayals-market__buy" onClick={() => openSection('vip')}>
+        {t('Explore VIP')}
       </button>
     )
   }
@@ -214,11 +258,11 @@ export default function BetrayalsStore({
             <WardrobeMark />
           </MarketMark>
           <span>
-            <strong>The changing room</strong>
+            <strong>{t('The changing room')}</strong>
             <small>
               {commerce.paidLooks
-                ? 'Your VIP look collection'
-                : 'Browse free looks and Eyeros unlocks'}
+                ? t('Your VIP look collection')
+                : t('Browse free looks and Eyeros unlocks')}
             </small>
           </span>
           <span aria-hidden="true">›</span>
@@ -234,7 +278,9 @@ export default function BetrayalsStore({
     try {
       await onBuyShield()
     } catch (error) {
-      setShieldError(error instanceof Error ? error.message : 'The shield could not be purchased.')
+      setShieldError(
+        error instanceof Error ? error.message : t('The shield could not be purchased.')
+      )
     } finally {
       setBuyingShield(false)
     }
@@ -245,7 +291,7 @@ export default function BetrayalsStore({
   return (
     <div className="betrayals-market" data-store-section={activeSection} ref={container}>
       {activeSection !== 'wallet' && (
-        <nav className="betrayals-market__tabs" aria-label="Store categories">
+        <nav className="betrayals-market__tabs" aria-label={t('Store categories')}>
           {STORE_TABS.map((tab) => (
             <button
               type="button"
@@ -257,34 +303,34 @@ export default function BetrayalsStore({
               <MarketMark tone={tab.tone} className="betrayals-market__tab-mark">
                 <StoreProductIcon name={tab.icon} />
               </MarketMark>
-              <span>{tab.label}</span>
+              <span>{t(tab.label)}</span>
             </button>
           ))}
         </nav>
       )}
       {activeSection === 'home' && (
-        <section className="betrayals-market__hub" aria-label="Store overview">
+        <section className="betrayals-market__hub" aria-label={t('Store overview')}>
           <div className="betrayals-market__heading">
-            <span className="betrayals-market__eyebrow">The castle collection</span>
-            <h3>Make it yours</h3>
-            <p>Choose an experience, prepare for the night or find your next look.</p>
+            <span className="betrayals-market__eyebrow">{t('The castle collection')}</span>
+            <h3>{t('Make it yours')}</h3>
+            <p>{t('Choose an experience, prepare for the night or find your next look.')}</p>
           </div>
           <button
             type="button"
             className="betrayals-market__wallet-entry"
-            aria-label={`Open wallet, ${formatEyeoleans(balance)} Eyeros`}
+            aria-label={t('Open wallet, {balance} Eyeros', { balance: formatEyeoleans(balance) })}
             onClick={() => openSection('wallet')}
           >
             <MarketMark tone="wallet" className="betrayals-market__wallet-mark">
               <WalletMark />
             </MarketMark>
             <span>
-              <strong>Wallet</strong>
-              <small>Balance &amp; top-ups</small>
+              <strong>{t('Wallet')}</strong>
+              <small>{t('Balance & top-ups')}</small>
             </span>
             <span className="betrayals-market__wallet-total">
               {formatEyeoleans(balance)}
-              <small>Eyeros</small>
+              <small>{t('Eyeros')}</small>
             </span>
             <span aria-hidden="true">›</span>
           </button>
@@ -294,19 +340,22 @@ export default function BetrayalsStore({
             </MarketMark>
             <div>
               <span className="betrayals-market__eyebrow">
-                {commerce.vip ? 'VIP active' : 'One permanent unlock'}
+                {commerce.vip ? t('VIP active') : t('One permanent unlock')}
               </span>
               <h3>
-                Betrayals <em>VIP</em>
+                {t('Betrayals')} <em>VIP</em>
               </h3>
-              <p>Full profiles, premium challenges, paid looks and an uninterrupted season.</p>
+              <p>
+                {t('Full profiles, premium challenges, paid looks and an uninterrupted season.')}
+              </p>
             </div>
             <button
               type="button"
               className="betrayals-market__explore"
               onClick={() => openSection('vip')}
             >
-              {commerce.vip ? 'View VIP benefits' : 'Explore VIP'} <span aria-hidden="true">›</span>
+              {commerce.vip ? t('View VIP benefits') : t('Explore VIP')}{' '}
+              <span aria-hidden="true">›</span>
             </button>
           </article>
           {looksLink()}
@@ -321,30 +370,30 @@ export default function BetrayalsStore({
                 <StoreProductIcon name="vip" />
               </MarketMark>
               <span className="betrayals-market__eyebrow">
-                One-time purchase · Permanent access
+                {t('One-time purchase · Permanent access')}
               </span>
               <h3>
-                Betrayals <em>VIP</em>
+                {t('Betrayals')} <em>VIP</em>
               </h3>
-              <p>Make the castle your own.</p>
+              <p>{t('Make the castle your own.')}</p>
             </div>
             <ul>
               {vip.benefits.map((benefit) => (
-                <li key={benefit}>{benefit}</li>
+                <li key={benefit}>{t(benefit)}</li>
               ))}
             </ul>
             {buyButton('vip')}
             {commerce.vipUpgradeAvailable && (
-              <small>Your standalone purchases reduce this VIP price.</small>
+              <small>{t('Your standalone purchases reduce this VIP price.')}</small>
             )}
-            <small>Eyeros packs and Night Shields are purchased separately.</small>
+            <small>{t('Eyeros packs and Night Shields are purchased separately.')}</small>
           </article>
           <button
             type="button"
             className="betrayals-market__text-link"
             onClick={() => openSection('features')}
           >
-            Explore individual unlocks <span aria-hidden="true">›</span>
+            {t('Explore individual unlocks')} <span aria-hidden="true">›</span>
           </button>
         </>
       )}
@@ -353,30 +402,49 @@ export default function BetrayalsStore({
         <>
           <section className="betrayals-market__section" aria-labelledby="betrayals-market-unlocks">
             <div className="betrayals-market__heading">
-              <span className="betrayals-market__eyebrow">Choose your experience</span>
-              <h3 id="betrayals-market-unlocks">Feature unlocks</h3>
-              <p>Permanent features, available individually or together with VIP.</p>
+              <span className="betrayals-market__eyebrow">{t('Choose your experience')}</span>
+              <h3 id="betrayals-market-unlocks">{t('Feature unlocks')}</h3>
+              <p>{t('Unlock features individually or get them together with VIP.')}</p>
             </div>
-            {(Object.keys(featureMarks) as (keyof typeof featureMarks)[]).map((key) => {
-              const product = getBetrayalsProduct(key)
+            {(Object.keys(featureMarks) as MarketFeature[]).map((key) => {
+              const product = getFeatureCopy(key)
               return (
                 <article
                   className={`betrayals-market__unlock${focusProduct === key ? ' is-targeted' : ''}`}
                   data-product={key}
                   key={key}
                 >
-                  <MarketMark
-                    tone={featureMarks[key].tone}
-                    className="betrayals-market__product-mark"
+                  <button
+                    type="button"
+                    className="betrayals-market__feature-preview"
+                    aria-haspopup="dialog"
+                    aria-label={t('Explore {feature}', { feature: t(product.title) })}
+                    onClick={() => setFeatureOpen(key)}
                   >
-                    <StoreProductIcon name={featureMarks[key].icon} />
-                  </MarketMark>
-                  <div>
-                    <h4>{product.title}</h4>
-                    <p>{product.description}</p>
-                    <small>Permanent · Included with VIP · Qualifies for an upgrade discount</small>
-                  </div>
-                  {buyButton(key)}
+                    <MarketMark
+                      tone={featureMarks[key].tone}
+                      className="betrayals-market__product-mark"
+                    >
+                      <StoreProductIcon name={featureMarks[key].icon} />
+                    </MarketMark>
+                    <span className="betrayals-market__feature-copy">
+                      <strong>{t(product.title)}</strong>
+                      <span>{t(product.description)}</span>
+                      <small>
+                        {key === 'publicMode'
+                          ? t('Exclusive to VIP')
+                          : t('Permanent unlock · Included with VIP')}
+                      </small>
+                    </span>
+                    <span className="betrayals-market__feature-arrow" aria-hidden="true">
+                      ›
+                    </span>
+                  </button>
+                  {key === 'publicMode'
+                    ? commerce.vip
+                      ? null
+                      : vipFeatureButton()
+                    : buyButton(key)}
                 </article>
               )
             })}
@@ -385,7 +453,7 @@ export default function BetrayalsStore({
               className="betrayals-market__text-link"
               onClick={() => openSection('vip')}
             >
-              See everything included with VIP <span aria-hidden="true">›</span>
+              {t('See everything included with VIP')} <span aria-hidden="true">›</span>
             </button>
           </section>
         </>
@@ -395,17 +463,17 @@ export default function BetrayalsStore({
         <>
           <section className="betrayals-market__section" aria-labelledby="betrayals-market-spend">
             <div className="betrayals-market__heading">
-              <span className="betrayals-market__eyebrow">For your season</span>
-              <h3 id="betrayals-market-spend">Season items</h3>
-              <p>Use earned or purchased Eyeros for eligible items.</p>
+              <span className="betrayals-market__eyebrow">{t('For your season')}</span>
+              <h3 id="betrayals-market-spend">{t('Season items')}</h3>
+              <p>{t('Use earned or purchased Eyeros for eligible items.')}</p>
             </div>
             <button
               type="button"
               className="betrayals-market__balance-link"
               onClick={() => openSection('wallet')}
             >
-              <span>Wallet</span>
-              <strong>◈ {formatEyeoleans(balance)} Eyeros</strong>
+              <span>{t('Wallet')}</span>
+              <strong>◈ {t('{balance} Eyeros', { balance: formatEyeoleans(balance) })}</strong>
               <span aria-hidden="true">›</span>
             </button>
             <article className="betrayals-market__shield">
@@ -413,13 +481,17 @@ export default function BetrayalsStore({
                 <StoreProductIcon name="survivalMode" />
               </MarketMark>
               <div>
-                <h4>Night Shield</h4>
-                <p>Protect yourself from murder for one night. Banishment votes still count.</p>
+                <h4>{t('Night Shield')}</h4>
+                <p>
+                  {t('Protect yourself from murder for one night. Banishment votes still count.')}
+                </p>
                 <small>
-                  Available with 6 or more guests alive, before tonight’s Conclave resolves.
+                  {t('Available with 6 or more guests alive, before tonight’s Conclave resolves.')}
                 </small>
-                {shield?.reason && <small>{shield.reason}</small>}
-                {!shield && <small>Available during an eligible season, after banishment.</small>}
+                {shield?.reason && <small>{t(shield.reason)}</small>}
+                {!shield && (
+                  <small>{t('Available during an eligible season, after banishment.')}</small>
+                )}
               </div>
               <button
                 type="button"
@@ -430,12 +502,12 @@ export default function BetrayalsStore({
                 }}
               >
                 {shield?.active
-                  ? 'Protected tonight'
+                  ? t('Protected tonight')
                   : buyingShield
-                    ? 'Saving shield…'
+                    ? t('Saving shield…')
                     : shield
-                      ? `${formatEyeoleans(shield.price)} Eyeros`
-                      : 'Play a season'}
+                      ? t('{balance} Eyeros', { balance: formatEyeoleans(shield.price) })
+                      : t('Play a season')}
               </button>
             </article>
             {looksLink()}
@@ -456,17 +528,42 @@ export default function BetrayalsStore({
           backLabel="Back to store"
         />
       )}
-      {activeSection !== 'wallet' && feedback && (
+      {activeSection === 'features' && featureOpen && openedFeature && (
+        <FeatureDetailsDialog
+          feature={featureOpen}
+          title={openedFeature.title}
+          description={openedFeature.description}
+          icon={
+            <MarketMark tone={featureMarks[featureOpen].tone}>
+              <StoreProductIcon name={featureMarks[featureOpen].icon} />
+            </MarketMark>
+          }
+          feedback={feedback}
+          isError={Boolean(commerce.error)}
+          onClose={() => setFeatureOpen(undefined)}
+        >
+          {featureOpen === 'publicMode' ? (
+            commerce.vip ? (
+              <small>{t('Included with VIP')}</small>
+            ) : (
+              vipFeatureButton()
+            )
+          ) : (
+            buyButton(featureOpen)
+          )}
+        </FeatureDetailsDialog>
+      )}
+      {activeSection !== 'wallet' && feedback && !featureOpen && (
         <p
           className="betrayals-market__notice"
           role={commerce.error || shieldError ? 'alert' : 'status'}
         >
-          {feedback}
+          {translateBetrayalsCommerceFeedback(feedback, t)}
         </p>
       )}
       <footer className="betrayals-market__footer">
         <details className="betrayals-market__support">
-          <summary>Purchases &amp; support</summary>
+          <summary>{t('Purchases & support')}</summary>
           <div>
             <button
               type="button"
@@ -475,15 +572,16 @@ export default function BetrayalsStore({
                 void commerce.restore(profileId)
               }}
             >
-              {commerce.loading ? 'Checking purchases…' : 'Restore purchases'}
+              {commerce.loading ? t('Checking purchases…') : t('Restore purchases')}
             </button>
             <p>
-              Permanent unlocks restore with your Apple or Google account. Optional rewarded ads
-              remain available with No Ads and VIP.
+              {t(
+                'Permanent unlocks restore with your Apple or Google account. Optional rewarded ads remain available with No Ads and VIP.'
+              )}
             </p>
             {onOpenLegal && (
               <button type="button" onClick={onOpenLegal}>
-                Advertising privacy
+                {t('Advertising privacy')}
               </button>
             )}
             <div className="betrayals-market__legal-links">
@@ -492,14 +590,14 @@ export default function BetrayalsStore({
                 target="_blank"
                 rel="noreferrer"
               >
-                Privacy policy
+                {t('Privacy policy')}
               </a>
               <a
                 href={`${import.meta.env.BASE_URL}legal/terms-of-use.html`}
                 target="_blank"
                 rel="noreferrer"
               >
-                Terms of use
+                {t('Terms of use')}
               </a>
             </div>
           </div>

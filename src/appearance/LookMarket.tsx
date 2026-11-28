@@ -1,3 +1,4 @@
+import { useBetrayalsProfileText } from '../betrayals/localization/profileBg'
 import { useEffect, useId, useRef, useState } from 'react'
 import GameBackButton from '../components/ui/GameBackButton/GameBackButton'
 import StoreProductIcon from '../components/StoreProductModal/StoreProductIcon'
@@ -37,24 +38,25 @@ export function LookAccessBadges({
   isOwned: boolean
   onOpen: (option: LookMarketOption) => void
 }) {
+  const t = useBetrayalsProfileText()
   // Available looks need only the carousel's normal selection button.
   if (isFree || isVip || isOwned) return null
   return (
-    <div className="look-access" role="group" aria-label="Ways to unlock this look">
+    <div className="look-access" role="group" aria-label={t('Ways to unlock this look')}>
       <button
         type="button"
         className="look-access__badge look-access__badge--vip"
-        aria-label="Open VIP market for all looks"
+        aria-label={t('Open VIP market for all looks')}
         onClick={() => onOpen('vip')}
       >
         <LookAccessIcon kind="vip" />
         <span>VIP</span>
       </button>
-      <span className="look-access__or">or</span>
+      <span className="look-access__or">{t('or')}</span>
       <button
         type="button"
         className="look-access__badge look-access__badge--eyeros"
-        aria-label="Open look market for 30,000 Eyeros"
+        aria-label={t('Open look market for 30,000 Eyeros')}
         onClick={() => onOpen('eyeros')}
       >
         <LookAccessIcon kind="eyeros" />
@@ -84,6 +86,7 @@ export function LookMarket({
   onPurchase: () => LookPurchaseResult
   onVip: () => void
 }) {
+  const t = useBetrayalsProfileText()
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const descriptionId = useId()
@@ -134,12 +137,12 @@ export function LookMarket({
     >
       <div className="look-market__body">
         <header className="look-market__header">
-          <span className="look-market__eyebrow">The Big Eye · Look market</span>
+          <span className="look-market__eyebrow">{t('The Big Eye · Look market')}</span>
           <button
             type="button"
             className="look-market__close"
             onClick={onClose}
-            aria-label="Close market"
+            aria-label={t('Close market')}
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="m6 6 12 12M18 6 6 18" />
@@ -149,10 +152,12 @@ export function LookMarket({
         <div className="look-market__identity">
           <img src={portraitUrl} alt="" className="look-market__portrait" />
           <div>
-            <p className="look-market__kicker">Your next look</p>
-            <h2 id={titleId}>{look.label}</h2>
+            <p className="look-market__kicker">{t('Your next look')}</p>
+            <h2 id={titleId}>{t(look.label)}</h2>
             <p id={descriptionId}>
-              {unlocked ? 'Ready for your next chapter.' : 'One look. Two ways to make it yours.'}
+              {unlocked
+                ? t('Ready for your next chapter.')
+                : t('One look. Two ways to make it yours.')}
             </p>
           </div>
         </div>
@@ -161,27 +166,27 @@ export function LookMarket({
             <span className="look-market__success-icon">
               <LookAccessIcon kind="check" />
             </span>
-            <h3>{result === 'purchased' ? 'This look is yours.' : 'Already unlocked.'}</h3>
-            <p>No repeat payments. Keep it for future seasons.</p>
+            <h3>{result === 'purchased' ? t('This look is yours.') : t('Already unlocked.')}</h3>
+            <p>{t('No repeat payments. Keep it for future seasons.')}</p>
             <GameBackButton
               className="look-market__return"
-              label="Back to changing room"
+              label={t('Back to changing room')}
               showLabel
               onClick={onClose}
             />
           </div>
         ) : (
           <>
-            <div className="look-market__options" role="group" aria-label="Unlock method">
+            <div className="look-market__options" role="group" aria-label={t('Unlock method')}>
               <button
                 type="button"
                 className="look-market__option look-market__option--vip"
                 onClick={onVip}
-                aria-label="Open VIP marketplace"
+                aria-label={t('Open VIP marketplace')}
               >
                 <LookAccessIcon kind="vip" />
                 <strong>VIP</strong>
-                <small>Every look</small>
+                <small>{t('Every look')}</small>
               </button>
               <button
                 type="button"
@@ -191,12 +196,12 @@ export function LookMarket({
               >
                 <LookAccessIcon kind="eyeros" />
                 <strong>{price.toLocaleString('en-US')} Eyeros</strong>
-                <small>This look · forever</small>
+                <small>{t('This look · forever')}</small>
               </button>
             </div>
             <div className="look-market__detail" aria-live="polite">
               <div className="look-market__balance">
-                <span>Your wallet</span>
+                <span>{t('Your wallet')}</span>
                 <strong>
                   <LookAccessIcon kind="eyeros" />
                   {balance.toLocaleString('en-US')} Eyeros
@@ -204,21 +209,26 @@ export function LookMarket({
               </div>
               {!canSpend ? (
                 <p className="look-market__hint">
-                  Create your profile with a free look first, then return here to spend your earned
-                  Eyeros.
+                  {t(
+                    'Create your profile with a free look first, then return here to spend your earned Eyeros.'
+                  )}
                 </p>
               ) : !affordable || result === 'insufficient' ? (
                 <p className="look-market__hint">
-                  You need {Math.max(0, price - balance).toLocaleString('en-US')} more Eyeros. Earn
-                  them by playing seasons, or unlock every look with VIP.
+                  {t(
+                    'You need {amount} more Eyeros. Earn them by playing seasons, or unlock every look with VIP.',
+                    { amount: Math.max(0, price - balance).toLocaleString('en-US') }
+                  )}
                 </p>
               ) : (
                 <p className="look-market__after">
-                  After unlocking: {(balance - price).toLocaleString('en-US')} Eyeros
+                  {t('After unlocking: {amount} Eyeros', {
+                    amount: (balance - price).toLocaleString('en-US'),
+                  })}
                 </p>
               )}
               {result === 'unavailable' && (
-                <p role="alert">Your profile changed. Close the market and try again.</p>
+                <p role="alert">{t('Your profile changed. Close the market and try again.')}</p>
               )}
               <button
                 type="button"
@@ -227,10 +237,10 @@ export function LookMarket({
                 onClick={buy}
               >
                 <LookAccessIcon kind="eyeros" />
-                Unlock for {price.toLocaleString('en-US')} Eyeros
+                {t('Unlock for {amount} Eyeros', { amount: price.toLocaleString('en-US') })}
               </button>
               <small className="look-market__note">
-                Permanent on this profile. No gameplay advantage.
+                {t('Permanent on this profile. No gameplay advantage.')}
               </small>
             </div>
           </>

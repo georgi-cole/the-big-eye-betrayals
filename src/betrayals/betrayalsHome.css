@@ -215,6 +215,10 @@
   line-height: 0.94;
 }
 
+.betrayals-home__identity h1:lang(bg) {
+  font-size: clamp(1.9rem, min(12.6vw, 10vh), 4.45rem);
+}
+
 .betrayals-home__qa-label {
   margin: 0.6rem 0 0;
 }

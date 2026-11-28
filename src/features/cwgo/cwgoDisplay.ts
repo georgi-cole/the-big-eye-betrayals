@@ -1,4 +1,10 @@
+import type { TranslationParams } from '../../i18n'
 import type { CwgoQuestion } from './cwgoQuestions'
+
+type Translate = (source: string, params?: TranslationParams) => string
+
+const identityTranslate: Translate = (source, params) =>
+  source.replace(/\{(\w+)\}/g, (placeholder, key: string) => String(params?.[key] ?? placeholder))
 
 type ScaleMeta = {
   value: number
@@ -33,16 +39,27 @@ export function parseCwgoGuess(raw: string, question?: CwgoQuestion): number | n
 }
 
 /** Player-facing unit label for the input field. */
-export function cwgoInputUnit(question?: CwgoQuestion): string | null {
+export function cwgoInputUnit(
+  question?: CwgoQuestion,
+  translate: Translate = identityTranslate
+): string | null {
   if (!question) return null
   const meta = scaleMeta(question)
-  if (!meta) return question.unit ?? null
-  return question.unit ? `${meta.plural} of ${question.unit}` : meta.plural
+  const unit = question.unit ? translate(question.unit) : null
+  if (!meta) return unit
+  const scale = translate(meta.plural)
+  if (!unit) return scale
+  return translate('{scale} of {unit}', { scale, unit })
 }
 
-export function cwgoInputPlaceholder(question?: CwgoQuestion): string {
+export function cwgoInputPlaceholder(
+  question?: CwgoQuestion,
+  translate: Translate = identityTranslate
+): string {
   const meta = scaleMeta(question)
-  return meta ? `Enter in ${meta.plural}…` : 'Enter number…'
+  return meta
+    ? translate('Enter in {unit}…', { unit: translate(meta.plural) })
+    : translate('Enter number…')
 }
 
 /**
@@ -52,24 +69,24 @@ export function cwgoInputPlaceholder(question?: CwgoQuestion): string {
 export function formatCwgoValue(
   value: number,
   question?: CwgoQuestion,
-  options: { includeUnit?: boolean; maxFractionDigits?: number } = {}
+  options: { includeUnit?: boolean; maxFractionDigits?: number; translate?: Translate } = {}
 ): string {
-  const { includeUnit = false, maxFractionDigits = 2 } = options
+  const { includeUnit = false, maxFractionDigits = 2, translate = identityTranslate } = options
   if (!question?.scale) {
     const formatted = value.toLocaleString()
-    return includeUnit && question?.unit ? `${formatted} ${question.unit}` : formatted
+    return includeUnit && question?.unit ? `${formatted} ${translate(question.unit)}` : formatted
   }
 
   const meta = scaleMeta(question)
   if (!meta) {
     const formatted = value.toLocaleString()
-    return includeUnit && question.unit ? `${formatted} ${question.unit}` : formatted
+    return includeUnit && question.unit ? `${formatted} ${translate(question.unit)}` : formatted
   }
 
   const scaled = value / question.scale
   const formatted = scaled.toLocaleString(undefined, {
     maximumFractionDigits: maxFractionDigits,
   })
-  const withScale = `${formatted} ${meta.singular}`
-  return includeUnit && question.unit ? `${withScale} ${question.unit}` : withScale
+  const withScale = `${formatted} ${translate(meta.singular)}`
+  return includeUnit && question.unit ? `${withScale} ${translate(question.unit)}` : withScale
 }

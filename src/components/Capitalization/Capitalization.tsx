@@ -1,3 +1,8 @@
+import {
+  capitalizationCapitalsBg,
+  capitalizationCountriesBg,
+} from '../../betrayals/localization/capitalizationNamesBg'
+import { useBetrayalsLanguage } from '../../betrayals/localization/useBetrayalsLanguage'
 import { useSeasonAiCapability } from '../../ai/competition/SeasonAiContext'
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import { useCompetitionResultCheckpoint } from '../../minigames/competitionResultContext'
@@ -102,6 +107,8 @@ export default function Capitalization({
   seed,
   context = 'loh',
 }: GenericMinigameProps) {
+  const { t: localize, language } = useBetrayalsLanguage()
+
   const aiCapability = useSeasonAiCapability()
   const { t } = useI18n()
   const resolvedParticipants = useMemo(
@@ -157,6 +164,20 @@ export default function Capitalization({
   }, [context, rulesGame])
 
   const currentQuestion = questionSet.questions[questionIndex]
+  const country = currentQuestion
+    ? language === 'bg'
+      ? (capitalizationCountriesBg[currentQuestion.name] ?? currentQuestion.name)
+      : currentQuestion.name
+    : undefined
+  const visibleFeedback =
+    !currentQuestion || language === 'en'
+      ? localize(feedback)
+      : localize(feedback)
+          .replace(currentQuestion.name, country ?? currentQuestion.name)
+          .replace(
+            currentQuestion.capital,
+            capitalizationCapitalsBg[currentQuestion.capital] ?? currentQuestion.capital
+          )
   const currentContinentIndex =
     Math.floor(questionIndex / CAPITALIZATION_QUESTIONS_PER_CONTINENT) + 1
   const humanStanding = standings.find((standing) => standing.participantId === humanId) ?? null
@@ -513,8 +534,12 @@ export default function Capitalization({
 
           {isBattleBackContext && (
             <div className="capitalization__battle-back-rule" role="note">
-              <strong>Everyone stays in the challenge through Question 9.</strong>
-              <span>No intermediate eliminations · highest total score returns to the game.</span>
+              <strong>{localize('Everyone stays in the challenge through Question 9.')}</strong>
+              <span>
+                {localize(
+                  'No intermediate eliminations · highest total score returns to the game.'
+                )}
+              </span>
             </div>
           )}
 
@@ -559,7 +584,7 @@ export default function Capitalization({
                           event.currentTarget.hidden = true
                         }}
                       />
-                      <span>{currentQuestion.continent}</span>
+                      <span>{localize(currentQuestion.continent)}</span>
                     </div>
                   )}
 
@@ -568,7 +593,9 @@ export default function Capitalization({
                       className="capitalization__flag"
                       aria-label={
                         currentQuestion
-                          ? t('capitalization.aria.flag', { country: currentQuestion.name })
+                          ? t('capitalization.aria.flag', {
+                              country: country ?? currentQuestion.name,
+                            })
                           : t('capitalization.flag')
                       }
                     >
@@ -576,10 +603,12 @@ export default function Capitalization({
                     </span>
                     <div>
                       <p className="capitalization__continent-label">
-                        {currentQuestion?.continent ?? t('capitalization.awaitingContinent')}
+                        {currentQuestion
+                          ? localize(currentQuestion.continent)
+                          : t('capitalization.awaitingContinent')}
                       </p>
                       <h3 className="capitalization__country-name">
-                        {currentQuestion?.name ?? t('capitalization.country')}
+                        {country ?? t('capitalization.country')}
                       </h3>
                     </div>
                   </div>
@@ -648,24 +677,30 @@ export default function Capitalization({
                               type="button"
                               onClick={() => submitHintOption(option)}
                             >
-                              {option}
+                              {language === 'bg'
+                                ? (capitalizationCapitalsBg[option] ?? option)
+                                : option}
                             </button>
                           ))}
                         </div>
                       )}
-                      {inputError && <p className="capitalization__error">{inputError}</p>}
+                      {inputError && (
+                        <p className="capitalization__error">{localize(inputError)}</p>
+                      )}
                     </form>
                   )}
 
                   {phase === 'question' && humanEliminated && (
                     <p className="capitalization__feedback" aria-live="polite">
-                      You were eliminated after Question {humanStanding?.eliminatedAfterQuestion}.
-                      The remaining contestants are playing out the round.
+                      {localize(
+                        'You were eliminated after Question {n}. The remaining contestants are playing out the round.',
+                        { n: humanStanding?.eliminatedAfterQuestion ?? 0 }
+                      )}
                     </p>
                   )}
 
                   <div className="capitalization__feedback" aria-live="polite">
-                    {feedback}
+                    {visibleFeedback}
                   </div>
 
                   {phase === 'answerReview' && scoreboard && (
@@ -710,16 +745,24 @@ function AnswerReview({
   scoreboard: CapitalizationScoreboard
   onContinue: () => void
 }) {
+  const { t: localize, language } = useBetrayalsLanguage()
+
   return (
-    <section className="capitalization__answer-review" aria-label="Answer result">
+    <section className="capitalization__answer-review" aria-label={localize('Answer result')}>
       <div>
         <p className="capitalization__eyebrow">
-          Question {scoreboard.question.questionNumber} complete
+          {localize('Question') + ' '}
+          {scoreboard.question.questionNumber}
+          {' ' + localize('complete') + ' '}
         </p>
-        <h3>{scoreboard.question.capital}</h3>
+        <h3>
+          {language === 'bg'
+            ? (capitalizationCapitalsBg[scoreboard.question.capital] ?? scoreboard.question.capital)
+            : scoreboard.question.capital}
+        </h3>
       </div>
       <button type="button" onClick={onContinue}>
-        Continue
+        {localize('Continue') + ' '}
       </button>
     </section>
   )
@@ -736,6 +779,8 @@ function Scoreboard({
   onContinue: () => void
   context: CapitalizationContext
 }) {
+  const { t: localize, language } = useBetrayalsLanguage()
+
   const eliminatedNames = scoreboard.eliminatedIds
     .map(
       (id) =>
@@ -754,28 +799,35 @@ function Scoreboard({
   return (
     <section
       className="capitalization__scoreboard"
-      aria-label={scoreboard.final ? 'Final standings' : 'Round standings'}
+      aria-label={scoreboard.final ? localize('Final standings') : localize('Round standings')}
     >
       {scoreboard.final && winner && (
         <div className="capitalization__winner-line">
-          🏆 {winner.participantName} wins with {winner.cumulativeScore} points
+          🏆 {winner.participantName}
+          {' ' + localize('wins with') + ' '}
+          {winner.cumulativeScore}
+          {' ' + localize('points') + ' '}
         </div>
       )}
       <div className="capitalization__scoreboard-copy">
         <p className="capitalization__eyebrow">
           {scoreboard.final
-            ? 'Question 9 complete'
-            : `Question ${scoreboard.question.questionNumber} complete`}
+            ? localize('Question 9 complete')
+            : localize(`Question ${scoreboard.question.questionNumber} complete`)}
         </p>
-        <h3>{scoreboard.question.capital}</h3>
+        <h3>
+          {language === 'bg'
+            ? (capitalizationCapitalsBg[scoreboard.question.capital] ?? scoreboard.question.capital)
+            : scoreboard.question.capital}
+        </h3>
         <p>
           {scoreboard.final
             ? finalWinnerSummary
             : isBattleBackContext
-              ? 'All contestants remain in play. Scores carry into the next continent.'
+              ? localize('All contestants remain in play. Scores carry into the next continent.')
               : eliminatedNames
-                ? `Eliminated before the next continent: ${eliminatedNames}.`
-                : 'No elimination before the next continent.'}
+                ? localize(`Eliminated before the next continent: ${eliminatedNames}.`)
+                : localize('No elimination before the next continent.')}
         </p>
       </div>
 
@@ -814,17 +866,23 @@ function Scoreboard({
                 {index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : index + 1}
               </span>
               <div className="capitalization__standing-main">
-                <strong>{standing.isHuman ? 'You' : standing.participantName}</strong>
+                <strong>{standing.isHuman ? localize('You') : standing.participantName}</strong>
                 <span>
-                  {standing.correctAnswers}/{standing.questionsPlayed} correct ·{' '}
-                  {standing.hintsUsed} hint{standing.hintsUsed === 1 ? '' : 's'} · last round{' '}
-                  {standing.lastQuestionScore}
+                  {standing.correctAnswers}/{standing.questionsPlayed}
+                  {' ' + localize('correct ·')}{' '}
+                  {localize(standing.hintsUsed === 1 ? '{count} hint' : '{count} hints', {
+                    count: standing.hintsUsed,
+                  })}
+                  {' ' + localize('· last round')} {standing.lastQuestionScore}
                 </span>
               </div>
               <div className="capitalization__standing-score">
                 <strong>{standing.cumulativeScore}</strong>
                 <span>
-                  {status} · {standing.hintsUsed} hint{standing.hintsUsed === 1 ? '' : 's'}
+                  {status} ·{' '}
+                  {localize(standing.hintsUsed === 1 ? '{count} hint' : '{count} hints', {
+                    count: standing.hintsUsed,
+                  })}
                 </span>
               </div>
             </li>
@@ -836,14 +894,14 @@ function Scoreboard({
         <span>
           {scoreboard.final
             ? isBattleBackContext
-              ? `${winner?.participantName ?? 'Winner'} tops the final board.`
-              : `${winner?.participantName ?? 'Winner'} leads the final board.`
+              ? localize(`${winner?.participantName ?? 'Winner'} tops the final board.`)
+              : localize(`${winner?.participantName ?? 'Winner'} leads the final board.`)
             : isBattleBackContext
-              ? 'Everyone continues. The next globe spin starts when you continue.'
-              : 'Next globe spin starts when you continue.'}
+              ? localize('Everyone continues. The next globe spin starts when you continue.')
+              : localize('Next globe spin starts when you continue.')}
         </span>
         <button type="button" onClick={onContinue}>
-          {scoreboard.final && context === 'loh' ? 'Crown LOH' : 'Continue'}
+          {scoreboard.final && context === 'loh' ? localize('Crown LOH') : localize('Continue')}
         </button>
       </div>
     </section>

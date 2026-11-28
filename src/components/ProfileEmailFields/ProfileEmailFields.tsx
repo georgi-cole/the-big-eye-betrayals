@@ -1,3 +1,4 @@
+import { useBetrayalsProfileText } from '../../betrayals/localization/profileBg'
 import type { ProfileEmailForm } from './useProfileEmailForm'
 import './ProfileEmailFields.css'
 
@@ -10,6 +11,7 @@ export default function ProfileEmailFields({
   idPrefix: string
   disabled?: boolean
 }) {
+  const t = useBetrayalsProfileText()
   if (!form.configured) return null
   const unavailable = form.status !== 'ready'
   const inputId = `${idPrefix}-email`
@@ -19,7 +21,7 @@ export default function ProfileEmailFields({
   return (
     <div className="profile-email" aria-busy={form.status === 'loading'}>
       <label className="profile-email__label" htmlFor={inputId}>
-        Email <span>(optional)</span>
+        {t('Email')} <span>{t('(optional)')}</span>
       </label>
       <input
         id={inputId}
@@ -45,29 +47,29 @@ export default function ProfileEmailFields({
           disabled={disabled || unavailable || !form.email.trim() || !form.valid}
           onChange={(event) => form.changeUpdatesOptIn(event.target.checked)}
         />
-        <span>Send me The Big Eye news and playtest invitations.</span>
+        <span>{t('Send me The Big Eye news and playtest invitations.')}</span>
       </label>
       <p className="profile-email__hint" id={hintId}>
-        Unsubscribe anytime.{' '}
+        {t('Unsubscribe anytime.')}{' '}
         <a href={`${import.meta.env.BASE_URL}#/legal`} target="_blank" rel="noreferrer">
-          Privacy policy.
+          {t('Privacy policy.')}
         </a>
       </p>
       {form.status === 'loading' && (
         <p className="profile-email__message" role="status">
-          Loading email preferences… You can still save the rest of your profile.
+          {t('Loading email preferences… You can still save the rest of your profile.')}
         </p>
       )}
       {form.error && (
         <p className="profile-email__error" id={errorId} role="alert">
-          {form.error}
+          {t(form.error)}
         </p>
       )}
       {form.status === 'error' && (
         <div className="profile-email__retry">
-          <span>You can still save the rest of your profile.</span>
+          <span>{t('You can still save the rest of your profile.')}</span>
           <button type="button" onClick={form.retry} disabled={disabled}>
-            Try again
+            {t('Try again')}
           </button>
         </div>
       )}

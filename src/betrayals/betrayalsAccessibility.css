@@ -1,0 +1,53 @@
+body.betrayals-high-contrast {
+  --color-text: #ffffff;
+  --color-text-muted: #f1e8db;
+  --color-line: #e7ce9e;
+}
+
+.betrayals-high-contrast .betrayals-layout {
+  --betrayals-ink: #ffffff;
+  --betrayals-secondary: #fff1d9;
+  --betrayals-edge: #e7ce9e;
+  --betrayals-focus: #ffe67c;
+}
+
+.betrayals-high-contrast
+  :is(.betrayals-layout, .betrayals-utility-dialog, .betrayals-shop-page)
+  :is(button, select, input, a):focus-visible {
+  outline: 3px solid #ffe67c;
+  outline-offset: 3px;
+}
+
+.betrayals-high-contrast
+  :is(
+    .betrayals-utility-dialog,
+    .betrayals-preference-select select,
+    .betrayals-preference-switch > span,
+    .betrayals-preference-mode > span,
+    .betrayals-market__feature-dialog,
+    .betrayals-market__unlock,
+    .betrayals-market__tabs > button
+  ) {
+  border-color: #e7ce9e;
+}
+
+.betrayals-high-contrast
+  :is(
+    .betrayals-preference-group small,
+    .betrayals-preference-volume,
+    .betrayals-market__feature-copy > span,
+    .betrayals-market__heading p
+  ) {
+  color: #fff1d9;
+}
+
+.betrayals-high-contrast .betrayals-preference-switch > span::after {
+  background: #fff1d9;
+}
+
+body.reduce-motion
+  :is(.betrayals-layout, .betrayals-utility-dialog, .betrayals-shop-page)
+  :is(button, a, input, select) {
+  scroll-behavior: auto;
+  transition-duration: 0ms;
+}

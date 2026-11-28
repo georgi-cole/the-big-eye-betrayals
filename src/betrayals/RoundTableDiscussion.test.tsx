@@ -88,10 +88,16 @@ describe('Round Table premium interactions', () => {
       tone: 'careful',
       stance: 'question',
     })
+    fireEvent.click(screen.getByRole('button', { name: 'Next action' }))
+    onSway.mockClear()
+    fireEvent.click(screen.getByRole('button', { name: /Defend/ }))
+    expect(onUpgrade).toHaveBeenCalledTimes(1)
+    expect(onSway).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Next action' }))
     fireEvent.click(screen.getByRole('button', { name: 'Make a case' }))
     expect(onSway).toHaveBeenLastCalledWith({ targetId: run.seats[1].id, tone: 'careful' })
     onSway.mockClear()
-    fireEvent.click(screen.getByRole('button', { name: /Defend/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Next action' }))
     fireEvent.click(screen.getByRole('button', { name: /Press hard/ }))
     expect(onUpgrade).toHaveBeenCalledTimes(2)
     expect(onSway).not.toHaveBeenCalled()
@@ -114,12 +120,15 @@ describe('Round Table premium interactions', () => {
     const view = render(<RoundTableDiscussion {...props} hasRealityMode />)
     fireEvent.click(screen.getByRole('button', { name: 'Take the floor' }))
     expect(screen.getByRole('region', { name: 'Voting intel' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Next action' }))
     fireEvent.click(screen.getByRole('button', { name: 'Defend' }))
     expect(props.onSway).toHaveBeenLastCalledWith({
       targetId: run.seats[1].id,
       tone: 'careful',
       stance: 'defend',
     })
+    fireEvent.click(screen.getByRole('button', { name: 'Next action' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Next action' }))
     fireEvent.click(screen.getByRole('button', { name: 'Press hard' }))
     expect(props.onSway).toHaveBeenLastCalledWith({ targetId: run.seats[1].id, tone: 'forceful' })
     fireEvent.click(screen.getByText('Present an account (1)'))
@@ -129,6 +138,7 @@ describe('Round Table premium interactions', () => {
       tone: 'careful',
       investigation: { reportId: 'intel:1' },
     })
+    fireEvent.click(screen.getByRole('button', { name: 'Next action' }))
     fireEvent.click(screen.getByRole('button', { name: `Call ${run.seats[4].name}` }))
     expect(props.onSway).toHaveBeenLastCalledWith({
       targetId: run.seats[1].id,
@@ -141,6 +151,7 @@ describe('Round Table premium interactions', () => {
     props.onSway.mockClear()
     expect(screen.queryByRole('region', { name: 'Voting intel' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Cite account' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Next action' }))
     fireEvent.click(screen.getByRole('button', { name: /Defend/ }))
     expect(props.onUpgrade).toHaveBeenCalledTimes(1)
     expect(props.onSway).not.toHaveBeenCalled()

@@ -637,7 +637,7 @@ export class QuickTapRaceCanvasEngine {
     ctx.fillRect(0, 0, width, height);
 
     // Countdown number.
-    const label = this.countdown === 0 ? 'GO!' : String(this.countdown);
+    const label = this.countdown === 0 ? this.text('GO!') : String(this.countdown);
     const fontSize = Math.round(Math.min(width, height) * 0.32);
     ctx.font = `900 ${fontSize}px system-ui, -apple-system, sans-serif`;
     ctx.fillStyle = this.paint('#7c3aed');
@@ -649,7 +649,7 @@ export class QuickTapRaceCanvasEngine {
     const hintSize = Math.max(13, Math.round(width * 0.044));
     ctx.font = `600 ${hintSize}px system-ui, -apple-system, sans-serif`;
     ctx.fillStyle = this.paint('#a0a0b8');
-    ctx.fillText('Get ready to tap!', width / 2, height * 0.63);
+    ctx.fillText(this.text('Get ready to tap!'), width / 2, height * 0.63);
   }
 
   private renderPlaying(): void {
@@ -752,13 +752,13 @@ export class QuickTapRaceCanvasEngine {
     ctx.fillStyle = accent;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('MYSTERY BOOSTER', cx, cy + Math.round(boosterHeight * 0.1));
+    ctx.fillText(this.text('MYSTERY BOOSTER'), cx, cy + Math.round(boosterHeight * 0.1));
 
     // CTA hint.
     const ctaSize = Math.max(9, Math.round(boosterHeight * 0.16));
     ctx.font = `700 ${ctaSize}px system-ui, -apple-system, sans-serif`;
     ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
-    ctx.fillText('TAP TO GRAB', cx, cy + Math.round(boosterHeight * 0.34));
+    ctx.fillText(this.text('TAP TO GRAB'), cx, cy + Math.round(boosterHeight * 0.34));
   }
 
   private renderTapButton(cx: number, cy: number, radius: number): void {
@@ -822,7 +822,11 @@ export class QuickTapRaceCanvasEngine {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     if (isEmoji) this.renderEmoji(label, fontSize, cx, cy, '900');
-    else ctx.fillText(label, cx, cy);
+    else ctx.fillText(this.text(label), cx, cy, displayRadius * 1.7);
+  }
+
+  private text(source: string): string {
+    return this.options.translate?.(source) ?? source;
   }
 
   private renderParticles(): void {

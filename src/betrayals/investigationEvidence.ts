@@ -2,6 +2,7 @@ import { getSocialPersonality } from '../social/socialPersonalityBank.ts'
 import { mulberry32 } from '../store/rng.ts'
 import {
   describeClaim,
+  formatInvestigationMessage,
   firsthandAt,
   guestName,
   investigationFor,
@@ -192,7 +193,11 @@ export function compareReportAccounts(first: IntelReport, other: IntelReport) {
   return 'These details could fit more than one version of events.'
 }
 
-export function investigationSpeech(run: Run, tableArguments: readonly TableArgument[]) {
+export function investigationSpeech(
+  run: Run,
+  tableArguments: readonly TableArgument[],
+  t = formatInvestigationMessage
+) {
   const reports = investigationFor(run).reports
   const name = (id: string) => guestName(run.seats, id)
   return tableArguments.flatMap((argument) => {
@@ -210,7 +215,8 @@ export function investigationSpeech(run: Run, tableArguments: readonly TableArgu
             room: undefined,
           },
       name(targetId),
-      name
+      name,
+      t
     )
     const statement = reports
       .filter((item) => item.method === 'confront' && sameVoteConversation(report, item))
@@ -221,23 +227,38 @@ export function investigationSpeech(run: Run, tableArguments: readonly TableArgu
         targetId,
         verb: 'questions',
         argument: witness
-          ? `${name(witness)}, will you tell the room what you heard on Day ${report.claim.day}?`
+          ? t('{witness}, will you tell the room what you heard on Day {day}?', {
+              witness: name(witness),
+              day: report.claim.day,
+            })
           : named
-            ? `I heard this from ${name(named)}. ${account}`
-            : `About Day ${report.claim.day}: ${account} What was behind that?`,
+            ? t('I heard this from {name}. {account}', { name: name(named), account })
+            : t('About Day {day}: {account} What was behind that?', {
+                day: report.claim.day,
+                account,
+              }),
       },
       ...(witness
-        ? [{ speakerId: witness, targetId, verb: 'on', argument: `I was there. ${account}` }]
+        ? [
+            {
+              speakerId: witness,
+              targetId,
+              verb: 'on',
+              argument: t('I was there. {account}', { account }),
+            },
+          ]
         : []),
       {
         speakerId: targetId,
         targetId: report.claim.topicId,
         verb: 'on',
-        argument: statement?.claim?.denies
-          ? report.claim.behavior === 'defended'
-            ? `I stand by what I said. I didn't ask anyone to keep them.`
-            : `I stand by what I said. I didn't ask for that vote.`
-          : 'We were talking through our options. You can ask what I said, but that alone will not tell you why.',
+        argument: t(
+          statement?.claim?.denies
+            ? report.claim.behavior === 'defended'
+              ? `I stand by what I said. I didn't ask anyone to keep them.`
+              : `I stand by what I said. I didn't ask for that vote.`
+            : 'We were talking through our options. You can ask what I said, but that alone will not tell you why.'
+        ),
       },
     ]
   })

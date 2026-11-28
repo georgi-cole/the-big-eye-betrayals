@@ -4,6 +4,7 @@ import { relationship } from './perception.ts'
 import { CAST_SIZE, eligibleBanishmentTargets, hashId, isCurrentCommand } from './run.ts'
 import type { CommandToken, Run, TableArgument } from './run.ts'
 import { recordSocialWallet, socialWalletFor } from './socialResources.ts'
+import { formatInvestigationMessage } from './investigationRecords.ts'
 
 export type WitnessLead = {
   day: number
@@ -130,15 +131,15 @@ function publicEvidence(run: Run) {
   )
 }
 
-export function evidenceSpeech(run: Run) {
+export function evidenceSpeech(run: Run, t = formatInvestigationMessage) {
   const lead = activeLead(run)
   if (!lead) return []
-  const name = (id: string) => run.seats.find((seat) => seat.id === id)?.name ?? 'that guest'
+  const name = (id: string) => run.seats.find((seat) => seat.id === id)?.name ?? t('that guest')
   const denial = {
     speakerId: lead.suspectId,
     targetId: lead.pitchId,
     verb: 'on',
-    argument: `I never asked anyone to vote for ${name(lead.pitchId)}.`,
+    argument: t('I never asked anyone to vote for {name}.', { name: name(lead.pitchId) }),
   }
   const statement = publicEvidence(run)
   if (!statement) return [denial]
@@ -149,8 +150,8 @@ export function evidenceSpeech(run: Run) {
     targetId: lead.suspectId,
     verb: 'on',
     argument: callingWitness
-      ? `I heard you ask for a vote against ${name(lead.pitchId)}. I was there.`
-      : 'I told you that in confidence. I’m leaving it there.',
+      ? t('I heard you ask for a vote against {name}. I was there.', { name: name(lead.pitchId) })
+      : t('I told you that in confidence. I’m leaving it there.'),
   }
   if (statement.speakerId === responseId) return [denial, response]
   return [
@@ -160,8 +161,8 @@ export function evidenceSpeech(run: Run) {
       targetId: lead.suspectId,
       verb: 'questions',
       argument: callingWitness
-        ? `${name(responseId)}, can you tell the room what you heard?`
-        : `${name(responseId)} told me you made that exact pitch.`,
+        ? t('{name}, can you tell the room what you heard?', { name: name(responseId) })
+        : t('{name} told me you made that exact pitch.', { name: name(responseId) }),
     },
     response,
   ]

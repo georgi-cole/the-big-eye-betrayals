@@ -1,3 +1,4 @@
+import { useBetrayalsGameplayText } from '../../betrayals/localization/challengeGameplayBg'
 import { useSeasonAiCapability } from '../../ai/competition/SeasonAiContext'
 import {
   useCallback,
@@ -149,7 +150,7 @@ const ROUND_TOOL_CHOICES: Array<{
   {
     id: 'replay',
     title: 'Replay',
-    copy: 'Briefly reveal two random cards you have already seen, once per round.',
+    copy: 'Briefly reveal two cards from those you have already seen, once per round.',
     detail: 'Only hidden, unmatched cards can be drawn. Use it to refresh an uncertain memory.',
   },
 ]
@@ -244,6 +245,7 @@ export default function HouseOfCardsComp({
   previewStage,
   onComplete,
 }: Props) {
+  const bt = useBetrayalsGameplayText()
   const aiCapability = useSeasonAiCapability()
   useCoveredGameScreen(false)
   const dispatch = useAppDispatch()
@@ -1292,11 +1294,17 @@ export default function HouseOfCardsComp({
           <span />
         </div>
         <header className="hoc-game-heading">
-          <span className="hoc-game-heading__kicker">Round {round} of 4 · choose one tool</span>
-          <strong>Deck of Light</strong>
-          <span>Choose one tool from this attempt's three-tool offer.</span>
+          <span className="hoc-game-heading__kicker">
+            {bt('Round')} {round} {bt('of 4 · choose one tool')}
+          </span>
+          <strong>{bt('Deck of Light')}</strong>
+          <span>{bt("Choose one tool from this attempt's three-tool offer.")}</span>
         </header>
-        <div className="hoc-tool-choices" role="group" aria-label="Choose one tool for this round">
+        <div
+          className="hoc-tool-choices"
+          role="group"
+          aria-label={bt('Choose one tool for this round')}
+        >
           {ROUND_TOOL_CHOICES.filter((choice) => offeredTools.includes(choice.id)).map((choice) => (
             <button
               type="button"
@@ -1336,15 +1344,15 @@ export default function HouseOfCardsComp({
                   </svg>
                 )}
               </span>
-              <strong>{choice.title}</strong>
+              <strong>{bt(choice.title)}</strong>
               <span className="hoc-tool-choice__copy">
-                {selectedRoundTool === choice.id ? choice.detail : choice.copy}
+                {bt(selectedRoundTool === choice.id ? choice.detail : choice.copy)}
               </span>
             </button>
           ))}
         </div>
         <p className="hoc-round-summary">
-          One tool each board · same options and scoring for every player.
+          {bt('One tool each board · same options and scoring for every player.')}
         </p>
       </div>
     )
@@ -1363,15 +1371,17 @@ export default function HouseOfCardsComp({
           <span />
         </div>
         <header className="hoc-game-heading">
-          <span className="hoc-game-heading__kicker">Portrait duel · {finalPairCount} pairs</span>
-          <strong>Deck of Light</strong>
+          <span className="hoc-game-heading__kicker">
+            {bt('Portrait duel ·')} {finalPairCount} pairs
+          </span>
+          <strong>{bt('Deck of Light')}</strong>
           <span>
-            Your preliminary score leads the finalists. Take the opening turn or let{' '}
-            {nameFor(finalists[1] ?? '')} begin.
+            {bt('Your preliminary score leads the finalists. Take the opening turn or let')}{' '}
+            {nameFor(finalists[1] ?? '')} {bt('begin.')}
           </span>
         </header>
         {premiumPresentation && (
-          <div className="hoc-opening-duel" aria-label="Finalists">
+          <div className="hoc-opening-duel" aria-label={bt('Finalists')}>
             {finalists.slice(0, 2).map((id, index) => {
               const finalist = participants?.find((participant) => participant.id === id)
               return (
@@ -1389,25 +1399,25 @@ export default function HouseOfCardsComp({
                     loading="eager"
                   />
                   <span className="hoc-opening-duelist__role">
-                    {id === humanId ? 'YOU' : 'FINALIST'}
+                    {id === humanId ? bt('YOU') : bt('FINALIST')}
                   </span>
                   <strong>{nameFor(id)}</strong>
                   <small>
-                    {finalPoints[id] ?? 0} pairs · token{' '}
-                    {finalAbilitiesUsed[id] ? 'spent' : 'ready'}
+                    {finalPoints[id] ?? 0} {bt('pairs · token')}{' '}
+                    {finalAbilitiesUsed[id] ? bt('spent') : bt('ready')}
                   </small>
                 </div>
               )
             })}
             <span className="hoc-opening-duel__versus" aria-hidden="true">
-              VS
+              {bt('VS')}
             </span>
           </div>
         )}
         <div
           className={`hoc-tool-choices hoc-opening-choices${premiumPresentation ? ' hoc-opening-choices--premium' : ''}`}
           role="group"
-          aria-label="Choose who opens the finale"
+          aria-label={bt('Choose who opens the finale')}
         >
           <button
             type="button"
@@ -1425,11 +1435,11 @@ export default function HouseOfCardsComp({
               </span>
             )}
             {premiumPresentation && (
-              <span className="hoc-opening-choice__eyebrow">CLAIM THE MOMENT</span>
+              <span className="hoc-opening-choice__eyebrow">{bt('CLAIM THE MOMENT')}</span>
             )}
-            <strong>Open the duel</strong>
+            <strong>{bt('Open the duel')}</strong>
             <span className="hoc-opening-choice__description">
-              Use your finale token and play first.
+              {bt('Use your finale token and play first.')}
             </span>
           </button>
           <button
@@ -1447,11 +1457,11 @@ export default function HouseOfCardsComp({
               </span>
             )}
             {premiumPresentation && (
-              <span className="hoc-opening-choice__eyebrow">READ THE TABLE</span>
+              <span className="hoc-opening-choice__eyebrow">{bt('READ THE TABLE')}</span>
             )}
-            <strong>Defer the opening</strong>
+            <strong>{bt('Defer the opening')}</strong>
             <span className="hoc-opening-choice__description">
-              Let {nameFor(finalists[1] ?? '')} take the first turn.
+              {bt('Let')} {nameFor(finalists[1] ?? '')} {bt('take the first turn.')}
             </span>
           </button>
         </div>
@@ -1467,10 +1477,10 @@ export default function HouseOfCardsComp({
         onContinue={continueRound}
         continueLabel={
           parallelBoards && roundSummary.round === 4
-            ? 'See results'
+            ? bt('See results')
             : humanId && roundSummary.nextActiveIds.includes(humanId)
-              ? 'Next round'
-              : 'Watch the finalists'
+              ? bt('Next round')
+              : bt('Watch the finalists')
         }
         continueButtonClassName="hoc-complete-continue"
         footerNode={
@@ -1480,12 +1490,15 @@ export default function HouseOfCardsComp({
               className="hoc-complete-continue hoc-complete-continue--secondary"
               onClick={skipToResults}
             >
-              Skip to results
+              {bt('Skip to results')}
             </button>
           ) : undefined
         }
         placementsNode={
-          <ol className="hoc-standings-list" aria-label={`Round ${roundSummary.round} standings`}>
+          <ol
+            className="hoc-standings-list"
+            aria-label={bt('Round {p0} standings', { p0: String(roundSummary.round) })}
+          >
             {roundSummary.rankedIds.map((id, index) => (
               <li
                 key={id}
@@ -1498,10 +1511,10 @@ export default function HouseOfCardsComp({
                     {id === humanId ? ' (You)' : ''}
                   </strong>
                   <span>
-                    {roundSummary.roundScores[id].mistakes} misses ·{' '}
+                    {roundSummary.roundScores[id].mistakes} {bt('misses ·')}{' '}
                     {(roundSummary.roundScores[id].timeMs / 1_000).toFixed(1)}s
                     {roundSummary.roundScores[id].tool
-                      ? ` · ${roundSummary.roundScores[id].toolOutcome ?? roundSummary.roundScores[id].tool}`
+                      ? ` · ${bt(roundSummary.roundScores[id].toolOutcome ?? roundSummary.roundScores[id].tool ?? '')}`
                       : ''}
                   </span>
                 </div>
@@ -1511,16 +1524,20 @@ export default function HouseOfCardsComp({
           </ol>
         }
       >
-        <h2 className="hoc-complete-title">Round {roundSummary.round} complete</h2>
+        <h2 className="hoc-complete-title">
+          {bt('Round {p0} complete', { p0: roundSummary.round })}
+        </h2>
         <p className="hoc-round-summary">
           {roundSummary.roundScores[humanId ?? '']?.toolOutcome
-            ? `${roundSummary.roundScores[humanId ?? ''].toolOutcome}. `
+            ? `${bt(roundSummary.roundScores[humanId ?? ''].toolOutcome ?? '')}. `
             : ''}
           {roundSummary.eliminatedIds.length > 0
-            ? `${roundSummary.eliminatedIds.map(nameFor).join(', ')} eliminated.`
+            ? bt('{p0} eliminated.', {
+                p0: String(roundSummary.eliminatedIds.map(nameFor).join(', ')),
+              })
             : parallelBoards && roundSummary.round === 4
-              ? 'All four boards are complete.'
-              : 'The field advances.'}
+              ? bt('All four boards are complete.')
+              : bt('The field advances.')}
         </p>
       </MinigameCompleteWrapper>
     )
@@ -1548,7 +1565,7 @@ export default function HouseOfCardsComp({
         onContinue={finish}
         continueButtonClassName="hoc-complete-continue"
         placementsNode={
-          <ol className="hoc-standings-list" aria-label="Final standings">
+          <ol className="hoc-standings-list" aria-label={bt('Final standings')}>
             {finalStandings.map((outcome) => (
               <li
                 key={outcome.playerId}
@@ -1562,10 +1579,10 @@ export default function HouseOfCardsComp({
                   </strong>
                   <span>
                     {parallelBoards
-                      ? 'Four-board total'
+                      ? bt('Four-board total')
                       : finalists.includes(outcome.playerId)
-                        ? `${finalPoints[outcome.playerId] ?? 0} final pairs`
-                        : 'Eliminated in preliminaries'}
+                        ? bt('{p0} final pairs', { p0: String(finalPoints[outcome.playerId] ?? 0) })
+                        : bt('Eliminated in preliminaries')}
                   </span>
                 </div>
                 <strong>{outcome.clashScore}</strong>
@@ -1574,9 +1591,11 @@ export default function HouseOfCardsComp({
           </ol>
         }
       >
-        <h2 className="hoc-complete-title">🏆 {nameFor(winner.playerId)} wins Deck of Light</h2>
+        <h2 className="hoc-complete-title">
+          🏆 {nameFor(winner.playerId)} {bt('wins Deck of Light')}
+        </h2>
         <p className="hoc-round-summary">
-          {parallelBoards ? 'Four boards complete' : 'Five rounds complete'}
+          {parallelBoards ? bt('Four boards complete') : bt('Five rounds complete')}
         </p>
       </MinigameCompleteWrapper>
     )
@@ -1596,18 +1615,18 @@ export default function HouseOfCardsComp({
         <span />
       </div>
       <header className="hoc-game-heading">
-        <span className="hoc-game-heading__kicker">Memory tournament</span>
-        <strong>Deck of Light</strong>
+        <span className="hoc-game-heading__kicker">{bt('Memory tournament')}</span>
+        <strong>{bt('Deck of Light')}</strong>
         <span>
           {isFinal
-            ? 'The finalists share one portrait board.'
-            : 'Choose your tool, then match every pair.'}
+            ? bt('The finalists share one portrait board.')
+            : bt('Choose your tool, then match every pair.')}
         </span>
       </header>
       <div className="hoc-hud">
         <div className="hoc-hud-stat">
           <strong>
-            Round {round}/{parallelBoards ? 4 : 5}
+            {bt('Round')} {round}/{parallelBoards ? 4 : 5}
           </strong>
           <span>{tileCount} tiles</span>
         </div>
@@ -1617,24 +1636,24 @@ export default function HouseOfCardsComp({
             pausedAt={clockPausedAt}
             active={phase === 'playing' || phase === 'final_playing'}
           />
-          <span>Elapsed · no limit</span>
+          <span>{bt('Elapsed · no limit')}</span>
         </div>
         <div className="hoc-hud-stat">
           <strong>
             {matchedPairs}/{targetPairs}
           </strong>
-          <span>Pairs</span>
+          <span>{bt('Pairs')}</span>
         </div>
         {!isFinal && (
           <div className="hoc-hud-stat">
             <strong>{getHouseOfCardsScoringMistakes(mistakes, round, roundTool)}</strong>
-            <span>Misses</span>
+            <span>{bt('Misses')}</span>
           </div>
         )}
         {!isFinal && (
           <div className="hoc-hud-stat">
             <strong>{streak}×</strong>
-            <span>Streak</span>
+            <span>{bt('Streak')}</span>
           </div>
         )}
       </div>
@@ -1643,10 +1662,10 @@ export default function HouseOfCardsComp({
         <div className="hoc-round-tool" aria-live="polite">
           <span>
             {roundTool === 'bonus-bet'
-              ? `Bonus Bet · ${toolUsed ? 'spent' : 'unseen cards only'}`
+              ? bt('Bonus Bet · {p0}', { p0: String(toolUsed ? 'spent' : 'unseen cards only') })
               : roundTool === 'shield'
-                ? 'Shield · automatic deduction'
-                : `${ROUND_TOOL_CHOICES.find((choice) => choice.id === roundTool)?.title} · ${toolUsed ? 'used' : 'ready'}`}
+                ? bt('Shield · automatic deduction')
+                : `${bt(ROUND_TOOL_CHOICES.find((choice) => choice.id === roundTool)?.title ?? '')} · ${toolUsed ? bt('used') : bt('ready')}`}
           </span>
           {roundTool === 'peek' && !toolUsed && (
             <button
@@ -1655,7 +1674,7 @@ export default function HouseOfCardsComp({
               aria-pressed={peekSelecting}
               onClick={() => setPeekSelecting((selecting) => !selecting)}
             >
-              {peekSelecting ? 'Select a hidden card' : 'Use Peek'}
+              {peekSelecting ? bt('Select a hidden card') : bt('Use Peek')}
             </button>
           )}
           {(roundTool === 'bonus-bet' || roundTool === 'keep-open') && !toolUsed && (
@@ -1673,11 +1692,11 @@ export default function HouseOfCardsComp({
             >
               {roundTool === 'bonus-bet'
                 ? peekSelecting
-                  ? 'Bonus Bet armed · cancel'
-                  : 'Arm Bonus Bet'
+                  ? bt('Bonus Bet armed · cancel')
+                  : bt('Arm Bonus Bet')
                 : peekSelecting
-                  ? 'Keep Open armed · cancel'
-                  : 'Arm Keep Open'}
+                  ? bt('Keep Open armed · cancel')
+                  : bt('Arm Keep Open')}
             </button>
           )}
           {roundTool === 'replay' && !toolUsed && (
@@ -1692,13 +1711,13 @@ export default function HouseOfCardsComp({
                 ).length < 2
               }
             >
-              Use Replay
+              {bt('Use Replay')}
             </button>
           )}
           {roundTool === 'shield' && (
             <span>
               {mistakes - getHouseOfCardsScoringMistakes(mistakes, round, roundTool)}/
-              {getHouseOfCardsShieldAllowance(round)} misses deducted.
+              {getHouseOfCardsShieldAllowance(round)} {bt('misses deducted.')}
             </span>
           )}
           {toolUsed && roundTool !== 'peek' && (
@@ -1706,16 +1725,17 @@ export default function HouseOfCardsComp({
               {roundTool === 'bonus-bet'
                 ? `${toolDelta > 0 ? '+' : ''}${toolDelta}`
                 : roundTool === 'keep-open'
-                  ? 'Cards stay visible'
-                  : 'Two cards replayed'}
+                  ? bt('Cards stay visible')
+                  : bt('Two cards replayed')}
             </strong>
           )}
         </div>
       )}
       {!isFinal && peekSelecting && roundTool === 'bonus-bet' && (
         <p className="hoc-tool-hint">
-          Choose two cards that have never been revealed. Your next eligible attempt consumes the
-          bet.
+          {bt(
+            'Choose two cards that have never been revealed. Your next eligible attempt consumes the bet.'
+          )}
         </p>
       )}
 
@@ -1723,15 +1743,19 @@ export default function HouseOfCardsComp({
         <div className="hoc-final-score" aria-live="polite">
           <strong>
             {nameFor(finalists[0] ?? '')}: {finalPoints[finalists[0] ?? ''] ?? 0}
-            <small>Token · {finalAbilitiesUsed[finalists[0] ?? ''] ? 'spent' : 'ready'}</small>
+            <small>
+              {bt('Token ·')} {finalAbilitiesUsed[finalists[0] ?? ''] ? bt('spent') : bt('ready')}
+            </small>
           </strong>
           <span>
-            {nameFor(finalTurnId ?? '')}'s turn
-            {humanCanPlay ? ' — plays until a miss' : ' — choosing…'}
+            {bt("{name}'s turn", { name: nameFor(finalTurnId ?? '') })}{' '}
+            {humanCanPlay ? bt('— plays until a miss') : bt('— choosing…')}
           </span>
           <strong>
             {nameFor(finalists[1] ?? '')}: {finalPoints[finalists[1] ?? ''] ?? 0}
-            <small>Token · {finalAbilitiesUsed[finalists[1] ?? ''] ? 'spent' : 'ready'}</small>
+            <small>
+              {bt('Token ·')} {finalAbilitiesUsed[finalists[1] ?? ''] ? bt('spent') : bt('ready')}
+            </small>
           </strong>
         </div>
       )}
@@ -1742,7 +1766,7 @@ export default function HouseOfCardsComp({
             type="button"
             onClick={() => activateFinalToken(humanId, 'peek')}
           >
-            ✨ Peek at one card
+            {bt('✨ Peek at one card')}
           </button>
           {targetPairs - matchedPairs > 2 && (
             <button
@@ -1750,7 +1774,7 @@ export default function HouseOfCardsComp({
               type="button"
               onClick={() => activateFinalToken(humanId, 'pass')}
             >
-              Pass this turn
+              {bt('Pass this turn')}
             </button>
           )}
         </div>
@@ -1766,7 +1790,11 @@ export default function HouseOfCardsComp({
           className="hoc-board"
           style={boardStyle}
           role="grid"
-          aria-label={isFinal ? 'Shared final card grid' : `Round ${round} card grid`}
+          aria-label={
+            isFinal
+              ? bt('Shared final card grid')
+              : bt('Round {p0} card grid', { p0: String(round) })
+          }
         >
           {board.map((card) => (
             <HouseOfCardsCard
@@ -1837,19 +1865,22 @@ export default function HouseOfCardsComp({
                       aria-hidden="true"
                     >
                       <strong>
-                        {
+                        {bt(
                           ROUND_TOOL_CHOICES.find((choice) => choice.id === selectedRoundTool)
-                            ?.title
-                        }
+                            ?.title ?? ''
+                        )}
                       </strong>
                       <span>
-                        {ROUND_TOOL_CHOICES.find((choice) => choice.id === selectedRoundTool)?.copy}
+                        {bt(
+                          ROUND_TOOL_CHOICES.find((choice) => choice.id === selectedRoundTool)
+                            ?.copy ?? ''
+                        )}
                       </span>
                       <span>
-                        {
+                        {bt(
                           ROUND_TOOL_CHOICES.find((choice) => choice.id === selectedRoundTool)
-                            ?.detail
-                        }
+                            ?.detail ?? ''
+                        )}
                       </span>
                     </div>
                   )}

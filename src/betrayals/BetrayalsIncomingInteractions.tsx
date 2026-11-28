@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import {
   IncomingInboxCardHeader,
   IncomingInboxHeader,
@@ -44,13 +45,14 @@ function InboxReplyDialog({
   energyRecharge?: EnergyRechargeOffer
   onClose: () => void
 }) {
+  const { t } = useBetrayalsLanguage()
   const ref = useRef<HTMLDialogElement>(null)
   const resource = 'resource' in block ? BETRAYALS_RESOURCE_NAMES[block.resource] : undefined
   const title =
     resource === 'Energy' && availableEnergy === 0
       ? 'Out of Energy'
       : resource
-        ? 'Not enough ' + resource
+        ? t('Not enough {resource}', { resource: t(resource) })
         : 'Reply unavailable'
 
   useEffect(() => {
@@ -81,16 +83,15 @@ function InboxReplyDialog({
     >
       <div className="betrayals-utility-dialog__inner">
         <header className="betrayals-utility-dialog__header">
-          <h2 id="betrayals-inbox-reply-title">{title}</h2>
+          <h2 id="betrayals-inbox-reply-title">{t(title)}</h2>
         </header>
         <p id="betrayals-inbox-reply-description">
-          {'reason' in block ? (
-            block.reason
-          ) : (
-            <>
-              This reply costs {block.cost} {resource}.
-            </>
-          )}
+          {'reason' in block
+            ? t(block.reason)
+            : t('This reply costs {cost} {resource}.', {
+                cost: block.cost,
+                resource: t(resource ?? ''),
+              })}
         </p>
         {resource === 'Energy' && energyRecharge && (
           <BetrayalsEnergyRecharge
@@ -107,7 +108,7 @@ function InboxReplyDialog({
           />
         )}
         <button type="button" className="betrayals-inline-action" onClick={onClose}>
-          Back to Inbox
+          {t('Back to Inbox')}
         </button>
       </div>
     </dialog>
@@ -248,6 +249,7 @@ function InboxMessage({
   hasRealityMode: boolean
   hasMyPulse: boolean
 }) {
+  const { t } = useBetrayalsLanguage()
   const cardRef = useRef<HTMLDivElement>(null)
   const { id, kind, speaker, response, text, shieldFollowUp } = interaction
   const moment = interaction.castleMoment
@@ -276,10 +278,10 @@ function InboxMessage({
       <button
         type="button"
         className="betrayals-ceremony-action--secondary betrayals-inbox__intel"
-        aria-description={hasMyPulse ? undefined : 'My Pulse feature'}
+        aria-description={hasMyPulse ? undefined : t('My Pulse feature')}
         onClick={() => onOpenIntel?.(guestId)}
       >
-        {label}
+        {t(label)}
         {!hasMyPulse && <InboxVipEye feature="My Pulse" />}
       </button>
     )
@@ -345,27 +347,33 @@ function InboxMessage({
           }
           sender={speaker.name}
           icon={icon}
-          typeLabel={interaction.title ?? label}
+          typeLabel={t(interaction.title ?? label)}
           status={
-            !response ? (interaction.required ? 'Reply required' : unread ? 'New' : null) : null
+            !response
+              ? interaction.required
+                ? t('Reply required')
+                : unread
+                  ? t('New')
+                  : null
+              : null
           }
           unread={unread}
         />
         {onOpenIntel && !showFeedback && callbackGuest && intelLink(callbackGuest, 'Open Intel')}
       </div>
-      {moment?.callback && <p className="inbox-item__outcome">{moment.callback}</p>}
-      <p className="inbox-item__text">{text}</p>
+      {moment?.callback && <p className="inbox-item__outcome">{t(moment.callback)}</p>}
+      <p className="inbox-item__text">{t(text)}</p>
       {showFeedback && (
         <div className="inbox-item__feedback betrayals-inbox__result">
-          <div className="betrayals-inbox__response" aria-label="Response" aria-live="polite">
+          <div className="betrayals-inbox__response" aria-label={t('Response')} aria-live="polite">
             {replies.length > 0 ? (
               replies.map((reply) => (
                 <p className="inbox-item__outcome" key={reply}>
-                  {reply}
+                  {t(reply)}
                 </p>
               ))
             ) : (
-              <p className="inbox-item__outcome">{moment?.reportText ?? outcome(interaction)}</p>
+              <p className="inbox-item__outcome">{t(moment?.reportText ?? outcome(interaction))}</p>
             )}
           </div>
           {intelLinks}
@@ -383,7 +391,7 @@ function InboxMessage({
               className="inbox-action inbox-action--positive"
               onClick={() => onRespond(id, 'request-shield')}
             >
-              Request the shield
+              {t('Request the shield')}
             </button>
           )}
           {response !== 'dismiss' && shieldFollowUp?.canAskPlans && (
@@ -392,7 +400,7 @@ function InboxMessage({
               className="inbox-action inbox-action--neutral"
               onClick={() => onRespond(id, 'ask-shield-plans')}
             >
-              Ask about shield plans
+              {t('Ask about shield plans')}
             </button>
           )}
           {!response &&
@@ -403,7 +411,7 @@ function InboxMessage({
                   key={action}
                   type="button"
                   className="inbox-action inbox-action--neutral betrayals-inbox__reply"
-                  aria-description={locked ? 'Reality Mode feature' : undefined}
+                  aria-description={locked ? t('Reality Mode feature') : undefined}
                   onClick={(event) => {
                     if (!shortfall && !reason) return onRespond(id, action)
                     event.currentTarget.focus()
@@ -411,7 +419,7 @@ function InboxMessage({
                     else if (reason) onBlockedReply({ reason })
                   }}
                 >
-                  <span>{label}</span>
+                  <span>{t(label)}</span>
                   <span className="betrayals-inbox__reply-price">
                     <BetrayalsResourceCosts cost={cost} />
                     {locked && <InboxVipEye feature="Reality Mode" />}
@@ -420,25 +428,26 @@ function InboxMessage({
               )
             })}
           {!response &&
-            answers.map((answer) =>
-              choices[answer] ? (
+            answers.map((answer) => {
+              const choice = choices[answer]
+              return choice ? (
                 <button
                   key={answer}
                   type="button"
                   className={`inbox-action inbox-action--${answerStyles[answer]}`}
                   onClick={() => onRespond(id, answer)}
                 >
-                  {choices[answer]}
+                  {t(choice)}
                 </button>
               ) : null
-            )}
+            })}
           {!response && kind === 'vote-plan' && onDiscussVote && (
             <button
               type="button"
               className="inbox-action inbox-action--neutral"
               onClick={() => onDiscussVote(speaker.id)}
             >
-              Counter in Social
+              {t('Counter in Social')}
             </button>
           )}
         </div>
@@ -460,6 +469,7 @@ export function BetrayalsIncomingInteractions({
   hasRealityMode = false,
   hasMyPulse = false,
 }: Props) {
+  const { t } = useBetrayalsLanguage()
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [blockedReply, setBlockedReply] = useState<BlockedReply>()
   const [localReadIds, setLocalReadIds] = useState<ReadonlySet<string>>(() => new Set())
@@ -514,7 +524,7 @@ export function BetrayalsIncomingInteractions({
     <dialog
       ref={dialogRef}
       className="inbox-backdrop betrayals-incoming-dialog"
-      aria-label="Incoming interactions"
+      aria-label={t('Incoming interactions')}
       aria-modal="true"
       onCancel={(event) => {
         event.preventDefault()
@@ -523,16 +533,24 @@ export function BetrayalsIncomingInteractions({
     >
       <div className="inbox-panel">
         <IncomingInboxHeader
-          summary={pendingCount ? `${pendingCount} to answer` : 'All caught up'}
+          heading={t('Incoming Interactions')}
+          closeLabel={t('Close inbox')}
+          summary={
+            pendingCount ? t('{count} to answer', { count: pendingCount }) : t('All caught up')
+          }
           onClose={onClose}
         />
         <div className="inbox-list">
           {resources && (
-            <div className="betrayals-inbox__wallet" role="group" aria-label="Social resources">
+            <div
+              className="betrayals-inbox__wallet"
+              role="group"
+              aria-label={t('Social resources')}
+            >
               {(Object.keys(BETRAYALS_RESOURCE_NAMES) as (keyof SocialResources)[]).map((key) => (
                 <span key={key}>
                   <span aria-hidden="true">{BETRAYALS_RESOURCE_ICONS[key]}</span>{' '}
-                  {BETRAYALS_RESOURCE_NAMES[key]}: {resources[key]}
+                  {t(BETRAYALS_RESOURCE_NAMES[key])}: {resources[key]}
                 </span>
               ))}
             </div>
@@ -540,9 +558,12 @@ export function BetrayalsIncomingInteractions({
           {interactions.length ? (
             <div className="inbox-sections">
               {alliances.length > 0 && (
-                <section className="inbox-section" aria-label="Alliance proposals and decisions">
+                <section
+                  className="inbox-section"
+                  aria-label={t('Alliance proposals and decisions')}
+                >
                   <h3 className="inbox-section__title">
-                    Alliance proposals and votes · {alliances.length}
+                    {t('Alliance proposals and votes')} · {alliances.length}
                   </h3>
                   <div className="inbox-section__list" role="list">
                     {alliances.map(renderMessage)}
@@ -550,8 +571,8 @@ export function BetrayalsIncomingInteractions({
                 </section>
               )}
               {messages.length > 0 && (
-                <section className="inbox-section" aria-label="Messages">
-                  <h3 className="inbox-section__title">Messages</h3>
+                <section className="inbox-section" aria-label={t('Messages')}>
+                  <h3 className="inbox-section__title">{t('Messages')}</h3>
                   <div className="inbox-section__list" role="list">
                     {messages.map(renderMessage)}
                   </div>
@@ -560,7 +581,7 @@ export function BetrayalsIncomingInteractions({
               {history.length > 0 && (
                 <details className="inbox-section inbox-section--history">
                   <summary className="inbox-section__title inbox-section__title--resolved">
-                    History · {history.length}
+                    {t('History')} · {history.length}
                   </summary>
                   <div className="inbox-section__list" role="list">
                     {history.map(renderMessage)}
@@ -569,7 +590,7 @@ export function BetrayalsIncomingInteractions({
               )}
             </div>
           ) : (
-            <p className="inbox-empty">No incoming interactions.</p>
+            <p className="inbox-empty">{t('No incoming interactions.')}</p>
           )}
         </div>
       </div>

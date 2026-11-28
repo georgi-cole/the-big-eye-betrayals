@@ -1,3 +1,4 @@
+import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import { configureStore } from '@reduxjs/toolkit'
 import { lazy, useContext, useRef, useState } from 'react'
 import { Provider } from 'react-redux'
@@ -57,11 +58,14 @@ export default function BetrayalsChallengeGame({
   premiumGames = false,
   onFinish,
 }: Props) {
+  const { t } = useBetrayalsLanguage()
   const committedAccess = useContext(BetrayalsChallengeAccessContext)
   const [experience] = useState(() =>
     betrayalsChallengeExperience(game, committedAccess ?? premiumGames)
   )
-  const [participants] = useState(() => challengePlayers(run, game))
+  const [participants] = useState(() =>
+    challengePlayers(run, game, (alias) => t('Guest {alias}', { alias }))
+  )
   const [savingResults, setSavingResults] = useState(false)
   const pendingResult = useRef<Promise<boolean> | null>(null)
   const [participantIds] = useState(() => participants.map(({ id }) => id))
@@ -145,7 +149,7 @@ export default function BetrayalsChallengeGame({
     return pendingResult.current
   }
 
-  if (savingResults) return <p role="status">Saving challenge results.</p>
+  if (savingResults) return <p role="status">{t('Saving challenge results.')}</p>
 
   const hosted = {
     ...field,

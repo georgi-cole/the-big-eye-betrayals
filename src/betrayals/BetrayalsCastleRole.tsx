@@ -1,5 +1,9 @@
 import { useEffect, useRef } from 'react'
 import type { castleRoleFor } from './castleRoles'
+import type { Role } from './run'
+import { CastSigil } from './CastSigil'
+import { castleRoleDescription } from './localization/castleRoleText'
+import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import {
   CASTLE_ROLE_CATALOG,
   MAYOR_LAST_DAY,
@@ -56,56 +60,70 @@ const roleGuide: Partial<Record<RoleCard['roleId'], string>> = {
 }
 
 export function CastleRoleResult({ role, label }: RoleResultProps) {
+  const { t } = useBetrayalsLanguage()
   const used = role.used
   if (used?.roleId === 'doctor')
     return (
       <p>
-        Night {used.day}. You warded {label(used.targetId)}.
+        {t('Night {day}. You warded {target}.', { day: used.day, target: label(used.targetId) })}
       </p>
     )
   if (used?.roleId === 'extrasense')
     return (
       <p>
-        Night {used.day}. {label(used.targetId)}{' '}
-        {used.hasRole ? 'held a Castle Role' : 'held no Castle Role'}.
+        {t(
+          used.hasRole
+            ? 'Night {day}. {target} held a Castle Role.'
+            : 'Night {day}. {target} held no Castle Role.',
+          { day: used.day, target: label(used.targetId) }
+        )}
       </p>
     )
-  if (used?.roleId === 'good-witch') return <p>Night {used.day}. You stopped the Conclave.</p>
-  if (used?.roleId === 'illusionist') return <p>Night {used.day}. You redirected the letter.</p>
-  if (used?.roleId === 'cursed') return <p>After Night {used.day}, you joined the Betrayers.</p>
+  if (used?.roleId === 'good-witch')
+    return <p>{t('Night {day}. You stopped the Conclave.', { day: used.day })}</p>
+  if (used?.roleId === 'illusionist')
+    return <p>{t('Night {day}. You redirected the letter.', { day: used.day })}</p>
+  if (used?.roleId === 'cursed')
+    return <p>{t('After Night {day}, you joined the Betrayers.', { day: used.day })}</p>
   if (used?.roleId === 'columbus')
     return (
       <p>
-        Night {used.day}.{' '}
-        {used.hasBetrayer
-          ? 'At least one Betrayer was in your group.'
-          : 'There were no Betrayers in your group.'}{' '}
-        {used.guestIds.map(label).join(', ')}.
+        {t(
+          used.hasBetrayer
+            ? 'Night {day}. At least one Betrayer was in your group. {guests}.'
+            : 'Night {day}. There were no Betrayers in your group. {guests}.',
+          { day: used.day, guests: used.guestIds.map(label).join(', ') }
+        )}
       </p>
     )
-  if (used?.roleId === 'diva')
+  if (used?.roleId === 'diva') {
+    const target = label(used.targetId)
+    if (used.fact === 'shield') return <p>{t('{target}: “I have a Night Shield.”', { target })}</p>
+    if (used.fact === 'ballot' && used.subjectId)
+      return (
+        <p>
+          {t('{target}: “I last voted for {subject}.”', { target, subject: label(used.subjectId) })}
+        </p>
+      )
+    return <p>{t('{target}: “I have no shield or ballot to tell you about.”', { target })}</p>
+  }
+  if (used?.roleId === 'change-of-heart')
+    return <p>{t('Day {day}. You joined the Betrayers.', { day: used.day })}</p>
+  if (used?.roleId === 'medium') {
+    const target = label(used.targetId)
     return (
       <p>
-        {label(used.targetId)}:{' '}
-        {used.fact === 'shield'
-          ? '“I have a Night Shield.”'
-          : used.fact === 'ballot' && used.subjectId
-            ? `“I last voted for ${label(used.subjectId)}.”`
-            : '“I have no shield or ballot to tell you about.”'}
-      </p>
-    )
-  if (used?.roleId === 'change-of-heart') return <p>Day {used.day}. You joined the Betrayers.</p>
-  if (used?.roleId === 'medium')
-    return (
-      <p>
-        {label(used.targetId)} returned.{' '}
         {used.rememberedVote
-          ? `In the séance, they recalled voting for ${label(used.rememberedVote)}.`
-          : 'They shared no remembered ballot in the séance.'}
+          ? t('{target} returned. In the séance, they recalled voting for {subject}.', {
+              target,
+              subject: label(used.rememberedVote),
+            })
+          : t('{target} returned. They shared no remembered ballot in the séance.', { target })}
       </p>
     )
+  }
   if (used?.roleId === 'dark-angel')
-    return <p>Night {used.day}. The bond deflected a nomination.</p>
+    return <p>{t('Night {day}. The bond deflected a nomination.', { day: used.day })}</p>
   return null
 }
 
@@ -116,7 +134,9 @@ export function CastleRoleCard({
   day,
   expanded = false,
 }: RoleResultProps & { eligible: boolean; day: number; expanded?: boolean }) {
-  const { title, description } = CASTLE_ROLE_CATALOG[role.roleId]
+  const { t } = useBetrayalsLanguage()
+  const { title } = CASTLE_ROLE_CATALOG[role.roleId]
+  const guide = roleGuide[role.roleId]
   const isMayor = role.roleId === 'mayor'
   const renews =
     role.roleId === 'doctor' ||
@@ -137,30 +157,35 @@ export function CastleRoleCard({
       : role.roleId === 'alpha-betrayer' || role.roleId === 'politician'
         ? influenceUsesRemaining(role)
         : undefined
-  let state = 'Expired'
-  if (role.status === 'retired') state = 'Retired'
+  let state = t('Expired')
+  if (role.status === 'retired') state = t('Retired')
   else if (remaining === 0 || (role.status === 'used' && remaining === undefined && !renews))
-    state = 'Spent'
+    state = t('Spent')
   else if (remaining !== undefined && (eligible || role.used?.day === day))
-    state = `${remaining} ${remaining === 1 ? 'use' : 'uses'} left`
+    state = t(remaining === 1 ? '{remaining} use left' : '{remaining} uses left', { remaining })
   else if (role.used?.day === day)
-    state = role.roleId === 'diva' || role.roleId === 'fatigued' ? 'Used today' : 'Used tonight'
+    state = t(role.roleId === 'diva' || role.roleId === 'fatigued' ? 'Used today' : 'Used tonight')
   else if (eligible) {
-    if (role.passedDay === day) state = isMayor ? 'Skipped today' : 'Skipped tonight'
-    else state = 'Ready'
+    state = role.passedDay === day ? t(isMayor ? 'Skipped today' : 'Skipped tonight') : t('Ready')
   }
+
   return (
     <div className="betrayals-castle-role">
       <strong>
-        {title} · {state}
+        {t(title)} · {state}
       </strong>
-      <p>{description}</p>
-      {expanded && roleGuide[role.roleId] && <p>{roleGuide[role.roleId]}</p>}
-      {expanded && roleGuide[role.roleId] && (
+      <p>{castleRoleDescription(role.roleId, t)}</p>
+      {expanded && guide && <p>{t(guide)}</p>}
+      {expanded && guide && (
         <p>
           {lastsToFinalFive
-            ? 'Available until the Final Five.'
-            : `Available while at least ${ROLE_IMPACT_MIN_CAST} guests remain${isMayor ? `, through Day ${MAYOR_LAST_DAY}` : ''}.`}
+            ? t('Available until the Final Five.')
+            : isMayor
+              ? t('Available while at least {cast} guests remain, through Day {day}.', {
+                  cast: ROLE_IMPACT_MIN_CAST,
+                  day: MAYOR_LAST_DAY,
+                })
+              : t('Available while at least {cast} guests remain.', { cast: ROLE_IMPACT_MIN_CAST })}
         </p>
       )}
       <CastleRoleResult role={role} label={label} />
@@ -168,10 +193,58 @@ export function CastleRoleCard({
   )
 }
 
+export function CastleRoleShortcut({
+  allegiance,
+  specialRole,
+  open,
+  onOpen,
+}: {
+  allegiance: Role
+  specialRole?: RoleCard['roleId']
+  open: boolean
+  onOpen: () => void
+}) {
+  const { t } = useBetrayalsLanguage()
+  const title = specialRole
+    ? CASTLE_ROLE_CATALOG[specialRole].title
+    : allegiance === 'betrayer'
+      ? 'Betrayer'
+      : 'Loyal'
+
+  return (
+    <button
+      className="betrayals-phase-strip__log betrayals-role-shortcut"
+      data-role-shortcut={specialRole ? 'special' : allegiance}
+      type="button"
+      aria-label={t('View your Castle Role')}
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      title={t(title)}
+      onClick={onOpen}
+    >
+      {specialRole ? (
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="5" y="3" width="14" height="18" rx="2" />
+          <path d="m12 7 3.5 5-3.5 5-3.5-5z" />
+        </svg>
+      ) : (
+        <CastSigil kind={allegiance} />
+      )}
+    </button>
+  )
+}
+
 export function CastleRoleDialog({
+  allegiance,
+  card,
   onClose,
-  ...card
-}: Parameters<typeof CastleRoleCard>[0] & { onClose: () => void }) {
+}: {
+  allegiance: Role
+  card?: Parameters<typeof CastleRoleCard>[0]
+  onClose: () => void
+}) {
+  const { t } = useBetrayalsLanguage()
+  const roleTitle = t(allegiance === 'betrayer' ? 'Betrayer' : 'Loyal')
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const node = dialog.current
@@ -187,7 +260,7 @@ export function CastleRoleDialog({
     <dialog
       ref={dialog}
       className="betrayals-utility-dialog"
-      aria-label="Your Castle Role"
+      aria-label={t('Your Castle Role')}
       onCancel={(event) => {
         event.preventDefault()
         onClose()
@@ -198,17 +271,35 @@ export function CastleRoleDialog({
     >
       <div className="betrayals-utility-dialog__inner">
         <header className="betrayals-utility-dialog__header">
-          <h2>Your Castle Role</h2>
+          <h2>{t('Your Castle Role')}</h2>
           <button
             type="button"
             className="betrayals-utility-dialog__close"
-            aria-label="Close Castle Role"
+            aria-label={t('Close Castle Role')}
             onClick={onClose}
           >
             ×
           </button>
         </header>
-        <CastleRoleCard {...card} expanded />
+        {card ? (
+          <>
+            <p className="betrayals-castle-role__allegiance">
+              {t('Current allegiance: {allegiance}', { allegiance: roleTitle })}
+            </p>
+            <CastleRoleCard {...card} expanded />
+          </>
+        ) : (
+          <div className="betrayals-castle-role">
+            <strong>{roleTitle}</strong>
+            <p>
+              {t(
+                allegiance === 'betrayer'
+                  ? 'Keep your role secret. At night, meet in the Conclave. If a Betrayer survives to the end, the surviving Betrayers share the pot.'
+                  : 'Work out which guests are Betrayers and vote to banish them at the Round Table. Survive until all Betrayers are out of the castle.'
+              )}
+            </p>
+          </div>
+        )}
       </div>
     </dialog>
   )

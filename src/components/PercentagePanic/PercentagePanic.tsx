@@ -1,3 +1,4 @@
+import { useBetrayalsLanguage } from '../../betrayals/localization/useBetrayalsLanguage'
 import { useSeasonAiCapability } from '../../ai/competition/SeasonAiContext'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
@@ -74,6 +75,7 @@ export default function PercentagePanic({
   prizeType = 'LOH',
   onComplete,
 }: Props) {
+  const { language, t } = useBetrayalsLanguage()
   const aiCapability = useSeasonAiCapability()
   const [assetsReady, setAssetsReady] = useState(false)
   const [sessionSeed] = useState(() => seed ?? cryptoSeed())
@@ -316,7 +318,19 @@ export default function PercentagePanic({
     [state.contestants, state.scores, state.responseTotals]
   )
   const leaderboardOrderKey = leaderboardIds.join('|')
-  const pollDetail = state.phase === 'reveal' ? percentagePollDetail(state.question) : null
+  const pollDetail =
+    state.phase === 'reveal'
+      ? percentagePollDetail(
+          state.question,
+          language === 'bg'
+            ? (relatedQuestion) =>
+                t('{question} The answer was {percent}%.', {
+                  question: t(relatedQuestion.prompt),
+                  percent: relatedQuestion.answerPercent,
+                })
+            : undefined
+        )
+      : null
   const currentRank = new Map(leaderboardIds.map((id, index) => [id, index + 1]))
   const scoresBeforeRound = Object.fromEntries(
     state.contestants.map((id) => [id, state.scores[id] - (answersByPlayer.get(id)?.score ?? 0)])
@@ -384,7 +398,7 @@ export default function PercentagePanic({
     return (
       <div className="pp-loading" role="status" aria-live="polite">
         <span className="pp-loading__spinner" aria-hidden="true" />
-        <p>Setting the stage…</p>
+        <p>{t('Setting the stage…')}</p>
       </div>
     )
   }
@@ -397,26 +411,28 @@ export default function PercentagePanic({
         <span />
         <span />
       </div>
-      <section className="pp-stage" aria-label="Percentage Panic studio">
+      <section className="pp-stage" aria-label={t('Percentage Panic studio')}>
         <header className="pp-header">
           <div>
-            <p className="pp-overline">THE BIG EYE • {prizeType} COMPETITION</p>
+            <p className="pp-overline">
+              THE BIG EYE • {prizeType} {' ' + t('COMPETITION')}
+            </p>
             <h2>
-              PERCENTAGE <em>PANIC</em>
+              {t('PERCENTAGE') + ' '} <em>{t('PANIC')}</em>
             </h2>
           </div>
           <span className="pp-round">
             {state.phase === 'duel'
-              ? 'ROUND 10 · FINAL'
+              ? t('ROUND 10 · FINAL')
               : state.phase === 'order'
-                ? 'FINAL TWO'
+                ? t('FINAL TWO')
                 : state.phase === 'winner'
-                  ? 'WINNER'
-                  : `ROUND ${state.roundNumber}`}
+                  ? t('WINNER')
+                  : t('ROUND {p1}', { p1: state.roundNumber })}
           </span>
         </header>
 
-        <div className="pp-roster" aria-label="Contestants">
+        <div className="pp-roster" aria-label={t('Contestants')}>
           {leaderboardIds.map((id) => {
             const active = state.activeIds.includes(id)
             return (
@@ -456,37 +472,43 @@ export default function PercentagePanic({
         <div className="pp-screen" key={`${state.phase}-${state.roundNumber}`}>
           <span className="pp-screen__badge">
             {state.phase === 'reveal'
-              ? 'SURVEY SAYS'
+              ? t('SURVEY SAYS')
               : state.phase === 'winner'
-                ? 'CHAMPION REVEALED'
+                ? t('CHAMPION REVEALED')
                 : state.phase === 'order'
-                  ? 'THE FINAL SHOWDOWN'
-                  : 'PEOPLE ARE UNPREDICTABLE'}
+                  ? t('THE FINAL SHOWDOWN')
+                  : t('PEOPLE ARE UNPREDICTABLE')}
           </span>
           {state.phase === 'winner' ? (
             <>
-              <p className="pp-screen__super">THE WINNER IS</p>
+              <p className="pp-screen__super">{t('THE WINNER IS')}</p>
               <h3 className="pp-screen__winner">{nameOf(state.winnerId || '')}</h3>
-              <p>They survived the percentages and conquered the final guess.</p>
+              <p>{t('They survived the percentages and conquered the final guess.')}</p>
             </>
           ) : state.phase === 'order' ? (
             <>
-              <h3>Two contestants. One final truth.</h3>
-              <p>{nameOf(state.chooserId || '')} earned the right to choose who guesses first.</p>
+              <h3>{t('Two contestants. One final truth.')}</h3>
+              <p>
+                {nameOf(state.chooserId || '')}{' '}
+                {' ' + t('earned the right to choose who guesses first.')}
+              </p>
             </>
           ) : (
             <>
               <p className="pp-screen__super">
-                {state.question.category} · {state.question.referenceYear} survey
+                {t('{category} · {year} survey', {
+                  category: t(state.question.category),
+                  year: state.question.referenceYear,
+                })}
               </p>
-              <h3 className="pp-screen__question">{state.question.prompt}</h3>
+              <h3 className="pp-screen__question">{t(state.question.prompt)}</h3>
               {state.phase === 'reveal' && (
                 <>
                   <div className="pp-truth pp-answer-reveal">{state.question.answerPercent}%</div>
                   {pollDetail && (
-                    <div className="pp-poll-detail" aria-label="Poll side quest">
+                    <div className="pp-poll-detail" aria-label={t('Poll side quest')}>
                       <strong>
-                        {pollDetail.samePoll ? 'SAME POLL, PLOT TWIST' : 'RELATED POLL'}
+                        {pollDetail.samePoll ? t('SAME POLL, PLOT TWIST') : t('RELATED POLL')}
                       </strong>
                       <p>{pollDetail.text}</p>
                       <a href={pollDetail.sourceUrl} target="_blank" rel="noopener noreferrer">
@@ -501,8 +523,11 @@ export default function PercentagePanic({
           {state.phase !== 'winner' && state.phase !== 'order' && (
             <span className="pp-screen__source">
               {state.phase === 'reveal'
-                ? `Source: ${state.question.sourceName} · ${state.question.referenceYear}`
-                : 'LOCK YOUR ESTIMATE BEFORE THE CLOCK RUNS OUT'}
+                ? t('Source: {p1} · {p2}', {
+                    p1: state.question.sourceName,
+                    p2: state.question.referenceYear,
+                  })
+                : t('LOCK YOUR ESTIMATE BEFORE THE CLOCK RUNS OUT')}
             </span>
           )}
         </div>
@@ -510,12 +535,15 @@ export default function PercentagePanic({
         {state.phase === 'question' && humanActive && (
           <div className="pp-console">
             <div className="pp-console__top">
-              <span>YOUR ESTIMATE</span>
-              <strong>{timeLeft}s</strong>
+              <span>{t('YOUR ESTIMATE')}</span>
+              <strong>
+                {timeLeft}
+                {t('s')}
+              </strong>
             </div>
             <output className="pp-value">{guess}%</output>
             <input
-              aria-label="Choose a percentage from zero to one hundred"
+              aria-label={t('Choose a percentage from zero to one hundred')}
               type="range"
               min="0"
               max="100"
@@ -535,8 +563,8 @@ export default function PercentagePanic({
               ))}
             </div>
             {hintChoices ? (
-              <div className="pp-hint-options" aria-label="Hint answers">
-                <span>Hint used · −5 points · choose the correct percentage</span>
+              <div className="pp-hint-options" aria-label={t('Hint answers')}>
+                <span>{t('Hint used · −5 points · choose the correct percentage')}</span>
                 {hintChoices.map((value) => (
                   <button
                     type="button"
@@ -550,27 +578,28 @@ export default function PercentagePanic({
                   </button>
                 ))}
                 <button type="button" onClick={() => setHintChoices(null)}>
-                  Close choices
+                  {t('Close choices')}
                 </button>
               </div>
             ) : hintsUsed < 3 ? (
               <button className="pp-hint" type="button" onClick={useHint}>
-                USE HINT ({3 - hintsUsed} left · −5 points)
+                {t('USE HINT (')}
+                {3 - hintsUsed} {' ' + t('left · −5 points)')}
               </button>
             ) : (
-              <span className="pp-hint">No hints remaining</span>
+              <span className="pp-hint">{t('No hints remaining')}</span>
             )}
             <button className="pp-primary" type="button" onClick={lock}>
-              LOCK GUESS
+              {t('LOCK GUESS')}
             </button>
           </div>
         )}
 
         {state.phase === 'question' && !humanActive && (
           <div className="pp-console pp-console--center">
-            <p>The remaining contestants are locking their guesses…</p>
+            <p>{t('The remaining contestants are locking their guesses…')}</p>
             <button type="button" onClick={() => setWatching(true)}>
-              Fast-forward spectator mode
+              {t('Fast-forward spectator mode')}
             </button>
           </div>
         )}
@@ -593,58 +622,75 @@ export default function PercentagePanic({
                     />
                   )}
                 </span>
-                <strong>OUT OF THE FINAL TWO · {nameOf(state.humanId)}</strong>
-                <span>Your cumulative score placed you outside the top two after round 9.</span>
+                <strong>
+                  {t('OUT OF THE FINAL TWO ·') + ' '} {nameOf(state.humanId)}
+                </strong>
+                <span>
+                  {t('Your cumulative score placed you outside the top two after round 9.')}
+                </span>
               </div>
             )}
             {!state.finalists && (
               <p className="pp-alert">
-                No eliminations this round. Everyone stays in until round 9.
+                {t('No eliminations this round. Everyone stays in until round 9.')}
               </p>
             )}
             <p className="pp-standings-callout" aria-live="polite">
               {biggestMover && biggestMover.places > 0
-                ? `${nameOf(biggestMover.id)} climbs ${biggestMover.places} ${biggestMover.places === 1 ? 'place' : 'places'} on the leaderboard.`
+                ? t('{p1} climbs {p2} {p3} on the leaderboard.', {
+                    p1: nameOf(biggestMover.id),
+                    p2: biggestMover.places,
+                    p3: biggestMover.places === 1 ? 'place' : 'places',
+                  })
                 : state.roundNumber === 1
-                  ? `${nameOf(leaderboardIds[0])} grabs the early lead.`
-                  : `${nameOf(leaderboardIds[0])} holds the lead.`}
+                  ? t('{p1} grabs the early lead.', { p1: nameOf(leaderboardIds[0]) })
+                  : t('{p1} holds the lead.', { p1: nameOf(leaderboardIds[0]) })}
             </p>
             {roundSpotlights && (
-              <div className="pp-spotlights" role="group" aria-label="Round highlights">
+              <div className="pp-spotlights" role="group" aria-label={t('Round highlights')}>
                 <div className="pp-spotlight pp-spotlight--strongest">
-                  <span>STRONGEST THIS ROUND</span>
+                  <span>{t('STRONGEST THIS ROUND')}</span>
                   <strong>
                     {roundSpotlights.strongest.map((a) => nameOf(a.playerId)).join(', ')}
                   </strong>
                   <small>
                     {roundSpotlights.strongest.length > 1
-                      ? `Tied · ${roundSpotlights.strongest[0].error} points off`
-                      : `${roundSpotlights.strongest[0].error} points off · guessed ${roundSpotlights.strongest[0].guess}%`}
+                      ? t('Tied · {p1} points off', { p1: roundSpotlights.strongest[0].error })
+                      : t('{p1} points off · guessed {p2}%', {
+                          p1: roundSpotlights.strongest[0].error,
+                          p2: roundSpotlights.strongest[0].guess,
+                        })}
                   </small>
                 </div>
                 <div className="pp-spotlight pp-spotlight--weakest">
-                  <span>WEAKEST THIS ROUND</span>
+                  <span>{t('WEAKEST THIS ROUND')}</span>
                   <strong>
                     {roundSpotlights.weakest.map((a) => nameOf(a.playerId)).join(', ')}
                   </strong>
                   <small>
                     {roundSpotlights.weakest.length > 1
-                      ? `Tied · ${roundSpotlights.weakest[0].error} points off`
-                      : `${roundSpotlights.weakest[0].error} points off · guessed ${roundSpotlights.weakest[0].guess}%`}
+                      ? t('Tied · {p1} points off', { p1: roundSpotlights.weakest[0].error })
+                      : t('{p1} points off · guessed {p2}%', {
+                          p1: roundSpotlights.weakest[0].error,
+                          p2: roundSpotlights.weakest[0].guess,
+                        })}
                   </small>
                 </div>
               </div>
             )}
             <details className="pp-records">
               <summary>
-                FULL ROUND RECORDS <span>{roundRows.length} players</span>
+                {t('FULL ROUND RECORDS') + ' '}{' '}
+                <span>
+                  {roundRows.length} {' ' + t('players')}
+                </span>
               </summary>
               <div className="pp-records__body">
                 <div className="pp-results__header">
-                  <span>CONTESTANT</span>
-                  <span>GUESS</span>
-                  <span>ERROR</span>
-                  <span>TOTAL</span>
+                  <span>{t('CONTESTANT')}</span>
+                  <span>{t('GUESS')}</span>
+                  <span>{t('ERROR')}</span>
+                  <span>{t('TOTAL')}</span>
                 </div>
                 {roundRows.map((a, index) => {
                   const isFinalist = state.finalists?.includes(a.playerId) ?? false
@@ -669,7 +715,7 @@ export default function PercentagePanic({
                         <span className="pp-results__identity">
                           <span className="pp-results__rank">#{currentRank.get(a.playerId)}</span>{' '}
                           {nameOf(a.playerId)}
-                          {isOut ? ' • OUT' : isFinalist ? ' • FINALIST' : ''}
+                          {isOut ? t(' • OUT') : isFinalist ? t(' • FINALIST') : ''}
                           {movement && (
                             <small
                               className={`pp-results__movement ${places > 0 ? 'pp-results__movement--up' : places < 0 ? 'pp-results__movement--down' : ''}`}
@@ -679,11 +725,13 @@ export default function PercentagePanic({
                           )}
                         </span>
                         <small className="pp-results__reaction">
-                          {percentagePanicGuessReaction(
-                            sessionSeed,
-                            a.playerId,
-                            a.error,
-                            state.roundNumber
+                          {t(
+                            percentagePanicGuessReaction(
+                              sessionSeed,
+                              a.playerId,
+                              a.error,
+                              state.roundNumber
+                            )
                           )}
                         </small>
                       </span>
@@ -701,14 +749,14 @@ export default function PercentagePanic({
               target="_blank"
               rel="noopener noreferrer"
             >
-              Check published source ↗
+              {t('Check published source ↗')}
             </a>
             <button className="pp-primary" type="button" onClick={nextRound}>
               {state.winnerId
-                ? 'REVEAL WINNER'
+                ? t('REVEAL WINNER')
                 : state.finalists
-                  ? 'ENTER ROUND 10 FINAL'
-                  : 'NEXT ROUND'}
+                  ? t('ENTER ROUND 10 FINAL')
+                  : t('NEXT ROUND')}
             </button>
           </div>
         )}
@@ -719,19 +767,21 @@ export default function PercentagePanic({
               {state.finalists.map((id) => (
                 <div key={id}>
                   <strong>{nameOf(id)}</strong>
-                  <span>{state.scores[id]} pts</span>
+                  <span>
+                    {state.scores[id]} {' ' + t('pts')}
+                  </span>
                 </div>
               ))}
             </div>
             {state.chooserId === state.humanId ? (
               <>
-                <p>You earned the choice. Who takes the first guess?</p>
+                <p>{t('You earned the choice. Who takes the first guess?')}</p>
                 <div className="pp-actions">
                   <button
                     className="pp-primary"
                     onClick={() => setState((s) => choosePercentageDuelOrder(s, state.humanId!))}
                   >
-                    I GUESS FIRST
+                    {t('I GUESS FIRST')}
                   </button>
                   <button
                     className="pp-secondary"
@@ -744,12 +794,14 @@ export default function PercentagePanic({
                       )
                     }
                   >
-                    I GUESS SECOND
+                    {t('I GUESS SECOND')}
                   </button>
                 </div>
               </>
             ) : (
-              <p>{nameOf(state.chooserId || '')} is choosing the order…</p>
+              <p>
+                {nameOf(state.chooserId || '')} {' ' + t('is choosing the order…')}
+              </p>
             )}
           </div>
         )}
@@ -757,12 +809,15 @@ export default function PercentagePanic({
         {state.phase === 'duel' && (
           <div className="pp-console">
             <div className="pp-console__top">
-              <span>{nameOf(state.duelTurnId || '')}'S TURN</span>
+              <span>
+                {nameOf(state.duelTurnId || '')}
+                {t("'S TURN")}
+              </span>
               <strong>
                 {state.duelBounds[0]}–{state.duelBounds[1]}%
               </strong>
             </div>
-            <div className="pp-history" aria-label="Final round guess history">
+            <div className="pp-history" aria-label={t('Final round guess history')}>
               {state.duelGuesses.map((g, i) => (
                 <div key={i}>
                   <span>
@@ -770,10 +825,10 @@ export default function PercentagePanic({
                   </span>
                   <strong>
                     {g.feedback === 'higher'
-                      ? 'HIGHER ↑'
+                      ? t('HIGHER ↑')
                       : g.feedback === 'lower'
-                        ? 'LOWER ↓'
-                        : 'CORRECT!'}
+                        ? t('LOWER ↓')
+                        : t('CORRECT!')}
                   </strong>
                 </div>
               ))}
@@ -781,14 +836,16 @@ export default function PercentagePanic({
             {pendingDuelGuess ? (
               <div className="pp-suspense" role="status" aria-live="assertive">
                 <span className="pp-suspense__light" aria-hidden="true" />
-                <strong>{nameOf(pendingDuelGuess.playerId)} HAS LOCKED IN</strong>
-                <span>Higher… lower… or the exact number?</span>
+                <strong>
+                  {nameOf(pendingDuelGuess.playerId)} {' ' + t('HAS LOCKED IN')}
+                </strong>
+                <span>{t('Higher… lower… or the exact number?')}</span>
               </div>
             ) : canDuel ? (
               <>
                 <output className="pp-value">{safeGuess}%</output>
                 <input
-                  aria-label="Final duel percentage guess"
+                  aria-label={t('Final duel percentage guess')}
                   type="range"
                   min={sliderMin}
                   max={sliderMax}
@@ -809,11 +866,11 @@ export default function PercentagePanic({
                     ))}
                 </div>
                 <button className="pp-primary" type="button" onClick={() => duelAnswer(safeGuess)}>
-                  SUBMIT GUESS
+                  {t('SUBMIT GUESS')}
                 </button>
               </>
             ) : (
-              <p className="pp-wait">Waiting for the next guess…</p>
+              <p className="pp-wait">{t('Waiting for the next guess…')}</p>
             )}
           </div>
         )}
@@ -821,10 +878,10 @@ export default function PercentagePanic({
         {state.phase === 'winner' && (
           <div className="pp-console pp-console--center">
             <p>
-              Final answer: <strong>{state.question.answerPercent}%</strong>
+              {t('Final answer:') + ' '} <strong>{state.question.answerPercent}%</strong>
             </p>
             <button className="pp-primary" type="button" onClick={finish}>
-              CONTINUE
+              {t('CONTINUE')}
             </button>
           </div>
         )}

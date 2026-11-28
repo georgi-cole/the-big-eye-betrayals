@@ -64,6 +64,9 @@ describe('Capitalization answer matching and scoring', () => {
     expect(isCapitalAnswerAccepted('Washington, D.C.', unitedStates)).toBe(true)
     expect(isCapitalAnswerAccepted('Brasília', brazil)).toBe(true)
     expect(isCapitalAnswerAccepted('brasilia', brazil)).toBe(true)
+    expect(isCapitalAnswerAccepted('  Вашингтон  ', unitedStates)).toBe(true)
+    expect(isCapitalAnswerAccepted('Бразилия', brazil)).toBe(true)
+    expect(isCapitalAnswerAccepted('Кайро', brazil)).toBe(false)
   })
 
   it('rewards speed and first-try accuracy, while skips score zero', () => {
