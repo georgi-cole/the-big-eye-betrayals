@@ -6,6 +6,9 @@ import type { EyeoleanTransaction } from '../store/profilesSlice'
 import { BETRAYALS_PRODUCTS, type BetrayalsCurrencyProductKey } from './commerce/catalog'
 import { useBetrayalsCommerce } from './commerce/useBetrayalsCommerce'
 import { IS_BETRAYALS_QA_BUILD } from './qaBuild'
+import { translateBetrayalsCommerceFeedback } from './localization/commerceText'
+import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
+import { useI18n } from '../i18n'
 import './BetrayalsWallet.css'
 
 export interface BetrayalsWalletProps {
@@ -27,16 +30,13 @@ const activitySources: Record<EyeoleanTransaction['source'], string> = {
   adjustment: 'Adjustment',
 }
 
-const activityDate = new Intl.DateTimeFormat(undefined, {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-})
-
 function ActivityDate({ createdAt }: { createdAt: string }) {
+  const { formatDate } = useI18n()
   const timestamp = Date.parse(createdAt)
   return Number.isFinite(timestamp) ? (
-    <time dateTime={createdAt}>{activityDate.format(timestamp)}</time>
+    <time dateTime={createdAt}>
+      {formatDate(timestamp, { day: 'numeric', month: 'short', year: 'numeric' })}
+    </time>
   ) : null
 }
 
@@ -51,6 +51,7 @@ export default function BetrayalsWallet({
   initialTopUp = false,
 }: BetrayalsWalletProps) {
   const commerce = useBetrayalsCommerce()
+  const { t } = useBetrayalsLanguage()
   const [topUp, setTopUp] = useState(initialTopUp)
   const [expandedActivity, setExpandedActivity] = useState(false)
   const header = useRef<HTMLElement>(null)
@@ -60,7 +61,7 @@ export default function BetrayalsWallet({
   const activityId = useId()
   const native = Capacitor.isNativePlatform()
   const busy = commerce.purchasing !== null
-  const playerName = profileName?.trim() || 'Your profile'
+  const playerName = profileName?.trim() || t('Your profile')
   const activity = profileId
     ? [...transactions].reverse().sort((a, b) => {
         const left = Date.parse(a.createdAt)
@@ -91,27 +92,27 @@ export default function BetrayalsWallet({
 
   const profileNeeded = !profileId && (
     <div className="betrayals-wallet__profile-needed">
-      <strong>A wallet for your profile</strong>
-      <p>Choose or create a profile to see your balance and receive Eyeros.</p>
+      <strong>{t('A wallet for your profile')}</strong>
+      <p>{t('Choose or create a profile to see your balance and receive Eyeros.')}</p>
       {onOpenProfile ? (
         <button type="button" className="betrayals-wallet__text-button" onClick={onOpenProfile}>
-          Choose a profile <span aria-hidden="true">›</span>
+          {t('Choose a profile')} <span aria-hidden="true">›</span>
         </button>
       ) : (
-        <p>Open Profile to choose your player, then return here.</p>
+        <p>{t('Open Profile to choose your player, then return here.')}</p>
       )}
     </div>
   )
 
   function packPrice(key: BetrayalsCurrencyProductKey) {
-    if (IS_BETRAYALS_QA_BUILD) return 'Simulate top-up'
+    if (IS_BETRAYALS_QA_BUILD) return t('Simulate top-up')
     return (
       commerce.products[key]?.price ??
       (commerce.loading
-        ? 'Checking price…'
+        ? t('Checking price…')
         : native
-          ? 'Currently unavailable'
-          : 'Available in the app')
+          ? t('Currently unavailable')
+          : t('Available in the app'))
     )
   }
 
@@ -121,16 +122,16 @@ export default function BetrayalsWallet({
         <GameBackButton
           className="betrayals-wallet__back"
           onClick={() => (topUp ? setTopUp(false) : onBack())}
-          label={topUp ? 'Back to wallet' : backLabel}
+          label={topUp ? t('Back to wallet') : t(backLabel)}
         />
-        <span className="betrayals-wallet__eyebrow">Your castle currency</span>
+        <span className="betrayals-wallet__eyebrow">{t('Your castle currency')}</span>
         <h3 id={titleId} ref={title} tabIndex={-1}>
-          {topUp ? 'Top up Eyeros' : 'Wallet'}
+          {topUp ? t('Top up Eyeros') : t('Wallet')}
         </h3>
         <p>
           {topUp
-            ? 'Choose a pack for your next look or Night Shield.'
-            : 'Your balance and the story of where it goes.'}
+            ? t('Choose a pack for your next look or Night Shield.')
+            : t('Your balance and the story of where it goes.')}
         </p>
       </header>
 
@@ -138,15 +139,15 @@ export default function BetrayalsWallet({
         <>
           <div className="betrayals-wallet__balance-line">
             <div>
-              <span>Available balance</span>
-              <small>{profileId ? playerName : 'No profile selected'}</small>
+              <span>{t('Available balance')}</span>
+              <small>{profileId ? playerName : t('No profile selected')}</small>
             </div>
-            <strong aria-label={`${displayedBalance} Eyeros available`}>
+            <strong aria-label={t('{balance} Eyeros available', { balance: displayedBalance })}>
               <span aria-hidden="true">◈</span> {displayedBalance}
             </strong>
           </div>
           {profileNeeded}
-          <div className="betrayals-wallet__packs" aria-label="Eyeros packs">
+          <div className="betrayals-wallet__packs" aria-label={t('Eyeros packs')}>
             {BETRAYALS_PRODUCTS.filter((product) => product.kind === 'consumable').map(
               (product) => {
                 const key = product.key as BetrayalsCurrencyProductKey
@@ -163,9 +164,9 @@ export default function BetrayalsWallet({
                 )
                 const label =
                   commerce.purchasing === key
-                    ? 'Opening checkout…'
+                    ? t('Opening checkout…')
                     : !profileId
-                      ? 'Choose a profile'
+                      ? t('Choose a profile')
                       : price
                 return (
                   <article className="betrayals-wallet__pack" key={key} data-product={key}>
@@ -174,13 +175,18 @@ export default function BetrayalsWallet({
                     </span>
                     <div className="betrayals-wallet__pack-value">
                       <h4>{formatEyeoleans(product.eyeros ?? 0)}</h4>
-                      <span>Eyeros</span>
+                      <span>{t('Eyeros')}</span>
                     </div>
                     <button
                       type="button"
                       className="betrayals-wallet__pack-buy"
                       disabled={!available}
-                      aria-label={`Buy ${product.title} — ${label}`}
+                      aria-label={t('Buy {pack} — {price}', {
+                        pack: t('{balance} Eyeros', {
+                          balance: formatEyeoleans(product.eyeros ?? 0),
+                        }),
+                        price: label,
+                      })}
                       onClick={() => {
                         void commerce.purchase(key, profileId)
                       }}
@@ -194,14 +200,15 @@ export default function BetrayalsWallet({
           </div>
           <p className="betrayals-wallet__delivery">
             {profileId
-              ? `Packs are delivered to ${playerName}.`
-              : 'Choose a profile before buying.'}{' '}
-            Eyeros packs are separate from VIP.
+              ? t('Packs are delivered to {name}.', { name: playerName })
+              : t('Choose a profile before buying.')}{' '}
+            {t('Eyeros packs are separate from VIP.')}
           </p>
           <footer className="betrayals-wallet__footer">
             <p>
-              Eyeros are stored on this device. Consumed packs are not restored after clearing app
-              data, reinstalling or changing devices.
+              {t(
+                'Eyeros are stored on this device. Consumed packs are not restored after clearing app data, reinstalling or changing devices.'
+              )}
             </p>
             <div>
               <button
@@ -212,7 +219,7 @@ export default function BetrayalsWallet({
                   void commerce.restore(profileId)
                 }}
               >
-                Restore purchases
+                {t('Restore purchases')}
               </button>
               <button
                 type="button"
@@ -222,7 +229,7 @@ export default function BetrayalsWallet({
                   void commerce.refresh()
                 }}
               >
-                {commerce.loading ? 'Checking prices…' : 'Refresh prices'}
+                {commerce.loading ? t('Checking prices…') : t('Refresh prices')}
               </button>
             </div>
           </footer>
@@ -231,44 +238,44 @@ export default function BetrayalsWallet({
         <>
           <article className="betrayals-wallet__balance-card">
             <div className="betrayals-wallet__balance-heading">
-              <span>Available balance</span>
+              <span>{t('Available balance')}</span>
               {profileId && onOpenProfile ? (
                 <button
                   type="button"
                   onClick={onOpenProfile}
-                  aria-label={`Open profile: ${playerName}`}
+                  aria-label={t('Open profile: {name}', { name: playerName })}
                 >
                   {playerName} <span aria-hidden="true">›</span>
                 </button>
               ) : (
-                <span>{profileId ? playerName : 'No profile selected'}</span>
+                <span>{profileId ? playerName : t('No profile selected')}</span>
               )}
             </div>
             <div
               className="betrayals-wallet__balance-amount"
-              aria-label={`${displayedBalance} Eyeros available`}
+              aria-label={t('{balance} Eyeros available', { balance: displayedBalance })}
             >
               <span className="betrayals-wallet__coin" aria-hidden="true">
                 ◈
               </span>
               <strong>{displayedBalance}</strong>
             </div>
-            <span className="betrayals-wallet__currency">Eyeros</span>
-            <p>Earn them through your season. Spend them on looks and Night Shields.</p>
+            <span className="betrayals-wallet__currency">{t('Eyeros')}</span>
+            <p>{t('Earn them through your season. Spend them on looks and Night Shields.')}</p>
             <button
               type="button"
               className="betrayals-wallet__top-up"
               onClick={() => setTopUp(true)}
             >
-              <span aria-hidden="true">＋</span> Top up Eyeros
+              <span aria-hidden="true">＋</span> {t('Top up Eyeros')}
             </button>
           </article>
           {profileNeeded}
           {profileId && (
             <section className="betrayals-wallet__activity" aria-labelledby={`${activityId}-title`}>
               <div className="betrayals-wallet__activity-heading">
-                <h4 id={`${activityId}-title`}>Recent activity</h4>
-                {activity.length > 5 && !expandedActivity && <span>Latest 5 entries</span>}
+                <h4 id={`${activityId}-title`}>{t('Recent activity')}</h4>
+                {activity.length > 5 && !expandedActivity && <span>{t('Latest 5 entries')}</span>}
               </div>
               {activity.length ? (
                 <ol id={activityId} className="betrayals-wallet__transactions">
@@ -281,9 +288,9 @@ export default function BetrayalsWallet({
                         {transaction.amount < 0 ? '−' : '+'}
                       </span>
                       <div className="betrayals-wallet__transaction-detail">
-                        <strong>{transaction.label}</strong>
+                        <strong>{t(transaction.label)}</strong>
                         <div>
-                          <span>{activitySources[transaction.source]}</span>
+                          <span>{t(activitySources[transaction.source])}</span>
                           <ActivityDate createdAt={transaction.createdAt} />
                         </div>
                       </div>
@@ -292,14 +299,16 @@ export default function BetrayalsWallet({
                       >
                         {transaction.amount < 0 ? '−' : transaction.amount > 0 ? '+' : ''}
                         {formatEyeoleans(Math.abs(transaction.amount))}
-                        <span className="betrayals-wallet__sr-only"> Eyeros</span>
+                        <span className="betrayals-wallet__sr-only"> {t('Eyeros')}</span>
                       </span>
                     </li>
                   ))}
                 </ol>
               ) : (
                 <p className="betrayals-wallet__empty">
-                  No activity yet. Your earned Eyeros, top-ups and purchases will appear here.
+                  {t(
+                    'No activity yet. Your earned Eyeros, top-ups and purchases will appear here.'
+                  )}
                 </p>
               )}
               {activity.length > 5 && (
@@ -310,7 +319,7 @@ export default function BetrayalsWallet({
                   aria-controls={activityId}
                   onClick={() => setExpandedActivity((expanded) => !expanded)}
                 >
-                  {expandedActivity ? 'Show less activity' : 'Show more activity'}
+                  {expandedActivity ? t('Show less activity') : t('Show more activity')}
                 </button>
               )}
             </section>
@@ -320,7 +329,7 @@ export default function BetrayalsWallet({
 
       {(commerce.error || commerce.notice) && (
         <p className="betrayals-wallet__notice" role={commerce.error ? 'alert' : 'status'}>
-          {commerce.error || commerce.notice}
+          {translateBetrayalsCommerceFeedback(commerce.error || commerce.notice || '', t)}
         </p>
       )}
     </section>

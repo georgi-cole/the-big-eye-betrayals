@@ -6,6 +6,7 @@ import type { Ballot, Run, Seat, TableCount } from './run'
 import { MAX_TABLE_ROUNDS } from './run'
 import { tableLeaderboard, tableSwayResponse } from './table'
 import { RoundTableShot } from './RoundTableShot'
+import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import './RoundTableFeed.css'
 import './ceremonyActions.css'
 
@@ -47,6 +48,7 @@ function CountFeed({
   onComplete?: () => void
   recap?: string
 }) {
+  const { t } = useBetrayalsLanguage()
   const { ballots, round, tiedIds } = count
   const perShot = Math.ceil(ballots.length / 4)
   const shots = Math.ceil(ballots.length / Math.max(1, perShot))
@@ -101,7 +103,7 @@ function CountFeed({
       <svg viewBox="0 0 20 20" aria-hidden="true">
         <path d="M5 3h10v14H5zM8 7h4m-4 3h4m-4 3h4" />
       </svg>
-      All Votes
+      {t('All Votes')}
     </button>
   )
 
@@ -110,14 +112,14 @@ function CountFeed({
       {!recap && (
         <section
           className="round-table-feed round-table-feed--count"
-          aria-label="Round Table vote count"
+          aria-label={t('Round Table vote count')}
         >
           <div className="round-table-feed__lineup">
             {leaders.length > 0 && (
-              <ol className="round-table-feed__leaders" aria-label="Current vote leaders">
+              <ol className="round-table-feed__leaders" aria-label={t('Current vote leaders')}>
                 {leaders.map(({ id, votes }) => {
                   const seat = seats.find((guest) => guest.id === id)
-                  const name = seat?.name ?? 'Contestant'
+                  const name = seat?.name ?? t('Contestant')
                   return (
                     <li key={id}>
                       <span className="round-table-feed__portrait" aria-hidden="true">
@@ -126,7 +128,12 @@ function CountFeed({
                       <span className="round-table-feed__name" title={name}>
                         {name}
                       </span>
-                      <strong key={votes} aria-label={`${votes} ${votes === 1 ? 'vote' : 'votes'}`}>
+                      <strong
+                        key={votes}
+                        aria-label={t(votes === 1 ? '{count} vote' : '{count} votes', {
+                          count: votes,
+                        })}
+                      >
                         {votes}
                       </strong>
                     </li>
@@ -135,20 +142,22 @@ function CountFeed({
               </ol>
             )}
             {!leaders.length && hiddenTie && (
-              <p className="round-table-feed__tie">{hiddenTie.size}-way tie for the lead</p>
+              <p className="round-table-feed__tie">
+                {t('{count}-way tie for the lead', { count: hiddenTie.size })}
+              </p>
             )}
           </div>
           <div className="round-table-feed__footer">
             <p className="round-table-feed__summary" role="status">
               {complete && tiedIds.length > 0
                 ? round >= MAX_TABLE_ROUNDS
-                  ? `Draw among ${tiedIds.length} tied guests`
+                  ? t('Draw among {count} tied guests', { count: tiedIds.length })
                   : leaders.length
-                    ? `Runoff among ${tiedIds.length} tied guests`
-                    : 'Runoff'
+                    ? t('Runoff among {count} tied guests', { count: tiedIds.length })
+                    : t('Runoff')
                 : null}
               {complete && tiedIds.length === 0 && (
-                <span className="round-table-feed__sr-only">The count is complete.</span>
+                <span className="round-table-feed__sr-only">{t('The count is complete.')}</span>
               )}
             </p>
           </div>
@@ -162,7 +171,7 @@ function CountFeed({
           <dialog
             ref={dialog}
             className="round-table-ballot"
-            aria-label={reviewOpen ? 'All Round Table votes' : 'Round Table ballot reveal'}
+            aria-label={t(reviewOpen ? 'All Round Table votes' : 'Round Table ballot reveal')}
             onCancel={(event) => {
               event.preventDefault()
               if (reviewOpen) setReviewOpen(false)
@@ -172,39 +181,43 @@ function CountFeed({
             {reviewOpen ? (
               <div className="round-table-ballot__frame round-table-ballot__frame--review">
                 <header className="round-table-ballot__header">
-                  <span>{recap ? 'Final ballot' : `Round ${round} votes`}</span>
+                  <span>{recap ? t('Final ballot') : t('Round {round} votes', { round })}</span>
                   <GameBackButton
-                    label={recap ? 'Back to Cocktails' : 'Return to vote totals'}
+                    label={t(recap ? 'Back to Cocktails' : 'Return to vote totals')}
                     onClick={() => setReviewOpen(false)}
                   />
                 </header>
                 <div className="round-table-ballot__ledger" tabIndex={0}>
                   {recap && <p className="round-table-ballot__recap">{recap}</p>}
-                  <ul className="round-table-ballot__ranking" aria-label="All vote totals">
+                  <ul className="round-table-ballot__ranking" aria-label={t('All vote totals')}>
                     {totals.map(({ id, votes }) => (
                       <li key={id}>
-                        <span>{cast.get(id)?.name ?? 'Contestant'}</span>
-                        <strong aria-label={`${votes} ${votes === 1 ? 'vote' : 'votes'}`}>
+                        <span>{cast.get(id)?.name ?? t('Contestant')}</span>
+                        <strong
+                          aria-label={t(votes === 1 ? '{count} vote' : '{count} votes', {
+                            count: votes,
+                          })}
+                        >
                           {votes}
                         </strong>
                       </li>
                     ))}
                   </ul>
-                  <ol className="round-table-ballot__votes" aria-label="All ballots">
+                  <ol className="round-table-ballot__votes" aria-label={t('All ballots')}>
                     {ballots.map(({ voterId, targetId, weight }) => (
                       <li key={voterId}>
-                        <strong>{cast.get(voterId)?.name ?? 'Contestant'}</strong>
-                        <span>voted for</span>
+                        <strong>{cast.get(voterId)?.name ?? t('Contestant')}</strong>
+                        <span>{t('voted for')}</span>
                         <strong>
-                          {cast.get(targetId)?.name ?? 'Contestant'}
-                          {weight === 2 && <small aria-label="double vote"> ×2</small>}
+                          {cast.get(targetId)?.name ?? t('Contestant')}
+                          {weight === 2 && <small aria-label={t('double vote')}> ×2</small>}
                         </strong>
                       </li>
                     ))}
                   </ol>
                 </div>
                 <strong className="round-table-ballot__vote-count">
-                  {ballots.length} votes cast
+                  {t('{count} votes cast', { count: ballots.length })}
                 </strong>
               </div>
             ) : (
@@ -218,7 +231,7 @@ function CountFeed({
                   />
                 </div>
                 <header className="round-table-ballot__header">
-                  <span>{round > 1 ? 'Runoff' : 'Round Table'}</span>
+                  <span>{t(round > 1 ? 'Runoff' : 'Round Table')}</span>
                   <strong>
                     {visible} / {ballots.length}
                   </strong>
@@ -227,12 +240,13 @@ function CountFeed({
                   {voter && nominee ? (
                     <div className="round-table-ballot__card" key={shot} aria-live="polite">
                       <p>
-                        <strong>{voter.name}</strong> voted for <strong>{nominee.name}</strong>
-                        {ballot?.weight === 2 && <small aria-label="double vote"> ×2</small>}
+                        <strong>{voter.name}</strong> {t('voted for')}{' '}
+                        <strong>{nominee.name}</strong>
+                        {ballot?.weight === 2 && <small aria-label={t('double vote')}> ×2</small>}
                       </p>
                     </div>
                   ) : (
-                    <p className="round-table-ballot__sealed">The ballots are sealed.</p>
+                    <p className="round-table-ballot__sealed">{t('The ballots are sealed.')}</p>
                   )}
                   <div className="round-table-ballot__actions">
                     <button
@@ -240,7 +254,7 @@ function CountFeed({
                       className="round-table-feed__utility"
                       onClick={viewAllVotes}
                     >
-                      All Votes
+                      {t('All Votes')}
                     </button>
                     <button
                       type="button"
@@ -248,10 +262,10 @@ function CountFeed({
                       onClick={() => setShot(shot + 1)}
                     >
                       {shot === 0
-                        ? 'Reveal first votes'
+                        ? t('Reveal first votes')
                         : shot < shots
-                          ? 'Next votes'
-                          : 'Show vote totals'}
+                          ? t('Next votes')
+                          : t('Show vote totals')}
                     </button>
                   </div>
                 </div>
@@ -265,6 +279,7 @@ function CountFeed({
 }
 
 export function RoundTableFeed(props: RoundTableFeedProps) {
+  const { t } = useBetrayalsLanguage()
   const { run, reducedMotion, onCountComplete, actionsTarget } = props
   const systemReducedMotion = usePresentationReducedMotion()
   const immediate = reducedMotion || systemReducedMotion
@@ -274,8 +289,8 @@ export function RoundTableFeed(props: RoundTableFeedProps) {
     const role = guest?.exit?.revealedRole
     const count = tally[banishedId] ?? 0
     const result = tiedByDraw
-      ? 'A draw decided the banishment.'
-      : `${count} votes decided the banishment.`
+      ? t('A draw decided the banishment.')
+      : t('{count} votes decided the banishment.', { count })
     if (!revealedBallots?.length) return null
     return (
       <CountFeed
@@ -283,7 +298,13 @@ export function RoundTableFeed(props: RoundTableFeedProps) {
         count={{ round: 1, ballots: revealedBallots, tiedIds: [] }}
         seats={run.seats}
         actionsTarget={actionsTarget}
-        recap={`${guest?.name ?? 'A guest'} was banished.${role ? ` They were a ${role === 'betrayer' ? 'Betrayer' : 'Loyal'}.` : ''} ${result}`}
+        recap={[
+          t('{name} was banished.', { name: guest?.name ?? t('A guest') }),
+          role && t('They were a {role}.', { role: t(role === 'betrayer' ? 'Betrayer' : 'Loyal') }),
+          result,
+        ]
+          .filter(Boolean)
+          .join(' ')}
       />
     )
   }
@@ -299,21 +320,17 @@ export function RoundTableFeed(props: RoundTableFeedProps) {
       />
     )
   }
-  const response = tableSwayResponse(run)
+  const response = tableSwayResponse(run, t)
   const challenged = run.seats.find(({ id }) => id === run.tableSway?.targetId)
   const action =
     run.tableSway?.stance === 'defend'
-      ? 'defended'
+      ? 'You defended {name}.'
       : run.tableSway?.stance === 'question'
-        ? 'asked about'
-        : 'challenged'
+        ? 'You asked about {name}.'
+        : 'You challenged {name}.'
   return response ? (
     <p className="round-table-feed__call" role="status">
-      {challenged && (
-        <strong>
-          You {action} {challenged.name}.{' '}
-        </strong>
-      )}
+      {challenged && <strong>{t(action, { name: challenged.name })} </strong>}
       {response}
     </p>
   ) : null

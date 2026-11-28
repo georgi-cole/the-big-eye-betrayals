@@ -1,3 +1,7 @@
+import {
+  useBetrayalsGameplayLanguage,
+  useBetrayalsGameplayText,
+} from '../../betrayals/localization/challengeGameplayBg'
 import { useSeasonAiCapability } from '../../ai/competition/SeasonAiContext'
 /**
  * FamousFiguresComp — React UI for the "Famous Figures" competition.
@@ -38,6 +42,14 @@ import { explainFamousFiguresTies, rankFamousFigures } from '../../features/famo
 import { mulberry32 } from '../../store/rng'
 import { getDicebear, resolveAvatar } from '../../utils/avatar'
 import { isAcceptedGuess, normalizeForMatching } from '../../games/famous-figures/fuzzy'
+import {
+  getFamousFiguresBgClue,
+  getFamousFiguresBgFinalHint,
+  getFamousFiguresBgHint,
+  getFamousFiguresBgName,
+  isAcceptedFamousFiguresBgGuess,
+  normalizeFamousFiguresBgGuess,
+} from '../../games/famous-figures/bulgarian'
 import { getFinalNameHintText, getHintText } from '../../games/famous-figures/hints'
 import { MAX_VISIBLE_HINTS, VISIBLE_HINT_INDICES } from '../../games/famous-figures/model'
 import MinigameCompleteWrapper from '../MinigameHost/MinigameCompleteWrapper'
@@ -196,6 +208,8 @@ export default function FamousFiguresComp({
   revealPauseMs = DEFAULT_REVEAL_PAUSE_MS,
   avoidRecentFigures = true,
 }: Props) {
+  const bt = useBetrayalsGameplayText()
+  const bulgarian = useBetrayalsGameplayLanguage() === 'bg'
   const aiCapability = useSeasonAiCapability()
   // Guard: the reveal pause must always be positive to prevent visual jank.
   const safeRevealPauseMs = revealPauseMs > 0 ? revealPauseMs : DEFAULT_REVEAL_PAUSE_MS
@@ -561,9 +575,10 @@ export default function FamousFiguresComp({
     // particle-stripped — consistent with the slice's own duplicate guard.
     const isAheadRound = humanCursor > ff.currentRound
     if (!isAheadRound) {
-      const normalizedTrimmed = normalizeForMatching(trimmed)
+      const normalize = bulgarian ? normalizeFamousFiguresBgGuess : normalizeForMatching
+      const normalizedTrimmed = normalize(trimmed)
       const alreadyGuessed = (ff.playerGuesses[humanId] ?? []).some(
-        (g) => normalizeForMatching(g) === normalizedTrimmed
+        (g) => normalize(g) === normalizedTrimmed
       )
       if (alreadyGuessed) {
         setInputState('duplicate')
@@ -590,12 +605,15 @@ export default function FamousFiguresComp({
     if (!localFigure) return
 
     // Check correctness locally for immediate UI feedback
-    const correct = isAcceptedGuess(trimmed, localFigure)
+    const correct = bulgarian
+      ? isAcceptedFamousFiguresBgGuess(trimmed, localFigure)
+      : isAcceptedGuess(trimmed, localFigure)
     // Pass targetRound so the slice knows which round the human is answering.
     dispatch(
       submitPlayerGuess({
         playerId: humanId,
         guess: trimmed,
+        ...(bulgarian ? { language: 'bg' } : {}),
         targetRound: humanCursor,
         timestamp: Date.now(),
       })
@@ -617,7 +635,10 @@ export default function FamousFiguresComp({
         // Cancel any previous pending timer (defensive).
         if (confirmTimerRef.current !== null) clearTimeout(confirmTimerRef.current)
         const roundForCursor = humanCursor // capture before async
-        setSuccessOverlay({ figureName: localFigure.canonicalName, points: pts })
+        setSuccessOverlay({
+          figureName: bulgarian ? getFamousFiguresBgName(localFigure) : localFigure.canonicalName,
+          points: pts,
+        })
         confirmTimerRef.current = setTimeout(() => {
           confirmTimerRef.current = null
           setSuccessOverlay(null)
@@ -630,6 +651,7 @@ export default function FamousFiguresComp({
       setTimeout(() => setInputState('idle'), 1500)
     }
   }, [
+    bulgarian,
     humanId,
     humanCursor,
     ff.status,
@@ -765,7 +787,7 @@ export default function FamousFiguresComp({
   if (ff.status === 'idle') {
     return (
       <div className="ff-container ff-container--loading" aria-live="polite">
-        <p>Loading Famous Figures…</p>
+        <p>{bt('Loading Famous Figures…')}</p>
       </div>
     )
   }
@@ -782,21 +804,24 @@ export default function FamousFiguresComp({
       <div className="ff-container ff-container--waiting">
         <div className="ff-header">
           <span className="ff-comp-badge">{prizeType}</span>
-          <span className="ff-title">Famous Figures</span>
-          <span className="ff-round-badge">Your Rounds Done!</span>
+          <span className="ff-title">{bt('Famous Figures')}</span>
+          <span className="ff-round-badge">{bt('Your Rounds Done!')}</span>
         </div>
 
         <div className="ff-personal-results">
-          <div className="ff-personal-results-title">Your Results</div>
-          <div className="ff-personal-results-score">{humanTotal} pts</div>
+          <div className="ff-personal-results-title">{bt('Your Results')}</div>
+          <div className="ff-personal-results-score">
+            {humanTotal} {bt('pts')}
+          </div>
           <div className="ff-personal-results-rounds">[{allRoundScores.join(', ')}]</div>
         </div>
 
         <div className="ff-waiting-banner" aria-live="polite">
-          ⏳ Waiting for other players to finish…
+          {bt('⏳ Waiting for other players to finish…')}
           {remainingPlayersCount > 0 && (
             <span className="ff-waiting-banner-sub">
-              {remainingPlayersCount} player{remainingPlayersCount !== 1 ? 's' : ''} still playing
+              {remainingPlayersCount} player{remainingPlayersCount !== 1 ? 's' : ''}{' '}
+              {bt('still playing')}
             </span>
           )}
         </div>
@@ -805,12 +830,12 @@ export default function FamousFiguresComp({
           className="ff-fastforward-btn ff-fastforward-btn--finish"
           onClick={handleFinishMatch}
           type="button"
-          aria-label="Finish match and see results"
+          aria-label={bt('Finish match and see results')}
         >
-          🏁 Finish Match
+          {bt('🏁 Finish Match')}
         </button>
 
-        {renderScoreboard(ff, participantIds, humanId, displayName, playerAvatar)}
+        {renderScoreboard(ff, participantIds, humanId, displayName, playerAvatar, bt)}
       </div>
     )
   }
@@ -830,8 +855,8 @@ export default function FamousFiguresComp({
         >
           <div className="ff-header">
             <span className="ff-comp-badge">{prizeType}</span>
-            <span className="ff-title">Famous Figures</span>
-            <span className="ff-round-badge">Final Results</span>
+            <span className="ff-title">{bt('Famous Figures')}</span>
+            <span className="ff-round-badge">{bt('Final Results')}</span>
           </div>
           <MinigameCompleteWrapper
             result={{
@@ -840,22 +865,23 @@ export default function FamousFiguresComp({
               completion: buildFamousFiguresCompletion(ff, participantIds),
             }}
             onContinue={() => onComplete?.(buildFamousFiguresCompletion(ff, participantIds))}
-            continueLabel="Continue ›"
+            continueLabel={bt('Continue ›')}
             continueButtonClassName="ff-continue-btn"
             placementsNode={renderScoreboard(
               ff,
               participantIds,
               humanId,
               displayName,
-              playerAvatar
+              playerAvatar,
+              bt
             )}
           >
             <div className="ff-winner-banner" role="status">
               🏆&nbsp;{winnerName}
-              {isHumanWinner && <span className="ff-you-badge"> (You!)</span>}
-              &nbsp;wins!&nbsp;
+              {isHumanWinner && <span className="ff-you-badge"> {bt('(You!)')}</span>}
+              &nbsp;{bt('wins!')}&nbsp;
               <span className="ff-winner-banner-sub">
-                {prizeType} Winner — {ff.playerScores[winnerId] ?? 0} pts
+                {prizeType} {bt('Winner —')} {ff.playerScores[winnerId] ?? 0} {bt('pts')}
               </span>
             </div>
           </MinigameCompleteWrapper>
@@ -873,14 +899,14 @@ export default function FamousFiguresComp({
             completion: buildFamousFiguresCompletion(ff, participantIds),
           }}
           onContinue={() => onComplete?.(buildFamousFiguresCompletion(ff, participantIds))}
-          continueLabel="Continue ›"
+          continueLabel={bt('Continue ›')}
           continueButtonClassName="ff-continue-btn"
         >
           <div className="ff-winner-card">
             <div className="ff-winner-trophy" aria-hidden="true">
               🏆
             </div>
-            <h2 className="ff-winner-title">Famous Figures Champion!</h2>
+            <h2 className="ff-winner-title">{bt('Famous Figures Champion!')}</h2>
             <div className="ff-winner-avatar">
               <img
                 src={playerAvatar(winnerId)}
@@ -892,10 +918,10 @@ export default function FamousFiguresComp({
             </div>
             <p className="ff-winner-name">
               {winnerName}
-              {isHumanWinner && <span className="ff-you-badge"> (You!)</span>}
+              {isHumanWinner && <span className="ff-you-badge"> {bt('(You!)')}</span>}
             </p>
             <p className="ff-winner-subtitle">
-              {prizeType} Winner — Total Score: {ff.playerScores[winnerId] ?? 0}
+              {prizeType} {bt('Winner — Total Score:')} {ff.playerScores[winnerId] ?? 0}
             </p>
           </div>
         </MinigameCompleteWrapper>
@@ -910,31 +936,35 @@ export default function FamousFiguresComp({
       <div className="ff-container" data-status="round_reveal">
         <div className="ff-header">
           <span className="ff-comp-badge">{prizeType}</span>
-          <span className="ff-title">Famous Figures</span>
+          <span className="ff-title">{bt('Famous Figures')}</span>
           <span className="ff-round-badge">
-            Round {ff.currentRound + 1} of {ff.totalRounds}
+            {bt('Round')} {ff.currentRound + 1} {bt('of')} {ff.totalRounds}
           </span>
         </div>
 
         <p className="ff-narration" aria-live="polite">
-          {pickLine(NARRATION.reveal, ff.currentRound)}
+          {bt(pickLine(NARRATION.reveal, ff.currentRound))}
         </p>
 
         <div className="ff-reveal-card" aria-live="assertive">
-          <div className="ff-reveal-label">The Answer Was</div>
-          <div className="ff-reveal-name">{figure?.canonicalName ?? '—'}</div>
+          <div className="ff-reveal-label">{bt('The Answer Was')}</div>
+          <div className="ff-reveal-name">
+            {figure && bulgarian ? getFamousFiguresBgName(figure) : (figure?.canonicalName ?? '—')}
+          </div>
           {winnersThisRound.length > 0 ? (
             <div className="ff-reveal-winners">
-              ✅ Correct: {winnersThisRound.map((id) => displayName(id)).join(', ')}
+              {bt('✅ Correct:')} {winnersThisRound.map((id) => displayName(id)).join(', ')}
             </div>
           ) : (
-            <div className="ff-reveal-no-winner">No one guessed correctly this round!</div>
+            <div className="ff-reveal-no-winner">{bt('No one guessed correctly this round!')}</div>
           )}
         </div>
 
-        {renderScoreboard(ff, participantIds, humanId, displayName, playerAvatar)}
+        {renderScoreboard(ff, participantIds, humanId, displayName, playerAvatar, bt)}
 
-        <p style={{ fontSize: '0.75rem', color: '#557799', margin: 0 }}>Next round loading…</p>
+        <p style={{ fontSize: '0.75rem', color: '#557799', margin: 0 }}>
+          {bt('Next round loading…')}
+        </p>
       </div>
     )
   }
@@ -967,22 +997,26 @@ export default function FamousFiguresComp({
       {/* Header */}
       <div className="ff-header">
         <span className="ff-comp-badge">{prizeType}</span>
-        <span className="ff-title">Famous Figures</span>
+        <span className="ff-title">{bt('Famous Figures')}</span>
         <span className="ff-round-badge">
-          Round {displayRound} of {ff.totalRounds}
+          {bt('Round')} {displayRound} {bt('of')} {ff.totalRounds}
         </span>
       </div>
 
       {/* Narration */}
       <p className="ff-narration" aria-live="polite">
         {humanCorrect
-          ? 'Correct — waiting for the other hubmates.'
-          : pickLine(NARRATION.roundStart, ff.currentRound)}
+          ? bt('Correct — waiting for the other hubmates.')
+          : bt(pickLine(NARRATION.roundStart, ff.currentRound))}
       </p>
 
       {/* Timer — stay visible during active rounds, including ahead-play. */}
       {ff.status === 'round_active' && !humanAllDone && (
-        <div className="ff-timer" aria-label={`Timer: ${timerSecs} seconds remaining`} role="timer">
+        <div
+          className="ff-timer"
+          aria-label={bt('Timer: {p0} seconds remaining', { p0: String(timerSecs) })}
+          role="timer"
+        >
           <div className="ff-timer-bar">
             <div className={timerClass} style={{ width: `${timerPct}%` }} aria-hidden="true" />
           </div>
@@ -992,26 +1026,34 @@ export default function FamousFiguresComp({
 
       {/* Clue card */}
       {figure && (
-        <div className="ff-clue-card" role="region" aria-label="Current clue">
+        <div className="ff-clue-card" role="region" aria-label={bt('Current clue')}>
           <div className="ff-clue-heading">
-            <div className="ff-clue-label">Clue</div>
+            <div className="ff-clue-label">{bt('Clue')}</div>
             <div
               className="ff-points-guide"
-              aria-label={`${getPointsForHintsUsed(effectiveHintsRevealed)} points available`}
+              aria-label={bt('{p0} points available', {
+                p0: String(getPointsForHintsUsed(effectiveHintsRevealed)),
+              })}
             >
-              {getPointsForHintsUsed(effectiveHintsRevealed)} pts
+              {getPointsForHintsUsed(effectiveHintsRevealed)} {bt('pts')}
             </div>
           </div>
-          <p className="ff-base-clue">{figure.baseClueFact}</p>
+          <p className="ff-base-clue">
+            {bulgarian ? getFamousFiguresBgClue(figure) : figure.baseClueFact}
+          </p>
           {effectiveHintsRevealed > 0 && (
-            <ul className="ff-hint-list" aria-label="Revealed hints">
+            <ul className="ff-hint-list" aria-label={bt('Revealed hints')}>
               {Array.from({ length: effectiveHintsRevealed }, (_, i) => (
                 <li key={i} className="ff-hint-item">
                   <span className="ff-hint-num">#{i + 1}</span>
                   <span>
                     {i === VISIBLE_HINT_INDICES.length
-                      ? getFinalNameHintText(figure)
-                      : getHintText(figure, VISIBLE_HINT_INDICES[i])}
+                      ? bulgarian
+                        ? getFamousFiguresBgFinalHint(figure)
+                        : getFinalNameHintText(figure)
+                      : bulgarian
+                        ? getFamousFiguresBgHint(figure, VISIBLE_HINT_INDICES[i])
+                        : getHintText(figure, VISIBLE_HINT_INDICES[i])}
                   </span>
                 </li>
               ))}
@@ -1025,9 +1067,12 @@ export default function FamousFiguresComp({
         className="ff-hint-btn"
         onClick={handleRequestHint}
         disabled={!canRequestHint}
-        aria-label={`Request hint (${MAX_VISIBLE_HINTS - effectiveHintsRevealed} remaining)`}
+        aria-label={bt('Request hint ({p0} remaining)', {
+          p0: String(MAX_VISIBLE_HINTS - effectiveHintsRevealed),
+        })}
       >
-        💡 Request Hint ({effectiveHintsRevealed}/{MAX_VISIBLE_HINTS} used)
+        {bt('💡 Request Hint (')}
+        {effectiveHintsRevealed}/{MAX_VISIBLE_HINTS} {bt('used)')}
       </button>
 
       {/* Success confirmation overlay — shown for CONFIRM_MS after a correct guess */}
@@ -1042,16 +1087,18 @@ export default function FamousFiguresComp({
             <div className="ff-success-checkmark" aria-hidden="true">
               ✅
             </div>
-            <div className="ff-success-title">Correct!</div>
+            <div className="ff-success-title">{bt('Correct!')}</div>
             <div className="ff-success-figure">{successOverlay.figureName}</div>
-            <div className="ff-success-points">+{successOverlay.points} points</div>
+            <div className="ff-success-points">
+              +{successOverlay.points} {bt('points')}
+            </div>
           </div>
         </div>
       )}
 
       {humanCorrect && successOverlay === null && ff.status === 'round_active' && (
         <button className="ff-fastforward-btn" onClick={handleFastForwardRound} type="button">
-          {ff.currentRound + 1 >= ff.totalRounds ? 'Finish Round' : 'Next Round'}
+          {ff.currentRound + 1 >= ff.totalRounds ? bt('Finish Round') : bt('Next Round')}
         </button>
       )}
 
@@ -1066,8 +1113,8 @@ export default function FamousFiguresComp({
             value={guessInput}
             onChange={(e) => setGuessInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Type your guess…"
-            aria-label="Guess the famous figure"
+            placeholder={bt('Type your guess…')}
+            aria-label={bt('Guess the famous figure')}
             disabled={
               ff.status !== 'round_active' ||
               successOverlay !== null ||
@@ -1087,18 +1134,18 @@ export default function FamousFiguresComp({
               guessInput.trim().length === 0 ||
               humanCursor >= ff.totalRounds
             }
-            aria-label="Submit guess"
+            aria-label={bt('Submit guess')}
           >
-            Submit
+            {bt('Submit')}
           </button>
         </div>
         <div className={feedbackClass} aria-live="assertive">
-          {feedbackMsg}
+          {bt(feedbackMsg)}
         </div>
       </div>
 
       {/* Scoreboard */}
-      {renderScoreboard(ff, participantIds, humanId, displayName, playerAvatar)}
+      {renderScoreboard(ff, participantIds, humanId, displayName, playerAvatar, bt)}
     </div>
   )
 }
@@ -1110,7 +1157,8 @@ function renderScoreboard(
   participantIds: string[],
   humanId: string | null,
   displayName: (id: string) => string,
-  playerAvatar: (id: string) => string
+  playerAvatar: (id: string) => string,
+  bt: ReturnType<typeof useBetrayalsGameplayText>
 ) {
   const sorted = rankFamousFigures(
     participantIds,
@@ -1126,14 +1174,14 @@ function renderScoreboard(
       : []
 
   return (
-    <div className="ff-scoreboard" aria-label="Scoreboard">
+    <div className="ff-scoreboard" aria-label={bt('Scoreboard')}>
       <div className="ff-scoreboard-title">
-        <span>Points by round</span>
+        <span>{bt('Points by round')}</span>
       </div>
-      <table className="ff-scoreboard-table" aria-label="Player points by round">
+      <table className="ff-scoreboard-table" aria-label={bt('Player points by round')}>
         <thead>
           <tr>
-            <th scope="col">Player</th>
+            <th scope="col">{bt('Player')}</th>
             {Array.from({ length: ff.totalRounds }, (_, index) => (
               <th
                 key={index}
@@ -1143,7 +1191,7 @@ function renderScoreboard(
                 R{index + 1}
               </th>
             ))}
-            <th scope="col">Total</th>
+            <th scope="col">{bt('Total')}</th>
           </tr>
         </thead>
         <tbody>
@@ -1160,8 +1208,11 @@ function renderScoreboard(
             return (
               <tr key={id}>
                 <th scope="row" className="ff-scoreboard-player">
-                  {ff.status === 'complete' && (
-                    <span className="ff-scoreboard-rank" aria-label={`Place ${placement + 1}`}>
+                  {ff.status === bt('complete') && (
+                    <span
+                      className="ff-scoreboard-rank"
+                      aria-label={bt('Place {p0}', { p0: String(placement + 1) })}
+                    >
                       {placement + 1}.
                     </span>
                   )}
@@ -1182,10 +1233,10 @@ function renderScoreboard(
                   <span
                     className={`ff-scoreboard-name${isHuman ? ' ff-scoreboard-name--you' : ''}`}
                   >
-                    {isHuman ? 'You' : name}
+                    {isHuman ? bt('You') : name}
                   </span>
                   {correct && (
-                    <span className="ff-scoreboard-correct" aria-label="Correct this round">
+                    <span className="ff-scoreboard-correct" aria-label={bt('Correct this round')}>
                       ✓
                     </span>
                   )}
@@ -1200,12 +1251,18 @@ function renderScoreboard(
                     ]
                       .filter(Boolean)
                       .join(' ')}
-                    aria-label={`Round ${index + 1}: ${score === null ? 'not scored' : `${score} points`}`}
+                    aria-label={bt('Round {p0}: {p1}', {
+                      p0: index + 1,
+                      p1: score === null ? bt('not scored') : bt('{p0} points', { p0: score }),
+                    })}
                   >
                     <span className="ff-scoreboard-score-chip">{score ?? '—'}</span>
                   </td>
                 ))}
-                <td className="ff-scoreboard-total" aria-label={`${total} total points`}>
+                <td
+                  className="ff-scoreboard-total"
+                  aria-label={bt('{p0} total points', { p0: String(total) })}
+                >
                   {total}
                 </td>
               </tr>

@@ -1,3 +1,5 @@
+import { localizeMajorityRulesQuestion } from '../../features/majorityRules/localizeMajorityRulesQuestion'
+import { majorityRulesMinorityLimit } from '../../features/majorityRules/majorityRulesRules'
 import { useSeasonAiCapability } from '../../ai/competition/SeasonAiContext'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useCompetitionResultCheckpoint } from '../../minigames/competitionResultContext'
@@ -30,6 +32,10 @@ import {
 import { resolveMajorityRulesOutcome } from '../../features/majorityRules/thunks'
 import type { MinigameParticipant, ReactMinigameCompletion } from '../MinigameHost/MinigameHost'
 import majorityRulesVipStudio from '../../assets/majority-rules-vip/studio-navy.webp'
+import {
+  useBetrayalsLanguage,
+  type BetrayalsLanguage,
+} from '../../betrayals/localization/useBetrayalsLanguage'
 import './MajorityRulesComp.css'
 import './MajorityRulesVip.css'
 
@@ -81,14 +87,9 @@ function formatPercent(value: number) {
   return `${Math.max(0, Math.round(value))}%`
 }
 
-function formatQuotedList(items: string[]) {
-  if (items.length === 0) return ''
-  if (items.length === 1) return `“${items[0]}”`
-  if (items.length === 2) return `“${items[0]}” and “${items[1]}”`
-  return `${items
-    .slice(0, -1)
-    .map((item) => `“${item}”`)
-    .join(', ')}, and “${items[items.length - 1]}”`
+function formatQuotedList(items: string[], language: BetrayalsLanguage) {
+  const quoted = items.map((item) => (language === 'bg' ? `„${item}“` : `“${item}”`))
+  return new Intl.ListFormat(language === 'bg' ? 'bg-BG' : 'en-US').format(quoted)
 }
 
 function getInitial(name: string) {
@@ -247,6 +248,7 @@ function PlayerRoster({
   wrap?: boolean
   minimal?: boolean
 }) {
+  const { t } = useBetrayalsLanguage()
   const rows = getAvatarGridRows(ids, dense)
   const eliminatedSet = new Set(eliminatedIds)
   const reducedMotion = useReducedMotion()
@@ -270,7 +272,8 @@ function PlayerRoster({
           const isSelected = selectedId === id
           const isEliminated = eliminatedSet.has(id)
           const isHuman = player.isHuman
-          const badgeText = badgeMode === 'turn' && pulseId === id ? 'ROLL' : isHuman ? 'YOU' : null
+          const badgeText =
+            badgeMode === 'turn' && pulseId === id ? t('ROLL') : isHuman ? t('YOU') : null
           const className = [
             'majority-rules-avatar-chip',
             isSelected ? 'majority-rules-avatar-chip--selected' : '',
@@ -336,7 +339,7 @@ function PlayerRoster({
             const isEliminated = eliminatedSet.has(id)
             const isHuman = player.isHuman
             const badgeText =
-              badgeMode === 'turn' && pulseId === id ? 'ROLLING' : isHuman ? 'YOU' : null
+              badgeMode === 'turn' && pulseId === id ? 'ROLLING' : isHuman ? t('YOU') : null
             const className = [
               'majority-rules-player-card',
               compact ? 'majority-rules-player-card--compact' : '',
@@ -357,7 +360,7 @@ function PlayerRoster({
                 <div className="majority-rules-player-card__meta">
                   <strong className="majority-rules-player-card__name">{player.name}</strong>
                   <span className="majority-rules-player-card__subline">
-                    {isEliminated ? 'Out' : isHuman ? 'You are in' : 'Still alive'}
+                    {isEliminated ? t('Out') : isHuman ? t('You are in') : t('Still alive')}
                   </span>
                 </div>
                 {badgeText && (
@@ -401,7 +404,7 @@ function PlayerRoster({
   )
 }
 
-function TrapdoorElimination({
+function EliminatedContestants({
   ids,
   getPlayer,
   animated,
@@ -410,31 +413,26 @@ function TrapdoorElimination({
   getPlayer: (id: string) => DisplayPlayer
   animated: boolean
 }) {
+  const { t } = useBetrayalsLanguage()
   return (
     <section
-      className="majority-rules-trapdoors"
+      className="majority-rules-reveal-casualties"
       data-animated={animated ? 'true' : 'false'}
-      aria-label="Eliminated players"
+      aria-label={t('Eliminated players')}
     >
-      <span className="majority-rules-trapdoors__caption">{ids.length} eliminated</span>
-      <div className="majority-rules-trapdoors__row">
+      <span className="majority-rules-reveal-casualties__caption">
+        {t('{count} eliminated', { count: ids.length })}
+      </span>
+      <div className="majority-rules-reveal-casualties__row">
         {ids.map((id, index) => {
           const player = getPlayer(id)
           return (
             <figure
               key={id}
-              className="majority-rules-trapdoor"
-              style={{ '--drop-delay': `${0.6 + Math.min(index, 5) * 0.12}s` } as CSSProperties}
+              className="majority-rules-reveal-casualty"
+              style={{ '--casualty-delay': `${index * 0.08}s` } as CSSProperties}
             >
-              <div className="majority-rules-trapdoor__well" aria-hidden="true">
-                <span className="majority-rules-trapdoor__leaf is-left" />
-                <span className="majority-rules-trapdoor__leaf is-right" />
-              </div>
-              <div className="majority-rules-trapdoor__fall-area" aria-hidden="true">
-                <div className="majority-rules-trapdoor__avatar">
-                  <MajorityRulesPortrait player={player} size="sm" />
-                </div>
-              </div>
+              <MajorityRulesPortrait player={player} size="sm" />
               <figcaption>{player.name}</figcaption>
             </figure>
           )
@@ -454,8 +452,13 @@ export default function MajorityRulesComp({
   onComplete,
 }: Props) {
   const aiCapability = useSeasonAiCapability()
+  const { language, t } = useBetrayalsLanguage()
   const dispatch = useAppDispatch()
   const game = useAppSelector((state: RootState) => state.majorityRules)
+  const question = useMemo(
+    () => localizeMajorityRulesQuestion(game.currentQuestion, language),
+    [game.currentQuestion, language]
+  )
   const gamePlayers = useAppSelector((state: RootState) => state.game.players)
   const completedRef = useRef(false)
   const [spectatorMode, setSpectatorMode] = useState<SpectatorMode>('playing')
@@ -568,7 +571,7 @@ export default function MajorityRulesComp({
       game.phase !== 'winner' &&
       game.phase !== 'complete'
     ) {
-      // Let a VIP player see their trap door open before the watching prompt covers it.
+      // Give the VIP player time to see the elimination before the viewing prompt.
       if (game.vipExperience && game.phase === 'reveal' && motionEnabled) {
         const timer = window.setTimeout(() => setSpectatorMode('pending'), 2200)
         return () => window.clearTimeout(timer)
@@ -734,13 +737,15 @@ export default function MajorityRulesComp({
         <div className="majority-rules-glow majority-rules-glow--question" aria-hidden="true" />
         <div className="majority-rules-livebar">
           <div className="majority-rules-badge-row">
-            <span className="majority-rules-badge">Round {game.roundNumber}</span>
+            <span className="majority-rules-badge">
+              {t('Round {round}', { round: game.roundNumber })}
+            </span>
             <span className="majority-rules-badge majority-rules-badge--cool">
-              {game.activeIds.length} in
+              {t('{count} in', { count: game.activeIds.length })}
             </span>
             {game.revoteNumber > 0 && (
               <span className="majority-rules-badge majority-rules-badge--warn">
-                Re-vote {game.revoteNumber}
+                {t('Re-vote {round}', { round: game.revoteNumber })}
               </span>
             )}
           </div>
@@ -755,7 +760,7 @@ export default function MajorityRulesComp({
 
         <div className="majority-rules-header-copy">
           <span className="majority-rules-kicker">
-            {game.revoteNumber > 0 ? 'Re-vote — choose again' : 'Everyone is voting'}
+            {game.revoteNumber > 0 ? t('Re-vote — choose again') : t('Everyone is voting')}
           </span>
           <motion.h2
             className="majority-rules-question"
@@ -767,21 +772,23 @@ export default function MajorityRulesComp({
                 }
               : {})}
           >
-            {game.currentQuestion?.prompt ?? 'Loading question…'}
+            {question?.prompt ?? t('Loading question…')}
           </motion.h2>
         </div>
 
         {game.revoteNumber > 0 && (
           <div className="majority-rules-revote-notice" role="status" aria-live="polite">
-            <strong>Pick a different answer.</strong>
+            <strong>{t('Pick a different answer.')}</strong>
             <span>
-              Your previous choice is locked out. Any LIVE INTEL you already used stays spent.
+              {t(
+                'Your previous choice is locked out. Any LIVE INTEL you already used stays spent.'
+              )}
             </span>
           </div>
         )}
 
         <div className="majority-rules-options">
-          {game.currentQuestion?.options.map((option, idx) => {
+          {question?.options.map((option, idx) => {
             const selected = activeHumanId ? selectedHumanOption === option.id : false
             const blocked = !!activeHumanId && game.blockedAnswers[activeHumanId] === option.id
             return (
@@ -815,7 +822,9 @@ export default function MajorityRulesComp({
                 <span className="majority-rules-option-label">{option.label}</span>
                 <strong className="majority-rules-option-title">{option.text}</strong>
                 {blocked && game.revoteNumber > 0 && (
-                  <span className="majority-rules-option-copy">Previous answer — unavailable</span>
+                  <span className="majority-rules-option-copy">
+                    {t('Previous answer — unavailable')}
+                  </span>
                 )}
               </motion.button>
             )
@@ -825,8 +834,8 @@ export default function MajorityRulesComp({
         {activeHumanId && (
           <div className="majority-rules-hints">
             <div className="majority-rules-section-title majority-rules-section-title--hints">
-              <h3>Read the room</h3>
-              <span>{remainingHints}/3 left</span>
+              <h3>{t('Read the room')}</h3>
+              <span>{t('{count}/3 left', { count: remainingHints })}</span>
             </div>
             <div className="majority-rules-hint-actions">
               <button
@@ -842,7 +851,7 @@ export default function MajorityRulesComp({
                 }
                 onClick={() => activateHint('pollHint')}
               >
-                📊 Poll
+                {t('📊 Poll')}
               </button>
               <button
                 type="button"
@@ -857,7 +866,7 @@ export default function MajorityRulesComp({
                 }
                 onClick={() => activateHint('peekTwo')}
               >
-                🕵️ Peek
+                {t('🕵️ Peek')}
               </button>
               <button
                 type="button"
@@ -872,7 +881,7 @@ export default function MajorityRulesComp({
                 }
                 onClick={() => activateHint('followPlayer')}
               >
-                🪞 Follow
+                {t('🪞 Follow')}
               </button>
             </div>
           </div>
@@ -885,7 +894,7 @@ export default function MajorityRulesComp({
               className="majority-rules-primary"
               onClick={() => dispatch(lockRound())}
             >
-              Lock in answer
+              {t('Lock in answer')}
             </button>
           )}
         </div>
@@ -896,7 +905,7 @@ export default function MajorityRulesComp({
           className={`majority-rules-intel-overlay majority-rules-intel-overlay--${game.roundHintType}`}
           role="dialog"
           aria-modal="true"
-          aria-label="Majority Rules intel"
+          aria-label={t('Majority Rules intel')}
         >
           <div className="majority-rules-intel-lights" aria-hidden="true">
             <i />
@@ -905,21 +914,21 @@ export default function MajorityRulesComp({
           </div>
           <section className="majority-rules-intel-card">
             <div className="majority-rules-intel-on-air" aria-hidden="true">
-              <span /> LIVE INTEL
+              <span /> {t('LIVE INTEL')}
             </div>
             <GameBackButton
               className="majority-rules-intel-back"
-              label="Back to answer"
+              label={t('Back to answer')}
               onClick={() => setDismissedHintKey(activeHintKey)}
             />
             {game.roundHintPollEstimate && (
               <>
                 <div className="majority-rules-intel-heading">
-                  <span className="majority-rules-kicker">Audience signal</span>
-                  <h3>The crowd is leaning…</h3>
+                  <span className="majority-rules-kicker">{t('Audience signal')}</span>
+                  <h3>{t('The crowd is leaning…')}</h3>
                 </div>
                 <div className="majority-rules-poll-stage">
-                  {game.currentQuestion?.options.map((option, index) => (
+                  {question?.options.map((option, index) => (
                     <div
                       key={option.id}
                       className="majority-rules-poll-row"
@@ -941,8 +950,8 @@ export default function MajorityRulesComp({
             {game.roundHintPeekedAnswers && (
               <>
                 <div className="majority-rules-intel-heading">
-                  <span className="majority-rules-kicker">Camera leak</span>
-                  <h3>Two votes caught on camera</h3>
+                  <span className="majority-rules-kicker">{t('Camera leak')}</span>
+                  <h3>{t('Two votes caught on camera')}</h3>
                 </div>
                 <div className="majority-rules-answer-grid">
                   {Object.entries(game.roundHintPeekedAnswers).map(([playerId, optionId]) => (
@@ -950,8 +959,8 @@ export default function MajorityRulesComp({
                       <MajorityRulesPortrait player={getPlayer(playerId)} size="sm" />
                       <span>{getName(playerId)}</span>
                       <strong>
-                        {game.currentQuestion?.options.find((option) => option.id === optionId)
-                          ?.label ?? optionId}
+                        {question?.options.find((option) => option.id === optionId)?.label ??
+                          optionId}
                       </strong>
                     </div>
                   ))}
@@ -961,8 +970,8 @@ export default function MajorityRulesComp({
             {game.roundHintType === 'followPlayer' && (
               <>
                 <div className="majority-rules-intel-heading">
-                  <span className="majority-rules-kicker">Shadow play</span>
-                  <h3>Choose whose vote you will mirror</h3>
+                  <span className="majority-rules-kicker">{t('Shadow play')}</span>
+                  <h3>{t('Choose whose vote you will mirror')}</h3>
                 </div>
                 <PlayerRoster
                   ids={game.activeIds.filter((playerId) => playerId !== activeHumanId)}
@@ -992,11 +1001,11 @@ export default function MajorityRulesComp({
   const renderReveal = () => {
     const reveal = game.revealState
     const eliminated = reveal?.result.eliminatedIds ?? []
-    const minorityLabel = game.currentQuestion?.options.find(
+    const minorityLabel = question?.options.find(
       (option) => option.id === reveal?.result.minorityOptionId
     )?.text
     const tiedMinorityLabels =
-      game.currentQuestion?.options
+      question?.options
         .filter((option) => reveal?.result.tiedOptionIds.includes(option.id))
         .map((option) => option.text) ?? []
     const distribution = reveal?.result.distribution ?? {}
@@ -1004,6 +1013,21 @@ export default function MajorityRulesComp({
     const populatedCounts = Object.values(distribution).filter((count) => count > 0)
     const highestCount = populatedCounts.length > 0 ? Math.max(...populatedCounts) : 0
     const lowestCount = populatedCounts.length > 0 ? Math.min(...populatedCounts) : 0
+    const minorityLimit = majorityRulesMinorityLimit(game.activeIds.length)
+    const oversizedMinority = Boolean(
+      reveal?.result.minorityOptionId && lowestCount > minorityLimit
+    )
+    const noEliminationReason =
+      reveal?.result.kind === 'unanimous'
+        ? t('Everyone picked the same answer.')
+        : tiedMinorityLabels.length > 0
+          ? t('The answers with the fewest votes are tied.')
+          : oversizedMinority
+            ? t('The smallest group had {count}. The elimination limit was {limit}.', {
+                count: lowestCount,
+                limit: minorityLimit,
+              })
+            : t('The vote was too divided for an elimination.')
 
     if (game.vipExperience) {
       return (
@@ -1014,15 +1038,17 @@ export default function MajorityRulesComp({
         >
           <div className="majority-rules-phase-content">
             <div className="majority-rules-badge-row majority-rules-reveal-meta">
-              <span className="majority-rules-badge">Round {game.roundNumber} · Reveal</span>
+              <span className="majority-rules-badge">
+                {t('Round {round} · Reveal', { round: game.roundNumber })}
+              </span>
               {game.humanPlayerId && game.lastRoomReadCorrect !== null && (
                 <span
                   className={`majority-rules-read-streak${game.lastRoomReadCorrect ? ' is-hit' : ''}`}
                   role="status"
                 >
                   {game.lastRoomReadCorrect
-                    ? `✦ Room Reader ×${game.roomReaderStreak}`
-                    : 'Room read missed'}
+                    ? t('✦ Room Reader ×{count}', { count: game.roomReaderStreak })
+                    : t('Room read missed')}
                 </span>
               )}
             </div>
@@ -1033,19 +1059,20 @@ export default function MajorityRulesComp({
                   ? { initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 } }
                   : {})}
               >
-                {eliminated.length > 0 ? 'The minority drops.' : 'Everyone stays.'}
+                {t(eliminated.length > 0 ? 'The minority drops.' : 'Everyone stays.')}
               </motion.h2>
               <p className="majority-rules-copy">
                 {eliminated.length > 0
-                  ? `${eliminated.length} out · ${game.activeIds.filter((id) => !eliminated.includes(id)).length} still in`
-                  : reveal?.result.kind === 'unanimous'
-                    ? 'A unanimous room. On to a fresh question.'
-                    : 'No clear minority. On to a fresh question.'}
+                  ? t('{out} out · {remaining} still in', {
+                      out: eliminated.length,
+                      remaining: game.activeIds.length - eliminated.length,
+                    })
+                  : noEliminationReason}
               </p>
             </div>
-            {game.currentQuestion && totalVotes > 0 && (
-              <div className="majority-rules-aggregation" aria-label="Vote aggregation">
-                {game.currentQuestion.options.map((option, index) => {
+            {question && totalVotes > 0 && (
+              <div className="majority-rules-aggregation" aria-label={t('Vote aggregation')}>
+                {question.options.map((option, index) => {
                   const count = distribution[option.id] ?? 0
                   const percentage = Math.round((count / totalVotes) * 100)
                   const isOut =
@@ -1072,7 +1099,7 @@ export default function MajorityRulesComp({
                           {option.label}. {option.text}
                         </strong>
                         <span>
-                          <b>{status}</b>
+                          <b>{t(status)}</b>
                           {count}/{totalVotes} · {percentage}%
                         </span>
                       </div>
@@ -1094,26 +1121,22 @@ export default function MajorityRulesComp({
               </div>
             )}
             {eliminated.length > 0 && (
-              <TrapdoorElimination
+              <EliminatedContestants
                 key={`${game.roundNumber}:${eliminated.join(',')}`}
                 ids={eliminated}
                 getPlayer={getPlayer}
                 animated={motionEnabled && spectatorMode !== 'skipping'}
               />
             )}
-            {game.currentQuestion?.revealFact && (
-              <aside className="majority-rules-reveal-fact" aria-label="Sourced poll detail">
+            {question?.revealFact && (
+              <aside className="majority-rules-reveal-fact" aria-label={t('Sourced poll detail')}>
                 <div className="majority-rules-reveal-fact__heading">
-                  <span>From a separate poll</span>
-                  <a
-                    href={game.currentQuestion.revealFact.sourceUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {game.currentQuestion.revealFact.sourceLabel} ↗
+                  <span>{t('From a separate poll')}</span>
+                  <a href={question.revealFact.sourceUrl} target="_blank" rel="noopener noreferrer">
+                    {question.revealFact.sourceLabel} ↗
                   </a>
                 </div>
-                <p>{game.currentQuestion.revealFact.text}</p>
+                <p>{question.revealFact.text}</p>
               </aside>
             )}
           </div>
@@ -1123,7 +1146,7 @@ export default function MajorityRulesComp({
               className="majority-rules-primary"
               onClick={() => dispatch(advanceReveal())}
             >
-              Continue
+              {t('Continue')}
             </button>
           </div>
         </motion.div>
@@ -1138,11 +1161,11 @@ export default function MajorityRulesComp({
       >
         <div className="majority-rules-glow majority-rules-glow--reveal" aria-hidden="true" />
         <div className="majority-rules-badge-row">
-          <span className="majority-rules-badge">Reveal</span>
+          <span className="majority-rules-badge">{t('Reveal')}</span>
         </div>
 
         <div className="majority-rules-header-copy">
-          <span className="majority-rules-kicker">The room speaks.</span>
+          <span className="majority-rules-kicker">{t('The room speaks.')}</span>
           <motion.h2
             className="majority-rules-question"
             {...(game.vipExperience && motionEnabled
@@ -1154,29 +1177,31 @@ export default function MajorityRulesComp({
               : {})}
           >
             {reveal?.result.kind === 'split' || reveal?.result.kind === 'revote'
-              ? 'No clear minority. Nobody falls.'
+              ? t('No clear minority. Nobody falls.')
               : reveal?.result.kind === 'unanimous'
-                ? 'A full sweep. Nobody falls this time.'
+                ? t('A full sweep. Nobody falls this time.')
                 : tiedMinorityLabels.length > 0
-                  ? 'Tie at the bottom. No one is eliminated.'
-                  : 'Minority found. The trap door opens.'}
+                  ? t('Tie at the bottom. No one is eliminated.')
+                  : t('The minority drops.')}
           </motion.h2>
           <p className="majority-rules-copy">
             {reveal?.result.kind === 'split' || reveal?.result.kind === 'revote'
-              ? 'The vote was too divided for a fair elimination. A fresh question will decide the next minority.'
+              ? noEliminationReason
               : reveal?.result.kind === 'unanimous'
-                ? 'No elimination this round. The next question starts fresh.'
+                ? t('No elimination this round. The next question starts fresh.')
                 : tiedMinorityLabels.length > 0
-                  ? `The tied minority answers were ${formatQuotedList(tiedMinorityLabels)}.`
+                  ? t('The tied minority answers were {answers}.', {
+                      answers: formatQuotedList(tiedMinorityLabels, language),
+                    })
                   : minorityLabel
-                    ? `The minority answer was “${minorityLabel}”.`
-                    : 'The minority has been eliminated.'}
+                    ? t('The minority answer was “{answer}”.', { answer: minorityLabel })
+                    : t('The minority has been eliminated.')}
           </p>
         </div>
 
-        {game.currentQuestion && totalVotes > 0 && (
-          <div className="majority-rules-aggregation" aria-label="Vote aggregation">
-            {game.currentQuestion.options.map((option, index) => {
+        {question && totalVotes > 0 && (
+          <div className="majority-rules-aggregation" aria-label={t('Vote aggregation')}>
+            {question.options.map((option, index) => {
               const count = distribution[option.id] ?? 0
               const percentage = Math.round((count / totalVotes) * 100)
               const tiedBallot = highestCount === lowestCount
@@ -1200,7 +1225,7 @@ export default function MajorityRulesComp({
                       {option.label}. {option.text}
                     </strong>
                     <span>
-                      {status} · {count}/{totalVotes} ({percentage}%)
+                      {t(status)} · {count}/{totalVotes} ({percentage}%)
                     </span>
                   </div>
                   <div className="majority-rules-aggregation__track" aria-hidden="true">
@@ -1226,10 +1251,10 @@ export default function MajorityRulesComp({
         )}
 
         {eliminated.length > 0 && (
-          <div className="majority-rules-casualties" aria-label="Eliminated players">
+          <div className="majority-rules-casualties" aria-label={t('Eliminated players')}>
             <div className="majority-rules-section-title">
-              <h3>Minority out</h3>
-              <span>{eliminated.length} eliminated</span>
+              <h3>{t('Minority out')}</h3>
+              <span>{t('{count} eliminated', { count: eliminated.length })}</span>
             </div>
             <PlayerRoster
               ids={eliminated}
@@ -1246,7 +1271,7 @@ export default function MajorityRulesComp({
           className="majority-rules-primary"
           onClick={() => dispatch(advanceReveal())}
         >
-          Continue
+          {t('Continue')}
         </button>
       </motion.div>
     )
@@ -1276,20 +1301,22 @@ export default function MajorityRulesComp({
         <div className="majority-rules-phase-content">
           <div className="majority-rules-badge-row">
             <span className="majority-rules-badge">
-              {threeWay ? '3-way tiebreak' : 'Final 2 · Dice duel'}
+              {threeWay ? t('3-way tiebreak') : t('Final 2 · Dice duel')}
             </span>
             {!threeWay && game.finalDuel?.suddenDeath && (
-              <span className="majority-rules-badge majority-rules-badge--warn">Sudden death</span>
+              <span className="majority-rules-badge majority-rules-badge--warn">
+                {t('Sudden death')}
+              </span>
             )}
           </div>
           <div className="majority-rules-header-copy">
             <h2 className="majority-rules-question">
-              {picking ? 'Choose your number.' : 'Hold your nerve.'}
+              {picking ? t('Choose your number.') : t('Hold your nerve.')}
             </h2>
             <p className="majority-rules-copy">
               {threeWay
-                ? 'Hit your number to win. Two hits send the last pair to the final.'
-                : 'Hit your number. Your rival must hit theirs on the next roll to stay in.'}
+                ? t('Hit your number to win. Two hits send the last pair to the final.')
+                : t('Hit your number. Your rival must hit theirs on the next roll to stay in.')}
             </p>
           </div>
           <div className="majority-rules-duel-players" data-players={ids.length}>
@@ -1302,18 +1329,20 @@ export default function MajorityRulesComp({
                 <strong>{getName(id)}</strong>
                 <span
                   className="majority-rules-duel-player__target"
-                  aria-label={`Chosen number: ${duel?.chosenNumbers[id] ?? 'not chosen'}`}
+                  aria-label={t('Chosen number: {value}', {
+                    value: duel?.chosenNumbers[id] ?? t('not chosen'),
+                  })}
                 >
                   {duel?.chosenNumbers[id] ?? '—'}
                 </span>
                 <small>
                   {picking
-                    ? 'Target number'
+                    ? t('Target number')
                     : duel?.currentRollerId === id
-                      ? 'Rolling next'
+                      ? t('Rolling next')
                       : pressureId === id
-                        ? 'Under pressure'
-                        : 'Standing by'}
+                        ? t('Under pressure')
+                        : t('Standing by')}
                 </small>
               </div>
             ))}
@@ -1326,10 +1355,10 @@ export default function MajorityRulesComp({
             >
               <span className="majority-rules-kicker">
                 {suspense
-                  ? 'The room holds its breath…'
+                  ? t('The room holds its breath…')
                   : lastRoll
-                    ? `${getName(lastRoll.playerId)} rolled`
-                    : 'First roll'}
+                    ? t('{name} rolled', { name: getName(lastRoll.playerId) })
+                    : t('First roll')}
               </span>
               <motion.div
                 key={suspense ? 'rolling' : `${lastRoll?.playerId}:${lastRoll?.value}`}
@@ -1337,10 +1366,10 @@ export default function MajorityRulesComp({
                 role="img"
                 aria-label={
                   suspense
-                    ? 'Dice rolling'
+                    ? t('Dice rolling')
                     : lastRoll
-                      ? `Die shows ${lastRoll.value}`
-                      : 'Waiting for the first roll'
+                      ? t('Die shows {value}', { value: lastRoll.value })
+                      : t('Waiting for the first roll')
                 }
                 {...(motionEnabled && !suspense
                   ? { initial: { scale: 0.8, rotate: -12 }, animate: { scale: 1, rotate: 0 } }
@@ -1363,16 +1392,16 @@ export default function MajorityRulesComp({
               </motion.div>
               <p>
                 {suspense
-                  ? 'One roll can change everything.'
-                  : `Next to roll: ${getName(duel?.currentRollerId ?? '')}`}
+                  ? t('One roll can change everything.')
+                  : t('Next to roll: {name}', { name: getName(duel?.currentRollerId ?? '') })}
               </p>
               {!suspense && lastRoll && (
                 <small>
                   {!threeWay && game.finalDuel?.lastRoll?.cancelled
-                    ? 'Pressure cancelled'
+                    ? t('Pressure cancelled')
                     : lastRoll.hitTarget
-                      ? 'Target hit'
-                      : 'Target missed'}
+                      ? t('Target hit')
+                      : t('Target missed')}
                 </small>
               )}
             </div>
@@ -1380,7 +1409,7 @@ export default function MajorityRulesComp({
         </div>
         <div className="majority-rules-phase-actions">
           {picking && activeHumanId && ids.includes(activeHumanId) ? (
-            <div className="majority-rules-number-picker" aria-label="Choose your dice number">
+            <div className="majority-rules-number-picker" aria-label={t('Choose your dice number')}>
               {[1, 2, 3, 4, 5, 6].map((value) => (
                 <button
                   key={value}
@@ -1409,7 +1438,7 @@ export default function MajorityRulesComp({
                 onClick={() => (threeWay ? dispatch(rollThreeWayDuel()) : triggerFinalDuelRoll())}
                 disabled={suspense || duel?.currentRollerId !== activeHumanId}
               >
-                {suspense ? 'Rolling…' : 'Roll die'}
+                {suspense ? t('Rolling…') : t('Roll die')}
               </button>
             )
           )}
@@ -1426,20 +1455,25 @@ export default function MajorityRulesComp({
     >
       <div className="majority-rules-glow majority-rules-glow--duel" aria-hidden="true" />
       <div className="majority-rules-badge-row">
-        <span className="majority-rules-badge majority-rules-badge--danger">Final 2 Dice Duel</span>
+        <span className="majority-rules-badge majority-rules-badge--danger">
+          {t('Final 2 Dice Duel')}
+        </span>
         {game.finalDuel?.suddenDeath && (
-          <span className="majority-rules-badge majority-rules-badge--warn">Sudden Death</span>
+          <span className="majority-rules-badge majority-rules-badge--warn">
+            {t('Sudden Death')}
+          </span>
         )}
       </div>
 
       <div className="majority-rules-header-copy">
-        <span className="majority-rules-kicker">Different numbers. Shared pressure.</span>
+        <span className="majority-rules-kicker">{t('Different numbers. Shared pressure.')}</span>
         <h2 className="majority-rules-question">
-          Pick a number. Land it first. Survive the answer.
+          {t('Pick a number. Land it first. Survive the answer.')}
         </h2>
         <p className="majority-rules-copy">
-          Roll your number to put the other player under pressure. If they miss on the next roll,
-          you win.
+          {t(
+            'Roll your number to put the other player under pressure. If they miss on the next roll, you win.'
+          )}
         </p>
       </div>
 
@@ -1513,39 +1547,44 @@ export default function MajorityRulesComp({
               animate={{ opacity: 1, y: 0 }}
             >
               <span className="majority-rules-final-suspense__pulse" aria-hidden="true" />
-              The room holds its breath…
+              {t('The room holds its breath…')}
             </motion.div>
           )}
           <p className="majority-rules-copy">
             {isFinalRollSuspense ? (
-              'One last moment before the dice decide it.'
+              t('One last moment before the dice decide it.')
             ) : (
               <>
-                <strong>{getName(game.finalDuel?.currentRollerId ?? '')}</strong> is rolling now.
+                {t('{name} is rolling now.', {
+                  name: getName(game.finalDuel?.currentRollerId ?? ''),
+                })}
               </>
             )}
             {!isFinalRollSuspense &&
               game.finalDuel?.pressureHolderId &&
-              ` Pressure is on ${getName(game.finalDuel.pressureHolderId)}.`}
+              ' ' + t('Pressure is on {name}.', { name: getName(game.finalDuel.pressureHolderId) })}
           </p>
           {game.finalDuel?.lastRoll && (
             <div className="majority-rules-hint-panel">
               <div className="majority-rules-peek-row">
-                <span>Last roll</span>
+                <span>{t('Last roll')}</span>
                 <strong>
-                  {getName(game.finalDuel.lastRoll.playerId)} rolled {game.finalDuel.lastRoll.value}
+                  {t('{name} rolled {value}', {
+                    name: getName(game.finalDuel.lastRoll.playerId),
+                    value: game.finalDuel.lastRoll.value,
+                  })}
                 </strong>
               </div>
               <div className="majority-rules-peek-row">
-                <span>Status</span>
+                <span>{t('Status')}</span>
                 <strong>
                   {game.finalDuel.lastRoll.winnerId
-                    ? `${getName(game.finalDuel.lastRoll.winnerId)} wins`
+                    ? t('{name} wins', { name: getName(game.finalDuel.lastRoll.winnerId) })
                     : game.finalDuel.lastRoll.cancelled
-                      ? 'Pressure cancelled'
+                      ? t('Pressure cancelled')
                       : game.finalDuel.lastRoll.hitTarget
-                        ? 'Pressure started'
-                        : 'Still alive'}
+                        ? t('Pressure started')
+                        : t('Still alive')}
                 </strong>
               </div>
             </div>
@@ -1556,7 +1595,7 @@ export default function MajorityRulesComp({
             onClick={triggerFinalDuelRoll}
             disabled={isFinalRollSuspense || game.finalDuel?.currentRollerId !== activeHumanId}
           >
-            {isFinalRollSuspense ? 'The room is holding its breath…' : 'Roll die'}
+            {isFinalRollSuspense ? t('The room is holding its breath…') : t('Roll die')}
           </button>
         </>
       )}
@@ -1572,23 +1611,24 @@ export default function MajorityRulesComp({
       <div className="majority-rules-glow majority-rules-glow--duel" aria-hidden="true" />
       <div className="majority-rules-badge-row">
         <span className="majority-rules-badge majority-rules-badge--danger">
-          3-Way Dice Tiebreak
+          {t('3-Way Dice Tiebreak')}
         </span>
         {game.threeWayDuel?.roundCount ? (
           <span className="majority-rules-badge majority-rules-badge--warn">
-            Round {game.threeWayDuel.roundCount + 1}
+            {t('Round {round}', { round: game.threeWayDuel.roundCount + 1 })}
           </span>
         ) : null}
       </div>
 
       <div className="majority-rules-header-copy">
-        <span className="majority-rules-kicker">Three straight draws. Dice decide it.</span>
+        <span className="majority-rules-kicker">{t('Three straight draws. Dice decide it.')}</span>
         <h2 className="majority-rules-question">
-          Pick a number and hit it. Ties drop the player who misses.
+          {t('Pick a number and hit it. Ties drop the player who misses.')}
         </h2>
         <p className="majority-rules-copy">
-          If one player lands their number, they win immediately. If two players land it, the third
-          is eliminated and the last two go to the final duel.
+          {t(
+            'If one player lands their number, they win immediately. If two players land it, the third is eliminated and the last two go to the final duel.'
+          )}
         </p>
       </div>
 
@@ -1646,32 +1686,40 @@ export default function MajorityRulesComp({
       {game.phase === 'three_way_duel_roll' && (
         <>
           <p className="majority-rules-copy">
-            <strong>{getName(game.threeWayDuel?.currentRollerId ?? '')}</strong> is rolling now.
+            {t('{name} is rolling now.', {
+              name: getName(game.threeWayDuel?.currentRollerId ?? ''),
+            })}
           </p>
           {game.threeWayDuel?.lastRoll && (
             <div className="majority-rules-hint-panel">
               <div className="majority-rules-peek-row">
-                <span>Last roll</span>
+                <span>{t('Last roll')}</span>
                 <strong>
-                  {getName(game.threeWayDuel.lastRoll.playerId)} rolled{' '}
-                  {game.threeWayDuel.lastRoll.value}
+                  {t('{name} rolled {value}', {
+                    name: getName(game.threeWayDuel.lastRoll.playerId),
+                    value: game.threeWayDuel.lastRoll.value,
+                  })}
                 </strong>
               </div>
               <div className="majority-rules-peek-row">
-                <span>Status</span>
+                <span>{t('Status')}</span>
                 <strong>
-                  {game.threeWayDuel.lastRoll.hitTarget ? 'Hit their number' : 'Missed'}
+                  {game.threeWayDuel.lastRoll.hitTarget ? t('Hit their number') : t('Missed')}
                 </strong>
               </div>
               {game.threeWayDuel.lastRoundResult && (
                 <div className="majority-rules-peek-row">
-                  <span>Round result</span>
+                  <span>{t('Round result')}</span>
                   <strong>
                     {game.threeWayDuel.lastRoundResult.winnerId
-                      ? `${getName(game.threeWayDuel.lastRoundResult.winnerId)} wins`
+                      ? t('{name} wins', {
+                          name: getName(game.threeWayDuel.lastRoundResult.winnerId),
+                        })
                       : game.threeWayDuel.lastRoundResult.eliminatedId
-                        ? `${getName(game.threeWayDuel.lastRoundResult.eliminatedId)} is eliminated`
-                        : 'No winner yet — roll again'}
+                        ? t('{name} is eliminated', {
+                            name: getName(game.threeWayDuel.lastRoundResult.eliminatedId),
+                          })
+                        : t('No winner yet — roll again')}
                   </strong>
                 </div>
               )}
@@ -1683,7 +1731,7 @@ export default function MajorityRulesComp({
             onClick={() => dispatch(rollThreeWayDuel())}
             disabled={game.threeWayDuel?.currentRollerId !== activeHumanId}
           >
-            Roll die
+            {t('Roll die')}
           </button>
         </>
       )}
@@ -1700,7 +1748,7 @@ export default function MajorityRulesComp({
       >
         <div className="majority-rules-glow majority-rules-glow--winner" aria-hidden="true" />
         <div className="majority-rules-winner-eyebrow">
-          <span aria-hidden="true" /> Live result
+          <span aria-hidden="true" /> {t('Live result')}
         </div>
         <div className="majority-rules-winner-stage">
           <div className="majority-rules-winner-ring" aria-hidden="true" />
@@ -1710,23 +1758,29 @@ export default function MajorityRulesComp({
           <div className="majority-rules-winner-floor" aria-hidden="true" />
         </div>
         <span className="majority-rules-kicker majority-rules-winner-kicker">
-          The final verdict
+          {t('The final verdict')}
         </span>
         <h2 className="majority-rules-question">
-          {winner.name || 'Someone'}{' '}
-          {simultaneousFinish ? 'wins Majority Rules.' : 'is the last player standing.'}
+          {t(
+            simultaneousFinish
+              ? '{name} wins Majority Rules.'
+              : '{name} is the last player standing.',
+            { name: winner.name || t('Someone') }
+          )}
         </h2>
         <p className="majority-rules-copy">
           {simultaneousFinish
-            ? 'They led the remaining players in majority picks.'
-            : 'They read the room, survived the minority, and held their nerve in the dice duel.'}
+            ? t('They led the remaining players in majority picks.')
+            : t(
+                'They read the room, survived the minority, and held their nerve in the dice duel.'
+              )}
         </p>
         <button
           type="button"
           className="majority-rules-primary"
           onClick={() => dispatch(advanceWinner())}
         >
-          Finish
+          {t('Finish')}
         </button>
       </motion.div>
     )
@@ -1754,14 +1808,14 @@ export default function MajorityRulesComp({
             {...(motionEnabled ? PHASE_MOTION : {})}
           >
             <div className="majority-rules-glow majority-rules-glow--intro" aria-hidden="true" />
-            <span className="majority-rules-badge">Majority Rules</span>
+            <span className="majority-rules-badge">{t('Majority Rules')}</span>
             <h2 className="majority-rules-question">
               {simultaneousFinish
-                ? 'Read the room. Back the majority.'
-                : 'Read the room. Avoid the minority. Survive to the duel.'}
+                ? t('Read the room. Back the majority.')
+                : t('Read the room. Avoid the minority. Survive to the duel.')}
             </h2>
             <p className="majority-rules-copy">
-              The safest answer is whatever most people believe everyone else will pick.
+              {t('The safest answer is whatever most people believe everyone else will pick.')}
             </p>
             <PlayerRoster
               ids={game.activeIds}
@@ -1787,7 +1841,7 @@ export default function MajorityRulesComp({
             className="majority-rules-card majority-rules-card--center"
             {...(motionEnabled ? PHASE_MOTION : {})}
           >
-            <span className="majority-rules-badge">Wrapping up…</span>
+            <span className="majority-rules-badge">{t('Wrapping up…')}</span>
           </motion.div>
         )}
       </AnimatePresence>
@@ -1799,11 +1853,14 @@ export default function MajorityRulesComp({
           aria-labelledby="majority-rules-spectator-title"
         >
           <div className="majority-rules-spectator-card">
-            <span className="majority-rules-badge majority-rules-badge--danger">Eliminated</span>
-            <h2 id="majority-rules-spectator-title">Stay for the rest of the vote?</h2>
+            <span className="majority-rules-badge majority-rules-badge--danger">
+              {t('Eliminated')}
+            </span>
+            <h2 id="majority-rules-spectator-title">{t('Stay for the rest of the vote?')}</h2>
             <p>
-              You can watch at normal speed or fast-forward the same live game directly to its final
-              result.
+              {t(
+                'You can watch at normal speed or fast-forward the same live game directly to its final result.'
+              )}
             </p>
             <div className="majority-rules-spectator-actions">
               <button
@@ -1811,14 +1868,14 @@ export default function MajorityRulesComp({
                 className="majority-rules-primary"
                 onClick={() => setSpectatorMode('watching')}
               >
-                Continue watching
+                {t('Continue watching')}
               </button>
               <button
                 type="button"
                 className="majority-rules-secondary"
                 onClick={() => setSpectatorMode('skipping')}
               >
-                Skip to results
+                {t('Skip to results')}
               </button>
             </div>
           </div>
@@ -1826,7 +1883,7 @@ export default function MajorityRulesComp({
       )}
       {spectatorMode === 'skipping' && game.phase !== 'complete' && (
         <div className="majority-rules-fast-forward" role="status" aria-live="polite">
-          Fast-forwarding the live game…
+          {t('Fast-forwarding the live game…')}
         </div>
       )}
     </div>

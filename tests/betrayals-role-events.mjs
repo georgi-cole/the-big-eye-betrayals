@@ -23,6 +23,7 @@ import { getConclaveView, resolveConclave, revealDawn } from '../src/betrayals/n
 import { restoreRun, saveRun } from '../src/betrayals/persistence.ts'
 import { revealableCastleRole } from '../src/betrayals/roleDisclosure.ts'
 import { recordSeasonCheckpoints, rewindSeason } from '../src/betrayals/seasonRewards.ts'
+import { NIGHT_SHIELD_COUNT } from '../src/betrayals/seasonPhases.ts'
 import { commandToken, startRun, viewFor } from '../src/betrayals/run.ts'
 import { applySocialMove } from '../src/betrayals/social.ts'
 import {
@@ -118,16 +119,15 @@ test('Clairvoyant automatically spends three private readings and keeps public-r
     const holder = castleRoleFor(results, 'human')
     assert.equal(holder.clairvoyantUses, Math.min(use, 3))
     const wasPrivate = use <= 3
-    const winningRows = safetyResultsFor(results, 'human').filter(({ shield }) => shield)
-    assert.equal(
-      winningRows.every(({ name }) => Boolean(name)),
-      wasPrivate
-    )
-    assert.ok(
-      safetyResultsFor(results, null)
-        .filter(({ shield }) => shield)
-        .every(({ name }) => !name)
-    )
+    const winnerRows = safetyResultsFor(results, 'human').slice(0, NIGHT_SHIELD_COUNT)
+    for (const row of winnerRows) {
+      assert.equal(Boolean(row.name), wasPrivate)
+      assert.equal(row.shield, wasPrivate ? true : undefined)
+    }
+    for (const row of safetyResultsFor(results, null)) {
+      assert.equal(row.name, null)
+      assert.equal(row.shield, undefined)
+    }
     run = { ...results, day: run.day + 1, phase: 'safety' }
   }
   assert.equal(

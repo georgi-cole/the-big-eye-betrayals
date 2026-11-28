@@ -1,3 +1,4 @@
+import { useBetrayalsLanguage } from '../../../betrayals/localization/useBetrayalsLanguage'
 import { useEffect, useMemo, useState } from 'react'
 import { MAX_SPINS_PER_TURN, WHEEL_SECTORS } from '../../../features/riskWheel/riskWheelSlice'
 import { useCompetitionResultCheckpoint } from '../../competitionResultContext'
@@ -44,6 +45,7 @@ const wheelPaint =
   ')'
 
 export default function RiskWheelAbyss(props: GenericMinigameProps) {
+  const { t } = useBetrayalsLanguage()
   const [players] = useState(() => getChallengePlayers(props))
   const [social] = useState(() => props)
   const [artwork] = useState(() =>
@@ -125,18 +127,19 @@ export default function RiskWheelAbyss(props: GenericMinigameProps) {
   return (
     <ChallengeStage
       game="abyss"
-      title="Risk Wheel: Abyss"
+      title={t('Risk Wheel: Abyss')}
       subtitle={
         game.phase === 'results'
           ? undefined
-          : `Round ${game.round} · ${game.active.length} remaining`
+          : t('Round {round} · {count} remaining', { round: game.round, count: game.active.length })
       }
       background={artwork?.wheel}
       cinematic={Boolean(artwork)}
     >
       {timed && (
-        <p className="abyss-clock" role="timer" aria-label="Seconds remaining">
-          {time}s
+        <p className="abyss-clock" role="timer" aria-label={t('Seconds remaining')}>
+          {time}
+          {t('s')}
         </p>
       )}
       {game.phase === 'spin' && (
@@ -151,7 +154,7 @@ export default function RiskWheelAbyss(props: GenericMinigameProps) {
                   key={i}
                   style={{ transform: `rotate(${((i + 0.5) * 360) / WHEEL_SECTORS.length}deg)` }}
                 >
-                  {sectorLabel(sector)}
+                  {t(sectorLabel(sector))}
                 </span>
               ))}
             </div>
@@ -159,16 +162,16 @@ export default function RiskWheelAbyss(props: GenericMinigameProps) {
           {playing && (
             <>
               <p>
-                {MAX_SPINS_PER_TURN - game.spins} spins left · Balance{' '}
+                {MAX_SPINS_PER_TURN - game.spins} {' ' + t('spins left · Balance')}{' '}
                 {format.format(game.roundScores[human!])}
               </p>
               <div className="abyss-actions">
                 <button type="button" onClick={spin}>
-                  {game.spins ? 'Spin again' : 'Spin the wheel'}
+                  {game.spins ? t('Spin again') : t('Spin the wheel')}
                 </button>
                 {game.spins > 0 && (
                   <button type="button" onClick={() => setGame(finishSpins(game))}>
-                    Bank balance
+                    {t('Bank balance')}
                   </button>
                 )}
               </div>
@@ -178,30 +181,37 @@ export default function RiskWheelAbyss(props: GenericMinigameProps) {
       )}
       {game.phase === 'handoff' && (
         <>
-          <h3>Pass your balance</h3>
-          <p>You can pass a gain or a debt. All handoffs are revealed together.</p>
-          {playing && <p>Your balance {format.format(game.roundScores[human!])}</p>}
+          <h3>{t('Pass your balance')}</h3>
+          <p>{t('You can pass a gain or a debt. All handoffs are revealed together.')}</p>
+          {playing && (
+            <p>
+              {t('Your balance') + ' '} {format.format(game.roundScores[human!])}
+            </p>
+          )}
         </>
       )}
       {game.phase === 'playoff' && (
         <>
-          <h3>Playoff</h3>
+          <h3>{t('Playoff')}</h3>
           <p>
-            {game.playoff.map(name).join(', ')} spin once each. Lowest spin goes out. VOID scores 0.
-            Negative spins score lower.
+            {game.playoff.map(name).join(', ')}{' '}
+            {' ' +
+              t('spin once each. Lowest spin goes out. VOID scores 0. Negative spins score lower.')}
           </p>
           {humanPlayoff && (
             <button type="button" onClick={() => setGame(spinPlayoff(game))}>
-              Spin playoff
+              {t('Spin playoff')}
             </button>
           )}
         </>
       )}
       {game.phase === 'verdict' && (
         <>
-          <h3>{game.out ? `${name(game.out)} is out` : 'The lowest score is tied'}</h3>
+          <h3>
+            {game.out ? t('{p1} is out', { p1: name(game.out) }) : t('The lowest score is tied')}
+          </h3>
           {Object.keys(game.playoffScores).length > 0 ? (
-            <ul className="abyss-tally" aria-label="Playoff scores">
+            <ul className="abyss-tally" aria-label={t('Playoff scores')}>
               {Object.entries(game.playoffScores).map(([id, score]) => (
                 <li key={id}>
                   {name(id)} · {format.format(score)}
@@ -209,10 +219,11 @@ export default function RiskWheelAbyss(props: GenericMinigameProps) {
               ))}
             </ul>
           ) : (
-            <ul className="abyss-tally" aria-label="Balance handoffs">
+            <ul className="abyss-tally" aria-label={t('Balance handoffs')}>
               {game.transfers.map(({ from, to, amount }) => (
                 <li key={from}>
-                  {name(from)} sent {format.format(amount)} to {name(to)}
+                  {name(from)} {' ' + t('sent') + ' '} {format.format(amount)} {' ' + t('to') + ' '}{' '}
+                  {name(to)}
                 </li>
               ))}
             </ul>
@@ -224,12 +235,16 @@ export default function RiskWheelAbyss(props: GenericMinigameProps) {
               setGame(advanceVerdict(game))
             }}
           >
-            {game.out ? 'Continue' : 'Start playoff'}
+            {game.out ? t('Continue') : t('Start playoff')}
           </button>
         </>
       )}
-      {result && <h3>{name(standings[0])} wins</h3>}
-      <ul className="abyss-roster" aria-label={result ? 'Final standings' : 'Contestants'}>
+      {result && (
+        <h3>
+          {name(standings[0])} {' ' + t('wins')}
+        </h3>
+      )}
+      <ul className="abyss-roster" aria-label={result ? 'Final standings' : t('Contestants')}>
         {standings.map((id, index) => {
           const player = playerById.get(id)!
           const tone = id === game.out || game.eliminated.includes(id) ? 'out' : 'neutral'
@@ -267,12 +282,12 @@ export default function RiskWheelAbyss(props: GenericMinigameProps) {
             sound('link')
           }}
         >
-          {playing ? 'Seal handoff' : 'Reveal handoffs'}
+          {playing ? t('Seal handoff') : t('Reveal handoffs')}
         </button>
       )}
       {!result && (!playing || game.out === human) && (
         <button type="button" onClick={() => setGame(simulateAbyss(game, preference))}>
-          Skip to results
+          {t('Skip to results')}
         </button>
       )}
       {result && (
@@ -280,7 +295,7 @@ export default function RiskWheelAbyss(props: GenericMinigameProps) {
           type="button"
           onClick={() => props.onFinish?.(result.rawValue, undefined, result.completion)}
         >
-          Continue
+          {t('Continue')}
         </button>
       )}
     </ChallengeStage>

@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import type { CSSProperties } from 'react'
 import { appearanceFromAssetUrl } from '../appearance/catalog'
 import FullSizeCutoutImage from '../components/FullSizeCutoutImage/FullSizeCutoutImage'
@@ -242,10 +243,11 @@ function RollCall({
   beat: number
   sleeping?: boolean
 }) {
+  const { t } = useBetrayalsLanguage()
   return (
     <ul
       className="betrayals-cine__rollcall"
-      aria-label={sleeping ? 'The sleeping castle' : 'Morning roll call'}
+      aria-label={t(sleeping ? 'The sleeping castle' : 'Morning roll call')}
       data-sleeping={sleeping}
     >
       {cast.map((member, index) => {
@@ -255,7 +257,7 @@ function RollCall({
           <li
             className="betrayals-cine__tile"
             key={member.id}
-            aria-label={beat > 1 && dark ? `${member.name}, absent` : undefined}
+            aria-label={beat > 1 && dark ? t('{name}, absent', { name: member.name }) : undefined}
             data-awake={!sleeping && beat > 0 && !dark && !empty}
             data-empty={empty || undefined}
             style={{ '--wake-order': Math.floor(index / 5) } as CSSProperties}
@@ -410,6 +412,7 @@ function HotelCamera({
 }
 
 function PortraitVerdict({ subject, stamp }: { subject: CinematicCastMember; stamp: boolean }) {
+  const { language, t } = useBetrayalsLanguage()
   return (
     <div className="betrayals-cine__verdict" data-stamp={stamp || undefined}>
       <div className="betrayals-cine__verdict-photo" aria-hidden="true">
@@ -418,14 +421,19 @@ function PortraitVerdict({ subject, stamp }: { subject: CinematicCastMember; sta
       <div className="betrayals-cine__verdict-copy">
         <strong>{subject.name}</strong>
       </div>
-      {stamp && (
-        <img
-          className="betrayals-cine__verdict-stamp"
-          src={murderedStamp}
-          alt="Murdered"
-          draggable={false}
-        />
-      )}
+      {stamp &&
+        (language === 'bg' ? (
+          <span className="betrayals-cine__verdict-stamp betrayals-cine__verdict-stamp--text">
+            Убийство
+          </span>
+        ) : (
+          <img
+            className="betrayals-cine__verdict-stamp"
+            src={murderedStamp}
+            alt={t('Murdered')}
+            draggable={false}
+          />
+        ))}
     </div>
   )
 }
@@ -439,6 +447,8 @@ function Stage({
   beat: number
   reducedMotion: boolean
 }) {
+  const { language, t } = useBetrayalsLanguage()
+  const locale = language === 'bg' ? 'bg-BG' : 'en-US'
   const { kind, cast, concealed } = scene
   const subject = concealed || scene.subject?.concealed ? undefined : scene.subject
 
@@ -488,13 +498,13 @@ function Stage({
     case 'finale':
       return beat > 0 ? (
         <div className="betrayals-cine__settlement" data-verdict={scene.verdict}>
-          <p>Season pot</p>
-          <strong>{scene.pot?.toLocaleString()}</strong>
-          <ul aria-label="Payouts">
+          <p>{t('Season pot')}</p>
+          <strong>{scene.pot?.toLocaleString(locale)}</strong>
+          <ul aria-label={t('Payouts')}>
             {scene.winners?.map(({ name, amount }, index) => (
               <li key={index}>
                 <span>{name}</span>
-                <b>{amount.toLocaleString()}</b>
+                <b>{amount.toLocaleString(locale)}</b>
               </li>
             ))}
           </ul>
@@ -522,6 +532,7 @@ export function CinematicScene({
   fadeToGame?: boolean
   getRosterSeat?: (id: string) => HTMLElement | null
 }) {
+  const { t } = useBetrayalsLanguage()
   const dialog = useRef<HTMLDialogElement>(null)
   const lastCue = useRef<number>(-1)
   const finished = useRef(false)
@@ -576,21 +587,23 @@ export function CinematicScene({
         ? 'minigame:risk_wheel_666'
         : 'tv:ceremony_reveal'
   const sceneTitle = complete ? scene.title : beat === 0 ? scene.openingTitle : undefined
-  const title = departure && subject ? subject.name : (sceneTitle ?? current.title)
+  let title = t(sceneTitle ?? current.title)
+  if (departure && subject) title = subject.name
+  else if (!sceneTitle && arrival?.focusId) title = current.title
   const caption = departure
     ? reveal && stageBeat === 1
       ? scene.role
-        ? '“I was a ' + scene.role + '.”'
-        : 'The role stays sealed.'
+        ? t('“I was a {role}.”', { role: t(scene.role) })
+        : t('The role stays sealed.')
       : scene.role && stageBeat === 0
-        ? '“Now that my game is over, you should know…”'
-        : 'Banished'
+        ? t('“Now that my game is over, you should know…”')
+        : t('Banished')
     : deathLetter && beat === 4 && subject
       ? subject.human
-        ? 'You have been murdered.'
-        : subject.name + ' has been murdered.'
+        ? t('You have been murdered.')
+        : t('{name} has been murdered.', { name: subject.name })
       : complete &&
-        (scene.subtitle ??
+        ((scene.subtitle === undefined ? undefined : t(scene.subtitle)) ??
           (conclaveArrival && knownConclave.length > 0
             ? knownConclave.map(({ name }) => name).join(' · ')
             : undefined))
@@ -825,7 +838,7 @@ export function CinematicScene({
         <div className="betrayals-cine__caption" aria-live="polite" aria-atomic="true">
           <div key={title + ':' + (caption || '')} className="betrayals-cine__caption-beat">
             <h2 id={titleId} hidden={!title}>
-              {title || 'The Conclave'}
+              {title || t('The Conclave')}
             </h2>
             {caption && <p>{caption}</p>}
           </div>
@@ -837,7 +850,7 @@ export function CinematicScene({
               className="betrayals-ceremony-action--primary"
               onClick={continueScene}
             >
-              Continue
+              {t('Continue')}
             </button>
           )}
         </div>
@@ -865,7 +878,11 @@ export function CinematicScene({
         </div>
       )}
       {(!complete || exitIdent || ((deathLetter || timedScene) && !motionReduced)) && (
-        <CinematicSkipButton ariaLabel="Skip cinematic" onClick={skipScene} />
+        <CinematicSkipButton
+          ariaLabel={t('Skip cinematic')}
+          label={t('Skip')}
+          onClick={skipScene}
+        />
       )}
     </dialog>
   )
@@ -878,6 +895,7 @@ export function BriefRosterExit({
   scene: CinematicSceneData
   onComplete: () => void
 }) {
+  const { t } = useBetrayalsLanguage()
   const dialog = useRef<HTMLDialogElement>(null)
   const finished = useRef(false)
   const titleId = useId()
@@ -914,10 +932,12 @@ export function BriefRosterExit({
       }}
     >
       <strong id={titleId}>
-        {scene.subject?.name ?? 'A contestant'} {night ? 'was eliminated at night' : 'was banished'}
-        {scene.role ? ' · ' + scene.role : ''}
+        {t(night ? '{name} was eliminated at night' : '{name} was banished', {
+          name: scene.subject?.name ?? t('A contestant'),
+        })}
+        {scene.role ? ' · ' + t(scene.role) : ''}
       </strong>
-      <CinematicSkipButton ariaLabel="Skip elimination" onClick={finish} />
+      <CinematicSkipButton ariaLabel={t('Skip elimination')} label={t('Skip')} onClick={finish} />
     </dialog>
   )
 }

@@ -1,3 +1,4 @@
+import { useBetrayalsLanguage } from '../../../betrayals/localization/useBetrayalsLanguage'
 import { useSeasonAiRuntime } from '../../../ai/competition/SeasonAiContext'
 import { useMinigamePortalTarget } from '../../../components/MinigameHost/minigamePortal'
 import { runtimeCompetitionProfile } from '../../../ai/competition/seasonAiDifficulty'
@@ -249,6 +250,7 @@ export default function QuickTapRaceVip({
   mode = 'race',
   quickTapAiTuning,
 }: Props) {
+  const { t } = useBetrayalsLanguage()
   const portalTarget = useMinigamePortalTarget()
   useCoveredGameScreen()
   const dispatch = useAppDispatch()
@@ -711,7 +713,7 @@ export default function QuickTapRaceVip({
           displayedClock = clockText
         }
         if (tapsElement.current && displayedTaps !== current.rawTaps) {
-          tapsElement.current.textContent = `${current.rawTaps} taps`
+          tapsElement.current.textContent = t('{p1} taps', { p1: current.rawTaps })
           displayedTaps = current.rawTaps
         }
         updateTapHeat(now)
@@ -779,7 +781,7 @@ export default function QuickTapRaceVip({
       cancelAnimationFrame(raf)
       observer.disconnect()
     }
-  }, [phase, readClock, duration, entriesAt, offers, run.mode, updateTapHeat])
+  }, [phase, readClock, duration, entriesAt, offers, run.mode, t, updateTapHeat])
 
   const commitCompletion = () => {
     if (committed.current || !finalEntries.length) return
@@ -829,7 +831,7 @@ export default function QuickTapRaceVip({
       ? `url("${BASE}quick-tap-seasons-vip/particles/${SEASON_PARTICLE_ASSETS[season]}")`
       : 'none',
   } as CSSProperties
-  const title = run.mode === 'seasons' ? 'Quick Tap Seasons' : 'Quick Tap Race'
+  const title = t(run.mode === 'seasons' ? 'Quick Tap Seasons' : 'Quick Tap Race')
   const background = (
     <div className="qtr-vip__backdrops" aria-hidden="true">
       {run.mode === 'seasons' ? (
@@ -848,15 +850,20 @@ export default function QuickTapRaceVip({
     </div>
   )
   const standings = (entries: Entry[], round = false) => (
-    <ol className="qtr-vip__standings" aria-label={round ? 'Round standings' : 'Final standings'}>
+    <ol
+      className="qtr-vip__standings"
+      aria-label={round ? t('Round standings') : t('Final standings')}
+    >
       {entries.map((entry, index) => (
         <li key={entry.id} className={entry.isHuman ? 'is-you' : ''}>
           <span className="qtr-vip__place">{index + 1}</span>
           <span className="qtr-vip__person">
             {entry.name}
-            {entry.isHuman && <small>YOU</small>}
+            {entry.isHuman && <small>{t('YOU')}</small>}
           </span>
-          <span className="qtr-vip__standing-taps">{entry.rawTaps} taps</span>
+          <span className="qtr-vip__standing-taps">
+            {entry.rawTaps} {' ' + t('taps')}
+          </span>
           <strong>{numberText(round ? entry.roundScore : entry.score)}</strong>
         </li>
       ))}
@@ -880,7 +887,7 @@ export default function QuickTapRaceVip({
           <h1>{title}</h1>
         </div>
         <span className="qtr-vip__round-label">
-          ROUND {view.clock.round + 1}
+          {t('ROUND') + ' '} {view.clock.round + 1}
           <small> / 3</small>
         </span>
       </header>
@@ -889,20 +896,21 @@ export default function QuickTapRaceVip({
           <div className="qtr-vip__victory-mark" aria-hidden="true">
             ✦
           </div>
-          <p className="qtr-vip__eyebrow">THE FINAL PULSE</p>
+          <p className="qtr-vip__eyebrow">{t('THE FINAL PULSE')}</p>
           <h2>
             {finalEntries[0]?.isHuman
-              ? 'The Eye is yours.'
-              : `${finalEntries[0]?.name ?? 'The leader'} takes the crown.`}
+              ? t('The Eye is yours.')
+              : t('{p1} takes the crown.', { p1: finalEntries[0]?.name ?? 'The leader' })}
           </h2>
           <p className="qtr-vip__final-score">
             {numberText(finalEntries.find((entry) => entry.isHuman)?.score ?? 0)}
-            <small>YOUR POINTS · 3 ROUNDS</small>
+            <small>{t('YOUR POINTS · 3 ROUNDS')}</small>
           </p>
           <div className="qtr-vip__round-totals">
             {finalRoundScores.map((score, index) => (
               <span key={index}>
-                R{index + 1}
+                {t('R')}
+                {index + 1}
                 <strong>{numberText(score)}</strong>
               </span>
             ))}
@@ -910,27 +918,27 @@ export default function QuickTapRaceVip({
           <div
             className="qtr-vip__results-scroll"
             role="region"
-            aria-label="All final results"
+            aria-label={t('All final results')}
             tabIndex={0}
           >
             {standings(finalEntries)}
           </div>
           <button className="qtr-vip__continue" onClick={commitCompletion}>
-            Continue
+            {t('Continue')}
           </button>
         </section>
       ) : (
         <>
-          <section className="qtr-vip__hud" aria-label="Race status">
+          <section className="qtr-vip__hud" aria-label={t('Race status')}>
             <div>
-              <span className="qtr-vip__eyebrow">TOTAL POINTS</span>
+              <span className="qtr-vip__eyebrow">{t('TOTAL POINTS')}</span>
               <strong ref={scoreElement} data-testid="vip-score">
                 0
               </strong>
-              <small ref={tapsElement}>0 taps</small>
+              <small ref={tapsElement}>{t('0 taps')}</small>
             </div>
             <div className={`qtr-vip__clock${view.clock.roundLeftMs <= 5000 ? ' is-urgent' : ''}`}>
-              <span className="qtr-vip__eyebrow">SECONDS</span>
+              <span className="qtr-vip__eyebrow">{t('SECONDS')}</span>
               <strong ref={clockElement}>{roundMs / 1000}</strong>
               <small>
                 {rank} / {contestants.length}
@@ -940,10 +948,10 @@ export default function QuickTapRaceVip({
               <span style={{ transform: `scaleX(${view.clock.roundLeftMs / roundMs})` }} />
             </div>
           </section>
-          <section className="qtr-vip__leaders" aria-label="Live leaders">
+          <section className="qtr-vip__leaders" aria-label={t('Live leaders')}>
             {leaders.map((entry) => (
               <div key={entry.id} className={entry.isHuman ? 'is-you' : ''}>
-                <span>{entry.isHuman ? 'YOU' : entry.name}</span>
+                <span>{entry.isHuman ? t('YOU') : entry.name}</span>
                 <strong>{numberText(entry.score)}</strong>
               </div>
             ))}
@@ -953,11 +961,14 @@ export default function QuickTapRaceVip({
               <div key={`${view.phaseKey}:${season}`} className="qtr-vip__season-name">
                 <span>{seasonInfo.glyph}</span>
                 <div>
-                  <strong>{seasonInfo.label}</strong>
+                  <strong>{t(seasonInfo.label)}</strong>
                   <small>
                     {seasonInfo.value < 0
-                      ? 'STOP · −1 per tap'
-                      : `${seasonInfo.value} ${seasonInfo.value === 1 ? 'point' : 'points'} per tap`}
+                      ? t('STOP · −1 per tap')
+                      : t('{p1} {p2} per tap', {
+                          p1: seasonInfo.value,
+                          p2: seasonInfo.value === 1 ? 'point' : 'points',
+                        })}
                   </small>
                 </div>
               </div>
@@ -968,14 +979,16 @@ export default function QuickTapRaceVip({
                 onClick={changeSeason}
                 aria-keyshortcuts="R"
               >
-                {view.rerollUsed ? 'Change used' : 'Change season'}
-                <small>{view.rerollUsed ? 'Resets next round' : 'Random · 1 per round'}</small>
+                {view.rerollUsed ? t('Change used') : t('Change season')}
+                <small>
+                  {view.rerollUsed ? t('Resets next round') : t('One change per round')}
+                </small>
               </button>
             </section>
           ) : (
-            <div className="qtr-vip__race-caption">A little speed. A little nerve.</div>
+            <div className="qtr-vip__race-caption">{t('A little speed. A little nerve.')}</div>
           )}
-          <section className="qtr-vip__arena" aria-label="Tap arena">
+          <section className="qtr-vip__arena" aria-label={t('Tap arena')}>
             <canvas ref={canvas} aria-hidden="true" />
             <div
               className={`qtr-vip__weather-seal${stop ? ' is-frozen' : ''}`}
@@ -990,11 +1003,14 @@ export default function QuickTapRaceVip({
             >
               {view.effect ? (
                 <>
-                  {view.effect}
-                  <small>{(view.effectLeft / 1000).toFixed(1)}s</small>
+                  {t(view.effect)}
+                  <small>
+                    {(view.effectLeft / 1000).toFixed(1)}
+                    {t('s')}
+                  </small>
                 </>
               ) : (
-                <>{stop ? 'Let the cold pass.' : 'Charge the Eye.'}</>
+                <>{stop ? t('Let the cold pass.') : t('Charge the Eye.')}</>
               )}
             </div>
             <button
@@ -1004,8 +1020,8 @@ export default function QuickTapRaceVip({
               type="button"
               aria-label={
                 stop
-                  ? 'Tap the Eye. Current taps lose points or cancel Stillness.'
-                  : 'Tap the Eye to score points'
+                  ? t('Tap the Eye. Current taps lose points or cancel Stillness.')
+                  : t('Tap the Eye to score points')
               }
               disabled={phase !== 'playing' || view.clock.intermission}
               onPointerDown={(event) => {
@@ -1034,11 +1050,11 @@ export default function QuickTapRaceVip({
               />
             </button>
             <div className="qtr-vip__tap-caption" aria-hidden="true">
-              {stop ? 'STOP' : 'TAP'}
+              {stop ? t('STOP') : t('TAP')}
               <small>
                 {view.stillness
-                  ? 'Stay still for the bonus'
-                  : `${view.tapValue > 0 ? '+' : ''}${view.tapValue} per tap`}
+                  ? t('Stay still for the bonus')
+                  : t('{p1}{p2} per tap', { p1: view.tapValue > 0 ? '+' : '', p2: view.tapValue })}
               </small>
             </div>
             {reveal && (
@@ -1048,8 +1064,8 @@ export default function QuickTapRaceVip({
                 role="status"
               >
                 <span>{reveal.booster.glyph}</span>
-                <strong>{reveal.booster.short}</strong>
-                <small>{reveal.booster.name}</small>
+                <strong>{t(reveal.booster.short)}</strong>
+                <small>{t(reveal.booster.name)}</small>
               </div>
             )}
           </section>
@@ -1059,56 +1075,61 @@ export default function QuickTapRaceVip({
                 className="qtr-vip__mystery"
                 type="button"
                 onClick={claimBox}
-                aria-label="Grab mystery box. May contain a reward or handicap."
+                aria-label={t('Grab mystery box. May contain a reward or handicap.')}
                 aria-keyshortcuts="1"
               >
                 <span className="qtr-vip__mystery-cube" aria-hidden="true">
                   ?
                 </span>
                 <span>
-                  <strong>MYSTERY BOX</strong>
-                  <small>Reward or risk · tap to grab</small>
+                  <strong>{t('MYSTERY BOX')}</strong>
+                  <small>{t('Reward or risk · tap to grab')}</small>
                 </span>
                 <kbd>1</kbd>
               </button>
             ) : (
               <p>
                 {run.mode === 'seasons'
-                  ? 'Read the weather. Trust your instinct.'
-                  : 'Trust your rhythm. Risk the mystery.'}
+                  ? t('Read the weather. Trust your instinct.')
+                  : t('Trust your rhythm. Risk the mystery.')}
               </p>
             )}
           </footer>
           {phase === 'countdown' && (
             <div className="qtr-vip__curtain">
-              <p className="qtr-vip__eyebrow">READY YOUR HAND</p>
+              <p className="qtr-vip__eyebrow">{t('READY YOUR HAND')}</p>
               <strong className="qtr-vip__countdown" key={countdown}>
                 {countdown}
               </strong>
-              <p>{title} · 3 rounds</p>
+              <p>
+                {title} {' ' + t('· 3 rounds')}
+              </p>
             </div>
           )}
           {view.clock.intermission && (
             <section className="qtr-vip__curtain qtr-vip__intermission">
-              <p className="qtr-vip__eyebrow">ROUND {view.clock.round + 1} SEALED</p>
-              <h2>Take a breath.</h2>
+              <p className="qtr-vip__eyebrow">
+                {t('ROUND') + ' '} {view.clock.round + 1} {' ' + t('SEALED')}
+              </p>
+              <h2>{t('Take a breath.')}</h2>
               <div className="qtr-vip__break-score">
                 <strong>{numberText(view.roundScores[view.clock.round])}</strong>
-                <span>ROUND POINTS</span>
+                <span>{t('ROUND POINTS')}</span>
               </div>
               <p>
-                Total {numberText(view.score)} · Position {rank} / {contestants.length}
+                {t('Total') + ' '} {numberText(view.score)} {' ' + t('· Position') + ' '} {rank} /{' '}
+                {contestants.length}
               </p>
               <div
                 className="qtr-vip__results-scroll"
                 role="region"
-                aria-label="All round results"
+                aria-label={t('All round results')}
                 tabIndex={0}
               >
                 {standings(view.entries, true)}
               </div>
               <div className="qtr-vip__next-round">
-                Round {view.clock.round + 2}
+                {t('Round') + ' '} {view.clock.round + 2}
                 <strong>{Math.max(1, Math.ceil(view.clock.breakLeftMs / 1000))}</strong>
               </div>
               <div className="qtr-vip__break-meter">

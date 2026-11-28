@@ -1,3 +1,4 @@
+import { useBetrayalsLanguage } from '../../../betrayals/localization/useBetrayalsLanguage'
 import { useEffect, useMemo, useState } from 'react'
 import { useCompetitionResultCheckpoint } from '../../competitionResultContext'
 import type { GenericMinigameProps } from '../../reactComponents'
@@ -70,8 +71,13 @@ function HandSeal({ hand }: { hand: Hand }) {
 }
 
 function LifeGems({ lives, lost }: { lives: number; lost: boolean }) {
+  const { t } = useBetrayalsLanguage()
   return (
-    <span className="rps__gems" aria-label={`${lives} of ${STARTING_LIVES} lives`} role="img">
+    <span
+      className="rps__gems"
+      aria-label={t('{p1} of {p2} lives', { p1: lives, p2: STARTING_LIVES })}
+      role="img"
+    >
       {Array.from({ length: STARTING_LIVES }, (_, index) => (
         <span
           key={index}
@@ -83,8 +89,9 @@ function LifeGems({ lives, lost }: { lives: number; lost: boolean }) {
 }
 
 function HandPicker({ selected, onPick }: { selected?: Hand; onPick: (hand: Hand) => void }) {
+  const { t } = useBetrayalsLanguage()
   return (
-    <div className="rps__choices" role="group" aria-label="Choose your hand">
+    <div className="rps__choices" role="group" aria-label={t('Choose your hand')}>
       {HANDS.map((hand) => (
         <button
           key={hand}
@@ -94,7 +101,7 @@ function HandPicker({ selected, onPick }: { selected?: Hand; onPick: (hand: Hand
           onClick={() => onPick(hand)}
         >
           <HandSeal hand={hand} />
-          <span>{HAND_NAME[hand]}</span>
+          <span>{t(HAND_NAME[hand])}</span>
         </button>
       ))}
     </div>
@@ -116,6 +123,7 @@ function ClashReveal({
   beat: RevealBeat
   stakes: RevealStakes
 }) {
+  const { t } = useBetrayalsLanguage()
   const handsOpen = beat !== 'sealed'
   const verdictOpen = beat === 'verdict'
   const winnerHand =
@@ -124,13 +132,13 @@ function ClashReveal({
   const loser = players.find((player) => player.id === clash.loser)
   const message = !winner
     ? showdown
-      ? 'Draw. The pair plays again.'
-      : 'Draw. Both wagers are returned.'
+      ? t('Draw. The pair plays again.')
+      : t('Draw. Both wagers are returned.')
     : showdown || !loser
-      ? `${winner.name} wins the duel.`
+      ? t('{name} wins the duel.', { name: winner.name })
       : clash.knockout
-        ? `${winner.name} wins. ${loser.name} is out.`
-        : `${winner.name} wins. ${loser.name} loses a life.`
+        ? t('{winner} wins. {loser} is out.', { winner: winner.name, loser: loser.name })
+        : t('{winner} wins. {loser} loses a life.', { winner: winner.name, loser: loser.name })
 
   return (
     <section
@@ -138,7 +146,7 @@ function ClashReveal({
       data-beat={beat}
       data-clash={winnerHand}
       data-stakes={verdictOpen ? stakes : 'hand'}
-      aria-label="Duel reveal"
+      aria-label={t('Duel reveal')}
     >
       <div className="rps__clash-arena">
         {handsOpen && (
@@ -173,7 +181,9 @@ function ClashReveal({
                   <span className="rps__seal rps__seal--covered" aria-hidden="true" />
                 )}
               </div>
-              <span className="rps__clash-hand">{handsOpen && HAND_NAME[clash.hands[index]]}</span>
+              <span className="rps__clash-hand">
+                {handsOpen && t(HAND_NAME[clash.hands[index]])}
+              </span>
               <ChallengePortrait
                 player={player}
                 tone={verdictOpen ? (won ? 'safe' : lost ? 'danger' : 'neutral') : 'neutral'}
@@ -190,9 +200,17 @@ function ClashReveal({
                   className="rps__transfer"
                   data-change={won ? 'win' : lost ? 'loss' : undefined}
                 >
-                  <span>{won ? '+' + wager : lost ? '−' + wager : 'Refund ' + wager}</span>
-                  {won && clash.loot > 0 && <span>+{clash.loot} knockout</span>}
-                  {boughtLife && <span>−{EXTRA_LIFE_COST} life</span>}
+                  <span>{won ? '+' + wager : lost ? '-' + wager : t('Refund') + ' ' + wager}</span>
+                  {won && clash.loot > 0 && (
+                    <span>
+                      +{clash.loot} {' ' + t('knockout')}
+                    </span>
+                  )}
+                  {boughtLife && (
+                    <span>
+                      −{EXTRA_LIFE_COST} {' ' + t('life')}
+                    </span>
+                  )}
                 </div>
               )}
             </div>
@@ -200,40 +218,56 @@ function ClashReveal({
         })}
       </div>
       <p className="rps__verdict" role="status">
-        {verdictOpen ? message : beat === 'sealed' ? 'Hands sealed' : null}
+        {verdictOpen ? message : beat === 'sealed' ? t('Hands sealed') : null}
       </p>
     </section>
   )
 }
 
 function Rules() {
+  const { t } = useBetrayalsLanguage()
   return (
     <details className="rps__rules">
-      <summary>Arena rules</summary>
+      <summary>{t('Arena rules')}</summary>
       <ul>
         <li>
-          Start with {STARTING_BANKROLL} Eyeros and {STARTING_LIVES} lives. You face each opponent
-          who is still in once.
+          {t(
+            'Start with {bankroll} Eyeros and {lives} lives. You face each opponent who is still in once.',
+            {
+              bankroll: STARTING_BANKROLL,
+              lives: STARTING_LIVES,
+            }
+          )}
         </li>
         <li>
-          The minimum wager is {MIN_WAGER}. With less, wager what you have. At zero, you can still
-          duel.
+          {t(
+            'The minimum wager is {wager}. With less, wager what you have. At zero, you can still duel.',
+            {
+              wager: MIN_WAGER,
+            }
+          )}
         </li>
         <li>
-          A win pays back double your stake. A loss takes your stake and one life. A draw refunds
-          both stakes.
+          {t(
+            'A win pays back double your stake. A loss takes your stake and one life. A draw refunds both stakes.'
+          )}
         </li>
         <li>
-          On their last life, the loser is out and you take their remaining Eyeros after the wager.
+          {t(
+            'On their last life, the loser is out and you take their remaining Eyeros after the wager.'
+          )}
         </li>
         <li>
-          With one life, spend {EXTRA_LIFE_COST} Eyeros before your next duel to buy one more life.
+          {t('With one life, spend {cost} Eyeros before your next duel to buy one more life.', {
+            cost: EXTRA_LIFE_COST,
+          })}
         </li>
         <li>
-          Survivors rank by Eyeros, lives, wins, then fewest losses. A tie for first goes to a
-          no-wager showdown. Drawn showdown hands replay.
+          {t(
+            'Survivors rank by Eyeros, lives, wins, then fewest losses. A tie for first goes to a no-wager showdown. Drawn showdown hands replay.'
+          )}
         </li>
-        <li>If your timer runs out, you play a random hand with the minimum wager.</li>
+        <li>{t('If your timer runs out, a hand is picked for you with the minimum wager.')}</li>
       </ul>
     </details>
   )
@@ -248,10 +282,11 @@ function MatchBoard({
   game: Tournament
   pair?: Pair
 }) {
+  const { t } = useBetrayalsLanguage()
   const alive = rankAlive(game)
   const eliminated = [...game.eliminated].reverse().flat()
   return (
-    <ul className="rps__board" aria-label="Arena standings">
+    <ul className="rps__board" aria-label={t('Arena standings')}>
       {[...alive, ...eliminated].map((id) => {
         const player = players.find((candidate) => candidate.id === id)
         if (!player) return null
@@ -262,7 +297,7 @@ function MatchBoard({
             <strong className="rps__purse">{game.bankrolls[id]} Eyeros</strong>
             <LifeGems lives={lives} lost={false} />
             <span className="rps__record">
-              {lives === 0 ? 'Out' : game.wins[id] + 'W / ' + game.losses[id] + 'L'}
+              {lives === 0 ? t('Out') : game.wins[id] + 'W / ' + game.losses[id] + 'L'}
             </span>
           </li>
         )
@@ -301,6 +336,7 @@ function Duelists({
 }
 
 function DuelTimer({ duration }: { duration: number }) {
+  const { t } = useBetrayalsLanguage()
   const [remaining, setRemaining] = useState(duration / 1000)
   useEffect(() => {
     const deadline = Date.now() + duration
@@ -315,9 +351,10 @@ function DuelTimer({ duration }: { duration: number }) {
       <p
         className="social-challenge__caption rps__clock"
         role="timer"
-        aria-label="Seconds remaining"
+        aria-label={t('Seconds remaining')}
       >
-        {remaining}s
+        {remaining}
+        {t('s')}
       </p>
       <div className="rps__timer" aria-hidden="true">
         <span style={{ animationDuration: duration + 'ms' }} />
@@ -339,6 +376,7 @@ function WagerChoice({
   playerId: string
   onSeal: (play: WagerPlay) => void
 }) {
+  const { t } = useBetrayalsLanguage()
   const [buyLife, setBuyLife] = useState(false)
   const [hand, setHand] = useState<Hand>()
   const [stake, setStake] = useState(() => String(wagerLimits(game, playerId).min))
@@ -357,18 +395,18 @@ function WagerChoice({
   }
 
   return (
-    <section className="social-challenge__panel rps__hand-panel" aria-label="Place your wager">
+    <section className="social-challenge__panel rps__hand-panel" aria-label={t('Place your wager')}>
       <Duelists pair={pair} players={players} game={game} buyer={buyLife ? playerId : undefined} />
       <DuelTimer duration={WAGER_MS} />
       <HandPicker selected={hand} onPick={setHand} />
       <div className="rps__wager-desk">
         {min === max ? (
           <p className="social-challenge__caption">
-            {max === 0 ? 'Free duel' : 'All-in wager · ' + max + ' Eyeros'}
+            {max === 0 ? t('Free duel') : 'All-in wager · ' + max + ' Eyeros'}
           </p>
         ) : (
           <>
-            <div className="rps__wager-options" role="group" aria-label="Quick wagers">
+            <div className="rps__wager-options" role="group" aria-label={t('Quick wagers')}>
               {quickWagers.map((amount) => (
                 <button
                   type="button"
@@ -376,12 +414,12 @@ function WagerChoice({
                   aria-pressed={validWager && wager === amount}
                   onClick={() => setStake(String(amount))}
                 >
-                  {amount === max ? 'All in' : amount}
+                  {amount === max ? t('All in') : amount}
                 </button>
               ))}
             </div>
             <label className="rps__wager-value">
-              Wager (Eyeros)
+              {t('Wager (Eyeros)')}
               <input
                 type="number"
                 inputMode="numeric"
@@ -403,7 +441,7 @@ function WagerChoice({
       </div>
       {canBuyLife(game, playerId) && (
         <button type="button" className="rps__life-buy" aria-pressed={buyLife} onClick={toggleLife}>
-          {buyLife ? 'Extra life reserved' : 'Buy a life · ' + EXTRA_LIFE_COST + ' Eyeros'}
+          {buyLife ? t('Extra life reserved') : 'Buy a life · ' + EXTRA_LIFE_COST + ' Eyeros'}
         </button>
       )}
       <button
@@ -414,13 +452,14 @@ function WagerChoice({
           if (hand && validWager) onSeal({ playerId, hand, wager, buyLife })
         }}
       >
-        Seal hand
+        {t('Seal hand')}
       </button>
     </section>
   )
 }
 
 export default function RockPaperScissors(props: GenericMinigameProps) {
+  const { t } = useBetrayalsLanguage()
   const [players] = useState(() => getChallengePlayers(props))
   const [social] = useState(() => props)
   const [started, setStarted] = useState(() => props.autoStart ?? false)
@@ -572,11 +611,11 @@ export default function RockPaperScissors(props: GenericMinigameProps) {
     return (
       <ChallengeStage
         game="rps"
-        title={TITLE}
+        title={t(TITLE)}
         background={artwork?.background}
         cinematic={Boolean(artwork)}
       >
-        <p role="status">Two or more contestants are needed to start a duel.</p>
+        <p role="status">{t('Two or more contestants are needed to start a duel.')}</p>
       </ChallengeStage>
     )
   }
@@ -585,7 +624,7 @@ export default function RockPaperScissors(props: GenericMinigameProps) {
     return (
       <ChallengeStage
         game="rps"
-        title={TITLE}
+        title={t(TITLE)}
         background={artwork?.background}
         cinematic={Boolean(artwork)}
       >
@@ -599,7 +638,9 @@ export default function RockPaperScissors(props: GenericMinigameProps) {
             {STARTING_BANKROLL} Eyeros. {STARTING_LIVES} lives.
           </h2>
           <p>
-            Wager on your own hand. Finish the rotation alive with more Eyeros than anyone else.
+            {t(
+              'Wager on your own hand. Finish the rotation alive with more Eyeros than anyone else.'
+            )}
           </p>
           <Rules />
           <button
@@ -610,7 +651,7 @@ export default function RockPaperScissors(props: GenericMinigameProps) {
               setStarted(true)
             }}
           >
-            Enter the arena
+            {t('Enter the arena')}
           </button>
         </section>
       </ChallengeStage>
@@ -622,8 +663,8 @@ export default function RockPaperScissors(props: GenericMinigameProps) {
     return (
       <ChallengeStage
         game="rps"
-        title={TITLE}
-        subtitle="Final standings"
+        title={t(TITLE)}
+        subtitle={t('Final standings')}
         background={artwork?.background}
         cinematic={Boolean(artwork)}
       >
@@ -634,7 +675,7 @@ export default function RockPaperScissors(props: GenericMinigameProps) {
                 <LifeGems lives={game.lives[winner.id]} lost={false} />
                 <strong className="rps__purse">{game.bankrolls[winner.id]} Eyeros</strong>
               </ChallengePortrait>
-              <h2>{winner.isHuman ? 'You win the arena' : winner.name + ' wins the arena'}</h2>
+              <h2>{winner.isHuman ? t('You win the arena') : winner.name + ' wins the arena'}</h2>
             </div>
           )}
           <ol className="rps__result-list">
@@ -650,7 +691,9 @@ export default function RockPaperScissors(props: GenericMinigameProps) {
                       {player?.name ?? id}
                       {player?.isHuman ? ' (you)' : ''}
                     </span>
-                    <strong>{game.lives[id] === 0 ? 'Out' : game.bankrolls[id] + ' Eyeros'}</strong>
+                    <strong>
+                      {game.lives[id] === 0 ? t('Out') : game.bankrolls[id] + ' Eyeros'}
+                    </strong>
                   </li>
                 )
               })
@@ -661,7 +704,7 @@ export default function RockPaperScissors(props: GenericMinigameProps) {
             className="social-challenge__action"
             onClick={() => props.onFinish?.(result.rawValue, undefined, result.completion)}
           >
-            Continue
+            {t('Continue')}
           </button>
         </section>
       </ChallengeStage>
@@ -669,13 +712,13 @@ export default function RockPaperScissors(props: GenericMinigameProps) {
   }
 
   const round = showdown
-    ? 'Tie-break showdown'
-    : 'Duel wave ' + (game.wave + 1) + ' of ' + game.waves.length
+    ? t('Tie-break showdown')
+    : t('Duel wave {current} of {total}', { current: game.wave + 1, total: game.waves.length })
 
   return (
     <ChallengeStage
       game="rps"
-      title={TITLE}
+      title={t(TITLE)}
       subtitle={round}
       background={artwork?.background}
       cinematic={Boolean(artwork)}
@@ -694,7 +737,7 @@ export default function RockPaperScissors(props: GenericMinigameProps) {
         )}
 
         {isReveal && showConsequences && game.results.length > 1 && (
-          <ul className="rps__wave-results" aria-label="Other duels">
+          <ul className="rps__wave-results" aria-label={t('Other duels')}>
             {game.results
               .filter((result) => result !== spotlight)
               .map((clash) => (
@@ -708,7 +751,7 @@ export default function RockPaperScissors(props: GenericMinigameProps) {
                     {clash.winner
                       ? players.find((player) => player.id === clash.winner)?.name +
                         (clash.knockout ? ' · knockout' : ' wins')
-                      : 'Draw'}
+                      : t('Draw')}
                   </strong>
                 </li>
               ))}
@@ -729,11 +772,11 @@ export default function RockPaperScissors(props: GenericMinigameProps) {
         {game.phase === 'showdown' && humanPair && (
           <section
             className="social-challenge__panel rps__hand-panel"
-            aria-label="Tie-break duel"
+            aria-label={t('Tie-break duel')}
             key={game.showdownRound}
           >
             <Duelists pair={humanPair} players={players} game={game} />
-            <p className="social-challenge__caption">No wagers. Win the hand to advance.</p>
+            <p className="social-challenge__caption">{t('No wagers. Win the hand to advance.')}</p>
             <DuelTimer duration={SHOWDOWN_MS} />
             <HandPicker onPick={sealShowdown} />
           </section>
@@ -744,8 +787,8 @@ export default function RockPaperScissors(props: GenericMinigameProps) {
             {pair && <Duelists pair={pair} players={players} game={game} />}
             <p className="social-challenge__caption rps__status" role="status">
               {humanId && !canSkip
-                ? 'You sit out this wave.'
-                : 'The contestants are sealing their hands.'}
+                ? t('You sit out this wave.')
+                : t('The contestants are sealing their hands.')}
             </p>
           </>
         )}
@@ -759,7 +802,7 @@ export default function RockPaperScissors(props: GenericMinigameProps) {
               disabled={skipping}
               onClick={() => setSkipping(true)}
             >
-              {skipping ? 'Finishing the duels.' : 'Skip to results'}
+              {skipping ? t('Finishing the duels.') : t('Skip to results')}
             </button>
           </div>
         )}

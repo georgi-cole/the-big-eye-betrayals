@@ -1,3 +1,4 @@
+import { useBetrayalsLanguage } from '../../betrayals/localization/useBetrayalsLanguage'
 import { useSeasonAiCapability } from '../../ai/competition/SeasonAiContext'
 import { useCompetitionResultCheckpoint } from '../../minigames/competitionResultContext'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -584,6 +585,8 @@ function buildInitialState(props: GenericMinigameProps): ChainOfGreedState {
 }
 
 export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnly?: boolean }) {
+  const { t: localize } = useBetrayalsLanguage()
+
   const aiCapability = useSeasonAiCapability()
   const t = useTranslate()
   const [state, setState] = useState<ChainOfGreedState>(() => buildInitialState(props))
@@ -2233,7 +2236,7 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
       : pendingTurn.choice === 'bank'
         ? `+${Math.max(pendingTurn.resolution.securedDelta, pendingTurn.resolution.individualDelta).toLocaleString()} secured - Current ${pendingTurn.resolution.updatedChain.referenceNumber}`
         : pendingTurn.pawnStake
-          ? `All-in ${pendingTurn.pawnStake.toLocaleString()} · ${pendingTurn.consequenceText}`
+          ? `All-in ${pendingTurn.pawnStake.toLocaleString()} · ${localize(pendingTurn.consequenceText)}`
           : pendingTurn.consequenceText
     : isHumanTurn
       ? state.gameMode === 'solo' && actionTargetKind === 'final'
@@ -2348,7 +2351,7 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
               .filter(Boolean)
               .join(' ')}
             data-testid={`chain-player-${player.id}`}
-            aria-label={`Review ${player.name}'s round performance`}
+            aria-label={localize(`Review ${player.name}'s round performance`)}
             onClick={() => setSelectedProfileId(player.id)}
             ref={(element) => {
               playerCardRefs.current[player.id] = element
@@ -2360,7 +2363,7 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
               <span>{playerMetricText(player)}</span>
             </div>
             <span className="chain-of-greed__rail-badge">
-              {player.isEliminated ? 'OUT' : latestMoment}
+              {player.isEliminated ? localize('OUT') : latestMoment}
             </span>
           </button>
         )
@@ -2383,16 +2386,18 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
             aria-modal="true"
             aria-labelledby="chain-solo-title"
           >
-            <h2 id="chain-solo-title">Solo Rush</h2>
+            <h2 id="chain-solo-title">{localize('Solo Rush')}</h2>
             <p>
-              Build your own bank in one minute per round. Risk it to double it on a correct guess.
+              {localize(
+                'Build your own bank in one minute per round. Risk it to double it on a correct guess.'
+              ) + ' '}
             </p>
             <button
               type="button"
               className="chain-of-greed__continue"
               onClick={() => selectGameMode('solo')}
             >
-              Start Solo Rush
+              {localize('Start Solo Rush') + ' '}
             </button>
           </section>
         </div>
@@ -2405,9 +2410,9 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
             aria-modal="true"
             aria-labelledby="chain-mode-title"
           >
-            <div className="chain-of-greed__eyebrow">Choose your game</div>
-            <h2 id="chain-mode-title">How will you play the chain?</h2>
-            <p>Read the table together or make every call your own.</p>
+            <div className="chain-of-greed__eyebrow">{localize('Choose your game')}</div>
+            <h2 id="chain-mode-title">{localize('How will you play the chain?')}</h2>
+            <p>{localize('Read the table together or make every call your own.')}</p>
             <div className="chain-of-greed__mode-options">
               <div className="chain-of-greed__mode-option-group">
                 <button
@@ -2420,29 +2425,40 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                   }
                 >
                   <span className="chain-of-greed__mode-option-index">01</span>
-                  <strong>Shared Chain</strong>
-                  <small>Take turns, watch every call, then vote out the weakest link.</small>
+                  <strong>{localize('Shared Chain')}</strong>
+                  <small>
+                    {localize('Take turns, watch every call, then vote out the weakest link.')}
+                  </small>
                   <span className="chain-of-greed__mode-option-cta">
                     {selectedModePreview === 'shared'
-                      ? 'Mode selected · How to play'
-                      : 'Explore mode'}
+                      ? localize('Mode selected · How to play')
+                      : localize('Explore mode')}
                     <span aria-hidden="true">{selectedModePreview === 'shared' ? '⌄' : '→'}</span>
                   </span>
                 </button>
                 {selectedModePreview === 'shared' && (
                   <div className="chain-of-greed__mode-details" id="chain-mode-details-shared">
-                    <strong>Play as a table</strong>
+                    <strong>{localize('Play as a table')}</strong>
                     <ul>
-                      <li>Take turns calling Higher, Equal, or Lower against the shared shoe.</li>
                       <li>
-                        Correct calls climb the shared pot; banking secures it, then you still
-                        guess.
+                        {localize(
+                          'Take turns calling Higher, Equal, or Lower against the shared shoe.'
+                        )}
                       </li>
                       <li>
-                        Use your one Safety to recover half a broken pot, and watch calls for clues.
+                        {localize(
+                          'Correct calls climb the shared pot; banking secures it, then you still guess.'
+                        ) + ' '}
                       </li>
                       <li>
-                        After each round, vote out the weakest link. The last players face a final.
+                        {localize(
+                          'Use your one Safety to recover half a broken pot, and watch calls for clues.'
+                        ) + ' '}
+                      </li>
+                      <li>
+                        {localize(
+                          'After each round, vote out the weakest link. The last players face a final.'
+                        ) + ' '}
                       </li>
                     </ul>
                     <button
@@ -2450,7 +2466,7 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                       className="chain-of-greed__continue"
                       onClick={() => selectGameMode('shared')}
                     >
-                      Start Shared Chain
+                      {localize('Start Shared Chain') + ' '}
                     </button>
                   </div>
                 )}
@@ -2466,34 +2482,43 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                   }
                 >
                   <span className="chain-of-greed__mode-option-index">02</span>
-                  <strong>Solo Rush</strong>
-                  <small>Build your bank, risk it to double it, and survive four rounds.</small>
+                  <strong>{localize('Solo Rush')}</strong>
+                  <small>
+                    {localize('Build your bank, risk it to double it, and survive four rounds.')}
+                  </small>
                   <span className="chain-of-greed__mode-option-cta">
                     {selectedModePreview === 'solo'
-                      ? 'Mode selected · How to play'
-                      : 'Explore mode'}
+                      ? localize('Mode selected · How to play')
+                      : localize('Explore mode')}
                     <span aria-hidden="true">{selectedModePreview === 'solo' ? '⌄' : '→'}</span>
                   </span>
                 </button>
                 {selectedModePreview === 'solo' && (
                   <div className="chain-of-greed__mode-details" id="chain-mode-details-solo">
-                    <strong>Build. Risk. Survive.</strong>
+                    <strong>{localize('Build. Risk. Survive.')}</strong>
                     <ul>
-                      <li>Build your bank in one minute. Guess higher, equal, or lower.</li>
                       <li>
-                        Risk your whole bank before a guess: a hit doubles it; a miss loses it.
+                        {localize('Build your bank in one minute. Guess higher, equal, or lower.')}
                       </li>
                       <li>
-                        Rounds 1–2: lowest bank is out. Round 3: top two advance. Round 4: highest
-                        bank wins.
+                        {localize(
+                          'Risk your whole bank before a guess: a hit doubles it; a miss loses it.'
+                        ) + ' '}
                       </li>
                       <li>
-                        Reach the last step with a correct guess to earn immunity. In the final,
-                        immune players share the win.
+                        {localize(
+                          'Rounds 1–2: lowest bank is out. Round 3: top two advance. Round 4: highest bank wins.'
+                        ) + ' '}
                       </li>
                       <li>
-                        Tied banks: fewer correct guesses ranks lower, then more misses. A full tie
-                        sends everyone tied out.
+                        {localize(
+                          'Reach the last step with a correct guess to earn immunity. In the final, immune players share the win.'
+                        ) + ' '}
+                      </li>
+                      <li>
+                        {localize(
+                          'Tied banks: fewer correct guesses ranks lower, then more misses. A full tie sends everyone tied out.'
+                        ) + ' '}
                       </li>
                     </ul>
                     <button
@@ -2501,7 +2526,7 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                       className="chain-of-greed__continue"
                       onClick={() => selectGameMode('solo')}
                     >
-                      Start Solo Rush
+                      {localize('Start Solo Rush') + ' '}
                     </button>
                   </div>
                 )}
@@ -2554,9 +2579,9 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                     state.roundNumber,
                     activePlayers.length
                   ) === 1
-                    ? 'contestant faces'
-                    : 'contestants face'}{' '}
-                  the vote after this round.
+                    ? localize('contestant faces')
+                    : localize('contestants face')}{' '}
+                  {localize('the vote after this round.') + ' '}
                 </p>
                 <button
                   type="button"
@@ -2577,21 +2602,23 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
           >
             <div className="chain-of-greed__brand-lockup">
               <strong>
-                CHAIN <span>OF</span> GREED
+                {localize('CHAIN') + ' '}
+                <span>{localize('OF')}</span>
+                {' ' + localize('GREED') + ' '}
               </strong>
               <small>
                 {state.gameMode === 'solo'
-                  ? `SOLO RUSH · ROUND ${state.roundNumber}/${SOLO_RUSH_ROUND_COUNT}`
+                  ? localize(`SOLO RUSH · ROUND ${state.roundNumber}/${SOLO_RUSH_ROUND_COUNT}`)
                   : state.phase === 'finalTurn' || state.phase === 'finalIntro'
-                    ? 'THE FINAL'
-                    : `ROUND ${state.roundNumber}`}
+                    ? localize('THE FINAL')
+                    : localize(`ROUND ${state.roundNumber}`)}
               </small>
               {state.gameMode === 'shared' && (
                 <div
                   className="chain-of-greed__status-pill chain-of-greed__status-pill--gold chain-of-greed__prize-pool-pill"
                   data-testid="chain-prize-pool"
                 >
-                  <strong>{`${state.securedTotal.toLocaleString()} prize pool`}</strong>
+                  <strong>{localize(`${state.securedTotal.toLocaleString()} prize pool`)}</strong>
                 </div>
               )}
             </div>
@@ -2599,7 +2626,7 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
               <div className="chain-of-greed__hud">
                 {state.phase === 'finalTurn' ? null : (
                   <div className="chain-of-greed__status-pill chain-of-greed__status-pill--gold chain-of-greed__prize-pool-pill">
-                    <strong>{`Your Bank ${humanRoundBank.toLocaleString()}`}</strong>
+                    <strong>{localize(`Your Bank ${humanRoundBank.toLocaleString()}`)}</strong>
                   </div>
                 )}
               </div>
@@ -2611,15 +2638,15 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                   data-testid="chain-participant-log"
                 >
                   <summary>
-                    <span>Log</span>
+                    <span>{localize('Log')}</span>
                   </summary>
-                  <strong>{participantLogText}</strong>
+                  <strong>{localize(participantLogText)}</strong>
                 </details>
               )}
               <button
                 type="button"
                 className="chain-of-greed__icon-button"
-                aria-label="Open help"
+                aria-label={localize('Open help')}
                 onClick={() =>
                   setState((previous) => ({ ...previous, showHelp: !previous.showHelp }))
                 }
@@ -2633,7 +2660,9 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                   type="button"
                   className="chain-of-greed__icon-button chain-of-greed__pace-button"
                   aria-label={
-                    watchPace === 'story' ? 'Speed up AI playback' : 'Slow down AI playback'
+                    watchPace === 'story'
+                      ? localize('Speed up contestant turns')
+                      : localize('Slow down contestant turns')
                   }
                   aria-pressed={watchPace === 'quick'}
                   onClick={() => setWatchPace((pace) => (pace === 'story' ? 'quick' : 'story'))}
@@ -2644,7 +2673,7 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
               <button
                 type="button"
                 className="chain-of-greed__icon-button"
-                aria-label="Open round insights"
+                aria-label={localize('Open round insights')}
                 onClick={() => setIsInsightsSheetOpen(true)}
               >
                 <span aria-hidden="true">⋯</span>
@@ -2687,7 +2716,7 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
               <div
                 role="button"
                 tabIndex={0}
-                aria-label="Open chain ladder board"
+                aria-label={localize('Open chain ladder board')}
                 className="chain-of-greed__ladder-stage"
                 data-testid="chain-ladder-stage"
                 onClick={() => setIsLadderSheetOpen(true)}
@@ -2702,7 +2731,10 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                   className={`chain-of-greed__number-aura chain-of-greed__number-aura--${heroTone}`}
                   aria-hidden="true"
                 />
-                <ol className="chain-of-greed__ladder-track" aria-label="Current chain ladder">
+                <ol
+                  className="chain-of-greed__ladder-track"
+                  aria-label={localize('Current chain ladder')}
+                >
                   {ladderSteps.map(
                     ({
                       value,
@@ -2742,7 +2774,9 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                           <span className="chain-of-greed__ladder-dot" aria-hidden="true" />
                           {carriesReference && (
                             <span className="chain-of-greed__current-cluster">
-                              <span className="chain-of-greed__current-badge">Current</span>
+                              <span className="chain-of-greed__current-badge">
+                                {localize('Current')}
+                              </span>
                               <motion.span
                                 className="chain-of-greed__number-tag"
                                 key={`reference-${referenceNumber}-${state.revealedNumber}`}
@@ -2774,7 +2808,7 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                         aria-hidden="true"
                       />
                       <span className="chain-of-greed__current-cluster">
-                        <span className="chain-of-greed__current-badge">Current</span>
+                        <span className="chain-of-greed__current-badge">{localize('Current')}</span>
                         <motion.span
                           className="chain-of-greed__number-tag"
                           key={`reference-${referenceNumber}-${state.revealedNumber}-anchor`}
@@ -2808,30 +2842,37 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                     {panelAvatar}
                   </span>
                   <div className="chain-of-greed__participant-name">
-                    <strong>{panelActorName}</strong>
+                    <strong>{panelActor ? panelActorName : localize(panelActorName)}</strong>
                     <span className="chain-of-greed__participant-badges">
-                      {isHumanTurn && !pendingTurn && <em>Your turn</em>}
+                      {isHumanTurn && !pendingTurn && <em>{localize('Your turn')}</em>}
                     </span>
                   </div>
                 </div>
-                <div className="chain-of-greed__participant-number">{panelNumberLabel}</div>
-                <div className="chain-of-greed__participant-status">{panelStatusText}</div>
+                <div className="chain-of-greed__participant-number">
+                  {localize(panelNumberLabel)}
+                </div>
+                <div className="chain-of-greed__participant-status">
+                  {localize(panelStatusText)}
+                </div>
                 {state.gameMode !== 'solo' && (
                   <p className="chain-of-greed__participant-detail">
                     {isHumanTurn && !pendingTurn ? (
                       <>
                         <span>
-                          Round Bank <strong>{humanRoundBank.toLocaleString()}</strong>
+                          {localize('Round Bank') + ' '}
+                          <strong>{humanRoundBank.toLocaleString()}</strong>
                         </span>
                         <span>
-                          At risk <strong>{currentPotLabel}</strong>
+                          {localize('At risk') + ' '}
+                          <strong>{currentPotLabel}</strong>
                         </span>
                         <span>
-                          Hit <strong>→ {nextRewardValueLabel}</strong>
+                          {localize('Hit') + ' '}
+                          <strong>→ {nextRewardValueLabel}</strong>
                         </span>
                       </>
                     ) : (
-                      panelDetailText
+                      localize(panelDetailText)
                     )}
                   </p>
                 )}
@@ -2839,17 +2880,22 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                   <div
                     className="chain-of-greed__risk-readout"
                     data-testid="chain-risk-readout"
-                    aria-label="Estimated next-number odds from the remaining number cards"
+                    aria-label={localize(
+                      'Estimated next-number odds from the remaining number cards'
+                    )}
                   >
                     <div className="chain-of-greed__risk-readout-odds">
                       <span>
-                        Higher <strong>{Math.round(riskOdds.higher * 100)}%</strong>
+                        {localize('Higher') + ' '}
+                        <strong>{Math.round(riskOdds.higher * 100)}%</strong>
                       </span>
                       <span>
-                        Equal <strong>{Math.round(riskOdds.equal * 100)}%</strong>
+                        {localize('Equal') + ' '}
+                        <strong>{Math.round(riskOdds.equal * 100)}%</strong>
                       </span>
                       <span>
-                        Lower <strong>{Math.round(riskOdds.lower * 100)}%</strong>
+                        {localize('Lower') + ' '}
+                        <strong>{Math.round(riskOdds.lower * 100)}%</strong>
                       </span>
                     </div>
                   </div>
@@ -2859,31 +2905,33 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                     type="button"
                     className="chain-of-greed__participant-bank"
                     data-testid="chain-bank-action"
-                    aria-label={isBankUsedThisTurn ? 'Banked this turn' : 'Bank'}
+                    aria-label={
+                      isBankUsedThisTurn ? localize('Banked this turn') : localize('Bank')
+                    }
                     disabled={isActionLocked || isBankUsedThisTurn || isBankEmpty}
                     title={
                       isSafetyArmed
-                        ? 'Safety remains armed for your required guess.'
+                        ? localize('Safety remains armed for your required guess.')
                         : isBankEmpty
-                          ? 'Build the chain before banking.'
+                          ? localize('Build the chain before banking.')
                           : undefined
                     }
                     onClick={() => handleAction('bank')}
                   >
-                    {isBankUsedThisTurn ? 'Banked this turn' : 'Bank'}
+                    {isBankUsedThisTurn ? localize('Banked this turn') : localize('Bank')}
                   </button>
                 )}
                 <div className="chain-of-greed__inline-status" data-testid="chain-inline-status">
-                  <span aria-label={`Step ${currentChainStep} of ${CHAIN_LADDER.length}`}>
-                    {chainStatusText.step}
+                  <span aria-label={localize(`Step ${currentChainStep} of ${CHAIN_LADDER.length}`)}>
+                    {localize(chainStatusText.step)}
                   </span>
                   {state.gameMode === 'solo' && (
-                    <span
-                      aria-label={`At risk ${currentPotLabel}`}
-                    >{`At risk ${currentPotLabel}`}</span>
+                    <span aria-label={localize(`At risk ${currentPotLabel}`)}>
+                      {localize(`At risk ${currentPotLabel}`)}
+                    </span>
                   )}
-                  <span aria-label={`Next reward ${nextReward.toLocaleString()}`}>
-                    {chainStatusText.next}
+                  <span aria-label={localize(`Next reward ${nextReward.toLocaleString()}`)}>
+                    {localize(chainStatusText.next)}
                   </span>
                 </div>
                 {isSharedRoundClock && (
@@ -2896,7 +2944,7 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                       ◷
                     </span>
                     <span className="chain-of-greed__final-timer-value">{roundTimerValue}</span>
-                    <span className="chain-of-greed__final-timer-label">left</span>
+                    <span className="chain-of-greed__final-timer-label">{localize('left')}</span>
                   </div>
                 )}
                 {state.gameMode === 'solo' && finalSecondsRemaining !== null && (
@@ -2909,14 +2957,14 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                       ◷
                     </span>
                     <span className="chain-of-greed__final-timer-value">{roundTimerValue}</span>
-                    <span className="chain-of-greed__final-timer-label">left</span>
+                    <span className="chain-of-greed__final-timer-label">{localize('left')}</span>
                   </div>
                 )}
                 {((state.gameMode === 'shared' && state.phase === 'playerTurn') ||
                   (state.gameMode === 'solo' && state.phase === 'finalTurn')) && (
                   <div
                     className="chain-of-greed__status-pill chain-of-greed__status-pill--gold chain-of-greed__current-pot-pill"
-                    aria-label={`Pot ${currentPotLabel}`}
+                    aria-label={localize(`Pot ${currentPotLabel}`)}
                     data-testid={
                       state.gameMode === 'solo'
                         ? 'chain-solo-current-pot'
@@ -2924,7 +2972,9 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                     }
                   >
                     <strong>
-                      {`Pot ${state.gameMode === 'solo' ? humanRoundBank.toLocaleString() : currentPotLabel}`}
+                      {localize(
+                        `Pot ${state.gameMode === 'solo' ? humanRoundBank.toLocaleString() : currentPotLabel}`
+                      )}
                     </strong>
                   </div>
                 )}
@@ -2937,18 +2987,19 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                       <div className="chain-of-greed__participant-watch-copy">
                         <strong>
                           {currentActor?.name ?? 'The house'}{' '}
-                          {getAiWaitingText(pendingTurn, isBankUsedThisTurn)}
+                          {localize(getAiWaitingText(pendingTurn, isBankUsedThisTurn))}
                         </strong>
                         {nextPlayers.length > 0 && (
                           <small>
-                            Next up: {nextPlayers.map((player) => player.name).join(' · ')}
+                            {localize('Next up:') + ' '}
+                            {nextPlayers.map((player) => player.name).join(' · ')}
                           </small>
                         )}
                         {humanTurnDistance !== null && (
                           <small>
                             {humanTurnDistance === 1
-                              ? 'You are up next'
-                              : `You are up in ${humanTurnDistance} turns`}
+                              ? localize('You are up next')
+                              : localize(`You are up in ${humanTurnDistance} turns`)}
                           </small>
                         )}
                       </div>
@@ -2960,7 +3011,8 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                           className="chain-of-greed__pause-button"
                           onClick={() => setIsPlaybackPaused((paused) => !paused)}
                         >
-                          {isPlaybackPaused ? 'Resume' : 'Pause'} watch
+                          {isPlaybackPaused ? localize('Resume') : localize('Pause')}
+                          {' ' + localize('watch') + ' '}
                         </button>
                       </div>
                     )}
@@ -2968,14 +3020,16 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                 )}
                 {isHumanTurn && isSafetyArmed && (
                   <div className="chain-of-greed__safety-readout" role="status">
-                    Safety armed · miss recovers {Math.floor(activePot / 2).toLocaleString()}, loses{' '}
-                    {Math.ceil(activePot / 2).toLocaleString()}.
+                    {localize('Safety armed · miss recovers') + ' '}
+                    {Math.floor(activePot / 2).toLocaleString()}
+                    {localize(', loses')} {Math.ceil(activePot / 2).toLocaleString()}.
                   </div>
                 )}
                 {isHumanTurn && isPawnArmed && humanRoundBank > 0 && (
                   <div className="chain-of-greed__pawn-readout" role="status">
-                    All-in {humanRoundBank.toLocaleString()} · correct doubles your bank; a miss
-                    wipes it.
+                    {localize('All-in') + ' '}
+                    {humanRoundBank.toLocaleString()}
+                    {' ' + localize('· correct doubles your bank; a miss wipes it.') + ' '}
                   </div>
                 )}
                 {state.gameMode === 'solo' && (lastTurn || isHumanTurn) && (
@@ -2984,9 +3038,9 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                     data-testid="chain-participant-log"
                   >
                     <summary>
-                      <span>Log</span>
+                      <span>{localize('Log')}</span>
                     </summary>
-                    <strong>{participantLogText}</strong>
+                    <strong>{localize(participantLogText)}</strong>
                   </details>
                 )}
               </aside>
@@ -3015,7 +3069,7 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                       disabled={isActionLocked}
                       onClick={() => handleAction('lower')}
                     >
-                      Lower
+                      {localize('Lower') + ' '}
                     </button>
                     <button
                       type="button"
@@ -3029,7 +3083,7 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                       disabled={isActionLocked}
                       onClick={() => handleAction('equal')}
                     >
-                      Equal
+                      {localize('Equal') + ' '}
                     </button>
                     <button
                       type="button"
@@ -3043,7 +3097,7 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                       disabled={isActionLocked}
                       onClick={() => handleAction('higher')}
                     >
-                      Higher
+                      {localize('Higher') + ' '}
                     </button>
                   </div>
                   {isHumanTurn && currentActor?.safetyAvailable && activePot > 0 && (
@@ -3063,7 +3117,9 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                       }}
                     >
                       <span aria-hidden="true">◈</span>{' '}
-                      {isSafetyArmed ? 'Safety armed · tap to cancel' : 'Arm one-use Safety'}
+                      {isSafetyArmed
+                        ? localize('Safety armed · tap to cancel')
+                        : localize('Arm one-use Safety')}
                     </button>
                   )}
                   {isHumanTurn &&
@@ -3087,28 +3143,34 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                       >
                         <span aria-hidden="true">↗</span>{' '}
                         {isPawnArmed
-                          ? 'All-in armed · tap to cancel'
-                          : `Pawn Round Bank · ${humanRoundBank.toLocaleString()}`}
+                          ? localize('All-in armed · tap to cancel')
+                          : localize(`Pawn Round Bank · ${humanRoundBank.toLocaleString()}`)}
                       </button>
                     )}
                   {isHumanTurn && !currentActor?.safetyAvailable && (
-                    <div className="chain-of-greed__safety-spent" aria-label="Safety has been used">
-                      Safety spent
+                    <div
+                      className="chain-of-greed__safety-spent"
+                      aria-label={localize('Safety has been used')}
+                    >
+                      {localize('Safety spent') + ' '}
                     </div>
                   )}
                 </>
               ) : (
                 <div className="chain-of-greed__ai-waiting">
                   <strong>{currentActor?.name ?? 'The house'}</strong>
-                  <span>{getAiWaitingText(pendingTurn, isBankUsedThisTurn)}</span>
+                  <span>{localize(getAiWaitingText(pendingTurn, isBankUsedThisTurn))}</span>
                   {state.phase === 'playerTurn' && nextPlayers.length > 0 && (
-                    <small>Next up: {nextPlayers.map((player) => player.name).join(' · ')}</small>
+                    <small>
+                      {localize('Next up:') + ' '}
+                      {nextPlayers.map((player) => player.name).join(' · ')}
+                    </small>
                   )}
                   {humanTurnDistance !== null && (
                     <small>
                       {humanTurnDistance === 1
-                        ? 'You are up next'
-                        : `You are up in ${humanTurnDistance} turns`}
+                        ? localize('You are up next')
+                        : localize(`You are up in ${humanTurnDistance} turns`)}
                     </small>
                   )}
                   {state.spectatorMode !== 'skipping' &&
@@ -3116,26 +3178,26 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                     state.gameMode === 'solo' && (
                       <div
                         className="chain-of-greed__watch-controls"
-                        aria-label="AI turn viewing controls"
+                        aria-label={localize('Contestant turn viewing controls')}
                       >
                         <div
                           className="chain-of-greed__watch-pace"
                           role="group"
-                          aria-label="Watch pace"
+                          aria-label={localize('Watch pace')}
                         >
                           <button
                             type="button"
                             aria-pressed={watchPace === 'story'}
                             onClick={() => setWatchPace('story')}
                           >
-                            Story
+                            {localize('Story') + ' '}
                           </button>
                           <button
                             type="button"
                             aria-pressed={watchPace === 'quick'}
                             onClick={() => setWatchPace('quick')}
                           >
-                            Quick
+                            {localize('Quick') + ' '}
                           </button>
                         </div>
                         <button
@@ -3143,7 +3205,8 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                           className="chain-of-greed__pause-button"
                           onClick={() => setIsPlaybackPaused((paused) => !paused)}
                         >
-                          {isPlaybackPaused ? 'Resume' : 'Pause'} watch
+                          {isPlaybackPaused ? localize('Resume') : localize('Pause')}
+                          {' ' + localize('watch') + ' '}
                         </button>
                       </div>
                     )}
@@ -3172,15 +3235,15 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
             >
               <div className="chain-of-greed__sheet-header">
                 <div>
-                  <div className="chain-of-greed__eyebrow">Full ladder</div>
-                  <h2>Chain rewards</h2>
+                  <div className="chain-of-greed__eyebrow">{localize('Full ladder')}</div>
+                  <h2>{localize('Chain rewards')}</h2>
                 </div>
                 <button
                   type="button"
                   className="chain-of-greed__help-button"
                   onClick={() => setIsLadderSheetOpen(false)}
                 >
-                  Close
+                  {localize('Close') + ' '}
                 </button>
               </div>
               <ol className="chain-of-greed__ladder">
@@ -3196,7 +3259,10 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                       .join(' ')}
                   >
                     <div>
-                      <span>Step {step}</span>
+                      <span>
+                        {localize('Step') + ' '}
+                        {step}
+                      </span>
                       {badge && <small className="chain-of-greed__step-tag">{badge}</small>}
                     </div>
                     <strong>{value.toLocaleString()}</strong>
@@ -3222,24 +3288,24 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
             >
               <div className="chain-of-greed__sheet-header">
                 <div>
-                  <div className="chain-of-greed__eyebrow">Round insight</div>
-                  <h2>Review the board</h2>
+                  <div className="chain-of-greed__eyebrow">{localize('Round insight')}</div>
+                  <h2>{localize('Review the board')}</h2>
                 </div>
                 <button
                   type="button"
                   className="chain-of-greed__help-button"
                   onClick={() => setIsInsightsSheetOpen(false)}
                 >
-                  Close
+                  {localize('Close') + ' '}
                 </button>
               </div>
               <div className="chain-of-greed__summary-grid">
                 <div>
-                  <span>Round banked</span>
+                  <span>{localize('Round banked')}</span>
                   <strong>{state.roundSecured.toLocaleString()}</strong>
                 </div>
                 <div>
-                  <span>Most correct</span>
+                  <span>{localize('Most correct')}</span>
                   <strong>
                     {summary.mostCorrect
                       ? `${summary.mostCorrect.name} (${summary.mostCorrect.roundCorrectGuesses})`
@@ -3247,7 +3313,7 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                   </strong>
                 </div>
                 <div>
-                  <span>Biggest buster</span>
+                  <span>{localize('Biggest buster')}</span>
                   <strong>
                     {summary.biggestBuster
                       ? `${summary.biggestBuster.name} (${summary.biggestBuster.roundBusts})`
@@ -3255,21 +3321,25 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                   </strong>
                 </div>
                 <div>
-                  <span>Prize pool</span>
+                  <span>{localize('Prize pool')}</span>
                   <strong>{formatInfluence(state.securedTotal)}</strong>
                 </div>
               </div>
               <div className="chain-of-greed__history-card chain-of-greed__history-card--sheet">
-                <div className="chain-of-greed__panel-title">Recent chain history</div>
+                <div className="chain-of-greed__panel-title">
+                  {localize('Recent chain history')}
+                </div>
                 <ul>
                   {state.turnHistory.map((entry, index) => (
                     <li
                       key={`${entry.actorId}-${index}-${entry.referenceNumber}-${entry.choice}-${entry.revealedNumber}`}
                     >
-                      <strong>{entry.actorName}</strong> — {entry.message}
+                      <strong>{entry.actorName}</strong> — {localize(entry.message)}
                     </li>
                   ))}
-                  {state.turnHistory.length === 0 && <li>No turns yet. The chain is waiting.</li>}
+                  {state.turnHistory.length === 0 && (
+                    <li>{localize('No turns yet. The chain is waiting.')}</li>
+                  )}
                 </ul>
               </div>
             </motion.div>
@@ -3288,7 +3358,7 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
               className="chain-of-greed__modal chain-of-greed__modal--sheet chain-of-greed__modal--profile"
               role="dialog"
               aria-modal="true"
-              aria-label={`${profilePlayer.name} round profile`}
+              aria-label={localize(`${profilePlayer.name} round profile`)}
               initial={{ y: 36, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               exit={{ y: 36, opacity: 0 }}
@@ -3300,14 +3370,14 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                     {getSafeAvatarDisplay(profilePlayer)}
                   </span>
                   <div>
-                    <div className="chain-of-greed__eyebrow">Observed this round</div>
+                    <div className="chain-of-greed__eyebrow">{localize('Observed this round')}</div>
                     <h2>{profilePlayer.name}</h2>
                   </div>
                 </div>
                 <button
                   type="button"
                   className="chain-of-greed__icon-button chain-of-greed__profile-close"
-                  aria-label="Close player profile"
+                  aria-label={localize('Close player profile')}
                   onClick={() => setSelectedProfileId(null)}
                 >
                   <span aria-hidden="true">×</span>
@@ -3315,44 +3385,44 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
               </div>
               <div className="chain-of-greed__summary-grid chain-of-greed__summary-grid--profile">
                 <div>
-                  <span>Influence earned</span>
+                  <span>{localize('Influence earned')}</span>
                   <strong>{profilePlayer.roundContribution.toLocaleString()}</strong>
                 </div>
                 <div>
-                  <span>Correct / misses</span>
+                  <span>{localize('Correct / misses')}</span>
                   <strong>
                     {profilePlayer.roundCorrectGuesses} / {profilePlayer.roundWrongGuesses}
                   </strong>
                 </div>
                 <div>
-                  <span>Banked / decisions</span>
+                  <span>{localize('Banked / decisions')}</span>
                   <strong>
                     {profilePlayer.roundBanked.toLocaleString()} / {profilePlayer.roundBanks}
                   </strong>
                 </div>
                 <div>
-                  <span>Safety recovered</span>
+                  <span>{localize('Safety recovered')}</span>
                   <strong>{profilePlayer.roundRecovered.toLocaleString()}</strong>
                 </div>
                 <div>
-                  <span>Influence lost</span>
+                  <span>{localize('Influence lost')}</span>
                   <strong>{profilePlayer.roundLost.toLocaleString()}</strong>
                 </div>
                 <div>
-                  <span>Broken chains</span>
+                  <span>{localize('Broken chains')}</span>
                   <strong>{profilePlayer.roundBusts}</strong>
                 </div>
                 <div>
-                  <span>Match earned</span>
+                  <span>{localize('Match earned')}</span>
                   <strong>{profilePlayer.totalContribution.toLocaleString()}</strong>
                 </div>
                 <div>
-                  <span>Match Safety recovered</span>
+                  <span>{localize('Match Safety recovered')}</span>
                   <strong>{profilePlayer.totalRecovered.toLocaleString()}</strong>
                 </div>
               </div>
               <div className="chain-of-greed__history-card chain-of-greed__history-card--sheet">
-                <div className="chain-of-greed__panel-title">Their recent calls</div>
+                <div className="chain-of-greed__panel-title">{localize('Their recent calls')}</div>
                 <ul>
                   {profileTurns.map((turn, index) => (
                     <li
@@ -3360,17 +3430,19 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                     >
                       <strong>
                         {turn.choice === 'bank'
-                          ? 'BANK'
-                          : `${turn.choice.toUpperCase()} on ${turn.referenceNumber}`}
+                          ? localize('BANK')
+                          : localize(`${turn.choice.toUpperCase()} on ${turn.referenceNumber}`)}
                       </strong>
                       <span>
                         {turn.revealedNumber === null
-                          ? turn.message
-                          : ` ${turn.referenceNumber} → ${turn.revealedNumber}. ${turn.message}`}
+                          ? localize(turn.message)
+                          : ` ${turn.referenceNumber} → ${turn.revealedNumber}. ${localize(turn.message)}`}
                       </span>
                     </li>
                   ))}
-                  {profileTurns.length === 0 && <li>No public calls recorded this round yet.</li>}
+                  {profileTurns.length === 0 && (
+                    <li>{localize('No public calls recorded this round yet.')}</li>
+                  )}
                 </ul>
               </div>
             </motion.div>
@@ -3381,49 +3453,67 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
       {state.showHelp && (
         <div className="chain-of-greed__overlay">
           <div className="chain-of-greed__modal">
-            <div className="chain-of-greed__eyebrow">How it works</div>
-            <h2>Keep the chain alive</h2>
+            <div className="chain-of-greed__eyebrow">{localize('How it works')}</div>
+            <h2>{localize('Keep the chain alive')}</h2>
             <ul className="chain-of-greed__rules-list">
               {state.gameMode === 'solo' ? (
                 <li>
-                  Build your bank in one minute. Risk it before a guess to double it on a hit; a
-                  miss loses it.
+                  {localize(
+                    'Build your bank in one minute. Risk it before a guess to double it on a hit; a miss loses it.'
+                  ) + ' '}
                 </li>
               ) : (
                 <li>
-                  There are up to five shared-chain rounds, each ending with weakest-link votes.
+                  {localize(
+                    'There are up to five shared-chain rounds, each ending with weakest-link votes.'
+                  ) + ' '}
                 </li>
               )}
               <li>
                 {state.gameMode === 'solo'
-                  ? 'Reach the last step with a correct guess to earn immunity. Rounds 1–2 eliminate the lowest bank; Round 3 keeps the top two; Round 4 decides the winner. Tied banks: fewer correct guesses ranks lower, then more misses.'
-                  : 'The shared chain draws from a public shoe containing two copies of numbers 1–100. Every reveal changes the exact Higher / Equal / Lower odds shown on your turn; review earlier calls to read what remains.'}
+                  ? localize(
+                      'Reach the last step with a correct guess to earn immunity. Rounds 1–2 eliminate the lowest bank; Round 3 keeps the top two; Round 4 decides the winner. Tied banks: fewer correct guesses ranks lower, then more misses.'
+                    )
+                  : localize(
+                      'The shared chain draws from a public shoe containing two copies of numbers 1–100. Every reveal changes the exact Higher / Equal / Lower odds shown on your turn; review earlier calls to read what remains.'
+                    )}
               </li>
               {state.gameMode === 'shared' && (
                 <li>
-                  The highest final score wins and receives the entire shared prize pool as
-                  Influence.
+                  {localize(
+                    'The highest final score wins and receives the entire shared prize pool as Influence.'
+                  ) + ' '}
                 </li>
               )}
               <li>
-                Bank secures the active pot and keeps the reference number, but you still need a
-                higher, equal, or lower guess this turn.
+                {localize(
+                  'Bank secures the active pot and keeps the reference number, but you still need a higher, equal, or lower guess this turn.'
+                ) + ' '}
               </li>
               <li>
-                Every contestant has one Safety token for the match. Arm or cancel it before a call;
-                the next call spends it. A miss recovers half the active pot and loses the rest.
+                {localize(
+                  'Every contestant has one Safety token for the match. Arm or cancel it before a call; the next call spends it. A miss recovers half the active pot and loses the rest.'
+                ) + ' '}
               </li>
-              <li>A matching Equal call is correct; any other call on a tie is a miss.</li>
               <li>
-                Story is the default viewing pace. Quick shortens the reveals but still shows every
-                call and result; Pause stops between turns.
+                {localize('A matching Equal call is correct; any other call on a tie is a miss.')}
+              </li>
+              <li>
+                {localize(
+                  'Story is the default viewing pace. Quick shortens the reveals but still shows every call and result; Pause stops between turns.'
+                ) + ' '}
               </li>
               {state.gameMode === 'shared' && (
                 <>
-                  <li>Every remaining player gets 30 seconds for an individual final chain.</li>
                   <li>
-                    Highest final score becomes LOH. Ties use fewer final mistakes, then fewer final
-                    banks.
+                    {localize(
+                      'Every remaining player gets 30 seconds for an individual final chain.'
+                    )}
+                  </li>
+                  <li>
+                    {localize(
+                      'Highest final score becomes LOH. Ties use fewer final mistakes, then fewer final banks.'
+                    ) + ' '}
                   </li>
                 </>
               )}
@@ -3433,7 +3523,7 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
               className="chain-of-greed__continue"
               onClick={() => setState((previous) => ({ ...previous, showHelp: false }))}
             >
-              Close Help
+              {localize('Close Help') + ' '}
             </button>
           </div>
         </div>
@@ -3442,31 +3532,35 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
       {state.phase === 'roundSummary' && (
         <div className="chain-of-greed__overlay">
           <div className="chain-of-greed__modal">
-            <div className="chain-of-greed__eyebrow">Round {state.roundNumber} Summary</div>
-            <h2>Take a moment and review the board.</h2>
+            <div className="chain-of-greed__eyebrow">
+              {localize('Round') + ' '}
+              {state.roundNumber}
+              {' ' + localize('Summary')}
+            </div>
+            <h2>{localize('Take a moment and review the board.')}</h2>
             <div className="chain-of-greed__summary-grid">
               <div>
-                <span>Prize pool</span>
+                <span>{localize('Prize pool')}</span>
                 <strong>{state.securedTotal.toLocaleString()}</strong>
               </div>
               <div>
-                <span>Round banked</span>
+                <span>{localize('Round banked')}</span>
                 <strong>{state.roundSecured.toLocaleString()}</strong>
               </div>
               <div>
-                <span>Best contributors</span>
+                <span>{localize('Best contributors')}</span>
                 <strong>
                   {summary.bestContributors.map((player) => player.name).join(', ') || 'None yet'}
                 </strong>
               </div>
               <div>
-                <span>Worst contributors</span>
+                <span>{localize('Worst contributors')}</span>
                 <strong>
                   {summary.worstContributors.map((player) => player.name).join(', ') || 'None yet'}
                 </strong>
               </div>
               <div>
-                <span>Most correct</span>
+                <span>{localize('Most correct')}</span>
                 <strong>
                   {summary.mostCorrect
                     ? `${summary.mostCorrect.name} (${summary.mostCorrect.roundCorrectGuesses})`
@@ -3474,7 +3568,7 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                 </strong>
               </div>
               <div>
-                <span>Biggest buster</span>
+                <span>{localize('Biggest buster')}</span>
                 <strong>
                   {summary.biggestBuster
                     ? `${summary.biggestBuster.name} (${summary.biggestBuster.roundBusts})`
@@ -3492,7 +3586,7 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                 })
               }
             >
-              Proceed to Vote
+              {localize('Proceed to Vote') + ' '}
             </button>
           </div>
         </div>
@@ -3506,43 +3600,45 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
           >
             <div className="chain-of-greed__eyebrow">
               {state.phase === 'voting'
-                ? 'Vote Phase'
+                ? localize('Vote Phase')
                 : state.revealedVotes < state.pendingVotes.length
-                  ? 'Vote Reveal'
-                  : 'Vote Result'}
+                  ? localize('Vote Reveal')
+                  : localize('Vote Result')}
             </div>
             {strongestRoundPlayer && (
               <div className="chain-of-greed__round-standout" data-testid="chain-round-standout">
-                <span>Strongest this round</span>
+                <span>{localize('Strongest this round')}</span>
                 <strong>{strongestRoundPlayer.name}</strong>
               </div>
             )}
             {state.phase === 'voting' ? (
               <>
-                <h2>Choose who should leave</h2>
+                <h2>{localize('Choose who should leave')}</h2>
                 <button
                   type="button"
                   className="chain-of-greed__link-button chain-of-greed__vote-history-toggle"
                   onClick={() => setIsVoteHistoryOpen((open) => !open)}
                 >
-                  {isVoteHistoryOpen ? 'Hide round history' : 'Review round turns'}
+                  {isVoteHistoryOpen
+                    ? localize('Hide round history')
+                    : localize('Review round turns')}
                 </button>
                 {isVoteHistoryOpen && (
                   <div
                     className="chain-of-greed__history-card chain-of-greed__history-card--sheet chain-of-greed__history-card--vote"
                     data-testid="chain-vote-history"
                   >
-                    <div className="chain-of-greed__panel-title">Round history</div>
+                    <div className="chain-of-greed__panel-title">{localize('Round history')}</div>
                     <ul>
                       {state.turnHistory.map((entry, index) => (
                         <li
                           key={`${entry.actorId}-${index}-${entry.referenceNumber}-${entry.choice}-${entry.revealedNumber}`}
                         >
-                          <strong>{entry.actorName}</strong> — {entry.message}
+                          <strong>{entry.actorName}</strong> — {localize(entry.message)}
                         </li>
                       ))}
                       {state.turnHistory.length === 0 && (
-                        <li>No turns were recorded this round.</li>
+                        <li>{localize('No turns were recorded this round.')}</li>
                       )}
                     </ul>
                   </div>
@@ -3569,24 +3665,26 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                         <strong>{player.name}</strong>
                         <span>
                           {state.humanVoteTargetId === player.id
-                            ? 'Your current choice'
-                            : 'Select this player'}
+                            ? localize('Your current choice')
+                            : localize('Select this player')}
                         </span>
                       </button>
                     ))}
                 </div>
                 <button type="button" className="chain-of-greed__continue" onClick={finishVoting}>
-                  Reveal votes
+                  {localize('Reveal votes') + ' '}
                 </button>
               </>
             ) : (
               <>
                 <h2>
                   {state.revealedVotes < state.pendingVotes.length
-                    ? 'The weakest link is not always the weakest player.'
+                    ? localize('The weakest link is not always the weakest player.')
                     : hasPendingHumanTieBreak
-                      ? 'The vote is tied. Your call decides who leaves.'
-                      : `${state.eliminatedThisStep.map((id) => getPlayer(state.players, id)?.name ?? id).join(' and ')} ${state.eliminatedThisStep.length === 1 ? 'is' : 'are'} out.`}
+                      ? localize('The vote is tied. Your call decides who leaves.')
+                      : localize(
+                          `${state.eliminatedThisStep.map((id) => getPlayer(state.players, id)?.name ?? id).join(' and ')} ${state.eliminatedThisStep.length === 1 ? 'is' : 'are'} out.`
+                        )}
                 </h2>
                 {state.revealedVotes < state.pendingVotes.length ? (
                   <div className="chain-of-greed__vote-reveal-current" aria-live="polite">
@@ -3597,12 +3695,18 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                       </strong>
                     )}
                     <span>
-                      {state.revealedVotes} of {state.pendingVotes.length} votes revealed
+                      {state.revealedVotes}
+                      {' ' + localize('of') + ' '}
+                      {state.pendingVotes.length}
+                      {' ' + localize('votes revealed') + ' '}
                     </span>
                   </div>
                 ) : (
                   <>
-                    <div className="chain-of-greed__vote-tally" aria-label="Final vote tally">
+                    <div
+                      className="chain-of-greed__vote-tally"
+                      aria-label={localize('Final vote tally')}
+                    >
                       {sortedVoteTally.map(([name, count]) => (
                         <span key={name}>
                           <strong>{name}</strong>
@@ -3616,7 +3720,7 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                       aria-expanded={isVoteBallotsOpen}
                       onClick={() => setIsVoteBallotsOpen((open) => !open)}
                     >
-                      {isVoteBallotsOpen ? 'Hide ballots' : 'View ballots'}
+                      {isVoteBallotsOpen ? localize('Hide ballots') : localize('View ballots')}
                     </button>
                     {isVoteBallotsOpen && (
                       <ul className="chain-of-greed__vote-results">
@@ -3633,13 +3737,16 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                 {state.revealedVotes >= state.pendingVotes.length &&
                   state.tieBreaks.map((tieBreak, index) => (
                     <div key={`${tieBreak.type}-${index}`} className="chain-of-greed__tie-break">
-                      <strong>{tieBreak.message}</strong>
+                      <strong>{localize(tieBreak.message)}</strong>
                       {tieBreak.decisionPending ? (
                         <>
                           <p>{tieBreak.transcript[0]}</p>
                           <p>
-                            Choose {tieBreak.eliminationCount ?? 1} tied player
-                            {(tieBreak.eliminationCount ?? 1) === 1 ? '' : 's'} to eliminate:
+                            {localize('Choose') + ' '}
+                            {tieBreak.eliminationCount ?? 1}
+                            {' ' + localize('tied player') + ' '}
+                            {(tieBreak.eliminationCount ?? 1) === 1 ? '' : 's'}
+                            {' ' + localize('to eliminate:') + ' '}
                           </p>
                           <div className="chain-of-greed__tie-break-choices">
                             {tieBreak.candidateIds?.map((id) => {
@@ -3652,10 +3759,11 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                                   type="button"
                                   className={`chain-of-greed__tie-break-choice${isSelected ? ' chain-of-greed__tie-break-choice--selected' : ''}`}
                                   aria-pressed={isSelected}
-                                  aria-label={`Eliminate ${player.name}`}
+                                  aria-label={localize(`Eliminate ${player.name}`)}
                                   onClick={() => decideHumanVoteTieBreak(index, id)}
                                 >
-                                  Eliminate {player.name}
+                                  {localize('Eliminate') + ' '}
+                                  {player.name}
                                 </button>
                               )
                             })}
@@ -3671,7 +3779,7 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                   state.eliminatedThisStep.includes(humanPlayer.id) &&
                   getActivePlayers(state.players).length >= 2 && (
                     <div className="chain-of-greed__spectator-choice">
-                      <p>You've been eliminated. What would you like to do?</p>
+                      <p>{localize("You've been eliminated. What would you like to do?")}</p>
                       <div className="chain-of-greed__spectator-buttons">
                         <button
                           type="button"
@@ -3681,7 +3789,7 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                             continueAfterElimination()
                           }}
                         >
-                          Keep watching
+                          {localize('Keep watching') + ' '}
                         </button>
                         <button
                           type="button"
@@ -3692,7 +3800,7 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                             continueAfterElimination()
                           }}
                         >
-                          Skip to Results
+                          {localize('Skip to Results') + ' '}
                         </button>
                       </div>
                     </div>
@@ -3707,12 +3815,12 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                     >
                       {state.gameMode === 'solo'
                         ? getActivePlayers(state.players).length <= 1
-                          ? 'See Winner'
-                          : `Continue to Round ${state.roundNumber + 1}`
+                          ? localize('See Winner')
+                          : localize(`Continue to Round ${state.roundNumber + 1}`)
                         : state.roundNumber >= STANDARD_ROUND_COUNT ||
                             getActivePlayers(state.players).length <= 2
-                          ? 'Continue to Final'
-                          : `Continue to Round ${state.roundNumber + 1}`}
+                          ? localize('Continue to Final')
+                          : localize(`Continue to Round ${state.roundNumber + 1}`)}
                     </button>
                   )}
               </>
@@ -3728,33 +3836,35 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
           >
             <div className="chain-of-greed__eyebrow">
               {state.gameMode === 'solo'
-                ? `Solo Rush · Round ${state.roundNumber} of ${SOLO_RUSH_ROUND_COUNT}`
-                : 'Elimination'}
+                ? localize(`Solo Rush · Round ${state.roundNumber} of ${SOLO_RUSH_ROUND_COUNT}`)
+                : localize('Elimination')}
             </div>
             <h2>
               {state.gameMode === 'solo' && state.eliminatedThisStep.length === 0
                 ? state.soloImmunityIds.length > 0
-                  ? 'Everyone is safe.'
+                  ? localize('Everyone is safe.')
                   : state.roundNumber === 3
-                    ? 'Top two advance.'
-                    : 'No one is out.'
-                : `${state.eliminatedThisStep
-                    .map((id) => getPlayer(state.players, id)?.name ?? id)
-                    .join(' and ')} ${state.eliminatedThisStep.length === 1 ? 'is' : 'are'} out.`}
+                    ? localize('Top two advance.')
+                    : localize('No one is out.')
+                : localize(
+                    `${state.eliminatedThisStep
+                      .map((id) => getPlayer(state.players, id)?.name ?? id)
+                      .join(' and ')} ${state.eliminatedThisStep.length === 1 ? 'is' : 'are'} out.`
+                  )}
             </h2>
             {state.gameMode === 'solo' && (
               <div
                 className="chain-of-greed__solo-ranking"
-                aria-label="Solo Rush ranking"
+                aria-label={localize('Solo Rush ranking')}
                 data-testid="chain-solo-ranking"
               >
-                <div className="chain-of-greed__panel-title">Round Bank ranking</div>
+                <div className="chain-of-greed__panel-title">{localize('Round Bank ranking')}</div>
                 <div className="chain-of-greed__solo-ranking-head" aria-hidden="true">
                   <span>#</span>
-                  <span>Player</span>
-                  <span>Bank</span>
-                  <span>Misses</span>
-                  <span>Correct</span>
+                  <span>{localize('Player')}</span>
+                  <span>{localize('Bank')}</span>
+                  <span>{localize('Misses')}</span>
+                  <span>{localize('Correct')}</span>
                 </div>
                 {soloRoundRanking.map((player, index) => {
                   const eliminated = state.eliminatedThisStep.includes(player.id)
@@ -3767,9 +3877,9 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                       <strong>
                         {player.name}
                         {state.soloImmunityIds.includes(player.id) && (
-                          <small className="chain-of-greed__immune-tag">SAFE</small>
+                          <small className="chain-of-greed__immune-tag">{localize('SAFE')}</small>
                         )}
-                        {eliminated && <small>OUT</small>}
+                        {eliminated && <small>{localize('OUT')}</small>}
                       </strong>
                       <span>{(state.finalScores[player.id] ?? 0).toLocaleString()}</span>
                       <span>{player.finalWrongGuesses}</span>
@@ -3779,17 +3889,23 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                 })}
                 <p className="chain-of-greed__solo-ranking-rules">
                   {state.soloImmunityIds.length > 0
-                    ? 'SAFE players cannot be eliminated. Tied banks: fewer correct guesses ranks lower, then more misses.'
+                    ? localize(
+                        'SAFE players cannot be eliminated. Tied banks: fewer correct guesses ranks lower, then more misses.'
+                      )
                     : state.roundNumber === 3
-                      ? 'Top two advance. Tied banks: fewer correct guesses ranks lower, then more misses.'
-                      : 'Lowest bank is out. Tied banks: fewer correct guesses ranks lower, then more misses.'}
+                      ? localize(
+                          'Top two advance. Tied banks: fewer correct guesses ranks lower, then more misses.'
+                        )
+                      : localize(
+                          'Lowest bank is out. Tied banks: fewer correct guesses ranks lower, then more misses.'
+                        )}
                 </p>
               </div>
             )}
             {state.gameMode !== 'solo' &&
               state.tieBreaks.map((tieBreak, index) => (
                 <div key={`${tieBreak.type}-${index}`} className="chain-of-greed__tie-break">
-                  <strong>{tieBreak.message}</strong>
+                  <strong>{localize(tieBreak.message)}</strong>
                   <ul>
                     {tieBreak.transcript.map((line) => (
                       <li key={line}>{line}</li>
@@ -3802,7 +3918,7 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
               state.eliminatedThisStep.includes(humanPlayer.id) &&
               getActivePlayers(state.players).length >= 2 && (
                 <div className="chain-of-greed__spectator-choice">
-                  <p>You've been eliminated. What would you like to do?</p>
+                  <p>{localize("You've been eliminated. What would you like to do?")}</p>
                   <div className="chain-of-greed__spectator-buttons">
                     <button
                       type="button"
@@ -3812,7 +3928,7 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                         continueAfterElimination()
                       }}
                     >
-                      Keep watching
+                      {localize('Keep watching') + ' '}
                     </button>
                     <button
                       type="button"
@@ -3823,7 +3939,7 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                         continueAfterElimination()
                       }}
                     >
-                      Skip to Results
+                      {localize('Skip to Results') + ' '}
                     </button>
                   </div>
                 </div>
@@ -3838,13 +3954,13 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                 {state.gameMode === 'solo'
                   ? getActivePlayers(state.players).length <= 1
                     ? getActivePlayers(state.players).length === 0
-                      ? 'See Match Result'
-                      : 'See Winner'
-                    : `Continue to Round ${state.roundNumber + 1}`
+                      ? localize('See Match Result')
+                      : localize('See Winner')
+                    : localize(`Continue to Round ${state.roundNumber + 1}`)
                   : state.roundNumber >= STANDARD_ROUND_COUNT ||
                       getActivePlayers(state.players).length <= 2
-                    ? 'Continue to Final'
-                    : `Continue to Round ${state.roundNumber + 1}`}
+                    ? localize('Continue to Final')
+                    : localize(`Continue to Round ${state.roundNumber + 1}`)}
               </button>
             )}
           </div>
@@ -3854,14 +3970,16 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
       {state.phase === 'semifinalIntro' && (
         <div className="chain-of-greed__overlay">
           <div className="chain-of-greed__modal">
-            <div className="chain-of-greed__eyebrow">Final 3: Sudden Chain</div>
-            <h2>The chain is no longer shared.</h2>
+            <div className="chain-of-greed__eyebrow">{localize('Final 3: Sudden Chain')}</div>
+            <h2>{localize('The chain is no longer shared.')}</h2>
             <p>
-              No vote. No sympathy. Lowest semifinal score leaves. The prize pool stays at{' '}
+              {localize(
+                'No vote. No sympathy. Lowest semifinal score leaves. The prize pool stays at'
+              )}{' '}
               {formatInfluence(state.securedTotal)}.
             </p>
             <button type="button" className="chain-of-greed__continue" onClick={startSemifinal}>
-              Start Semifinal
+              {localize('Start Semifinal') + ' '}
             </button>
           </div>
         </div>
@@ -3870,10 +3988,10 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
       {state.phase === 'semifinalReveal' && (
         <div className="chain-of-greed__overlay">
           <div className="chain-of-greed__modal">
-            <div className="chain-of-greed__eyebrow">Semifinal Result</div>
+            <div className="chain-of-greed__eyebrow">{localize('Semifinal Result')}</div>
             <h2>
-              {getPlayer(state.players, state.semifinalEliminatedId)?.name ?? 'A finalist'} leaves
-              in third place.
+              {getPlayer(state.players, state.semifinalEliminatedId)?.name ?? 'A finalist'}
+              {' ' + localize('leaves in third place.') + ' '}
             </h2>
             <div className="chain-of-greed__summary-grid">
               {Object.entries(state.semifinalScores).map(([id, score]) => (
@@ -3885,7 +4003,7 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
             </div>
             {state.semifinalTieBreak && (
               <div className="chain-of-greed__tie-break">
-                <strong>{state.semifinalTieBreak.message}</strong>
+                <strong>{localize(state.semifinalTieBreak.message)}</strong>
                 <ul>
                   {state.semifinalTieBreak.transcript.map((line) => (
                     <li key={line}>{line}</li>
@@ -3903,7 +4021,7 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                 })
               }
             >
-              Start Final
+              {localize('Start Final') + ' '}
             </button>
           </div>
         </div>
@@ -3912,13 +4030,15 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
       {state.phase === 'finalIntro' && (
         <div className="chain-of-greed__overlay">
           <div className="chain-of-greed__modal chain-of-greed__modal--hero">
-            <div className="chain-of-greed__eyebrow">Round 6: LOH Final</div>
-            <h2>30 seconds each. Highest chain score wins.</h2>
+            <div className="chain-of-greed__eyebrow">{localize('Round 6: LOH Final')}</div>
+            <h2>{localize('30 seconds each. Highest chain score wins.')}</h2>
             <p>
-              Every active player gets one timed chain. Ties use fewer mistakes, then fewer banks.
+              {localize(
+                'Every active player gets one timed chain. Ties use fewer mistakes, then fewer banks.'
+              ) + ' '}
             </p>
             <button type="button" className="chain-of-greed__continue" onClick={startFinal}>
-              Start Final
+              {localize('Start Final') + ' '}
             </button>
           </div>
         </div>
@@ -3937,40 +4057,51 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
             <div className="chain-of-greed__eyebrow">
               {state.gameMode === 'solo'
                 ? soloWinners.length > 1
-                  ? 'Co-winners'
+                  ? localize('Co-winners')
                   : soloWinners.length === 1
-                    ? 'Solo Rush Winner'
-                    : 'Solo Rush Tie'
-                : 'Winner'}
+                    ? localize('Solo Rush Winner')
+                    : localize('Solo Rush Tie')
+                : localize('Winner')}
             </div>
             <h2>
               {state.gameMode === 'solo'
                 ? soloWinners.length > 1
-                  ? `${soloWinners.map((player) => player.name).join(' & ')} share the win`
+                  ? localize(
+                      `${soloWinners.map((player) => player.name).join(' & ')} share the win`
+                    )
                   : soloWinners.length === 1
-                    ? `${soloWinners[0].name} wins Solo Rush`
-                    : 'Every player is eliminated'
-                : `${winner?.name ?? 'A finalist'} becomes LOH`}
+                    ? localize(`${soloWinners[0].name} wins Solo Rush`)
+                    : localize('Every player is eliminated')
+                : localize(`${winner?.name ?? 'A finalist'} becomes LOH`)}
             </h2>
             <p>
               {state.gameMode === 'solo'
                 ? soloWinners.length > 1
-                  ? 'You all reached the final step and earned immunity. The LOH is shared.'
+                  ? localize(
+                      'You all reached the final step and earned immunity. The LOH is shared.'
+                    )
                   : soloWinners.length === 1
                     ? state.soloImmunityIds.includes(soloWinners[0].id)
-                      ? 'Final-step immunity secured the win.'
-                      : 'The highest Round Bank in Round 4 wins.'
-                    : 'Everyone tied at the lowest Round Bank, mistakes, and correct calls, so the match ends in a tie.'
-                : 'The highest final score wins the entire shared prize pool as Influence. Ties use fewer mistakes, then fewer banks.'}
+                      ? localize('Final-step immunity secured the win.')
+                      : localize('The highest Round Bank in Round 4 wins.')
+                    : localize(
+                        'Everyone tied at the lowest Round Bank, mistakes, and correct calls, so the match ends in a tie.'
+                      )
+                : localize(
+                    'The highest final score wins the entire shared prize pool as Influence. Ties use fewer mistakes, then fewer banks.'
+                  )}
             </p>
             {state.gameMode !== 'solo' && (
               <p className="chain-of-greed__prize-pool-result">
-                Prize pool: <strong>{formatInfluence(state.securedTotal)}</strong>
+                {localize('Prize pool:') + ' '}
+                <strong>{formatInfluence(state.securedTotal)}</strong>
               </p>
             )}
             <div
               className="chain-of-greed__summary-grid chain-of-greed__winner-scores"
-              aria-label={state.gameMode === 'solo' ? 'Round 4 finalist scores' : undefined}
+              aria-label={
+                state.gameMode === 'solo' ? localize('Round 4 finalist scores') : undefined
+              }
             >
               {(state.gameMode === 'solo'
                 ? soloFinalStandings.map(
@@ -3982,9 +4113,9 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                   <span>
                     {state.gameMode === 'solo'
                       ? state.winnerIds.includes(id) || state.winnerId === id
-                        ? 'Winner'
-                        : 'Finalist'
-                      : 'Final score'}
+                        ? localize('Winner')
+                        : localize('Finalist')
+                      : localize('Final score')}
                   </span>
                   <span>{getPlayer(state.players, id)?.name ?? id}</span>
                   <strong>{score.toLocaleString()}</strong>
@@ -3994,11 +4125,11 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
             {state.finalTieBreak && (
               <>
                 <p className="chain-of-greed__tie-brief">
-                  Scores were tied. Mistakes and bank efficiency broke the tie.
+                  {localize('Scores were tied. Mistakes and bank efficiency broke the tie.') + ' '}
                 </p>
                 {finalDetailExpanded && (
                   <div className="chain-of-greed__tie-break">
-                    <strong>{state.finalTieBreak.message}</strong>
+                    <strong>{localize(state.finalTieBreak.message)}</strong>
                     <ul>
                       {state.finalTieBreak.transcript.map((line) => (
                         <li key={line}>{line}</li>
@@ -4011,7 +4142,7 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                   className="chain-of-greed__link-button"
                   onClick={() => setFinalDetailExpanded((prev) => !prev)}
                 >
-                  {finalDetailExpanded ? 'Hide details' : 'See details'}
+                  {finalDetailExpanded ? localize('Hide details') : localize('See details')}
                 </button>
               </>
             )}
@@ -4023,8 +4154,8 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                 onClick={finishGame}
               >
                 {state.gameMode === 'solo' && soloWinners.length === 0
-                  ? 'Complete Match'
-                  : 'Claim Result'}
+                  ? localize('Complete Match')
+                  : localize('Claim Result')}
               </button>
             </div>
           </div>

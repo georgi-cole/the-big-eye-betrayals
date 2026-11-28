@@ -1,3 +1,4 @@
+import { useBetrayalsLanguage } from '../../betrayals/localization/useBetrayalsLanguage'
 /**
  * TiltLabyrinthComp â€” Modernised native React Tilt Labyrinth competition minigame.
  *
@@ -677,6 +678,8 @@ export default function TiltLabyrinthComp({
   labPreview = false,
   onComplete,
 }: TiltLabyrinthCompProps) {
+  const { t: localize } = useBetrayalsLanguage()
+
   const dispatch = useAppDispatch()
   const labState = useAppSelector((s: RootState) => s.tiltLabyrinth)
   const gamePlayers = useAppSelector((s: RootState) => s.game?.players ?? EMPTY_GAME_PLAYERS)
@@ -1246,7 +1249,11 @@ export default function TiltLabyrinthComp({
           })
         }
         placementsNode={
-          <ol className="tilt-labyrinth-placements" role="list" aria-label="Final standings">
+          <ol
+            className="tilt-labyrinth-placements"
+            role="list"
+            aria-label={localize('Final standings')}
+          >
             {leaderboard.map((entry, i) => (
               <li
                 key={entry.id}
@@ -1264,16 +1271,18 @@ export default function TiltLabyrinthComp({
                 <span className="tilt-labyrinth-pname">
                   {entry.name}
                   {entry.isHuman && (
-                    <span className="tilt-labyrinth-you-tag" aria-label="(you)">
+                    <span className="tilt-labyrinth-you-tag" aria-label={localize('(you)')}>
                       {' '}
-                      (you)
+                      {localize('(you)') + ' '}
                     </span>
                   )}
                 </span>
                 <span className="tilt-labyrinth-time">
                   {formatTiltLabyrinthScore(entry.adjustedTimeMs)}
                   <small>
-                    {` ${formatTiltLabyrinthScore(entry.rawTimeMs)} + ${entry.hazardHits * 3}s hazards${entry.hintUsed ? ' + 30s hint' : ''}`}
+                    {localize(
+                      ` ${formatTiltLabyrinthScore(entry.rawTimeMs)} + ${entry.hazardHits * 3}s hazards${entry.hintUsed ? ' + 30s hint' : ''}`
+                    )}
                   </small>
                 </span>
               </li>
@@ -1287,8 +1296,8 @@ export default function TiltLabyrinthComp({
           <div className="tilt-labyrinth-trophy">🏆</div>
           <h2 className="tilt-labyrinth-results-title">
             {humanEntry && humanEntry.id === winnerEntry?.id
-              ? 'You Win!'
-              : `${winnerEntry?.name ?? 'Winner'} Wins!`}
+              ? localize('You Win!')
+              : localize(`${winnerEntry?.name ?? 'Winner'} Wins!`)}
           </h2>
           {(() => {
             const rank = leaderboard.findIndex((e) => e.isHuman)
@@ -1298,7 +1307,10 @@ export default function TiltLabyrinthComp({
                 {rank >= 0 && (
                   <span className="tilt-labyrinth-your-rank">
                     {' '}
-                    • Rank {rank + 1} of {leaderboard.length}
+                    {localize('• Rank') + ' '}
+                    {rank + 1}
+                    {' ' + localize('of') + ' '}
+                    {leaderboard.length}
                   </span>
                 )}
               </p>
@@ -1313,23 +1325,25 @@ export default function TiltLabyrinthComp({
   const objectiveText = !hasKey ? 'Find the key' : !lockOpen ? 'Unlock the gate' : 'Reach the goal'
 
   return (
-    <div className="tilt-labyrinth-host" aria-label="Tilt Labyrinth">
+    <div className="tilt-labyrinth-host" aria-label={localize('Tilt Labyrinth')}>
       <div className="tilt-labyrinth-hud">
         <div className="tilt-labyrinth-brand">
           <span className="tilt-labyrinth-brand-mark" aria-hidden="true">
             ✦
           </span>
           <div>
-            <span className="tilt-labyrinth-brand-eyebrow">Precision course</span>
-            <strong>Tilt Labyrinth</strong>
+            <span className="tilt-labyrinth-brand-eyebrow">{localize('Precision course')}</span>
+            <strong>{localize('Tilt Labyrinth')}</strong>
           </div>
         </div>
         <div className="tilt-labyrinth-controls-hint">
-          {useTilt ? '📱 Tilt to move • Keys also work' : '⬆⬇⬅➡ Arrow keys / WASD or drag'}
+          {useTilt
+            ? localize('📱 Tilt to move • Keys also work')
+            : localize('⬆⬇⬅➡ Arrow keys / WASD or drag')}
         </div>
       </div>
 
-      <div className="tilt-labyrinth-status-bar" aria-label="Tilt Labyrinth status">
+      <div className="tilt-labyrinth-status-bar" aria-label={localize('Tilt Labyrinth status')}>
         <div className="tilt-labyrinth-status-chip tilt-labyrinth-status-chip--objective">
           🎯 {objectiveText}
         </div>
@@ -1341,7 +1355,7 @@ export default function TiltLabyrinthComp({
             .filter(Boolean)
             .join(' ')}
         >
-          🔑 {hasKey ? 'Key found' : 'No key'}
+          🔑 {hasKey ? localize('Key found') : localize('No key')}
         </div>
         <div
           className={[
@@ -1351,13 +1365,15 @@ export default function TiltLabyrinthComp({
             .filter(Boolean)
             .join(' ')}
         >
-          🚪 {lockOpen ? 'Gate open' : 'Gate locked'}
+          🚪 {lockOpen ? localize('Gate open') : localize('Gate locked')}
         </div>
         <div className="tilt-labyrinth-status-chip">
-          Time {formatTiltLabyrinthScore(elapsedSeconds * 1000)}
+          {localize('Time') + ' '}
+          {formatTiltLabyrinthScore(elapsedSeconds * 1000)}
         </div>
         <div className="tilt-labyrinth-status-chip tilt-labyrinth-status-chip--danger">
-          Hazards {hazardHits} · +{hazardHits * 3}s
+          {localize('Hazards') + ' '}
+          {hazardHits} · +{hazardHits * 3}s
         </div>
         <button
           type="button"
@@ -1370,9 +1386,13 @@ export default function TiltLabyrinthComp({
             .join(' ')}
           onClick={handleHint}
           disabled={hintUsed}
-          aria-label="Use hint: add 10 seconds and show the correct path for 8 seconds"
+          aria-label={localize('Use hint: add 10 seconds and show the correct path for 8 seconds')}
         >
-          {hintActive ? '✨ Path shown · +10s' : hintUsed ? '✓ Hint used · +10s' : '💡 Hint · +10s'}
+          {hintActive
+            ? localize('✨ Path shown · +10s')
+            : hintUsed
+              ? localize('✓ Hint used · +10s')
+              : localize('💡 Hint · +10s')}
         </button>
       </div>
 
@@ -1387,7 +1407,9 @@ export default function TiltLabyrinthComp({
       </div>
 
       <p className="tilt-labyrinth-goal-hint">
-        Find the 🔑 key, unlock the gate, and survive the floating hazards to reach the 🏁 goal.
+        {localize(
+          'Find the 🔑 key, unlock the gate, and survive the floating hazards to reach the 🏁 goal.'
+        ) + ' '}
       </p>
     </div>
   )

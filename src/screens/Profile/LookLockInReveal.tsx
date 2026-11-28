@@ -1,3 +1,4 @@
+import { useBetrayalsProfileText } from '../../betrayals/localization/profileBg'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 'framer-motion'
@@ -78,6 +79,7 @@ export default function LookLockInReveal({
   look: LockInLook
   onComplete: () => void
 }) {
+  const t = useBetrayalsProfileText()
   const reducedMotion = useReducedMotion()
   const dialogRef = useRef<HTMLDivElement>(null)
   const continueRef = useRef<HTMLButtonElement>(null)
@@ -181,7 +183,7 @@ export default function LookLockInReveal({
         aria-hidden="true"
         style={{ opacity: chapterOpacity }}
       >
-        The Big Eye <span /> Your next chapter
+        The Big Eye <span /> {t('Your next chapter')}
       </motion.p>
       <motion.div
         className="look-lock__plane"
@@ -239,13 +241,13 @@ export default function LookLockInReveal({
       </motion.div>
       <motion.div className="look-lock__copy" style={{ opacity: detailsOpacity, y: detailsY }}>
         <p className="look-lock__eyebrow" role="status">
-          {ready ? (look.readyEyebrow ?? 'Look locked in') : 'Your next chapter'}
+          {ready ? (look.readyEyebrow ?? t('Look locked in')) : t('Your next chapter')}
         </p>
         <h2 id={id + '-title'}>{look.displayName || look.label}</h2>
         <div className="look-lock__name-rule" aria-hidden="true">
           <span />
         </div>
-        <p id={id + '-copy'}>{look.completionCopy ?? 'Saved for your next season.'}</p>
+        <p id={id + '-copy'}>{look.completionCopy ?? t('Saved for your next season.')}</p>
         <button
           ref={continueRef}
           type="button"
@@ -255,12 +257,12 @@ export default function LookLockInReveal({
           tabIndex={ready ? 0 : -1}
           aria-hidden={ready ? undefined : true}
         >
-          Continue
+          {t('Continue')}
         </button>
       </motion.div>
       {!ready && (
         <button type="button" className="look-lock__skip" onClick={skipReveal}>
-          Skip reveal
+          {t('Skip reveal')}
         </button>
       )}
     </div>,

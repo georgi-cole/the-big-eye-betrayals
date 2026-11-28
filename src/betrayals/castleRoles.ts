@@ -72,7 +72,7 @@ export const CASTLE_ROLE_CATALOG = {
   illusionist: {
     title: 'Illusionist',
     description:
-      'Once per season, redirect the letter to a different guest at random. Immunity and shields still protect them.',
+      'Once per season, redirect the letter. The castle chooses a different guest to receive it. Immunity and shields still protect them.',
     faction: 'loyal',
   },
   kamikaze: {

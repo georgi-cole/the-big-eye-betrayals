@@ -122,44 +122,153 @@
 }
 
 .betrayals-honors__badges {
+  display: grid;
+  min-width: 0;
+  gap: 0.5rem;
+}
+
+.betrayals-honors__badge-heading {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 0.35rem;
 }
 
-.betrayals-honors__badges > span {
+.betrayals-honors__badge-heading > span {
   color: #c8b5a2;
   font-size: 0.74rem;
 }
 
-.betrayals-honors__badges ul {
+.betrayals-honors__pager {
   display: grid;
-  width: 100%;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.betrayals-honors__pager button {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border: 1px solid #a67d4d9c;
+  border-radius: 0.5rem;
+  background: linear-gradient(150deg, #38281b, #191719);
+  color: #f4cc91;
+}
+
+.betrayals-honors__pager button:disabled {
+  opacity: 0.42;
+}
+
+.betrayals-honors__pager button svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.betrayals-honors__pager p {
+  display: grid;
+  gap: 0.1rem;
+  margin: 0;
+  text-align: center;
+}
+
+.betrayals-honors__pager strong {
+  color: #f4d6a8;
+  font-size: 0.86rem;
+}
+
+.betrayals-honors__pager span {
+  color: #c8b5a2;
+  font-size: 0.71rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.betrayals-honors__badge-viewport {
+  display: flex;
+  min-width: 0;
+  overflow-x: auto;
+  scroll-behavior: smooth;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.betrayals-honors__badge-viewport::-webkit-scrollbar {
+  display: none;
+}
+
+.betrayals-honors__badge-viewport ul {
+  display: grid;
+  flex: 0 0 100%;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.4rem;
-  margin: 0.25rem 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  --badge-tone: #ad7f4b;
+}
+
+.betrayals-honors__badge-viewport ul[data-badge-tier='2'] {
+  --badge-tone: #9bafa8;
+}
+
+.betrayals-honors__badge-viewport ul[data-badge-tier='3'] {
+  --badge-tone: #d8ae5e;
+}
+
+.betrayals-honors__badge-viewport ul[data-badge-tier='4'] {
+  --badge-tone: #c298cf;
+}
+
+.betrayals-honors__badge-viewport ul[data-badge-tier='5'] {
+  --badge-tone: #8ccac1;
+}
+
+[data-betrayals-motion='reduced'] .betrayals-honors__badge-viewport {
+  scroll-behavior: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .betrayals-honors__badge-viewport {
+    scroll-behavior: auto;
+  }
 }
 
 .betrayals-honors__badges li {
   display: grid;
   justify-items: center;
-  align-content: start;
+  grid-template-rows: auto auto 1fr auto;
+  align-items: start;
   gap: 0.3rem;
-  padding: 0.48rem 0.2rem;
+  min-width: 0;
+  padding: 0.55rem 0.3rem;
   border: 1px solid #7a6a575c;
   border-radius: 0.5rem;
   text-align: center;
   background: #18171a;
   color: #e5d3bf;
-  font-size: 0.71rem;
+  font-size: 0.75rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.betrayals-honors__badges li > span:not(.betrayals-honors__medallion) {
+  color: #d5c4b1;
+  font-size: 0.69rem;
 }
 
 .betrayals-honors__badges li small {
   color: #c2aea0;
+  font-variant-numeric: tabular-nums;
 }
 
 .betrayals-honors__badges li[data-earned='false'] .betrayals-honors__medallion {
@@ -167,8 +276,13 @@
 }
 
 .betrayals-honors__badges li[data-earned='true'] {
-  border-color: #ad7f4b99;
+  border-color: var(--badge-tone);
   background: linear-gradient(150deg, #3a2a1d, #211a17 72%);
+}
+
+.betrayals-honors__badges li[data-earned='true'] .betrayals-honors__medallion {
+  border-color: var(--badge-tone);
+  color: var(--badge-tone);
 }
 
 .betrayals-honors__badges li[data-earned='true'] small {

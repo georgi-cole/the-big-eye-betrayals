@@ -1,11 +1,12 @@
+import { useBetrayalsGameplayText } from '../../betrayals/localization/challengeGameplayBg'
 import { useSeasonAiCapability } from '../../ai/competition/SeasonAiContext'
 import { useCompetitionResultCheckpoint } from '../competitionResultContext'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useAppDispatch } from '../../store/hooks';
-import { applyMinigameWinner } from '../../store/gameSlice';
-import { cryptoSeed } from '../../features/riskWheel/cryptoSpin';
-import type { ReactMinigameCompletion } from '../../components/MinigameHost/MinigameHost';
-import type { MinigameParticipant } from '../../components/MinigameHost/MinigameHost';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useAppDispatch } from '../../store/hooks'
+import { applyMinigameWinner } from '../../store/gameSlice'
+import { cryptoSeed } from '../../features/riskWheel/cryptoSpin'
+import type { ReactMinigameCompletion } from '../../components/MinigameHost/MinigameHost'
+import type { MinigameParticipant } from '../../components/MinigameHost/MinigameHost'
 import {
   ATTEMPT_BAND_LABELS,
   CODE_LENGTH,
@@ -14,28 +15,25 @@ import {
   getAttemptBand,
   rankScores,
   type GuessResult,
-} from '../../components/CodeBreakerComp/codeBreakerLogic';
-import { attachVaultCrackerInput } from './engine/input';
-import type {
-  VaultCrackerEngineSnapshot,
-  VaultCrackerWinPayload,
-} from './engine/types';
-import { VaultCrackerCanvasEngine } from './engine/vaultCrackerCanvasEngine';
-import '../../components/CodeBreakerComp/CodeBreakerComp.css';
+} from '../../components/CodeBreakerComp/codeBreakerLogic'
+import { attachVaultCrackerInput } from './engine/input'
+import type { VaultCrackerEngineSnapshot, VaultCrackerWinPayload } from './engine/types'
+import { VaultCrackerCanvasEngine } from './engine/vaultCrackerCanvasEngine'
+import '../../components/CodeBreakerComp/CodeBreakerComp.css'
 
-export type CodeBreakerPrizeType = 'LOH' | 'POS';
+export type CodeBreakerPrizeType = 'LOH' | 'POS'
 
-type GamePhase = 'playing' | 'solved' | 'results' | 'fallback';
+type GamePhase = 'playing' | 'solved' | 'results' | 'fallback'
 
 interface Props {
-  participantIds?: string[];
-  participants?: MinigameParticipant[];
-  prizeType?: CodeBreakerPrizeType;
-  seed?: number;
-  onComplete?: (completion?: ReactMinigameCompletion) => void;
-  onFinish?: (value: number, tiebreakerMs?: number, completion?: ReactMinigameCompletion) => void;
-  reportStandings?: boolean;
-  autoStart?: boolean;
+  participantIds?: string[]
+  participants?: MinigameParticipant[]
+  prizeType?: CodeBreakerPrizeType
+  seed?: number
+  onComplete?: (completion?: ReactMinigameCompletion) => void
+  onFinish?: (value: number, tiebreakerMs?: number, completion?: ReactMinigameCompletion) => void
+  reportStandings?: boolean
+  autoStart?: boolean
 }
 
 // Stable empty-array sentinels used as default prop values.
@@ -43,33 +41,35 @@ interface Props {
 // render when the caller omits the prop, which prevents unnecessary useMemo /
 // useCallback / useEffect re-executions caused by inline `[]` literals in
 // default parameters creating a new array identity on every render.
-const EMPTY_PARTICIPANT_IDS: string[] = [];
-const EMPTY_PARTICIPANTS: MinigameParticipant[] = [];
-const MEDALS = ['🥇', '🥈', '🥉'];
-const RESULT_DELAY_MS = 1_800;
+const EMPTY_PARTICIPANT_IDS: string[] = []
+const EMPTY_PARTICIPANTS: MinigameParticipant[] = []
+const MEDALS = ['🥇', '🥈', '🥉']
+const RESULT_DELAY_MS = 1_800
 
 function formatElapsed(ms: number): string {
-  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+  const totalSeconds = Math.max(0, Math.floor(ms / 1000))
+  const minutes = Math.floor(totalSeconds / 60)
+  const seconds = totalSeconds % 60
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
 }
 
-function getAttemptSummary(result: GuessResult): string {
+type VaultCopy = ReturnType<typeof useBetrayalsGameplayText>
+
+function getAttemptSummary(result: GuessResult, bt: VaultCopy): string {
   if (result.bulls === CODE_LENGTH) {
-    return 'Tumblers aligned. Vault unlocked.';
+    return bt('Tumblers aligned. Vault unlocked.')
   }
   if (result.bulls === 0 && result.cows === 0) {
-    return 'Lock resisting. No tumblers aligned.';
+    return bt('Lock resisting. No tumblers aligned.')
   }
 
-  const exactLabel = result.bulls === 1 ? '1 exact' : `${result.bulls} exact`;
-  const closeLabel = result.cows === 1 ? '1 displaced' : `${result.cows} displaced`;
-  return `${exactLabel} • ${closeLabel}`;
+  const exactLabel = bt('{count} exact', { count: result.bulls })
+  const closeLabel = bt('{count} displaced', { count: result.cows })
+  return `${exactLabel} • ${closeLabel}`
 }
 
-function formatAttemptCount(attempts: number): string {
-  return `${attempts} ${attempts === 1 ? 'attempt' : 'attempts'}`;
+function formatAttemptCount(attempts: number, bt: VaultCopy): string {
+  return bt(attempts === 1 ? '{count} attempt' : '{count} attempts', { count: attempts })
 }
 
 function makeEmptySnapshot(): VaultCrackerEngineSnapshot {
@@ -83,7 +83,7 @@ function makeEmptySnapshot(): VaultCrackerEngineSnapshot {
     guessHistory: [],
     pressure: 0.06,
     validationMessage: null,
-  };
+  }
 }
 
 export default function VaultCrackerCanvasGame({
@@ -96,202 +96,230 @@ export default function VaultCrackerCanvasGame({
   reportStandings = false,
   autoStart = false,
 }: Props) {
+  const bt = useBetrayalsGameplayText()
   const aiCapability = useSeasonAiCapability()
-  const dispatch = useAppDispatch();
-  const isCompetitionMode = participantIds.length > 0;
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const engineRef = useRef<VaultCrackerCanvasEngine | null>(null);
-  const resizeObserverRef = useRef<ResizeObserver | null>(null);
-  const lastResizeRef = useRef<{ width: number; height: number; dpr: number } | null>(null);
-  const resolveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const completionRef = useRef(false);
+  const dispatch = useAppDispatch()
+  const submitLabelRef = useRef(bt('TEST COMBINATION'))
+  submitLabelRef.current = bt('TEST COMBINATION')
+  const isCompetitionMode = participantIds.length > 0
+  const containerRef = useRef<HTMLDivElement | null>(null)
+  const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const engineRef = useRef<VaultCrackerCanvasEngine | null>(null)
+  const resizeObserverRef = useRef<ResizeObserver | null>(null)
+  const lastResizeRef = useRef<{ width: number; height: number; dpr: number } | null>(null)
+  const resolveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const completionRef = useRef(false)
 
-  const [phase, setPhase] = useState<GamePhase>('playing');
-  const [snapshot, setSnapshot] = useState<VaultCrackerEngineSnapshot>(() => makeEmptySnapshot());
-  const [humanScore, setHumanScore] = useState(0);
-  const [secretCode, setSecretCode] = useState<number[] | null>(null);
-  const [canvasError, setCanvasError] = useState<string | null>(null);
+  const [phase, setPhase] = useState<GamePhase>('playing')
+  const [snapshot, setSnapshot] = useState<VaultCrackerEngineSnapshot>(() => makeEmptySnapshot())
+  const [humanScore, setHumanScore] = useState(0)
+  const [secretCode, setSecretCode] = useState<number[] | null>(null)
+  const [canvasError, setCanvasError] = useState<string | null>(null)
 
-  const sessionSeed = useMemo(() => (seed === 0 || seed === undefined ? cryptoSeed() : seed), [seed]);
-  const humanParticipant = participants.find((candidate) => candidate.isHuman) ?? null;
-  const humanId = humanParticipant?.id ?? null;
+  const sessionSeed = useMemo(
+    () => (seed === 0 || seed === undefined ? cryptoSeed() : seed),
+    [seed]
+  )
+  const humanParticipant = participants.find((candidate) => candidate.isHuman) ?? null
+  const humanId = humanParticipant?.id ?? null
 
   const { aiSolveProfiles, aiScores } = useMemo(() => {
-    const profiles = computeAllAiSolveProfiles(sessionSeed, participantIds, humanId, undefined, aiCapability);
+    const profiles = computeAllAiSolveProfiles(
+      sessionSeed,
+      participantIds,
+      humanId,
+      undefined,
+      aiCapability
+    )
     return {
       aiSolveProfiles: profiles,
-      aiScores: Object.fromEntries(Object.entries(profiles).map(([id, profile]) => [id, profile.score])),
-    };
-  }, [aiCapability, humanId, participantIds, sessionSeed]);
+      aiScores: Object.fromEntries(
+        Object.entries(profiles).map(([id, profile]) => [id, profile.score])
+      ),
+    }
+  }, [aiCapability, humanId, participantIds, sessionSeed])
 
   const clearResolveTimeout = useCallback(() => {
     if (resolveTimeoutRef.current !== null) {
-      clearTimeout(resolveTimeoutRef.current);
-      resolveTimeoutRef.current = null;
+      clearTimeout(resolveTimeoutRef.current)
+      resolveTimeoutRef.current = null
     }
-  }, []);
+  }, [])
 
   // Stable ref so the engine's onWin callback always invokes the latest version
   // of finalizeSolvedRun without requiring the engine to be destroyed/recreated
   // when dependency-chain re-renders occur (e.g. after applyMinigameWinner).
   // The no-op default is safe: the ref is updated synchronously in the render
   // body (below) before the engine useEffect ever runs.
-  const onWinRef = useRef<(payload: VaultCrackerWinPayload) => void>(() => {});
+  const onWinRef = useRef<(payload: VaultCrackerWinPayload) => void>(() => {})
 
-  const resolveCompetition = useCallback((score: number) => {
-    if (!isCompetitionMode || completionRef.current) return;
-    completionRef.current = true;
+  const resolveCompetition = useCallback(
+    (score: number) => {
+      if (!isCompetitionMode || completionRef.current) return
+      completionRef.current = true
 
-    const allScores: Record<string, number> = { ...aiScores };
-    if (humanId) {
-      allScores[humanId] = score;
-    }
+      const allScores: Record<string, number> = { ...aiScores }
+      if (humanId) {
+        allScores[humanId] = score
+      }
 
-    const ranked = rankScores(allScores, participantIds);
-    const winnerId = ranked[0]?.id ?? participantIds[0];
-    const rawLastPlaceId = ranked[ranked.length - 1]?.id ?? null;
-    const lastPlaceId = rawLastPlaceId !== null && rawLastPlaceId !== winnerId ? rawLastPlaceId : null;
+      const ranked = rankScores(allScores, participantIds)
+      const winnerId = ranked[0]?.id ?? participantIds[0]
+      const rawLastPlaceId = ranked[ranked.length - 1]?.id ?? null
+      const lastPlaceId =
+        rawLastPlaceId !== null && rawLastPlaceId !== winnerId ? rawLastPlaceId : null
 
-    if (import.meta.env.DEV) {
-      console.log('[VaultCrackerCanvasGame] Resolving competition', {
-        competitionPhase: prizeType === 'LOH' ? 'loh_comp' : 'pos_comp',
-        winnerId,
-        lastPlaceId,
-        scores: allScores,
-      });
-    }
+      if (import.meta.env.DEV) {
+        console.log('[VaultCrackerCanvasGame] Resolving competition', {
+          competitionPhase: prizeType === 'LOH' ? 'loh_comp' : 'pos_comp',
+          winnerId,
+          lastPlaceId,
+          scores: allScores,
+        })
+      }
 
-    dispatch(
-      applyMinigameWinner({
-        winnerId,
-        participants: participantIds,
-        scores: allScores,
-        lastPlaceId,
-        lastPlaceType: 'scored',
-      }),
-    );
-  }, [aiScores, dispatch, humanId, isCompetitionMode, participantIds, prizeType]);
+      dispatch(
+        applyMinigameWinner({
+          winnerId,
+          participants: participantIds,
+          scores: allScores,
+          lastPlaceId,
+          lastPlaceType: 'scored',
+        })
+      )
+    },
+    [aiScores, dispatch, humanId, isCompetitionMode, participantIds, prizeType]
+  )
 
-  const finalizeSolvedRun = useCallback((payload: VaultCrackerWinPayload) => {
-    setSnapshot(payload);
-    setSecretCode(payload.secretCode);
-    const score = computeSolvedScore(payload.attempts, payload.elapsedMs);
-    setHumanScore(score);
-    resolveCompetition(score);
-    setPhase('solved');
-    clearResolveTimeout();
-    resolveTimeoutRef.current = setTimeout(() => {
-      setPhase('results');
-    }, RESULT_DELAY_MS);
-  }, [clearResolveTimeout, resolveCompetition]);
+  const finalizeSolvedRun = useCallback(
+    (payload: VaultCrackerWinPayload) => {
+      setSnapshot(payload)
+      setSecretCode(payload.secretCode)
+      const score = computeSolvedScore(payload.attempts, payload.elapsedMs)
+      setHumanScore(score)
+      resolveCompetition(score)
+      setPhase('solved')
+      clearResolveTimeout()
+      resolveTimeoutRef.current = setTimeout(() => {
+        setPhase('results')
+      }, RESULT_DELAY_MS)
+    },
+    [clearResolveTimeout, resolveCompetition]
+  )
 
   // Keep the ref up-to-date on every render so the engine always calls the
   // latest closure without needing to be destroyed and recreated.
-  onWinRef.current = finalizeSolvedRun;
+  onWinRef.current = finalizeSolvedRun
 
   const resolveFallback = useCallback(() => {
-    clearResolveTimeout();
-    resolveCompetition(0);
+    clearResolveTimeout()
+    resolveCompetition(0)
     if (onFinish) {
-      onFinish(0);
-      return;
+      onFinish(0)
+      return
     }
-    onComplete?.();
-  }, [clearResolveTimeout, onComplete, onFinish, resolveCompetition]);
+    onComplete?.()
+  }, [clearResolveTimeout, onComplete, onFinish, resolveCompetition])
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    const container = containerRef.current;
-    if (!canvas || !container) return undefined;
+    const canvas = canvasRef.current
+    const container = containerRef.current
+    if (!canvas || !container) return undefined
 
-    let detachInput: (() => void) | null = null;
+    let detachInput: (() => void) | null = null
 
     try {
       const engine = new VaultCrackerCanvasEngine(canvas, {
         seed: sessionSeed,
+        getSubmitLabel: () => submitLabelRef.current,
         onProgress: (nextSnapshot) => {
-          setSnapshot(nextSnapshot);
+          setSnapshot(nextSnapshot)
         },
         onWin: (payload) => onWinRef.current(payload),
-      });
-      engineRef.current = engine;
-      detachInput = attachVaultCrackerInput(canvas, engine);
-      lastResizeRef.current = null;
+      })
+      engineRef.current = engine
+      detachInput = attachVaultCrackerInput(canvas, engine)
+      lastResizeRef.current = null
 
       const measureAndResize = (width = container.clientWidth, height = container.clientHeight) => {
-        const nextWidth = Math.round(width);
-        const nextHeight = Math.round(height);
-        const nextDpr = Math.max(1, window.devicePixelRatio || 1);
-        if (nextWidth <= 0 || nextHeight <= 0) return;
+        const nextWidth = Math.round(width)
+        const nextHeight = Math.round(height)
+        const nextDpr = Math.max(1, window.devicePixelRatio || 1)
+        if (nextWidth <= 0 || nextHeight <= 0) return
         if (
           lastResizeRef.current?.width === nextWidth &&
           lastResizeRef.current?.height === nextHeight &&
           lastResizeRef.current?.dpr === nextDpr
         ) {
-          return;
+          return
         }
-        lastResizeRef.current = { width: nextWidth, height: nextHeight, dpr: nextDpr };
-        engine.resize(nextWidth, nextHeight, nextDpr);
-      };
+        lastResizeRef.current = { width: nextWidth, height: nextHeight, dpr: nextDpr }
+        engine.resize(nextWidth, nextHeight, nextDpr)
+      }
       const handleWindowResize = () => {
-        measureAndResize();
-      };
+        measureAndResize()
+      }
 
       if (typeof ResizeObserver !== 'undefined') {
         resizeObserverRef.current = new ResizeObserver((entries) => {
-          const entry = entries.find((candidate) => candidate.target === container);
-          measureAndResize(entry?.contentRect.width, entry?.contentRect.height);
-        });
-        resizeObserverRef.current.observe(container);
+          const entry = entries.find((candidate) => candidate.target === container)
+          measureAndResize(entry?.contentRect.width, entry?.contentRect.height)
+        })
+        resizeObserverRef.current.observe(container)
       }
-      window.addEventListener('resize', handleWindowResize);
+      window.addEventListener('resize', handleWindowResize)
 
-      measureAndResize();
-      engine.start();
+      measureAndResize()
+      engine.start()
       if (!autoStart && !isCompetitionMode) {
-        setSnapshot(engine.getSnapshot());
+        setSnapshot(engine.getSnapshot())
       }
 
       return () => {
-        clearResolveTimeout();
-        detachInput?.();
-        resizeObserverRef.current?.disconnect();
-        resizeObserverRef.current = null;
-        lastResizeRef.current = null;
-        window.removeEventListener('resize', handleWindowResize);
-        engine.destroy();
-        engineRef.current = null;
-      };
+        clearResolveTimeout()
+        detachInput?.()
+        resizeObserverRef.current?.disconnect()
+        resizeObserverRef.current = null
+        lastResizeRef.current = null
+        window.removeEventListener('resize', handleWindowResize)
+        engine.destroy()
+        engineRef.current = null
+      }
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Canvas initialization failed.';
-      setCanvasError(message);
-      setPhase('fallback');
-      detachInput?.();
-      return undefined;
+      const message = error instanceof Error ? error.message : 'Canvas initialization failed.'
+      setCanvasError(message)
+      setPhase('fallback')
+      detachInput?.()
+      return undefined
     }
-  }, [autoStart, clearResolveTimeout, isCompetitionMode, sessionSeed]);
+  }, [autoStart, clearResolveTimeout, isCompetitionMode, sessionSeed])
 
-  useEffect(() => () => {
-    clearResolveTimeout();
-  }, [clearResolveTimeout]);
+  useEffect(
+    () => () => {
+      clearResolveTimeout()
+    },
+    [clearResolveTimeout]
+  )
 
-  const attempts = snapshot.attempts;
-  const elapsedLabel = formatElapsed(snapshot.elapsedMs);
+  const attempts = snapshot.attempts
+  const elapsedLabel = formatElapsed(snapshot.elapsedMs)
   const statusText =
     snapshot.validationMessage !== null
-      ? snapshot.validationMessage
+      ? bt(snapshot.validationMessage)
       : phase === 'solved'
-      ? `Vault breached in ${attempts} ${attempts === 1 ? 'attempt' : 'attempts'}`
-      : snapshot.lastGuess
-        ? getAttemptSummary(snapshot.lastGuess)
-        : null;
+        ? bt('Vault breached in {count}', { count: formatAttemptCount(attempts, bt) })
+        : snapshot.lastGuess
+          ? getAttemptSummary(snapshot.lastGuess, bt)
+          : null
   const hintText =
     phase === 'solved'
-      ? `${elapsedLabel} Elapsed • Score ${humanScore}`
+      ? bt('{time} Elapsed • Score {score}', { time: elapsedLabel, score: humanScore })
       : attempts > 0
-        ? `Best alignment so far: ${snapshot.bestBulls}/${CODE_LENGTH} exact`
-        : null;
+        ? bt('Best alignment so far: {count}/{total} exact', {
+            count: snapshot.bestBulls,
+            total: CODE_LENGTH,
+          })
+        : null
 
   const vaultStateLabel =
     canvasError !== null
@@ -300,75 +328,89 @@ export default function VaultCrackerCanvasGame({
         ? 'Opened'
         : attempts > 0
           ? 'Cracking'
-          : 'Locked';
+          : 'Locked'
 
   const leaderboard = useMemo(() => {
-    if (phase !== 'results' && phase !== 'solved') return [];
-    const allScores: Record<string, number> = { ...aiScores };
+    if (phase !== 'results' && phase !== 'solved') return []
+    const allScores: Record<string, number> = { ...aiScores }
     if (humanId) {
-      allScores[humanId] = humanScore;
+      allScores[humanId] = humanScore
     }
     return rankScores(allScores, participantIds).map((entry) => {
-      const participant = participants.find((candidate) => candidate.id === entry.id);
-      const isYou = entry.id === humanId;
+      const participant = participants.find((candidate) => candidate.id === entry.id)
+      const isYou = entry.id === humanId
       const solveProfile = isYou
         ? { attempts, elapsedMs: snapshot.elapsedMs, score: humanScore }
-        : aiSolveProfiles[entry.id];
+        : aiSolveProfiles[entry.id]
       return {
         ...entry,
         participantName: participant?.name ?? entry.id,
         isYou,
         solveProfile,
-      };
-    });
-  }, [aiScores, aiSolveProfiles, attempts, humanId, humanScore, participantIds, participants, phase, snapshot.elapsedMs]);
+      }
+    })
+  }, [
+    aiScores,
+    aiSolveProfiles,
+    attempts,
+    humanId,
+    humanScore,
+    participantIds,
+    participants,
+    phase,
+    snapshot.elapsedMs,
+  ])
 
-  const completion = leaderboard.length ? {
-    authoritativeWinnerId: leaderboard[0].id,
-    authoritativeLastPlaceId: leaderboard.at(-1)?.id,
-    authoritativeRankedIds: leaderboard.map((entry) => entry.id),
-    rawResults: Object.fromEntries(leaderboard.map((entry) => [entry.id, entry.score])),
-  } : undefined;
+  const completion = leaderboard.length
+    ? {
+        authoritativeWinnerId: leaderboard[0].id,
+        authoritativeLastPlaceId: leaderboard.at(-1)?.id,
+        authoritativeRankedIds: leaderboard.map((entry) => entry.id),
+        rawResults: Object.fromEntries(leaderboard.map((entry) => [entry.id, entry.score])),
+      }
+    : undefined
   useCompetitionResultCheckpoint(
     completion ? { rawValue: humanScore, partial: false, completion } : null
-  );
+  )
 
   if (phase === 'results') {
     return (
       <div className="cb cb--results">
         <div className="cb__header">
-          <h2 className="cb__title">Vault Cracker</h2>
+          <h2 className="cb__title">{bt('Vault Cracker')}</h2>
           <div className="cb__stats-panel cb__stats-panel--results">
             <div className="cb__stat-chip">
-              <span className="cb__stat-label">Attempts</span>
+              <span className="cb__stat-label">{bt('Attempts')}</span>
               <strong className="cb__stat-value">{attempts}</strong>
             </div>
             <div className="cb__stat-chip">
-              <span className="cb__stat-label">Elapsed</span>
+              <span className="cb__stat-label">{bt('Elapsed')}</span>
               <strong className="cb__stat-value">{elapsedLabel}</strong>
             </div>
             <div className="cb__stat-chip">
-              <span className="cb__stat-label">Score</span>
+              <span className="cb__stat-label">{bt('Score')}</span>
               <strong className="cb__stat-value">{humanScore}</strong>
             </div>
           </div>
           <p className="cb__code-reveal">
-            Code was: <strong>{secretCode?.join('') ?? '----'}</strong>
+            {bt('Code was:')} <strong>{secretCode?.join('') ?? '----'}</strong>
           </p>
         </div>
 
         <div className="cb__results">
-          <p className="cb__results-headline">🔓 Vault Cracked!</p>
+          <p className="cb__results-headline">{bt('🔓 Vault Cracked!')}</p>
           <ol className="cb__leaderboard">
             {leaderboard.map((entry, index) => {
-              const isWinner = index === 0;
-              const isLast = index === leaderboard.length - 1;
+              const isWinner = index === 0
+              const isLast = index === leaderboard.length - 1
               const cls = [
                 'cb__lb-entry',
                 isWinner ? 'cb__lb-entry--winner' : '',
                 isLast ? 'cb__lb-entry--last' : '',
                 entry.isYou ? 'cb__lb-entry--you' : '',
-              ].filter(Boolean).join(' ');
+              ]
+                .filter(Boolean)
+                .join(' ')
               return (
                 <li key={entry.id} className={cls}>
                   <span className="cb__lb-rank">{index < 3 ? MEDALS[index] : `${index + 1}.`}</span>
@@ -379,52 +421,61 @@ export default function VaultCrackerCanvasGame({
                     </span>
                     {entry.solveProfile && (
                       <span className="cb__lb-meta">
-                        {formatAttemptCount(entry.solveProfile.attempts)} • {formatElapsed(entry.solveProfile.elapsedMs)}
+                        {formatAttemptCount(entry.solveProfile.attempts, bt)} •{' '}
+                        {formatElapsed(entry.solveProfile.elapsedMs)}
                       </span>
                     )}
                   </span>
                   <span className="cb__lb-score-wrap">
-                    <span className="cb__lb-score-label">Score</span>
+                    <span className="cb__lb-score-label">{bt('Score')}</span>
                     <span className="cb__lb-score">{entry.score}</span>
-                    {entry.solveProfile && (() => {
-                      const band = getAttemptBand(entry.solveProfile.attempts);
-                      return <span className={`cb__lb-band cb__lb-band--${band}`}>{ATTEMPT_BAND_LABELS[band]}</span>;
-                    })()}
+                    {entry.solveProfile &&
+                      (() => {
+                        const band = getAttemptBand(entry.solveProfile.attempts)
+                        return (
+                          <span className={`cb__lb-band cb__lb-band--${band}`}>
+                            {bt(ATTEMPT_BAND_LABELS[band])}
+                          </span>
+                        )
+                      })()}
                   </span>
                 </li>
-              );
+              )
             })}
           </ol>
-          <button className="cb__continue-btn" onClick={() => {
-            if (onFinish) {
-              if (reportStandings && completion) onFinish(humanScore, undefined, completion);
-              else onFinish(humanScore);
-            } else {
-              onComplete?.();
-            }
-          }}>
-            Continue
+          <button
+            className="cb__continue-btn"
+            onClick={() => {
+              if (onFinish) {
+                if (reportStandings && completion) onFinish(humanScore, undefined, completion)
+                else onFinish(humanScore)
+              } else {
+                onComplete?.()
+              }
+            }}
+          >
+            {bt('Continue')}
           </button>
         </div>
       </div>
-    );
+    )
   }
 
   return (
     <div className="cb cb--play">
       <div className="cb__header">
-        <h2 className="cb__title">Vault Cracker</h2>
-        <div className="cb__stats-panel" aria-label="Vault status">
+        <h2 className="cb__title">{bt('Vault Cracker')}</h2>
+        <div className="cb__stats-panel" aria-label={bt('Vault status')}>
           <div className="cb__stat-chip">
-            <span className="cb__stat-label">Status</span>
-            <strong className="cb__stat-value">{vaultStateLabel}</strong>
+            <span className="cb__stat-label">{bt('Status')}</span>
+            <strong className="cb__stat-value">{bt(vaultStateLabel)}</strong>
           </div>
           <div className="cb__stat-chip">
-            <span className="cb__stat-label">Attempts</span>
+            <span className="cb__stat-label">{bt('Attempts')}</span>
             <strong className="cb__stat-value">{attempts}</strong>
           </div>
           <div className="cb__stat-chip">
-            <span className="cb__stat-label">Elapsed</span>
+            <span className="cb__stat-label">{bt('Elapsed')}</span>
             <strong className="cb__stat-value">{elapsedLabel}</strong>
           </div>
         </div>
@@ -436,14 +487,14 @@ export default function VaultCrackerCanvasGame({
             ref={canvasRef}
             className="cb__canvas"
             data-testid="vault-cracker-canvas"
-            aria-label="Vault Cracker canvas interface"
+            aria-label={bt('Vault Cracker canvas interface')}
           />
           {canvasError && (
             <div className="cb__fallback" role="alert">
-              <p className="cb__fallback-title">Vault terminal unavailable</p>
-              <p className="cb__fallback-copy">{canvasError}</p>
+              <p className="cb__fallback-title">{bt('Vault terminal unavailable')}</p>
+              <p className="cb__fallback-copy">{bt(canvasError)}</p>
               <button className="cb__continue-btn" onClick={resolveFallback}>
-                Resolve and continue
+                {bt('Resolve and continue')}
               </button>
             </div>
           )}
@@ -462,39 +513,50 @@ export default function VaultCrackerCanvasGame({
       <div className="cb__history">
         {snapshot.guessHistory.length > 0 && (
           <div className="cb__history-head">
-            <span className="cb__history-label">Attempt History</span>
+            <span className="cb__history-label">{bt('Attempt History')}</span>
             <span className="cb__history-count">
-              {snapshot.guessHistory.length} {snapshot.guessHistory.length === 1 ? 'attempt' : 'attempts'}
+              {formatAttemptCount(snapshot.guessHistory.length, bt)}
             </span>
           </div>
         )}
         <div className="cb__history-list">
-            {snapshot.guessHistory.length === 0 ? (
-              <div className="cb__history-empty">Your attempts and clues will appear here.</div>
-            ) : [...snapshot.guessHistory].reverse().map((guess, index) => {
-              const originalIndex = snapshot.guessHistory.length - 1 - index;
-              const attemptNum = originalIndex + 1;
+          {snapshot.guessHistory.length === 0 ? (
+            <div className="cb__history-empty">
+              {bt('Your attempts and clues will appear here.')}
+            </div>
+          ) : (
+            [...snapshot.guessHistory].reverse().map((guess, index) => {
+              const originalIndex = snapshot.guessHistory.length - 1 - index
+              const attemptNum = originalIndex + 1
               return (
                 <div key={originalIndex} className="cb__guess-row">
                   <div className="cb__guess-main">
-                    <span className="cb__guess-meta">Attempt #{attemptNum}</span>
+                    <span className="cb__guess-meta">
+                      {bt('Attempt #')}
+                      {attemptNum}
+                    </span>
                     <span className="cb__guess-digits">{guess.digits.join(' ')}</span>
                   </div>
                   <div
                     className="cb__guess-feedback"
                     role="img"
-                    aria-label={`${guess.bulls} exact, ${guess.cows} displaced`}
+                    aria-label={bt('{p0} exact, {p1} displaced', {
+                      p0: String(guess.bulls),
+                      p1: String(guess.cows),
+                    })}
                   >
                     {Array.from({ length: CODE_LENGTH }, (_, i) => {
-                      const type = i < guess.bulls ? 'bull' : i < guess.bulls + guess.cows ? 'cow' : 'miss';
-                      return <span key={i} className={`cb__pip cb__pip--${type}`} />;
+                      const type =
+                        i < guess.bulls ? 'bull' : i < guess.bulls + guess.cows ? 'cow' : 'miss'
+                      return <span key={i} className={`cb__pip cb__pip--${type}`} />
                     })}
                   </div>
                 </div>
-              );
-            })}
+              )
+            })
+          )}
         </div>
       </div>
     </div>
-  );
+  )
 }

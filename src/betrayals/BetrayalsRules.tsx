@@ -1,207 +1,299 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useId, useState } from 'react'
 import {
-  CLAIRVOYANT_MAX_USES,
-  INFLUENCE_ROLE_MAX_USES,
-  MAYOR_LAST_DAY,
-  MAYOR_MAX_USES,
-  CHANGE_OF_HEART_CAST,
+  CASTLE_ROLE_CATALOG,
   DRAMA_ROLE_ODDS,
-  SECRET_BETRAYER_CAST,
+  ROLE_IMPACT_MIN_CAST,
+  type CastleRoleId,
 } from './castleRoles'
-import { MIN_BETRAYERS, phaseLabel } from './seasonPhases'
+import { MIN_BETRAYERS } from './seasonPhases'
 import { INBOX_RECHARGE_ENERGY, SOCIAL_RECHARGE_ENERGY } from './socialResources'
+import { castleRoleDescription } from './localization/castleRoleText'
+import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import './betrayalsRules.css'
 
-type HandbookChapter = {
-  key: string
-  bookmark: string
-  title: string
-  illustration: string
-  body: ReactNode
-}
-
-const chapters: readonly HandbookChapter[] = [
-  {
-    key: 'loyal',
-    bookmark: 'Loyals',
-    title: 'The Loyal',
-    illustration: 'loyal-wings.webp',
-    body: (
-      <>
-        <p>
-          You know your own role. The other guests must earn your trust. Listen in{' '}
-          {phaseLabel.social}, compare stories, and decide whose actions match their words.
-        </p>
-        <p>
-          <strong>What you can do.</strong> Speak and vote at the {phaseLabel['round-table']} to
-          banish someone you suspect. Compete to build the pot and earn protection. A Night Shield
-          can save you if the Betrayers choose you after dark.
-        </p>
-        <p>
-          If you receive a private offer from the Conclave, you can accept and become a Betrayer.
-          Declining takes you out of the game unless a Night Shield protects you.
-        </p>
-        <p className="betrayals-rules__oath">
-          <strong>How you win.</strong> Survive until every Betrayer is out of the castle.
-        </p>
-      </>
-    ),
-  },
+const chapters = [
+  { key: 'loyal', bookmark: 'Loyals', title: 'The Loyal', illustration: 'loyal-wings.webp' },
   {
     key: 'betrayer',
     bookmark: 'Betrayers',
     title: 'The Betrayer',
     illustration: 'conclave-mantle.png',
-    body: (
-      <>
-        <p>
-          The season starts with at least {MIN_BETRAYERS} Betrayers. Keep your role secret. By day,
-          you talk, compete and vote alongside the Loyals.
-        </p>
-        <p>
-          <strong>What you can do.</strong> At night, meet in the secret Conclave. You can propose
-          an eligible Loyal and vote on whom to eliminate. By morning, you’re back among the guests.
-          What you tell them is up to you.
-        </p>
-        <p>
-          The Conclave may call on a lone Betrayer to recruit an eligible Loyal in place of the
-          regular Night vote. Full Immunity protects guests from the offer that night.
-        </p>
-        <p className="betrayals-rules__oath">
-          <strong>How you win.</strong> If a Betrayer is still in the castle at the end, the
-          surviving Betrayers share the pot.
-        </p>
-      </>
-    ),
   },
   {
     key: 'season',
     bookmark: 'The Season',
     title: 'A Day in the Castle',
     illustration: 'council.jpg',
-    body: (
-      <>
-        <p>
-          At breakfast, find out who returned and check the Inbox for guests who want to talk. Play
-          the {phaseLabel.immunity}, then catch up at lunch and spend the afternoon speaking
-          privately, comparing accounts, or arranging cover for the {phaseLabel.safety}.
-        </p>
-        <p>
-          The {phaseLabel.immunity} is a chance to earn protection from both banishment and the
-          Conclave. The {phaseLabel.safety} offers Night Shields. Your performances help build the
-          shared pot.
-        </p>
-        <p>
-          Messages marked Reply required pause the day until you answer or decline. Ordinary
-          conversations can carry on among other guests while you spend your time elsewhere.
-        </p>
-        <p>
-          At the {phaseLabel['round-table']}, hear the cases and cast your vote. Over cocktails,
-          review the public ballot, talk through the result, and make plans with your allies before
-          the Conclave meets. In the finale, the remaining guests decide whether to end the season
-          or banish again.
-        </p>
-      </>
-    ),
   },
-  {
-    key: 'notes',
-    bookmark: 'Castle Notes',
-    title: 'Notes for Your Stay',
-    illustration: 'wax-envelope.webp',
-    body: (
-      <>
-        <p>
-          The Public Shield protects its holder at the Round Table. Night Shields protect against
-          the Conclave. The game shows which protection you hold. A guest who gives you a Night
-          Shield won't ask you for one that evening. In a private Shield Trial, you see your own
-          result. Shield wins revealed by your role may also appear.
-        </p>
-        <p>
-          Social cards show what each move costs. Each morning restores some Energy. Check in for
-          Influence, or hear a suspicion and explore the castle for Info. You can still vote when
-          your reserves are empty. At zero Energy, you can watch one available ad per real day. It
-          restores {SOCIAL_RECHARGE_ENERGY} Energy in Social or {INBOX_RECHARGE_ENERGY} Energy in
-          Incoming when you tap a reply you cannot afford.
-        </p>
-        <p>
-          With Reality Mode, choose a guest in Social to observe them, ask around, or set a lookout.
-          My Pulse keeps your accounts, commitments and votes together.
-        </p>
-        <p>
-          Enable Drama Mode in Settings before starting a season to deal three Castle Roles. You
-          have an {DRAMA_ROLE_ODDS.special}% chance of a Castle Role, a {DRAMA_ROLE_ODDS.betrayer}%
-          chance of being a regular Betrayer, and a {DRAMA_ROLE_ODDS.loyal}% chance of being a
-          regular Loyal.
-        </p>
-        <p>
-          The Doctor can protect one guest per night and can choose themselves once per season. The
-          Mayor can double their first ballot at up to {MAYOR_MAX_USES} Round Tables through Day{' '}
-          {MAYOR_LAST_DAY}. Extrasense can check one other guest for a special role each night. The
-          Doctor and Mayor powers close with seven guests remaining. All role powers expire when the
-          Final Five begins.
-        </p>
-        <p>
-          The Good Witch can stop one murder before the Conclave. The Illusionist can redirect one
-          letter to a random different guest, including a Betrayer. Immunity and shields protect the
-          final recipient. A Cursed guest joins the Betrayers at dawn if the Conclave's original
-          letter would have killed them. These three powers close with seven guests remaining.
-        </p>
-        <p>
-          Columbus can check a group of five other guests once per season and learn whether the
-          group includes a Betrayer. The Clairvoyant automatically sees the winners on the first{' '}
-          {CLAIRVOYANT_MAX_USES} hidden Shield Trial results. Public results use no charge. Shields
-          can still change hands afterward.
-        </p>
-        <p>
-          After Nightfall, the Secret Betrayer opens a private portrait gallery and chooses the
-          murder target from the Conclave's shortlist. They join the regular Conclave when{' '}
-          {SECRET_BETRAYER_CAST} guests remain. Alpha Betrayer can double an opening vote at up to{' '}
-          {INFLUENCE_ROLE_MAX_USES} Conclaves. Bad Witch plays for the Betrayers and can cast a
-          sleep spell when the Round Table opens, cancelling that ballot. The Politician can direct
-          another guest’s first ballot at up to {INFLUENCE_ROLE_MAX_USES} Round Tables. The Dark
-          Angel stops a secretly bound Betrayer from targeting them at one Conclave. Change of Heart
-          can choose to join the Betrayers at dawn once {CHANGE_OF_HEART_CAST} or fewer guests
-          remain. These active powers close when seven guests remain.
-        </p>
-        <p>
-          The Medium can speak to one murdered guest and bring them back at dawn. Last Will can
-          reveal one guest’s allegiance and Castle Role after leaving. Kamikaze can try to take a
-          guest with them when they leave. Immunity and shields protect the target. Those three
-          powers close when seven guests remain.
-        </p>
-        <p>
-          On even-numbered days, the Introvert can answer messages and vote while Social is closed.
-          The Fatigued must sit out either Immunity or the Shield Trial each day. The Diva can ask
-          one guest per day for a private, truthful answer about their shield or most recent vote.
-        </p>
-        <p>
-          When a role prompts you to act, select the portraits or ready the power with its on-screen
-          control, then confirm with Play. Tap your choice again to clear it. Press Play with no
-          choice to skip optional powers. Open the Castle Role card to see how and when your power
-          works.
-        </p>
-        <p>
-          If you hold a Loyal Castle Role in Drama Mode, choose a guest in Social and use Reveal
-          role to tell them privately. They may pass on what you tell them. Clairvoyant and Diva
-          keep their powers secret.
-        </p>
-        <p>
-          If you're eliminated and Rewind is offered, you can watch an ad to return to the
-          checkpoint or leave the castle. If advertising privacy needs setup, you can open it from
-          the rewind prompt. Eyeros you earn go to your Wallet. The season pot is shared by the
-          surviving winners.
-        </p>
-        <p>
-          Open Home and choose Save for later to resume the same season. Abandon the castle ends
-          your current season. The next season starts at Day 1.
-        </p>
-      </>
-    ),
-  },
+  { key: 'specials', bookmark: 'Specials', title: 'Specials', illustration: 'wax-envelope.webp' },
+] as const
+
+const dramaChances = [
+  { label: 'Special role', chance: DRAMA_ROLE_ODDS.special },
+  { label: 'Standard Betrayer', chance: DRAMA_ROLE_ODDS.betrayer },
+  { label: 'Standard Loyal', chance: DRAMA_ROLE_ODDS.loyal },
 ]
 
+const roleGroups = [
+  {
+    title: 'Protection and investigation',
+    roles: ['doctor', 'good-witch', 'illusionist', 'extrasense', 'columbus', 'clairvoyant'],
+  },
+  {
+    title: 'Voting and allegiance',
+    roles: [
+      'mayor',
+      'politician',
+      'bad-witch',
+      'alpha-betrayer',
+      'secret-betrayer',
+      'dark-angel',
+      'cursed',
+      'change-of-heart',
+    ],
+  },
+  { title: 'Departures and returns', roles: ['medium', 'last-will', 'kamikaze'] },
+  { title: 'Life in the castle', roles: ['introvert', 'fatigued', 'diva'] },
+] as const satisfies readonly { title: string; roles: readonly CastleRoleId[] }[]
+
+const roleNotes: Partial<Record<CastleRoleId, string>> = {
+  doctor: 'The ward lasts one night and works independently of shields.',
+  'good-witch': 'If the Conclave is recruiting, the spell does not spend its charge.',
+  illusionist:
+    'The new recipient can be a Betrayer. Immunity, shields and the Doctor’s ward still apply.',
+  extrasense: 'The guest’s allegiance and role name remain private.',
+  clairvoyant: 'Public results do not spend a charge. Shields may change hands afterward.',
+  mayor: 'Your vote counts once during a runoff.',
+  politician: 'The guest votes freely during a runoff.',
+  'alpha-betrayer': 'Your vote counts once during a runoff.',
+  kamikaze: 'Immunity, shields and the Doctor’s ward still protect the target.',
+}
+
+function HandbookSpecials() {
+  const { t } = useBetrayalsLanguage()
+
+  return (
+    <>
+      <section className="betrayals-rules__feature">
+        <h4>{t('Drama Mode')}</h4>
+        <p>
+          {t(
+            'Turn on Drama Mode in Settings before starting a season. Each new season deals three compatible Castle Roles from the active pool. Your own role is assigned afresh at the start of that season.'
+          )}
+        </p>
+        <dl className="betrayals-rules__odds">
+          {dramaChances.map(({ label, chance }) => (
+            <div key={label}>
+              <dt>{t(label)}</dt>
+              <dd>{chance}%</dd>
+            </div>
+          ))}
+        </dl>
+        <p>
+          {t(
+            'If you receive a special role, your starting allegiance follows that role. If you receive a standard role, all three Castle Roles go to other guests.'
+          )}
+        </p>
+      </section>
+      <section className="betrayals-rules__section">
+        <h4>{t('Castle Roles')}</h4>
+        <p>
+          {t(
+            'Most powers close once fewer than {cast} guests remain. Some powers last until the Final Five, when all Castle Role powers end.',
+            { cast: ROLE_IMPACT_MIN_CAST }
+          )}
+        </p>
+        <div className="betrayals-rules__role-groups">
+          {roleGroups.map(({ title, roles }) => (
+            <details key={title} className="betrayals-rules__role-group">
+              <summary>{t(title)}</summary>
+              <dl>
+                {roles.map((id) => {
+                  const role = CASTLE_ROLE_CATALOG[id]
+                  const note = roleNotes[id]
+                  return (
+                    <div key={id}>
+                      <dt>{t(role.title)}</dt>
+                      <dd>
+                        {castleRoleDescription(id, t)}
+                        {note && <span>{t(note)}</span>}
+                      </dd>
+                    </div>
+                  )
+                })}
+              </dl>
+            </details>
+          ))}
+        </div>
+        <p>
+          {t(
+            'When the game offers your power, select the portraits or ready the power on screen, then confirm with Play. Tap a selected portrait again to clear it. Press Play with no selection to skip an optional power. The Castle Role icon opens your role card.'
+          )}
+        </p>
+        <p>
+          {t(
+            'Most guests with a Loyal Castle Role can tell a guest privately using Reveal role in Social. That guest may tell others. The Clairvoyant and Diva keep their roles secret.'
+          )}
+        </p>
+      </section>
+      <section className="betrayals-rules__section">
+        <h4>{t('Reality Mode and My Pulse')}</h4>
+        <p>
+          {t(
+            'In Reality Mode, choose a guest in Social to observe them, ask around or set a lookout. My Pulse keeps your accounts, commitments and votes together.'
+          )}
+        </p>
+      </section>
+      <section className="betrayals-rules__section">
+        <h4>{t('Shields and immunity')}</h4>
+        <p>
+          {t(
+            'A Public Shield protects you at the Round Table. A Night Shield protects you from the Conclave. Full Immunity protects you from both. The game shows which protection you hold.'
+          )}
+        </p>
+        <p>
+          {t(
+            'In a private Shield Trial, you see your own result. Your Castle Role may reveal other winners. A guest who gives you a Night Shield will not ask you for one that evening.'
+          )}
+        </p>
+      </section>
+      <section className="betrayals-rules__section">
+        <h4>{t('Social resources')}</h4>
+        <p>
+          {t(
+            'Social cards show each move’s cost. Every morning restores some Energy. Check in for Influence. Hear a suspicion or explore the castle for Info. You can still vote when your reserves are empty.'
+          )}
+        </p>
+        <p>
+          {t(
+            'At zero Energy, you can watch one available ad per real day. It restores {social} Energy in Social or {inbox} Energy in the Inbox when you tap a reply you cannot afford.',
+            { social: SOCIAL_RECHARGE_ENERGY, inbox: INBOX_RECHARGE_ENERGY }
+          )}
+        </p>
+      </section>
+      <section className="betrayals-rules__section">
+        <h4>{t('Rewind, rewards and saving')}</h4>
+        <p>
+          {t(
+            'If the game offers Rewind after elimination, you can watch an ad to return to the checkpoint or leave the castle. You can open advertising privacy settings from the rewind prompt.'
+          )}
+        </p>
+        <p>
+          {t(
+            'Your Eyeros go to your Wallet. The surviving winners share the season pot. On Home, choose Save for later to resume this season or Abandon the castle to end it. A new season starts at Day 1.'
+          )}
+        </p>
+      </section>
+    </>
+  )
+}
+
+function HandbookChapter({ chapter }: { chapter: (typeof chapters)[number]['key'] }) {
+  const { t } = useBetrayalsLanguage()
+  if (chapter === 'specials') return <HandbookSpecials />
+
+  if (chapter === 'loyal')
+    return (
+      <>
+        <p>
+          {t(
+            'You know your own role. The other guests must earn your trust. Listen in Social, compare stories and decide whose actions match their words.'
+          )}
+        </p>
+        <section className="betrayals-rules__section">
+          <h4>{t('What you can do')}</h4>
+          <p>
+            {t(
+              'Speak and vote at the Round Table to banish someone you suspect. Compete to build the pot and earn protection. A Night Shield can save you if the Betrayers choose you after dark.'
+            )}
+          </p>
+          <p>
+            {t(
+              'If the Conclave makes you a private offer, you can accept and become a Betrayer. Declining takes you out of the game unless a Night Shield protects you.'
+            )}
+          </p>
+        </section>
+        <section className="betrayals-rules__feature">
+          <h4>{t('How you win')}</h4>
+          <p>{t('Survive until every Betrayer is out of the castle.')}</p>
+        </section>
+      </>
+    )
+
+  if (chapter === 'betrayer')
+    return (
+      <>
+        <p>
+          {t(
+            'The season starts with at least {count} Betrayers. Keep your role secret. By day, you talk, compete and vote alongside the Loyals.',
+            { count: MIN_BETRAYERS }
+          )}
+        </p>
+        <section className="betrayals-rules__section">
+          <h4>{t('What you can do')}</h4>
+          <p>
+            {t(
+              'At night, meet in the secret Conclave. You can propose an eligible Loyal and vote on whom to eliminate. By morning, you’re back among the guests. What you tell them is up to you.'
+            )}
+          </p>
+          <p>
+            {t(
+              'The Conclave may call on a lone Betrayer to recruit an eligible Loyal in place of the regular Night vote. Full Immunity protects guests from the offer that night.'
+            )}
+          </p>
+        </section>
+        <section className="betrayals-rules__feature">
+          <h4>{t('How you win')}</h4>
+          <p>
+            {t(
+              'If a Betrayer is still in the castle at the end, the surviving Betrayers share the pot.'
+            )}
+          </p>
+        </section>
+      </>
+    )
+
+  return (
+    <>
+      <section className="betrayals-rules__section">
+        <h4>{t('Breakfast to afternoon')}</h4>
+        <p>
+          {t(
+            'At breakfast, find out who returned and check the Inbox. Play the Immunity Challenge, catch up at lunch and spend the afternoon comparing accounts, speaking privately or arranging cover for the Safety Challenge.'
+          )}
+        </p>
+        <p>
+          {t(
+            'The Immunity Challenge can protect you from banishment and the Conclave. The Safety Challenge offers Night Shields. Your performances help build the shared pot.'
+          )}
+        </p>
+      </section>
+      <section className="betrayals-rules__feature">
+        <h4>{t('Reply required')}</h4>
+        <p>
+          {t(
+            'Messages marked Reply required pause the day until you answer or decline. Other guests can carry on ordinary conversations while you spend your time elsewhere.'
+          )}
+        </p>
+      </section>
+      <section className="betrayals-rules__section">
+        <h4>{t('Round Table to nightfall')}</h4>
+        <p>
+          {t(
+            'Hear the cases and cast your vote at the Round Table. Over cocktails, review the public ballot, talk through the result and make plans with your allies before the Conclave meets.'
+          )}
+        </p>
+      </section>
+      <section className="betrayals-rules__section">
+        <h4>{t('The finale')}</h4>
+        <p>{t('The remaining guests decide whether to end the season or banish again.')}</p>
+      </section>
+    </>
+  )
+}
+
 export function BetrayalsRules() {
+  const { t } = useBetrayalsLanguage()
   const [selected, setSelected] = useState(0)
   const spreadId = useId()
   const titleId = useId()
@@ -209,7 +301,7 @@ export function BetrayalsRules() {
 
   return (
     <div className="betrayals-rules">
-      <nav className="betrayals-rules__bookmarks" aria-label="Handbook chapters">
+      <nav className="betrayals-rules__bookmarks" aria-label={t('Handbook chapters')}>
         {chapters.map(({ key, bookmark }, index) => (
           <button
             key={key}
@@ -218,11 +310,12 @@ export function BetrayalsRules() {
             aria-pressed={index === selected}
             onClick={() => setSelected(index)}
           >
-            {bookmark}
+            {t(bookmark)}
           </button>
         ))}
       </nav>
       <article
+        key={chapter.key}
         id={spreadId}
         aria-labelledby={titleId}
         className="betrayals-rules__spread"
@@ -232,8 +325,8 @@ export function BetrayalsRules() {
           <img src={import.meta.env.BASE_URL + 'assets/betrayals/' + chapter.illustration} alt="" />
         </figure>
         <div className="betrayals-rules__leaf">
-          <h3 id={titleId}>{chapter.title}</h3>
-          {chapter.body}
+          <h3 id={titleId}>{t(chapter.title)}</h3>
+          <HandbookChapter chapter={chapter.key} />
         </div>
       </article>
     </div>
