@@ -607,9 +607,11 @@ describe('Betrayals cinematic scenes', () => {
     }
     const sealed = 'assets/betrayals/hotel-night/' + subject.id + '-sealed.webp'
     expect(backdrop()).toHaveAttribute('src', expect.stringContaining(sealed))
+    expect(backdrop()?.closest('[data-shot]')).toHaveAttribute('data-letter-portrait', 'true')
     act(() => vi.advanceTimersByTime(3600))
     const reaction = 'assets/betrayals/hotel-night/' + subject.id + '-open.webp'
     expect(backdrop()).toHaveAttribute('src', expect.stringContaining(reaction))
+    expect(backdrop()?.closest('[data-shot]')).toHaveAttribute('data-letter-portrait', 'true')
   })
 
   it('cycles through six night skies and keeps the bedroom anonymous across dawn', () => {
