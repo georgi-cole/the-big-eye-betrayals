@@ -154,6 +154,8 @@ export const PRESENTATION_CUES = [
   'sunset',
   'interlude',
   'finale',
+  'credits',
+  'promo',
 ] as const
 
 export type PresentationCue = (typeof PRESENTATION_CUES)[number]

@@ -135,7 +135,7 @@ export class BetrayalsSoundtrackController {
   ): Promise<void> {
     const previous = this.active
     if (previous) {
-      await this.fade(previous, 0, FADE_OUT_MS, generation)
+      if (scene) await this.fade(previous, 0, FADE_OUT_MS, generation)
       if (generation !== this.generation) return
       this.release(previous, false)
     }
@@ -384,7 +384,7 @@ export class BetrayalsSoundtrackController {
   }
 }
 
-export function useBetrayalsSoundtrack(scene: BetrayalsMusicScene): void {
+export function useBetrayalsSoundtrack(scene: BetrayalsMusicScene | null): void {
   const controllerRef = useRef<BetrayalsSoundtrackController | null>(null)
 
   useEffect(() => {
