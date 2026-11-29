@@ -57,6 +57,12 @@ describe('Betrayals soundtrack routing', () => {
     expect(resolveBetrayalsSoundtrackScene(run('round-table'), false)).toBe('round-table')
     expect(resolveBetrayalsSoundtrackScene(run('table-reveal'), false)).toBe('round-table')
     expect(resolveBetrayalsSoundtrackScene(run('night'), false, 'departure')).toBe('round-table')
+    expect(
+      resolveBetrayalsSoundtrackScene(run('night'), false, 'departure', { departureWalking: true })
+    ).toBe('walk-of-shame')
+    expect(
+      resolveBetrayalsSoundtrackScene(run('night'), false, 'nightfall', { departureWalking: true })
+    ).toBe('conclave')
   })
 
   it('uses the same Conclave bed for everyone during night', () => {
@@ -103,10 +109,14 @@ describe('Betrayals soundtrack routing', () => {
     expect(resolveBetrayalsSoundtrackScene(settled, false, 'departure')).toBe('round-table')
     expect(resolveBetrayalsSoundtrackScene(settled, false, 'castle-wakes')).toBe('dawn')
     expect(resolveBetrayalsSoundtrackScene(settled, false, 'finale')).toBe('end-vote')
-    expect(resolveBetrayalsSoundtrackScene(settled, false, 'finale', true)).toBe('loyals-win')
+    expect(
+      resolveBetrayalsSoundtrackScene(settled, false, 'finale', { finaleRevealed: true })
+    ).toBe('loyals-win')
     const betrayed = { ...settled, result: { ...result, winningRole: 'betrayer' as const } }
     expect(resolveBetrayalsSoundtrackScene(betrayed, false, 'finale')).toBe('end-vote')
-    expect(resolveBetrayalsSoundtrackScene(betrayed, false, 'finale', true)).toBe('betrayers-win')
+    expect(
+      resolveBetrayalsSoundtrackScene(betrayed, false, 'finale', { finaleRevealed: true })
+    ).toBe('betrayers-win')
     expect(resolveBetrayalsSoundtrackScene(settled, false)).toBe('loyals-win')
   })
 
@@ -198,33 +208,44 @@ describe('Betrayals soundtrack routing', () => {
     await controller.dispose()
   })
 
-  it('plays a new loop directly from the bundle even on an online native game', async () => {
-    vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true)
-    const audioElements: HTMLAudioElement[] = []
-    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
-      queueMicrotask(() => callback(performance.now() + 1000))
-      return 1
-    })
-    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
-    vi.stubGlobal('Audio', function MockAudio(this: unknown, source: string) {
-      const audio = document.createElement('audio')
-      audio.src = source
-      vi.spyOn(audio, 'play').mockResolvedValue()
-      vi.spyOn(audio, 'pause').mockImplementation(() => {})
-      audioElements.push(audio)
-      return audio
-    })
+  it.each([
+    ['immunity', 'the-immunity-trial.mp3', true],
+    ['walk-of-shame', 'walk-of-shame.mp3', false],
+  ] as const)(
+    'plays %s directly from the bundle on an online native game',
+    async (scene, file, loop) => {
+      vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true)
+      const audioElements: HTMLAudioElement[] = []
+      vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+        queueMicrotask(() => callback(performance.now() + 1000))
+        return 1
+      })
+      vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
+      vi.stubGlobal('Audio', function MockAudio(this: unknown, source: string) {
+        const audio = document.createElement('audio')
+        audio.src = source
+        vi.spyOn(audio, 'play').mockResolvedValue()
+        vi.spyOn(audio, 'pause').mockImplementation(() => {})
+        audioElements.push(audio)
+        return audio
+      })
 
-    const controller = new BetrayalsSoundtrackController()
-    await controller.transition('immunity')
-    expect(audioElements).toHaveLength(1)
-    expect(audioElements[0].src).toBe(
-      new URL(BETRAYALS_SOUNDTRACKS.immunity.source, document.baseURI).toString()
-    )
-    expect(audioElements[0].src).toContain('/assets/betrayals/music/offline/the-immunity-trial.mp3')
-    expect(audioElements[0].loop).toBe(true)
-    await controller.dispose()
-  })
+      const controller = new BetrayalsSoundtrackController()
+      if (scene === 'walk-of-shame') {
+        controller.prepareWalk()
+        expect(audioElements[0].preload).toBe('auto')
+        expect(audioElements[0].play).not.toHaveBeenCalled()
+      }
+      await controller.transition(scene)
+      expect(audioElements).toHaveLength(1)
+      expect(audioElements[0].src).toBe(
+        new URL(BETRAYALS_SOUNDTRACKS[scene].source, document.baseURI).toString()
+      )
+      expect(audioElements[0].src).toContain('/assets/betrayals/music/offline/' + file)
+      expect(audioElements[0].loop).toBe(loop)
+      await controller.dispose()
+    }
+  )
 
   it('falls back to the bundled excerpt after a streamed track errors', async () => {
     vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true)

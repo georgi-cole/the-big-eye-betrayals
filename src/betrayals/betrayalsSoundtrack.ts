@@ -11,6 +11,7 @@ export type BetrayalsMusicScene =
   | 'safety'
   | 'end-vote'
   | 'round-table'
+  | 'walk-of-shame'
   | 'conclave'
   | 'murder'
   | 'loyals-win'
@@ -44,8 +45,8 @@ function soundtrack(file: string, startAtSec: number, loop: boolean, volume: num
   }
 }
 
-function bundledLoop(file: string, volume: number): SoundtrackDefinition {
-  return { source: `${offlineBase}${file}`, startAtSec: 0, loop: true, volume }
+function bundledTrack(file: string, volume: number, loop = true): SoundtrackDefinition {
+  return { source: `${offlineBase}${file}`, startAtSec: 0, loop, volume }
 }
 
 export function betrayalsRoleRevealCue(role?: Role | null): string {
@@ -55,11 +56,12 @@ export function betrayalsRoleRevealCue(role?: Role | null): string {
 export const BETRAYALS_SOUNDTRACKS: Readonly<Record<BetrayalsMusicScene, SoundtrackDefinition>> = {
   'intro-hub': soundtrack('introhub-main-the-four-note-motif.mp3', 0, true, 0.62),
   'inside-castle': soundtrack('inside-the-castle-quietly-suspenseful.mp3', 0, true, 0.58),
-  dawn: bundledLoop('the-castle-wakes.mp3', 0.5),
-  immunity: bundledLoop('the-immunity-trial.mp3', 0.55),
-  safety: bundledLoop('shields-in-shadow.mp3', 0.52),
-  'end-vote': bundledLoop('one-more.mp3', 0.54),
+  dawn: bundledTrack('the-castle-wakes.mp3', 0.5),
+  immunity: bundledTrack('the-immunity-trial.mp3', 0.55),
+  safety: bundledTrack('shields-in-shadow.mp3', 0.52),
+  'end-vote': bundledTrack('one-more.mp3', 0.54),
   'round-table': soundtrack('the-round-table-candlelit-intrigue.mp3', 0, true, 0.58),
+  'walk-of-shame': bundledTrack('walk-of-shame.mp3', 0.63, false),
   conclave: soundtrack('the-conclave-the-hollow-withdrawal.mp3', 0, true, 0.38),
   murder: soundtrack('the-murder-the-castles-final-bell.mp3', 210, true, 0.66),
   'loyals-win': soundtrack('loyals-win-the-final-chord.mp3', 0, false, 0.72),
@@ -70,12 +72,13 @@ export function resolveBetrayalsSoundtrackScene(
   run: Run | null,
   homeOpen: boolean,
   cue?: PresentationCue,
-  finaleRevealed = false
+  { finaleRevealed = false, departureWalking = false } = {}
 ): BetrayalsMusicScene {
   if (!run || homeOpen) return 'intro-hub'
 
   switch (cue) {
     case 'departure':
+      return departureWalking ? 'walk-of-shame' : 'round-table'
     case 'round-table':
       return 'round-table'
     case 'sunrise':
@@ -127,6 +130,7 @@ export function resolveBetrayalsSoundtrackScene(
 const MUSIC_OWNER = 'betrayals:scene-soundtrack'
 const FADE_OUT_MS = 650
 const FADE_IN_MS = 850
+const WALK_FADE_MS = 60
 const STREAM_START_TIMEOUT_MS = 12_000
 
 type ActiveSoundtrack = {
@@ -143,6 +147,7 @@ type ActiveSoundtrack = {
 
 export class BetrayalsSoundtrackController {
   private active: ActiveSoundtrack | null = null
+  private preparedWalk: HTMLAudioElement | null = null
   private generation = 0
   private fadeFrame: number | null = null
   private finishFade: (() => void) | null = null
@@ -153,6 +158,16 @@ export class BetrayalsSoundtrackController {
     this.cancelFade()
     this.cancelPendingSeek()
     return this.applyTransition(generation, scene, fallbackOnly)
+  }
+
+  prepareWalk(): () => void {
+    const file = BETRAYALS_SOUNDTRACKS['walk-of-shame'].source
+    const audio = new Audio(new URL(file, document.baseURI).toString())
+    audio.preload = 'auto'
+    this.preparedWalk = audio
+    return () => {
+      if (this.preparedWalk === audio) this.preparedWalk = null
+    }
   }
 
   resumeFromGesture(): void {
@@ -175,7 +190,13 @@ export class BetrayalsSoundtrackController {
   ): Promise<void> {
     const previous = this.active
     if (previous) {
-      await this.fade(previous, 0, FADE_OUT_MS, generation)
+      const walkTransition = scene === 'walk-of-shame' || previous.scene === 'walk-of-shame'
+      await this.fade(
+        previous,
+        0,
+        previous.audio.ended ? 0 : walkTransition ? WALK_FADE_MS : FADE_OUT_MS,
+        generation
+      )
       if (generation !== this.generation) return
       this.release(previous, false)
     }
@@ -204,8 +225,10 @@ export class BetrayalsSoundtrackController {
         (!!remoteSource && typeof navigator !== 'undefined' && navigator.onLine === false))
     const startAtSec = useFallback ? 0 : definition.startAtSec
     const source = (useFallback ? fallbackSource : remoteSource) ?? definition.source
-    const audio = new Audio(new URL(source, document.baseURI).toString())
-    audio.preload = 'metadata'
+    const cachedWalk = scene === 'walk-of-shame' ? this.preparedWalk : null
+    const audio = cachedWalk ?? new Audio(new URL(source, document.baseURI).toString())
+    if (cachedWalk) this.preparedWalk = null
+    else audio.preload = 'metadata'
     audio.loop = definition.loop && startAtSec === 0
     audio.volume = 0
 
@@ -350,7 +373,8 @@ export class BetrayalsSoundtrackController {
     }
 
     this.clearStartupTimer(active)
-    await this.fade(active, BETRAYALS_SOUNDTRACKS[active.scene].volume, FADE_IN_MS, generation)
+    const fadeInMs = active.scene === 'walk-of-shame' ? WALK_FADE_MS : FADE_IN_MS
+    await this.fade(active, BETRAYALS_SOUNDTRACKS[active.scene].volume, fadeInMs, generation)
     return 'played'
   }
 
@@ -422,7 +446,7 @@ export class BetrayalsSoundtrackController {
   }
 }
 
-export function useBetrayalsSoundtrack(scene: BetrayalsMusicScene): void {
+export function useBetrayalsSoundtrack(scene: BetrayalsMusicScene, prepareWalk = false): void {
   const controllerRef = useRef<BetrayalsSoundtrackController | null>(null)
 
   useEffect(() => {
@@ -433,6 +457,10 @@ export function useBetrayalsSoundtrack(scene: BetrayalsMusicScene): void {
       void controller.dispose()
     }
   }, [])
+
+  useEffect(() => {
+    if (prepareWalk) return controllerRef.current?.prepareWalk()
+  }, [prepareWalk])
 
   useEffect(() => {
     void controllerRef.current?.transition(scene)

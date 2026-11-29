@@ -515,6 +515,7 @@ export function CinematicScene({
   fadeToGame = true,
   getRosterSeat,
   onFinaleReveal,
+  onDepartureWalkChange,
 }: {
   scene: CinematicSceneData
   onComplete: (completion: CinematicCompletion) => void
@@ -524,10 +525,12 @@ export function CinematicScene({
   fadeToGame?: boolean
   getRosterSeat?: (id: string) => HTMLElement | null
   onFinaleReveal?: (id: string) => void
+  onDepartureWalkChange?: (id: string | undefined) => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const lastCue = useRef<number>(-1)
   const finished = useRef(false)
+  const departureWalkStarted = useRef(false)
   const titleId = useId()
   const [step, setStep] = useState(0)
   const [handoff, setHandoff] = useState<{ from: DOMRect; to: DOMRect; captionHeight: number }>()
@@ -595,9 +598,16 @@ export function CinematicScene({
             ? knownConclave.map(({ name }) => name).join(' · ')
             : undefined))
 
+  function startDepartureWalk() {
+    if (finished.current || departureWalkStarted.current) return
+    departureWalkStarted.current = true
+    onDepartureWalkChange?.(scene.id)
+  }
+
   function finish(completion: CinematicCompletion = 'played') {
     if (finished.current) return
     finished.current = true
+    if (departureWalkStarted.current) onDepartureWalkChange?.(undefined)
     onComplete(completion)
   }
 
@@ -820,6 +830,7 @@ export function CinematicScene({
           <BanishmentExitFilm
             castId={subject && ceremonyCharacter(subject)}
             name={subject?.name}
+            onStart={startDepartureWalk}
             onComplete={() => setStep(3)}
           />
         )}

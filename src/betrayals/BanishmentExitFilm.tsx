@@ -4,13 +4,16 @@ import type { ClipController } from '../cinematic/ceremonies/renderer'
 export function BanishmentExitFilm({
   castId,
   name,
+  onStart,
   onComplete,
 }: {
   castId?: string
   name?: string
+  onStart: () => void
   onComplete: () => void
 }) {
   const host = useRef<HTMLDivElement>(null)
+  const start = useEffectEvent(onStart)
   const finish = useEffectEvent(onComplete)
 
   useEffect(() => {
@@ -54,6 +57,7 @@ export function BanishmentExitFilm({
         () => finish(),
         () => finish()
       )
+      start()
     }
 
     void play().catch(() => {

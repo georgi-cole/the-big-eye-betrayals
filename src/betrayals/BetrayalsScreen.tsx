@@ -273,6 +273,7 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
   const [pulse, setPulse] = useState<PulseLocation>()
   const [homeOpen, setHomeOpen] = useState(false)
   const [revealedFinaleId, setRevealedFinaleId] = useState<string>()
+  const [departureWalkId, setDepartureWalkId] = useState<string>()
   const pendingRoleReveal = useRef<string | undefined>(undefined)
   const [leaveOpen, setLeaveOpen] = useState(false)
   const [castleRolesPreview, setCastleRolesPreview] = useState<CastleRolesPreview>('off')
@@ -343,14 +344,18 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
   const firstCue = run?.presentation?.[0]
   const bypassHotel =
     firstCue === 'death-letter' && !playNightFilm && run?.presentation?.includes('awakening')
-  const finaleId = run && `${run.id}:${run.day}:${run.revision}:finale`
+  const presentationId = run && `${run.id}:${run.day}:${run.revision}:${firstCue}`
   const soundtrackScene = resolveBetrayalsSoundtrackScene(
     run,
     showHome,
     bypassHotel ? 'awakening' : firstCue,
-    !!finaleId && revealedFinaleId === finaleId
+    {
+      finaleRevealed: firstCue === 'finale' && revealedFinaleId === presentationId,
+      departureWalking:
+        firstCue === 'departure' && playNightFilm && departureWalkId === presentationId,
+    }
   )
-  useBetrayalsSoundtrack(soundtrackScene)
+  useBetrayalsSoundtrack(soundtrackScene, !showHome && firstCue === 'departure' && playNightFilm)
 
   const playInitialRole = useEffectEvent((season: Run) => {
     const role = castleRoleFor(season, season.humanId) ? null : viewFor(season, season.humanId).role
@@ -2578,6 +2583,7 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
           fadeToGame={(run.presentation?.length ?? 0) <= 1}
           playEffect={utilities.playEffect}
           onFinaleReveal={setRevealedFinaleId}
+          onDepartureWalkChange={setDepartureWalkId}
           getRosterSeat={getRosterSeat}
           onComplete={finishCue}
         />
