@@ -45,6 +45,7 @@ import { BETRAYALS_SOCIAL_RECHARGE_PLACEMENT } from '../services/ads/adsService'
 import { getAdAvailabilityMessage } from '../services/ads/adAvailability'
 import { useRewardedAd } from '../services/ads/useRewardedAd'
 import { BetrayalsBroadcast } from './BetrayalsBroadcast'
+import { BetrayalsSeasonOutro } from './BetrayalsSeasonOutro'
 import { CastleRoleCard, CastleRoleDialog, CastleRoleResult } from './BetrayalsCastleRole'
 import {
   dayCastleRole,
@@ -318,7 +319,13 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
     if (inboxReads) setDurableItem(inboxReadsKey, JSON.stringify(inboxReads))
   }, [inboxReads, inboxReadsKey])
 
-  const utilities = useBetrayalsUtilities(homeOpen ? undefined : run?.phase, playing, run?.options)
+  const firstCue = run?.presentation?.[0]
+  const playingOutro = !homeOpen && (firstCue === 'credits' || firstCue === 'promo')
+  const utilities = useBetrayalsUtilities(
+    homeOpen ? undefined : run?.phase,
+    playing || playingOutro,
+    run?.options
+  )
   const systemReducedMotion = usePresentationReducedMotion()
   const playNightFilm = !utilities.preferences.reducedMotion && !systemReducedMotion
   const prepareNightfall =
@@ -335,7 +342,7 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
   const showHome = !run || homeOpen || needsLook
   useGameMode(!showHome)
   const soundtrackScene = resolveBetrayalsSoundtrackScene(run, homeOpen, run?.presentation?.[0])
-  useBetrayalsSoundtrack(soundtrackScene)
+  useBetrayalsSoundtrack(playingOutro ? null : soundtrackScene)
 
   function openIncoming() {
     utilities.playEffect('ui:navigate', 0.45)
@@ -709,7 +716,6 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
     return true
   }
 
-  const firstCue = run?.presentation?.[0]
   const omitNightFilm =
     !playNightFilm &&
     (firstCue === 'nightfall' ||
@@ -789,6 +795,30 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
     )
   }
 
+  if (firstCue === 'credits' || firstCue === 'promo') {
+    const finishOutro = () => {
+      if (current.current !== run) return
+      const rest = run.presentation?.slice(1)
+      void commit({ ...run, presentation: rest?.length ? rest : undefined })
+      if (!rest?.length) {
+        setName(run.seats.find(({ id }) => id === run.humanId)?.name ?? '')
+        utilities.closePanel()
+        setHomeOpen(true)
+      }
+    }
+    return (
+      <>
+        <BetrayalsSeasonOutro
+          key={firstCue}
+          clip={firstCue}
+          volume={utilities.preferences.musicOn ? utilities.preferences.musicVolume : 0}
+          onComplete={finishOutro}
+        />
+        <PortraitOrientationGuard />
+      </>
+    )
+  }
+
   const token = commandToken(run)
   const human = run.seats.find(({ id }) => id === run.humanId)
   const participating = Boolean(human && !human.exit)
@@ -797,7 +827,7 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
   const labels = new Map(run.seats.map(({ id, name }) => [id, name]))
   const label = (id: string) => labels.get(id) ?? 'Contestant'
   const stage = run.phase
-  const cue = run.presentation?.[0]
+  const cue = firstCue
   const castleRole = castleRoleFor(run, viewerId ?? run.private.departurePower?.guestId ?? null)
   const roleCard = castleRole && {
     role: castleRole,

@@ -10,8 +10,10 @@ export function presentationAfter(
   if (before.id !== after.id || before.phase === after.phase) return []
 
   if (after.phase === 'settled') {
-    if (before.phase === 'night-resolved' && playNightFilm) return ['castle-wakes', 'finale']
-    return before.phase === 'table-reveal' ? ['departure', 'finale'] : ['finale']
+    if (before.phase === 'night-resolved' && playNightFilm)
+      return ['castle-wakes', 'finale', 'credits', 'promo']
+    if (before.phase === 'table-reveal') return ['departure', 'finale', 'credits', 'promo']
+    return ['finale', 'credits', 'promo']
   }
 
   switch (before.phase) {
@@ -123,7 +125,7 @@ export function castleWeather(run: Run, day = run.day): CastleWeather {
 
 export function cinematicFor(
   run: Run,
-  cue: Exclude<PresentationCue, 'safety-results' | 'sunrise'>,
+  cue: Exclude<PresentationCue, 'safety-results' | 'sunrise' | 'credits' | 'promo'>,
   actorId: string | null,
   castleExterior: string
 ): CinematicSceneData {
