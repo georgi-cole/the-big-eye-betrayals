@@ -559,6 +559,30 @@ export const GENERATED_AUDIO_ASSETS = [
     "loop": false
   },
   {
+    "key": "tv:betrayals_role_betrayer",
+    "category": "tv",
+    "relativePath": "sounds/tv/tv_betrayals_role_betrayer.mp3",
+    "preload": false,
+    "volume": 1,
+    "loop": false
+  },
+  {
+    "key": "tv:betrayals_role_loyal",
+    "category": "tv",
+    "relativePath": "sounds/tv/tv_betrayals_role_loyal.mp3",
+    "preload": false,
+    "volume": 1,
+    "loop": false
+  },
+  {
+    "key": "tv:betrayals_role_sealed",
+    "category": "tv",
+    "relativePath": "sounds/tv/tv_betrayals_role_sealed.mp3",
+    "preload": false,
+    "volume": 1,
+    "loop": false
+  },
+  {
     "key": "tv:betrayer_laugh",
     "category": "tv",
     "relativePath": "sounds/tv/tv_betrayer_laugh.wav",

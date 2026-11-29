@@ -36,7 +36,21 @@ describe('Betrayals soundtrack routing', () => {
     expect(resolveBetrayalsSoundtrackScene(null, false)).toBe('intro-hub')
     expect(resolveBetrayalsSoundtrackScene(run('social'), true)).toBe('intro-hub')
     expect(resolveBetrayalsSoundtrackScene(run('role-reveal'), false)).toBe('inside-castle')
-    expect(resolveBetrayalsSoundtrackScene(run('immunity'), false)).toBe('inside-castle')
+    expect(resolveBetrayalsSoundtrackScene(run('social'), false)).toBe('inside-castle')
+    expect(resolveBetrayalsSoundtrackScene(run('shield-deals'), false)).toBe('inside-castle')
+  })
+
+  it('uses the new beds through their gameplay and presentation handoffs', () => {
+    expect(resolveBetrayalsSoundtrackScene(run('dawn'), false, 'sunrise')).toBe('dawn')
+    expect(resolveBetrayalsSoundtrackScene(run('dawn'), false)).toBe('dawn')
+    expect(resolveBetrayalsSoundtrackScene(run('immunity'), false)).toBe('immunity')
+    expect(resolveBetrayalsSoundtrackScene(run('final-challenge'), false)).toBe('immunity')
+    expect(resolveBetrayalsSoundtrackScene(run('after-immunity'), false, 'shield')).toBe('immunity')
+    expect(resolveBetrayalsSoundtrackScene(run('safety'), false)).toBe('safety')
+    expect(resolveBetrayalsSoundtrackScene(run('shield-deals'), false, 'safety-results')).toBe(
+      'safety'
+    )
+    expect(resolveBetrayalsSoundtrackScene(run('end-vote'), false)).toBe('end-vote')
   })
 
   it('keeps Round Table music through ballots and their departure cue', () => {
@@ -56,9 +70,11 @@ describe('Betrayals soundtrack routing', () => {
     const afterMurder = run('night-resolved', {
       lastDawn: { day: 2, eliminatedId: 'guest-2' },
     })
-    expect(resolveBetrayalsSoundtrackScene(afterMurder, false)).toBe('murder')
-    expect(resolveBetrayalsSoundtrackScene(afterMurder, false, 'awakening')).toBe('murder')
-    expect(resolveBetrayalsSoundtrackScene(run('night-resolved'), false)).toBe('inside-castle')
+    expect(resolveBetrayalsSoundtrackScene(afterMurder, false, 'death-letter')).toBe('murder')
+    expect(resolveBetrayalsSoundtrackScene(afterMurder, false, 'awakening')).toBe('dawn')
+    expect(resolveBetrayalsSoundtrackScene(afterMurder, false, 'castle-wakes')).toBe('dawn')
+    expect(resolveBetrayalsSoundtrackScene(afterMurder, false)).toBe('conclave')
+    expect(resolveBetrayalsSoundtrackScene(run('night-resolved'), false)).toBe('conclave')
   })
 
   it('selects a non-looping one-shot for the winning side', () => {
@@ -85,7 +101,12 @@ describe('Betrayals soundtrack routing', () => {
     const settled = run('settled', { result, presentation: ['departure', 'finale'] })
 
     expect(resolveBetrayalsSoundtrackScene(settled, false, 'departure')).toBe('round-table')
-    expect(resolveBetrayalsSoundtrackScene(settled, false, 'finale')).toBe('loyals-win')
+    expect(resolveBetrayalsSoundtrackScene(settled, false, 'castle-wakes')).toBe('dawn')
+    expect(resolveBetrayalsSoundtrackScene(settled, false, 'finale')).toBe('end-vote')
+    expect(resolveBetrayalsSoundtrackScene(settled, false, 'finale', true)).toBe('loyals-win')
+    const betrayed = { ...settled, result: { ...result, winningRole: 'betrayer' as const } }
+    expect(resolveBetrayalsSoundtrackScene(betrayed, false, 'finale')).toBe('end-vote')
+    expect(resolveBetrayalsSoundtrackScene(betrayed, false, 'finale', true)).toBe('betrayers-win')
     expect(resolveBetrayalsSoundtrackScene(settled, false)).toBe('loyals-win')
   })
 
@@ -173,6 +194,34 @@ describe('Betrayals soundtrack routing', () => {
     expect(audioElements).toHaveLength(1)
     expect(audioElements[0].src).toContain('/assets/betrayals/music/offline/')
     expect(audioElements[0].currentTime).toBe(0)
+    expect(audioElements[0].loop).toBe(true)
+    await controller.dispose()
+  })
+
+  it('plays a new loop directly from the bundle even on an online native game', async () => {
+    vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true)
+    const audioElements: HTMLAudioElement[] = []
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      queueMicrotask(() => callback(performance.now() + 1000))
+      return 1
+    })
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
+    vi.stubGlobal('Audio', function MockAudio(this: unknown, source: string) {
+      const audio = document.createElement('audio')
+      audio.src = source
+      vi.spyOn(audio, 'play').mockResolvedValue()
+      vi.spyOn(audio, 'pause').mockImplementation(() => {})
+      audioElements.push(audio)
+      return audio
+    })
+
+    const controller = new BetrayalsSoundtrackController()
+    await controller.transition('immunity')
+    expect(audioElements).toHaveLength(1)
+    expect(audioElements[0].src).toBe(
+      new URL(BETRAYALS_SOUNDTRACKS.immunity.source, document.baseURI).toString()
+    )
+    expect(audioElements[0].src).toContain('/assets/betrayals/music/offline/the-immunity-trial.mp3')
     expect(audioElements[0].loop).toBe(true)
     await controller.dispose()
   })

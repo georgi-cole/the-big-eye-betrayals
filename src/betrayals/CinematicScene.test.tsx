@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { BETRAYALS_PORTRAITS, getBetrayalsPortrait } from './betrayalsAppearance'
 import { ConclaveDiscussion } from './BetrayalsConclave'
 import { BETRAYALS_AI_POOL } from './cast'
-import { CinematicScene } from './CinematicScene'
+import { BriefRosterExit, CinematicScene } from './CinematicScene'
 import { conclaveOpeningBeats, conclaveRevealed, conclaveTableHold } from './conclaveDirection'
 import { cinematicFor, dawnBroadcast, presentationAfter } from './presentation'
 import { startRun, viewFor } from './run'
@@ -360,13 +360,14 @@ describe('Betrayals cinematic scenes', () => {
     )
     expect(screen.getByText(/Now that my game is over/)).toBeVisible()
     expect(screen.queryByText(/I was a/)).not.toBeInTheDocument()
+    expect(playEffect).not.toHaveBeenCalledWith('tv:betrayals_role_betrayer', expect.any(Number))
     act(() => vi.advanceTimersByTime(2100))
     expect(screen.getByText(/I was a Betrayer/)).toBeVisible()
     expect(container.querySelector('.betrayals-cine__curtain img')).toHaveAttribute(
       'src',
       expect.stringContaining('closed-stage-curtain.jpg')
     )
-    expect(playEffect).toHaveBeenCalledWith('minigame:risk_wheel_666', 0.72)
+    expect(playEffect).toHaveBeenCalledWith('tv:betrayals_role_betrayer', 0.82)
     act(() => vi.advanceTimersByTime(4199))
     expect(container.querySelector('.betrayals-cine__reveal-actor img')).toBeInTheDocument()
     act(() => vi.advanceTimersByTime(1))
@@ -395,9 +396,44 @@ describe('Betrayals cinematic scenes', () => {
     act(() => vi.advanceTimersByTime(2100))
     expect(container.querySelector('.betrayals-cine__loyal-wings')).toBeInTheDocument()
     expect(container.querySelector('.betrayals-cine__loyal-halo')).toBeInTheDocument()
-    expect(playEffect).toHaveBeenCalledWith('tv:loyal_light', 0.72)
+    expect(playEffect).toHaveBeenCalledWith('tv:betrayals_role_loyal', 0.82)
     act(() => vi.advanceTimersByTime(3100))
     expect(container.querySelector('.betrayals-cine__loyal-light')).not.toBeInTheDocument()
+  })
+
+  it('uses only the neutral stinger for a compact sealed departure', () => {
+    const playEffect = vi.fn()
+    render(
+      <BriefRosterExit
+        scene={{ id: 'sealed-exit', kind: 'departure', subject: known }}
+        playEffect={playEffect}
+        onComplete={vi.fn()}
+      />
+    )
+    expect(screen.getByRole('dialog')).toHaveTextContent('was banished')
+    expect(playEffect).toHaveBeenCalledExactlyOnceWith('tv:betrayals_role_sealed', 0.82)
+  })
+
+  it('reports the finale reveal when the winning side is visible', () => {
+    vi.useFakeTimers()
+    const onFinaleReveal = vi.fn()
+    render(
+      <CinematicScene
+        scene={{
+          id: 'finale',
+          kind: 'finale',
+          title: 'The Betrayers win',
+          verdict: 'betrayer',
+        }}
+        onComplete={vi.fn()}
+        onFinaleReveal={onFinaleReveal}
+      />
+    )
+    expect(screen.queryByText('The Betrayers win')).not.toBeInTheDocument()
+    expect(onFinaleReveal).not.toHaveBeenCalled()
+    act(() => vi.advanceTimersByTime(900))
+    expect(screen.getByText('The Betrayers win')).toBeVisible()
+    expect(onFinaleReveal).toHaveBeenCalledExactlyOnceWith('finale')
   })
 
   it('keeps the Loyal Conclave image in place and gives both titles time', () => {

@@ -150,7 +150,11 @@ import { awardPublicShield } from './publicShield'
 import { RoundTableDiscussion } from './RoundTableDiscussion'
 import { RoundTableFeed } from './RoundTableFeed'
 import { SafetyResults } from './SafetyResults'
-import { resolveBetrayalsSoundtrackScene, useBetrayalsSoundtrack } from './betrayalsSoundtrack'
+import {
+  betrayalsRoleRevealCue,
+  resolveBetrayalsSoundtrackScene,
+  useBetrayalsSoundtrack,
+} from './betrayalsSoundtrack'
 import { intendsToEnd, resolveEndVote } from './settlement'
 import { applySocialMove, getSocialView, socialMoveKinds } from './social'
 import { canRechargeSocialEnergy, rechargeSocialEnergy, socialWalletFor } from './socialResources'
@@ -268,6 +272,8 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
   const [incomingOpen, setIncomingOpen] = useState(false)
   const [pulse, setPulse] = useState<PulseLocation>()
   const [homeOpen, setHomeOpen] = useState(false)
+  const [revealedFinaleId, setRevealedFinaleId] = useState<string>()
+  const pendingRoleReveal = useRef<string | undefined>(undefined)
   const [leaveOpen, setLeaveOpen] = useState(false)
   const [castleRolesPreview, setCastleRolesPreview] = useState<CastleRolesPreview>('off')
   const [castleRoleOpen, setCastleRoleOpen] = useState(false)
@@ -334,8 +340,27 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
   const needsLook = Boolean(profiles && !portrait)
   const showHome = !run || homeOpen || needsLook
   useGameMode(!showHome)
-  const soundtrackScene = resolveBetrayalsSoundtrackScene(run, homeOpen, run?.presentation?.[0])
+  const firstCue = run?.presentation?.[0]
+  const bypassHotel =
+    firstCue === 'death-letter' && !playNightFilm && run?.presentation?.includes('awakening')
+  const finaleId = run && `${run.id}:${run.day}:${run.revision}:finale`
+  const soundtrackScene = resolveBetrayalsSoundtrackScene(
+    run,
+    showHome,
+    bypassHotel ? 'awakening' : firstCue,
+    !!finaleId && revealedFinaleId === finaleId
+  )
   useBetrayalsSoundtrack(soundtrackScene)
+
+  const playInitialRole = useEffectEvent((season: Run) => {
+    const role = castleRoleFor(season, season.humanId) ? null : viewFor(season, season.humanId).role
+    utilities.playEffect(betrayalsRoleRevealCue(role), 0.82)
+  })
+  useEffect(() => {
+    if (showHome || run.phase !== 'role-reveal' || pendingRoleReveal.current !== run.id) return
+    pendingRoleReveal.current = undefined
+    playInitialRole(run)
+  }, [run, showHome])
 
   function openIncoming() {
     utilities.playEffect('ui:navigate', 0.45)
@@ -402,6 +427,9 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
       // The current visit can continue when device storage is unavailable.
     }
     if (!mounted.current || current.current !== next) return saved
+    if (!claimLegacy && !rewinding && next.phase === 'role-reveal' && before?.id !== next.id) {
+      pendingRoleReveal.current = next.id
+    }
     setRun(next)
     if (before?.id !== next.id) setHomeOpen(false)
     setSaveIssue(!saved)
@@ -709,7 +737,6 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
     return true
   }
 
-  const firstCue = run?.presentation?.[0]
   const omitNightFilm =
     !playNightFilm &&
     (firstCue === 'nightfall' ||
@@ -986,8 +1013,6 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
       (playNightFilm &&
         ((conclaveChoice && !conclave?.sealed && (!cue || openingConclave)) || conclaveVerdict))
     )
-  const bypassHotel =
-    cue === 'death-letter' && !playNightFilm && run.presentation?.includes('awakening')
   const shownCue = bypassHotel ? 'awakening' : cue
   const discussionKey = run.id + ':' + run.day
   const discussionVisible = discussion && !cue && !qaOpen && closedDiscussion !== discussionKey
@@ -2535,7 +2560,12 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
         />
       )}
       {cinematic && compactExit && (
-        <BriefRosterExit key={cinematic.id} scene={cinematic} onComplete={finishCue} />
+        <BriefRosterExit
+          key={cinematic.id}
+          scene={cinematic}
+          onComplete={finishCue}
+          playEffect={utilities.playEffect}
+        />
       )}
       {cinematic && !compactExit && (
         <CinematicScene
@@ -2547,6 +2577,7 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
           }
           fadeToGame={(run.presentation?.length ?? 0) <= 1}
           playEffect={utilities.playEffect}
+          onFinaleReveal={setRevealedFinaleId}
           getRosterSeat={getRosterSeat}
           onComplete={finishCue}
         />

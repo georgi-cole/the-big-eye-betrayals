@@ -1,11 +1,15 @@
 import { useEffect, useRef } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { SoundManager } from '../services/sound/SoundManager'
-import type { PresentationCue, Run } from './run'
+import type { PresentationCue, Role, Run } from './run'
 
 export type BetrayalsMusicScene =
   | 'intro-hub'
   | 'inside-castle'
+  | 'dawn'
+  | 'immunity'
+  | 'safety'
+  | 'end-vote'
   | 'round-table'
   | 'conclave'
   | 'murder'
@@ -14,8 +18,8 @@ export type BetrayalsMusicScene =
 
 type SoundtrackDefinition = {
   source: string
-  remoteSource: string
-  fallbackSource: string
+  remoteSource?: string
+  fallbackSource?: string
   startAtSec: number
   loop: boolean
   volume: number
@@ -40,9 +44,21 @@ function soundtrack(file: string, startAtSec: number, loop: boolean, volume: num
   }
 }
 
+function bundledLoop(file: string, volume: number): SoundtrackDefinition {
+  return { source: `${offlineBase}${file}`, startAtSec: 0, loop: true, volume }
+}
+
+export function betrayalsRoleRevealCue(role?: Role | null): string {
+  return 'tv:betrayals_role_' + (role ?? 'sealed')
+}
+
 export const BETRAYALS_SOUNDTRACKS: Readonly<Record<BetrayalsMusicScene, SoundtrackDefinition>> = {
   'intro-hub': soundtrack('introhub-main-the-four-note-motif.mp3', 0, true, 0.62),
   'inside-castle': soundtrack('inside-the-castle-quietly-suspenseful.mp3', 0, true, 0.58),
+  dawn: bundledLoop('the-castle-wakes.mp3', 0.5),
+  immunity: bundledLoop('the-immunity-trial.mp3', 0.55),
+  safety: bundledLoop('shields-in-shadow.mp3', 0.52),
+  'end-vote': bundledLoop('one-more.mp3', 0.54),
   'round-table': soundtrack('the-round-table-candlelit-intrigue.mp3', 0, true, 0.58),
   conclave: soundtrack('the-conclave-the-hollow-withdrawal.mp3', 0, true, 0.38),
   murder: soundtrack('the-murder-the-castles-final-bell.mp3', 210, true, 0.66),
@@ -53,35 +69,59 @@ export const BETRAYALS_SOUNDTRACKS: Readonly<Record<BetrayalsMusicScene, Soundtr
 export function resolveBetrayalsSoundtrackScene(
   run: Run | null,
   homeOpen: boolean,
-  cue?: PresentationCue
+  cue?: PresentationCue,
+  finaleRevealed = false
 ): BetrayalsMusicScene {
   if (!run || homeOpen) return 'intro-hub'
 
-  if (cue === 'departure') return 'round-table'
-  if (run.phase === 'settled' || cue === 'finale') {
-    return run.result?.winningRole === 'loyal' ? 'loyals-win' : 'betrayers-win'
+  switch (cue) {
+    case 'departure':
+    case 'round-table':
+      return 'round-table'
+    case 'sunrise':
+    case 'castle-wakes':
+    case 'awakening':
+      return 'dawn'
+    case 'shield':
+      return 'immunity'
+    case 'safety-results':
+      return 'safety'
+    case 'nightfall':
+    case 'conclave-arrival':
+    case 'conclave-shadow':
+    case 'conclave-seal':
+      return 'conclave'
+    case 'death-letter':
+    case 'elimination':
+      return 'murder'
+    case 'finale':
+      if (!finaleRevealed) return 'end-vote'
+      break
   }
 
-  if (cue === 'round-table') return 'round-table'
-  if (cue === 'conclave-arrival' || cue === 'conclave-shadow' || cue === 'conclave-seal')
-    return 'conclave'
-  if (cue === 'death-letter' || (cue === 'awakening' && run.lastDawn?.eliminatedId)) {
-    return 'murder'
+  switch (run.phase) {
+    case 'dawn':
+      return 'dawn'
+    case 'immunity':
+    case 'final-challenge':
+      return 'immunity'
+    case 'safety':
+      return 'safety'
+    case 'end-vote':
+      return 'end-vote'
+    case 'round-table':
+    case 'final-banishment':
+    case 'table-reveal':
+      return 'round-table'
+    case 'night':
+    case 'night-resolved':
+      // Keep the same bed until an outcome is visibly presented.
+      return 'conclave'
+    case 'settled':
+      return run.result?.winningRole === 'loyal' ? 'loyals-win' : 'betrayers-win'
+    default:
+      return 'inside-castle'
   }
-
-  if (
-    run.phase === 'round-table' ||
-    run.phase === 'final-banishment' ||
-    run.phase === 'table-reveal'
-  ) {
-    return 'round-table'
-  }
-
-  // Everyone hears the same night cue so the soundtrack cannot reveal a hidden role.
-  if (run.phase === 'night') return 'conclave'
-  if (run.phase === 'night-resolved' && run.lastDawn?.eliminatedId) return 'murder'
-
-  return 'inside-castle'
 }
 
 const MUSIC_OWNER = 'betrayals:scene-soundtrack'
@@ -156,15 +196,14 @@ export class BetrayalsSoundtrackController {
   ): Promise<void> {
     if (generation !== this.generation) return
     const definition = BETRAYALS_SOUNDTRACKS[scene]
-    const remote = Capacitor.isNativePlatform()
+    const remoteSource = Capacitor.isNativePlatform() ? definition.remoteSource : undefined
+    const fallbackSource = definition.fallbackSource
     const useFallback =
-      fallbackOnly || (remote && typeof navigator !== 'undefined' && navigator.onLine === false)
+      !!fallbackSource &&
+      (fallbackOnly ||
+        (!!remoteSource && typeof navigator !== 'undefined' && navigator.onLine === false))
     const startAtSec = useFallback ? 0 : definition.startAtSec
-    const source = useFallback
-      ? definition.fallbackSource
-      : remote
-        ? definition.remoteSource
-        : definition.source
+    const source = (useFallback ? fallbackSource : remoteSource) ?? definition.source
     const audio = new Audio(new URL(source, document.baseURI).toString())
     audio.preload = 'metadata'
     audio.loop = definition.loop && startAtSec === 0
@@ -175,7 +214,7 @@ export class BetrayalsSoundtrackController {
       scene,
       baseVolume: 0,
       ready: startAtSec === 0,
-      fallback: useFallback,
+      fallback: useFallback || !fallbackSource,
       endedHandler: () => {},
       errorHandler: () => {},
       startupTimer: null,
@@ -199,9 +238,9 @@ export class BetrayalsSoundtrackController {
 
     this.active = active
     SoundManager.claimExternalMusic(MUSIC_OWNER, audio, 0)
-    if (!useFallback) {
+    if (!active.fallback) {
       audio.addEventListener('error', active.errorHandler)
-      if (remote) {
+      if (remoteSource) {
         active.startupTimer = window.setTimeout(active.errorHandler, STREAM_START_TIMEOUT_MS)
       }
     }
@@ -211,7 +250,7 @@ export class BetrayalsSoundtrackController {
       if (generation !== this.generation || this.active !== active || active.fallbackRequested) {
         return
       }
-      if (!useFallback) {
+      if (!active.fallback) {
         this.release(active, true)
         await this.startScene(scene, generation, true)
         return
@@ -224,13 +263,12 @@ export class BetrayalsSoundtrackController {
     const playback = await this.playAndFade(active, generation)
     if (
       playback === 'failed' &&
-      !useFallback &&
       !active.fallbackRequested &&
       generation === this.generation &&
       this.active === active
     ) {
       this.release(active, true)
-      await this.startScene(scene, generation, true)
+      if (!active.fallback) await this.startScene(scene, generation, true)
     }
   }
 
