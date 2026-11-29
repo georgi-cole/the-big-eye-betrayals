@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Player } from '../types'
 import type { CastleAlliance, SocialEntry } from './run'
+import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 
 export type AllianceGroupChange = NonNullable<SocialEntry['allianceChange']>
 
@@ -23,6 +24,7 @@ export function BetrayalsAllianceGroup({
   contacts: readonly Player[]
   onChange?: (id: string, change: AllianceGroupChange, value?: string) => void
 }) {
+  const { t } = useBetrayalsLanguage()
   const [action, setAction] = useState<AllianceGroupChange>('invite')
   const [value, setValue] = useState('')
   const members = contacts.filter(({ id }) => group.memberIds.includes(id))
@@ -42,13 +44,13 @@ export function BetrayalsAllianceGroup({
   return (
     <details className="sp2-consult-alliance-picker">
       <summary>
-        {group.name} · {members.length + 1} active
+        {t('{name} · {count} active', { name: group.name, count: members.length + 1 })}
       </summary>
-      <p>{['You', ...members.map(({ name }) => name)].join(', ')}</p>
+      <p>{[t('You'), ...members.map(({ name }) => name)].join(', ')}</p>
       {onChange && (
         <div className="betrayals-alliance-controls">
           <label>
-            Manage alliance{' '}
+            {t('Manage alliance')}{' '}
             <select
               value={change}
               onChange={(event) => {
@@ -58,16 +60,16 @@ export function BetrayalsAllianceGroup({
             >
               {options.map((option) => (
                 <option key={option} value={option}>
-                  {labels[option]}
+                  {t(labels[option])}
                 </option>
               ))}
             </select>
           </label>
           {requiresGuest && (
             <label>
-              Guest{' '}
+              {t('Guest')}{' '}
               <select value={value} onChange={(event) => setValue(event.target.value)}>
-                <option value="">Choose a guest</option>
+                <option value="">{t('Choose a guest')}</option>
                 {candidates.map(({ id, name }) => (
                   <option key={id} value={id}>
                     {name}
@@ -78,7 +80,7 @@ export function BetrayalsAllianceGroup({
           )}
           {change === 'rename' && (
             <label>
-              Alliance name{' '}
+              {t('Alliance name')}{' '}
               <input
                 value={value}
                 maxLength={32}
@@ -95,7 +97,7 @@ export function BetrayalsAllianceGroup({
               setValue('')
             }}
           >
-            {labels[change]}
+            {t(labels[change])}
           </button>
         </div>
       )}

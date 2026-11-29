@@ -261,127 +261,59 @@
 }
 
 /* Portraits fall below the floor line; player names remain as the round record. */
-.majority-rules-trapdoors {
-  padding: 0.35rem 0.5rem 0;
+.majority-rules-reveal-casualties {
+  padding: 0.45rem 0.5rem;
   border: 1px solid rgba(240, 139, 114, 0.3);
   border-radius: 14px;
   background: rgba(76, 32, 35, 0.28);
 }
 
-.majority-rules-trapdoors__caption {
+.majority-rules-reveal-casualties__caption {
   color: #f1c2b3;
   font-size: 0.65rem;
   font-weight: 700;
 }
 
-.majority-rules-trapdoors__row {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(42px, 1fr));
-  gap: 0.3rem;
+.majority-rules-reveal-casualties__row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-around;
+  gap: 0.4rem;
+  margin-top: 0.3rem;
 }
 
-.majority-rules-trapdoor {
-  position: relative;
-  height: 4.4rem;
+.majority-rules-reveal-casualty {
+  display: grid;
+  justify-items: center;
+  gap: 0.2rem;
+  min-width: 0;
+  max-width: 5rem;
   margin: 0;
   text-align: center;
 }
 
-.majority-rules-trapdoor__fall-area {
-  position: relative;
-  height: 3.25rem;
-  overflow: hidden;
-}
-
-.majority-rules-trapdoor__avatar {
-  position: absolute;
-  top: 0.25rem;
-  left: 50%;
-  transform: translateX(-50%);
-}
-
-.majority-rules-trapdoor__avatar .majority-rules-portrait {
-  width: 2rem;
-  height: 2rem;
+.majority-rules-reveal-casualty .majority-rules-portrait {
+  width: 2.35rem;
+  height: 2.35rem;
   border: 1px solid rgba(250, 193, 169, 0.7);
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.4);
 }
 
-.majority-rules-trapdoor__well {
-  position: absolute;
-  top: 2.5rem;
-  left: 50%;
-  width: 2.8rem;
-  height: 0.7rem;
-  transform: translateX(-50%);
-  perspective: 100px;
-  border-radius: 50%;
-  background: #020509;
-  box-shadow:
-    0 0 0 1px rgba(240, 139, 114, 0.5),
-    0 0 12px rgba(240, 139, 114, 0.14);
-}
-
-.majority-rules-trapdoor__leaf {
-  position: absolute;
-  top: 0;
-  width: 50%;
-  height: 100%;
-  background: linear-gradient(#526074, #182638);
-  border: 1px solid #718399;
-}
-
-.majority-rules-trapdoor__leaf.is-left {
-  left: 0;
-  border-radius: 100% 0 0 100%;
-  transform-origin: left;
-}
-
-.majority-rules-trapdoor__leaf.is-right {
-  right: 0;
-  border-radius: 0 100% 100% 0;
-  transform-origin: right;
-}
-
-.majority-rules-trapdoor figcaption {
+.majority-rules-reveal-casualty figcaption {
   color: #e6c8bf;
   font-size: 0.64rem;
   line-height: 1.15;
   overflow-wrap: anywhere;
 }
 
-.majority-rules-trapdoors[data-animated='true'] .majority-rules-trapdoor__avatar {
-  animation: majority-trap-fall 0.75s cubic-bezier(0.48, 0, 0.85, 0.4) var(--drop-delay) both;
+.majority-rules-reveal-casualties[data-animated='true'] .majority-rules-reveal-casualty {
+  animation: majority-casualty-reveal 360ms ease-out var(--casualty-delay) both;
 }
 
-.majority-rules-trapdoors[data-animated='true'] .majority-rules-trapdoor__leaf.is-left {
-  animation: majority-trap-left 0.5s ease calc(var(--drop-delay) - 0.12s) both;
-}
-
-.majority-rules-trapdoors[data-animated='true'] .majority-rules-trapdoor__leaf.is-right {
-  animation: majority-trap-right 0.5s ease calc(var(--drop-delay) - 0.12s) both;
-}
-
-@keyframes majority-trap-fall {
-  20% {
-    transform: translate(-50%, -3px) rotate(-4deg);
-    opacity: 1;
-  }
-  100% {
-    transform: translate(-50%, 65px) rotate(16deg) scale(0.65);
+@keyframes majority-casualty-reveal {
+  from {
     opacity: 0;
-  }
-}
-
-@keyframes majority-trap-left {
-  to {
-    transform: rotateY(-100deg);
-  }
-}
-
-@keyframes majority-trap-right {
-  to {
-    transform: rotateY(100deg);
+    transform: translateY(-5px);
   }
 }
 
@@ -572,13 +504,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .majority-rules-trapdoors *,
+  .majority-rules-reveal-casualties *,
   .is-suspense .majority-rules-duel-die {
     animation: none !important;
   }
 }
 
-body.no-animations .majority-rules-trapdoors *,
+body.no-animations .majority-rules-reveal-casualties *,
 body.no-animations .is-suspense .majority-rules-duel-die {
   animation: none !important;
 }

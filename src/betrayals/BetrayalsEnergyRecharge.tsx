@@ -1,3 +1,5 @@
+import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
+
 export type EnergyRechargeOffer = {
   watch: () => Promise<boolean>
   pending: boolean
@@ -14,13 +16,14 @@ export function BetrayalsEnergyRecharge({
   amount: number
   showHeading?: boolean
 }) {
+  const { t } = useBetrayalsLanguage()
   return (
-    <section className="betrayals-energy-recharge" aria-label="Recharge Social Energy">
+    <section className="betrayals-energy-recharge" aria-label={t('Recharge Social Energy')}>
       {(showHeading || offer.dailyLimit || offer.notice) && (
         <div>
-          {showHeading && <strong>Out of Energy</strong>}
-          {offer.dailyLimit && <small>Today's ad recharge has already been used.</small>}
-          {offer.notice && <small role="status">{offer.notice}</small>}
+          {showHeading && <strong>{t('Out of Energy')}</strong>}
+          {offer.dailyLimit && <small>{t("Today's ad recharge has already been used.")}</small>}
+          {offer.notice && <small role="status">{t(offer.notice)}</small>}
         </div>
       )}
       {!offer.dailyLimit && (
@@ -30,7 +33,7 @@ export function BetrayalsEnergyRecharge({
           disabled={offer.pending}
           onClick={() => void offer.watch()}
         >
-          {offer.pending ? 'Opening ad.' : `Watch ad for +${amount} Energy`}
+          {offer.pending ? t('Opening ad.') : t('Watch ad for +{amount} Energy', { amount })}
         </button>
       )}
     </section>

@@ -1,3 +1,4 @@
+import { useBetrayalsGameplayText } from "../../betrayals/localization/challengeGameplayBg"
 import { useSeasonAiRuntime } from '../../ai/competition/SeasonAiContext'
 import { runtimeCompetitionProfile } from '../../ai/competition/seasonAiDifficulty'
 /**
@@ -236,6 +237,7 @@ export default function TimingBar({
   autoStart = false,
   initialRound = 1,
 }: Props) {
+  const bt = useBetrayalsGameplayText()
   const dispatch = useAppDispatch();
   const hostedAi = useSeasonAiRuntime();
   const seasonAi = session?.aiRuntime ?? hostedAi;
@@ -803,7 +805,7 @@ export default function TimingBar({
       className="tbg"
       role="dialog"
       aria-modal="true"
-      aria-label="Timing Bar Competition"
+      aria-label={bt("Timing Bar Competition")}
       data-testid="timing-bar-comp"
     >
       {/* Decorative wall clocks */}
@@ -852,11 +854,11 @@ export default function TimingBar({
       <div className="tbg__card">
         {/* ── Header ── */}
         <header className="tbg__header">
-          <h2 className="tbg__title">⏱ Timing Bar</h2>
+          <h2 className="tbg__title">{bt("⏱ Timing Bar")}</h2>
           <p className="tbg__subtitle">
             {isSpectatorMode
-              ? '📹 Spectator mode — rounds advance automatically.'
-              : 'Stop the bar at the centre and lock in your best shot.'}
+              ? bt("📹 Spectator mode — rounds advance automatically.")
+              : bt("Stop the bar at the centre and lock in your best shot.")}
           </p>
         </header>
 
@@ -866,38 +868,38 @@ export default function TimingBar({
         {gamePhase !== 'final_results' && gamePhase !== 'intro' && (
           <div className="tbg__round-banner" aria-live="polite">
             <strong>
-              Round {roundNumber} • {activeParticipants.length} players •{' '}
+              {bt("Round")} {roundNumber} • {activeParticipants.length} {bt("players •")}{' '}
               {activeParticipants.length === 2
-                ? '⚡ Sudden death — last player standing wins!'
-                : `${getEliminationCount(activeParticipants.length)} eliminated this round`}
+                ? bt("⚡ Sudden death — last player standing wins!")
+                : bt("{p0} eliminated this round", { p0: String(getEliminationCount(activeParticipants.length)) })}
             </strong>
-            <span>{roundDurationSeconds}s per round</span>
+            <span>{roundDurationSeconds}{bt("s per round")}</span>
           </div>
         )}
 
         {isSpectatorMode && gamePhase !== 'final_results' && (
-          <p className="tbg__spectator-notice">📹 You&apos;re spectating — sit back and watch.</p>
+          <p className="tbg__spectator-notice">{bt("📹 You're spectating — sit back and watch.")}</p>
         )}
 
         {/* ── Round intro ── */}
         {gamePhase === 'intro' && (
           <div className="tbg__intro">
-            <p className="tbg__intro-round-label">Get ready</p>
-            <h3 className="tbg__intro-title">Round {roundNumber}</h3>
+            <p className="tbg__intro-round-label">{bt("Get ready")}</p>
+            <h3 className="tbg__intro-title">{bt("Round")} {roundNumber}</h3>
 
             <div className="tbg__intro-timer-chip">
-              ⏱ {roundDurationSeconds} seconds
+              ⏱ {roundDurationSeconds} {bt("seconds")}
             </div>
 
             {timerDecreased && (
               <div className="tbg__intro-timer-reduced">
-                ⚡ {prevRoundDurationSeconds}s → {roundDurationSeconds}s this round
+                ⚡ {prevRoundDurationSeconds}s → {roundDurationSeconds}{bt("s this round")}
               </div>
             )}
 
             <p className="tbg__intro-hint">
-              Hit <strong>Lock In 🔒</strong> directly for a penalty-free score, or use{' '}
-              <strong>Stop ✋</strong> to pause and reposition (−{NON_LOCKING_PENALTY_PP}% per stop).
+              {bt('Hit')} <strong>{bt("Lock In 🔒")}</strong> {bt('directly for a penalty-free score, or use')}{' '}
+              <strong>{bt("Stop ✋")}</strong> {bt('to pause and reposition (−')}{NON_LOCKING_PENALTY_PP}{bt('% per stop).')}
             </p>
 
             <div className="tbg__action-area" style={{ width: '100%', paddingBottom: 0 }}>
@@ -906,7 +908,7 @@ export default function TimingBar({
                 type="button"
                 onClick={handleStartRound}
               >
-                Begin Round {roundNumber} ▶
+                {bt("Begin Round")} {roundNumber} ▶
               </button>
             </div>
           </div>
@@ -934,15 +936,15 @@ export default function TimingBar({
                 {softAttempts.length > 0 && (
                   <>
                     <span className="tbg__attempt-count">
-                      {softAttempts.length} soft stop{softAttempts.length !== 1 ? 's' : ''}
+                      {softAttempts.length} {bt(softAttempts.length === 1 ? 'soft stop' : 'soft stops')}
                     </span>
                     <span className="tbg__penalty-hint">
-                      −{(softAttempts.length * NON_LOCKING_PENALTY_PP).toFixed(1)}% penalty
+                      −{(softAttempts.length * NON_LOCKING_PENALTY_PP).toFixed(1)}{bt("% penalty")}
                     </span>
                   </>
                 )}
                 {softAttempts.length === 0 && (
-                  <span className="tbg__attempt-count">No soft stops yet</span>
+                  <span className="tbg__attempt-count">{bt("No soft stops yet")}</span>
                 )}
               </div>
             </div>
@@ -969,15 +971,15 @@ export default function TimingBar({
             {/* Bar track */}
             <div className="tbg__track-wrap">
               <div className="tbg__track-label">
-                <span>Miss</span>
-                <span>Precision Track</span>
-                <span>Miss</span>
+                <span>{bt("Miss")}</span>
+                <span>{bt("Precision Track")}</span>
+                <span>{bt("Miss")}</span>
               </div>
 
               <div
                 className="tbg__track"
                 role="presentation"
-                aria-label="Timing bar track"
+                aria-label={bt("Timing bar track")}
               >
                 {/* Score zone gradient overlay — no central emphasis */}
                 <div className="tbg__score-zones" aria-hidden="true" />
@@ -1010,13 +1012,13 @@ export default function TimingBar({
             {/* Locked-in banner */}
             {isLocked && lockedPosition !== null && lockedFinalAccuracy !== null && (
               <div className="tbg__locked-banner" aria-live="polite">
-                <span>🔒 Locked in!</span>
+                <span>{bt("🔒 Locked in!")}</span>
                 <span className="tbg__locked-accuracy">
                   {formatAccuracy(lockedFinalAccuracy)}
                 </span>
                 {softAttempts.length > 0 && (
                   <span style={{ fontSize: '0.72rem', color: '#86efac' }}>
-                    (after −{(softAttempts.length * NON_LOCKING_PENALTY_PP).toFixed(1)}% penalty)
+                    {bt("(after −")}{(softAttempts.length * NON_LOCKING_PENALTY_PP).toFixed(1)}{bt("% penalty)")}
                   </span>
                 )}
               </div>
@@ -1024,7 +1026,7 @@ export default function TimingBar({
 
             {isLocked && lockedPosition === null && (
               <div className="tbg__locked-banner" aria-live="polite">
-                <span>⏰ Time&apos;s up — 0% this round.</span>
+                <span>{bt("⏰ Time's up — 0% this round.")}</span>
               </div>
             )}
 
@@ -1038,17 +1040,17 @@ export default function TimingBar({
                   ].join(' ')}
                   type="button"
                   onClick={handleStop}
-                  aria-label={barStopped ? 'Resume the bar' : 'Stop the bar (soft attempt)'}
+                  aria-label={barStopped ? bt("Resume the bar") : bt("Stop the bar (soft attempt)")}
                 >
-                  {barStopped ? 'Resume ▶' : 'Stop ✋'}
+                  {barStopped ? bt("Resume ▶") : bt("Stop ✋")}
                 </button>
                 <button
                   className="tbg__btn tbg__btn--lock"
                   type="button"
                   onClick={handleLockIn}
-                  aria-label="Lock in this position as your final answer"
+                  aria-label={bt("Lock in this position as your final answer")}
                 >
-                  Lock In 🔒
+                  {bt("Lock In 🔒")}
                 </button>
               </div>
             )}
@@ -1060,10 +1062,10 @@ export default function TimingBar({
           <div className="tbg__results">
             <h3 className="tbg__results-title">
               {roundResult.isFinalRound
-                ? `🏆 ${winnerName} — Last Player Standing!`
+                ? bt("🏆 {p0} — Last Player Standing!", { p0: String(winnerName) })
                 : roundResult.eliminatedIds.length > 0
-                  ? `Round ${roundResult.roundNumber} — ${roundResult.eliminatedIds.length} player${roundResult.eliminatedIds.length > 1 ? 's' : ''} eliminated`
-                  : `Round ${roundResult.roundNumber} complete`}
+                  ? bt("Round {p0} — {p1} player{p2} eliminated", { p0: String(roundResult.roundNumber), p1: String(roundResult.eliminatedIds.length), p2: String(roundResult.eliminatedIds.length > 1 ? 's' : '') })
+                  : bt("Round {p0} complete", { p0: String(roundResult.roundNumber) })}
             </h3>
 
             <div className="tbg__leaderboard" role="list">
@@ -1100,7 +1102,7 @@ export default function TimingBar({
 
                   <span className="tbg__entry-name">
                     {entry.name}
-                    {entry.isHuman && ' (You)'}
+                    {entry.isHuman && ` ${bt('(You)')}`}
                   </span>
 
                   <div className="tbg__entry-score-block">
@@ -1109,17 +1111,17 @@ export default function TimingBar({
                     </span>
                     <span className="tbg__entry-meta">
                       {entry.timedOut
-                        ? 'timed out'
-                        : `${(entry.timeRemainingMs / 1000).toFixed(1)}s left`}
-                      {entry.nonLockingAttempts > 0 && ` • ${entry.nonLockingAttempts} soft`}
+                        ? bt("timed out")
+                        : bt("{p0}s left", { p0: String((entry.timeRemainingMs / 1000).toFixed(1)) })}
+                      {entry.nonLockingAttempts > 0 && bt("• {p0} soft", { p0: String(entry.nonLockingAttempts) })}
                     </span>
                   </div>
 
                   {entry.isEliminated && (
-                    <span className="tbg__entry-elim-badge">ELIMINATED</span>
+                    <span className="tbg__entry-elim-badge">{bt("ELIMINATED")}</span>
                   )}
                   {entry.timedOut && !entry.isEliminated && (
-                    <span className="tbg__entry-timeout-badge">TIMEOUT</span>
+                    <span className="tbg__entry-timeout-badge">{bt("TIMEOUT")}</span>
                   )}
                 </div>
               ))}
@@ -1133,7 +1135,7 @@ export default function TimingBar({
                   type="button"
                   onClick={handleContinueToNextRound}
                 >
-                  Continue to Round {roundResult.roundNumber + 1} ▶
+                  {bt("Continue to Round")} {roundResult.roundNumber + 1} ▶
                 </button>
               </div>
             )}
@@ -1145,7 +1147,7 @@ export default function TimingBar({
                   type="button"
                   onClick={handleDone}
                 >
-                  See Final Results ▶
+                  {bt("See Final Results ▶")}
                 </button>
               </div>
             )}
@@ -1153,9 +1155,9 @@ export default function TimingBar({
             {!isSpectatorMode && humanWasEliminated && (
               <div className="tbg__eliminated">
                 <span className="tbg__eliminated-icon">💔</span>
-                <h3 className="tbg__eliminated-title">You&apos;ve been eliminated</h3>
+                <h3 className="tbg__eliminated-title">{bt("You've been eliminated")}</h3>
                 <p className="tbg__eliminated-sub">
-                  You scored {formatAccuracy(humanEntry?.finalAccuracy ?? 0)} this round.
+                  {bt("You scored")} {formatAccuracy(humanEntry?.finalAccuracy ?? 0)} {bt("this round.")}
                   {humanEntry?.timedOut ? " You didn't lock in before time ran out." : ''}
                 </p>
 
@@ -1165,14 +1167,14 @@ export default function TimingBar({
                     type="button"
                     onClick={handleSpectate}
                   >
-                    📹 Remain as spectator
+                    {bt("📹 Remain as spectator")}
                   </button>
                   <button
                     className="tbg__btn tbg__btn--skip"
                     type="button"
                     onClick={handleSkipToFinal}
                   >
-                    ⏩ Skip to final results
+                    {bt("⏩ Skip to final results")}
                   </button>
                 </div>
               </div>
@@ -1180,7 +1182,7 @@ export default function TimingBar({
 
             {isSpectatorMode && !roundResult.isFinalRound && (
               <p style={{ textAlign: 'center', fontSize: '0.78rem', color: '#9090a8', padding: '10px 0' }}>
-                Auto-advancing to the next round…
+                {bt("Auto-advancing to the next round…")}
               </p>
             )}
           </div>
@@ -1190,10 +1192,10 @@ export default function TimingBar({
         {gamePhase === 'final_results' && (
           <div className="tbg__final">
             <span className="tbg__final-icon">🏆</span>
-            <h3 className="tbg__final-title">Last Player Standing!</h3>
+            <h3 className="tbg__final-title">{bt("Last Player Standing!")}</h3>
 
             <div className="tbg__final-winner">
-              <span className="tbg__final-winner-label">⚡ Surveyeval Winner</span>
+              <span className="tbg__final-winner-label">{bt("⚡ Surveyeval Winner")}</span>
               <span className="tbg__final-winner-name">
                 {allFinalEntries[0]?.name ?? winnerName}
               </span>
@@ -1231,7 +1233,7 @@ export default function TimingBar({
                     )}
                     <span className="tbg__entry-name">
                       {entry.name}
-                      {entry.isHuman && ' (You)'}
+                      {entry.isHuman && ` ${bt('(You)')}`}
                     </span>
                     <div className="tbg__entry-score-block">
                       <span className="tbg__entry-accuracy">
@@ -1249,7 +1251,7 @@ export default function TimingBar({
                 type="button"
                 onClick={handleDone}
               >
-                Continue ▶
+                {bt("Continue ▶")}
               </button>
             </div>
           </div>

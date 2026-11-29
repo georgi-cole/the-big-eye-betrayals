@@ -9,8 +9,14 @@ import {
 import { BetrayalsUtilityChips, BetrayalsUtilityPanel } from './BetrayalsUtilities'
 import type { Phase } from './run'
 
+const access = vi.hoisted(() => ({ vip: false, dramaMode: false, realityMode: false }))
+
 vi.mock('./commerce/useBetrayalsCommerce', () => ({
-  useBetrayalsCommerce: () => ({ realityMode: false }),
+  useBetrayalsCommerce: () => ({
+    ...access,
+    products: {},
+    purchasing: null,
+  }),
 }))
 
 vi.mock('../services/sound/SoundManager', () => ({
@@ -40,6 +46,7 @@ function UtilitiesHarness({ phase, playing }: { phase?: Phase; playing?: boolean
 describe('Betrayals game controls', () => {
   beforeEach(() => {
     localStorage.clear()
+    Object.assign(access, { vip: false, dramaMode: false, realityMode: false })
     vi.clearAllMocks()
     vi.spyOn(HTMLDialogElement.prototype, 'showModal').mockImplementation(function (
       this: HTMLDialogElement
@@ -53,7 +60,10 @@ describe('Betrayals game controls', () => {
     })
   })
 
-  afterEach(() => vi.restoreAllMocks())
+  afterEach(() => {
+    vi.restoreAllMocks()
+    document.body.classList.remove('reduce-motion', 'betrayals-high-contrast')
+  })
 
   it('starts the phase soundtrack on demand and releases it during a challenge', () => {
     const view = render(<UtilitiesHarness phase="dawn" />)
@@ -83,15 +93,20 @@ describe('Betrayals game controls', () => {
     expect(SoundManager.setCategoryVolume).toHaveBeenCalledWith('minigame', 0.7)
     fireEvent.click(within(settings).getByRole('switch', { name: 'Sound effects' }))
     expect(SoundManager.setCategoryEnabled).toHaveBeenCalledWith('tv', false)
-    fireEvent.click(within(settings).getByRole('switch', { name: 'Animations' }))
+    fireEvent.click(within(settings).getByRole('switch', { name: 'Reduce motion' }))
     expect(settings).toHaveAttribute('data-betrayals-motion', 'reduced')
+    expect(document.body).toHaveClass('reduce-motion')
+    fireEvent.click(within(settings).getByRole('switch', { name: 'High contrast' }))
+    expect(document.body).toHaveClass('betrayals-high-contrast')
     fireEvent.click(within(settings).getByRole('button', { name: 'Close settings' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
     view.unmount()
     render(<UtilitiesHarness />)
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
-    expect(screen.getByRole('switch', { name: 'Animations' })).not.toBeChecked()
+    expect(screen.getByRole('switch', { name: 'Reduce motion' })).toBeChecked()
+    expect(screen.getByRole('switch', { name: 'High contrast' })).toBeChecked()
+    expect(document.body).toHaveClass('betrayals-high-contrast')
     expect(screen.getByRole('slider', { name: 'Effects volume' })).toBeDisabled()
     expect(screen.getByRole('slider', { name: 'Effects volume' })).toHaveValue('70')
   })
@@ -116,12 +131,28 @@ describe('Betrayals game controls', () => {
     ).toBeInTheDocument()
   })
 
-  it('keeps Reality presets locked until purchased and opens the store from the upgrade', () => {
+  it.each([
+    ['Public Mode', 'publicMode'],
+    ['Reality Mode', 'realityMode'],
+    ['Drama Mode', 'dramaMode'],
+  ])('opens the matching store feature from locked %s settings', (mode, key) => {
     render(<UtilitiesHarness />)
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
-    expect(screen.getByRole('combobox', { name: 'Reality Mode' })).toBeDisabled()
-    expect(screen.getByRole('combobox', { name: 'Reality Mode' })).toHaveValue('off')
-    fireEvent.click(screen.getByRole('button', { name: /Unlock Reality Mode/ }))
-    expect(screen.getByRole('dialog', { name: 'Store' })).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Explore ' + mode + ' in the Store' }))
+    const store = screen.getByRole('dialog', { name: 'Store' })
+    const product = within(store).getByRole('button', { name: 'Explore ' + mode })
+    expect(product.closest('article')).toHaveAttribute('data-product', key)
+    expect(product.closest('article')).toHaveClass('is-targeted')
+    expect(product).toHaveFocus()
+  })
+
+  it('keeps standalone Drama and Reality unlocks available without VIP', () => {
+    Object.assign(access, { dramaMode: true, realityMode: true })
+    render(<UtilitiesHarness />)
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    fireEvent.click(screen.getByRole('switch', { name: 'Drama Mode' }))
+    expect(screen.getByRole('switch', { name: 'Drama Mode' })).toBeChecked()
+    expect(screen.getByRole('combobox', { name: 'Reality Mode' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Explore Public Mode in the Store' })).toBeVisible()
   })
 })

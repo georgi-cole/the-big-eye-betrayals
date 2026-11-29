@@ -1,3 +1,4 @@
+import { useBetrayalsGameplayText } from '../../betrayals/localization/challengeGameplayBg'
 /**
  * PressurePlank — native React minigame component.
  *
@@ -156,6 +157,7 @@ export default function PressurePlank({
   participantIds = [],
   participants = [],
 }: Props) {
+  const bt = useBetrayalsGameplayText()
   const t = useTranslate()
   const dispatch = useAppDispatch()
   const humanId = useAppSelector((s) => s.game.players.find((p) => p.isUser)?.id)
@@ -515,7 +517,7 @@ export default function PressurePlank({
         .join(' ')}
       role="dialog"
       aria-modal="true"
-      aria-label="Pressure Plank Competition"
+      aria-label={bt('Pressure Plank Competition')}
       onContextMenu={(event) => {
         if (gamePhase === 'playing') event.preventDefault()
       }}
@@ -526,8 +528,8 @@ export default function PressurePlank({
       <div className="pp__card">
         {/* ── Header ────────────────────────────────────────────────────── */}
         <header className="pp__header">
-          <h2 className="pp__title">⚖️ Pressure Plank</h2>
-          <p className="pp__subtitle">Stay centred. Lost stability never returns.</p>
+          <h2 className="pp__title">{bt('⚖️ Pressure Plank')}</h2>
+          <p className="pp__subtitle">{bt('Stay centred. Lost stability never returns.')}</p>
         </header>
 
         {/* ── Ready phase ───────────────────────────────────────────────── */}
@@ -537,8 +539,10 @@ export default function PressurePlank({
               {countdown > 0 ? countdown : '🏁'}
             </div>
             <p className="pp__hint">
-              Tap <strong>◀ LEFT</strong> or <strong>RIGHT ▶</strong>. Leaving the green zone drains
-              stability.
+              {bt('Tap {left} or {right}. Leaving the green zone drains stability.', {
+                left: bt('◀ LEFT'),
+                right: bt('RIGHT ▶'),
+              })}
             </p>
           </div>
         )}
@@ -549,26 +553,29 @@ export default function PressurePlank({
             {/* Surge banner */}
             {activeSurge && (
               <div className="pp__surge" aria-live="assertive" aria-atomic="true">
-                {activeSurge.label}
+                {bt(activeSurge.label)}
               </div>
             )}
 
             {/* Timer */}
-            <div className="pp__timer" aria-label={`Survival time: ${survivalSeconds} seconds`}>
+            <div
+              className="pp__timer"
+              aria-label={bt('Survival time: {p0} seconds', { p0: String(survivalSeconds) })}
+            >
               <span className="pp__timer-value">{survivalSeconds}s</span>
-              <span className="pp__timer-label">survived</span>
+              <span className="pp__timer-label">{bt('survived')}</span>
             </div>
 
             <div
               className={`pp__stability${stability <= 35 ? ' pp__stability--danger' : ''}`}
               role="progressbar"
-              aria-label="Remaining stability"
+              aria-label={bt('Remaining stability')}
               aria-valuemin={0}
               aria-valuemax={PRESSURE_PLANK_STABILITY_MAX}
               aria-valuenow={Math.round(stability)}
             >
               <div className="pp__stability-head">
-                <span>Stability</span>
+                <span>{bt('Stability')}</span>
                 <strong>{Math.ceil(stability)}%</strong>
               </div>
               <div className="pp__stability-track">
@@ -583,7 +590,7 @@ export default function PressurePlank({
               aria-valuemin={-MAX_BALANCE}
               aria-valuemax={MAX_BALANCE}
               aria-valuenow={balance}
-              aria-label="Balance gauge"
+              aria-label={bt('Balance gauge')}
             >
               {/* Safe zone band */}
               <div
@@ -626,7 +633,11 @@ export default function PressurePlank({
               aria-live="polite"
               aria-atomic="true"
             >
-              {isDanger ? '⚠️ CRITICAL!' : isWarning ? '⚠ LOSING STABILITY' : '✓ BALANCED'}
+              {isDanger
+                ? bt('⚠️ CRITICAL!')
+                : isWarning
+                  ? bt('⚠ LOSING STABILITY')
+                  : bt('✓ BALANCED')}
             </div>
 
             {/* Control buttons */}
@@ -640,10 +651,10 @@ export default function PressurePlank({
                 onClick={(event) => {
                   if (event.detail === 0) handleTapLeft()
                 }}
-                aria-label="Tap left to shift balance left"
+                aria-label={bt('Tap left to shift balance left')}
                 type="button"
               >
-                ◀ LEFT
+                {bt('◀ LEFT')}
               </button>
               <button
                 className="pp__btn pp__btn--right"
@@ -654,16 +665,16 @@ export default function PressurePlank({
                 onClick={(event) => {
                   if (event.detail === 0) handleTapRight()
                 }}
-                aria-label="Tap right to shift balance right"
+                aria-label={bt('Tap right to shift balance right')}
                 type="button"
               >
-                RIGHT ▶
+                {bt('RIGHT ▶')}
               </button>
             </div>
 
             {/* Safe zone width indicator */}
             <div className="pp__safe-hint">
-              {t('pressurePlank.safeZone')}{' '}
+              {bt(t('pressurePlank.safeZone'))}{' '}
               <strong>{safeZoneBounds.widthPercent.toFixed(0)}%</strong>
             </div>
           </div>
@@ -673,11 +684,13 @@ export default function PressurePlank({
         {gamePhase === 'results' && (
           <div className="pp__results">
             <div className="pp__results-fell">
-              {completedRound ? '🏁 You survived the full round!' : '🫸 You fell off!'}
+              {completedRound ? bt('🏁 You survived the full round!') : bt('🫸 You fell off!')}
             </div>
-            <div className="pp__results-time">Survived: {survivalSeconds}s</div>
+            <div className="pp__results-time">
+              {bt('Survived:')} {survivalSeconds}s
+            </div>
 
-            <ol className="pp__leaderboard" aria-label="Competition results">
+            <ol className="pp__leaderboard" aria-label={bt('Competition results')}>
               {results.map((entry, idx) => (
                 <li
                   key={entry.id}
@@ -703,7 +716,7 @@ export default function PressurePlank({
 
             {(session || onFinish) && (
               <button className="pp__continue" onClick={handleDone} type="button">
-                Continue ▶
+                {bt('Continue ▶')}
               </button>
             )}
           </div>

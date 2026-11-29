@@ -1,0 +1,504 @@
+export const betrayalsSocialBg: Readonly<Record<string, string>> = {
+  'Reveal role': 'Разкрий ролята си',
+  'Tell this guest your Castle Role in private. They may pass it on.':
+    'Разкрий насаме ролята си в замъка. Гостът може да я издаде.',
+  'Build trust': 'Спечели доверие',
+  'Spend some time getting to know this guest.': 'Опознай госта в разговор насаме.',
+  'Ask about a player': 'Попитай за играч',
+  'Pick a guest and ask what your contact makes of them.':
+    'Избери гост и попитай събеседника си какво мисли за него.',
+  'Share a suspicion': 'Сподели подозрение',
+  "Put a name in someone's mind. Accusing their ally can turn them against you.":
+    'Подскажи кого подозираш. Обвинение срещу съюзник може да настрои събеседника ти срещу теб.',
+  'Hear a suspicion': 'Чуй подозрение',
+  'Find out whom this guest suspects.': 'Разбери кого подозира този гост.',
+  'Defend a player': 'Защити играч',
+  'Ask your contact to give someone a second look. Your credibility matters.':
+    'Помоли събеседника си да преосмисли мнението си за някого. Доверието към теб има значение.',
+  'Mend fences': 'Изглади отношенията',
+  'Rebuild some trust with a guest after a private conversation went badly.':
+    'Опитай да възстановиш доверието след несполучлив разговор насаме.',
+  'Debrief the vote': 'Обсъди гласуването',
+  'Get a private reaction to the last public banishment.':
+    'Разбери насаме как гостът е приел последното публично прогонване.',
+  'Ask about ending the game': 'Попитай за края на играта',
+  'Find out if they want to end the game or banish again.':
+    'Разбери дали гостът иска да приключи играта или да има ново прогонване.',
+  'Propose Personal Pact': 'Предложи личен пакт',
+  'Ask this guest to work with you.': 'Предложи на госта да действате заедно.',
+  'End Personal Pact': 'Прекрати личния пакт',
+  'End your agreement with this guest. Any shared group membership continues.':
+    'Прекрати уговорката си с госта. Запазвате членството си в общите съюзи.',
+  'Plan a vote': 'Уговори гласуване',
+  'Propose voting together at the Round Table.': 'Предложи да гласувате заедно на Кръглата маса.',
+  'Gift a Night Shield': 'Подари Нощен щит',
+  'Privately give this guest one of your shields. They can pass it on.':
+    'Дай насаме един от щитовете си на госта. Той може да го предаде нататък.',
+  'Say you have a shield': 'Кажи, че имаш щит',
+  "Confide in this guest or bluff to make them think you're protected.":
+    'Довери се на госта или блъфирай, за да повярва, че имаш защита.',
+  'Say you have no shield': 'Кажи, че нямаш щит',
+  'You can say you have no Night Shield even while holding one.':
+    'Можеш да кажеш, че нямаш Нощен щит, дори когато разполагаш с такъв.',
+  'Ask about their shield': 'Попитай за щита',
+  'Ask whether this guest has a Night Shield. They decide what to tell you.':
+    'Попитай дали гостът има Нощен щит. Той решава какво да ти каже.',
+  'Pass on a shield tip': 'Предай слух за щит',
+  'Tell this guest what someone said or what you saw during a handoff.':
+    'Разкажи какво си чул или кой на кого е предал щит.',
+  'Promise a Night Shield': 'Обещай Нощен щит',
+  'Promise to pass your shield to this guest if you win Safety.':
+    'Обещай да предадеш щита си на госта, ако спечелиш изпитанието за защита.',
+  'Ask for cover': 'Поискай защита',
+  'Ask this guest to give you their shield if they win Safety.':
+    'Помоли госта да ти даде щита си, ако спечели изпитанието за защита.',
+  'Broker a shield transfer': 'Уреди предаване на щит',
+  'Ask this guest to pass their shield to someone. They can refuse, or their claim may be a bluff.':
+    'Помоли госта да предаде щита си на някого. Може да откаже, а може и да блъфира, че изобщо има щит.',
+  'Arrange a breakfast meeting': 'Уговори среща на закуска',
+  'Agree to meet at breakfast if you both return.':
+    'Уговорете се да се видите на закуска, ако и двамата се върнете.',
+  'Leave a sealed account': 'Остави запечатано сведение',
+  'Leave this guest an account to read if you are removed tonight.':
+    'Остави на госта сведение, което да прочете, ако отпаднеш тази нощ.',
+  'Introduce yourself': 'Представи се',
+  'Break the ice with a guest as you arrive at the castle.':
+    'Заговори гост при пристигането си в замъка.',
+  'Check in at dawn': 'Поговори на разсъмване',
+  'Ask how a guest is holding up after the night.':
+    'Попитай как се чувства гостът след изминалата нощ.',
+  'Talk about the challenge': 'Обсъди изпитанието',
+  'Share how you feel about the Immunity Challenge.':
+    'Сподели какво мислиш за изпитанието за имунитет.',
+  'Share how you feel about the Safety Challenge.':
+    'Сподели какво мислиш за изпитанието за защита.',
+  'Speak one-on-one': 'Поговори насаме',
+  'Give a guest a moment away from the pressure of the table.':
+    'Дай на госта глътка въздух далеч от напрежението на масата.',
+  'Check in after the vote': 'Поговори след вота',
+  'Give a guest a moment to catch their breath.': 'Дай на госта миг да си поеме дъх.',
+  'Share a drink': 'Споделете по питие',
+  'Take a moment together after the vote and build trust.':
+    'Поговорете след гласуването и укрепете доверието помежду си.',
+  'Talk after dark': 'Поговори след залез',
+  'Catch a guest for a quiet word before the castle turns in.':
+    'Поговори тихо с госта, преди замъкът да притихне.',
+  'Leave a note': 'Остави бележка',
+  'Leave a private message for a guest before morning.':
+    'Остави лично съобщение за госта преди утрото.',
+  'Talk about the final challenge': 'Обсъди последното изпитание',
+  'Share a quiet moment as the finalists prepare.':
+    'Поговорете спокойно, докато финалистите се подготвят.',
+  'Clear the air': 'Изясни отношенията',
+  'Speak honestly with a guest under the pressure of the final vote.':
+    'Говори открито с госта под напрежението на последния вот.',
+  'Speak honestly with a guest about how far you have come.':
+    'Поговори открито с госта за пътя, който сте извървели.',
+  'Group Chat': 'Групов разговор',
+  'Build rapport with two to four guests. Costs one Energy per guest.':
+    'Сближи се с двама до четирима гости. Струва една точка енергия за всеки гост.',
+  'Lay Low': 'Остани в сянка',
+  'Sit out the conversation and keep your Energy for later.':
+    'Пропусни разговора и запази енергията си за по-късно.',
+  'Explore the Castle': 'Разгледай замъка',
+  'Listen around the castle for useful information.': 'Ослушай се из замъка за полезна информация.',
+  Eavesdrop: 'Подслушай',
+  'Listen for a private conversation. You might catch a useful lead.':
+    'Подслушай разговор насаме. Може да доловиш нещо полезно.',
+  'Found an alliance': 'Създай съюз',
+  'Invite at least two guests. Everyone must agree before the alliance forms.':
+    'Покани поне двама гости. Съюзът се създава, ако всички са съгласни.',
+  'Consult Alliance': 'Посъветвай се със съюза',
+  'Ask your allies privately what they make of another guest.':
+    'Попитай насаме съюзниците си какво мислят за друг гост.',
+  Observe: 'Наблюдавай',
+  'Watch this guest for a specific kind of clue.': 'Наблюдавай госта за конкретен вид улика.',
+  'Ask around': 'Разпитай',
+  'Ask another guest what they know about this person.':
+    'Попитай друг гост какво знае за този човек.',
+  'Ask to watch': 'Помоли за наблюдение',
+  'Ask a guest to look out for this person tomorrow.':
+    'Помоли гост да държи този човек под око утре.',
+  'Trace the source': 'Проследи източника',
+  'Ask where a secondhand account came from.': 'Попитай откъде идва сведението от втора ръка.',
+  'Hear their side': 'Чуй тяхната версия',
+  'Ask this guest privately about a specific account.':
+    'Попитай госта насаме за конкретно сведение.',
+  'Ask to testify': 'Поискай показания',
+  'Ask a firsthand witness to speak at the Table.':
+    'Помоли пряк свидетел да говори на Кръглата маса.',
+  'Discuss an account': 'Обсъди сведение',
+  'Share or dispute what you heard with another guest.':
+    'Сподели или оспори пред друг гост това, което си чул.',
+  'Review accounts': 'Прегледай сведения',
+  'Read and save what you have learned about this guest.':
+    'Прочети и запази наученото за този гост.',
+  All: 'Всички',
+  Friendly: 'Приятелски',
+  Strategic: 'Стратегия',
+  Alliances: 'Съюзи',
+  Shields: 'Щитове',
+  Intel: 'Улики',
+  'Invite a guest': 'Покани гост',
+  'Rename alliance': 'Преименувай съюза',
+  'Remove a member': 'Отстрани член',
+  'Leave alliance': 'Напусни съюза',
+  'Dissolve alliance': 'Разпусни съюза',
+  'Manage alliance': 'Управление на съюза',
+  Guest: 'Гост',
+  'Alliance name': 'Име на съюза',
+  Alliance: 'Съюз',
+  'Alliance consultation': 'Допитване до съюза',
+  'Choose an alliance': 'Избери съюз',
+  'Pact with {name}': 'Пакт с {name}',
+  '{name} · {count} active': '{name} · {count} в играта',
+  'Already used today.': 'Вече е използвано днес.',
+  'You need at least two guests.': 'Трябват ти поне двама гости.',
+  'You already belong to two alliances.': 'Вече членуваш в два съюза.',
+  'You need an active alliance or personal pact.': 'Трябва ти действащ съюз или личен пакт.',
+  'Requires {amount} {resource}.': 'Изисква {amount} · {resource}.',
+  'Requires {amount} Energy.': 'Изисква {amount} енергия.',
+  'The season has ended. You can still browse your relationships.':
+    'Сезонът приключи. Все още можеш да прегледаш отношенията си с гостите.',
+  'Private notes': 'Лични бележки',
+  'Castle wire': 'Мълви из замъка',
+  'Show latest activity': 'Покажи последната активност',
+  'History · {count}': 'История · {count}',
+  Latest: 'Последно',
+  History: 'История',
+  'Dismiss current result': 'Скрий последния резултат',
+  'No current result.': 'Няма нов резултат.',
+  'No private conversations yet.': 'Още няма разговори насаме.',
+  'Skip to actions': 'Към действията',
+  'Skip to relationships': 'Към отношенията',
+  'Castle relationships': 'Отношения в замъка',
+  'Energy: {amount}': 'Енергия: {amount}',
+  'Influence: {amount}': 'Влияние: {amount}',
+  'Info: {amount}': 'Информация: {amount}',
+  'Close social panel': 'Затвори общуването',
+  'Player roster': 'Списък с играчите',
+  'Choose a guest': 'Избери гост',
+  'Your alliances': 'Твоите съюзи',
+  'Deselect {name} and show roster': 'Отмени избора на {name} и покажи гостите',
+  'Close guest profile': 'Затвори профила на госта',
+  'Browse guests with left and right arrows': 'Разгледай гостите със стрелките наляво и надясно',
+  'Your read on': 'Твоето мнение за',
+  'Trust earned': 'Спечелено доверие',
+  Uncertain: 'Неясно',
+  'In the castle': 'В замъка',
+  'Shared commitments': 'Общи уговорки',
+  'Vote pact · {name}': 'Уговорка за вот · {name}',
+  'Vote pact · {name} if the witness speaks': 'Уговорка за вот · {name}, ако свидетелят говори',
+  'Witness condition': 'Условие на свидетеля',
+  'Will testify if protected at Night.': 'Ще даде показания, ако получи защита през нощта.',
+  'Public Night Shield win': 'Публично спечелен Нощен щит',
+  'Won a Night Shield. They may have passed it on.':
+    'Спечели Нощен щит. Може да го е предал нататък.',
+  'Night Shield report': 'Сведение за Нощен щит',
+  'Mixed messages about their shield': 'Противоречиви сведения за щита',
+  'You gave them a Night Shield': 'Даде Нощен щит на този гост',
+  'Says they have a Night Shield': 'Твърди, че има Нощен щит',
+  'Says they have no Night Shield': 'Твърди, че няма Нощен щит',
+  Trust: 'Доверие',
+  'The castle is listening': 'Замъкът слуша',
+  'Who do you want to approach?': 'Кого искаш да заговориш?',
+  'Private conversations': 'Разговори насаме',
+  'Choose a guest to see your relationship and make a move.':
+    'Избери гост, за да видиш отношенията ви и да предприемеш действие.',
+  'No guests are available to speak.': 'Няма с кого да говориш.',
+  'Open My Pulse': 'Отвори „Моят пулс“',
+  'Open My Pulse, VIP feature': 'Отвори „Моят пулс“, VIP функция',
+  'Day {day} · Your investigation log': 'Ден {day} · Дневник на разследването',
+  'Track your story, gathered intel and commitments.':
+    'Проследи случилото се, събраните улики и уговорките си.',
+  'VIP · Unlock': 'VIP · Отключи',
+  'Social actions': 'Социални действия',
+  'Your move': 'Твой ход',
+  'Set the tone': 'Избери действие',
+  'Give shield': 'Дай щит',
+  'Tell guest': 'Кажи на госта',
+  Execute: 'Изпълни',
+  'You hold 1 Night Shield. You can give a shield away before voting.':
+    'Имаш един Нощен щит. Можеш да го подариш преди гласуването.',
+  'You hold 2 Night Shields. You can give a shield away before voting.':
+    'Имаш два Нощни щита. Можеш да подариш щит преди гласуването.',
+  'Action categories': 'Категории действия',
+  'Vote target': 'Кого да предложиш за гласуване',
+  'Whose shield to discuss': 'Чий щит да обсъдите',
+  'Shield recipient': 'Кой да получи щита',
+  'Guest to discuss': 'Кого да обсъдите',
+  'Investigation choices': 'Избори за разследването',
+  '{guest} would receive your account about {subject}.':
+    '{guest} ще получи сведението ти за {subject}.',
+  'Available actions': 'Налични действия',
+  'Only if {name} testifies': 'Само ако {name} даде показания',
+  'Offer to vote for {name} in return': 'Предложи в замяна да гласуваш за {name}',
+  'Choose a guest first.': 'Първо избери гост.',
+  'You already told this guest your role.': 'Вече разкри ролята си пред този гост.',
+  'This guest already has Full Immunity and sits out Safety.':
+    'Този гост има пълен имунитет и пропуска изпитанието за защита.',
+  'You already gave this guest a Night Shield today.': 'Вече даде Нощен щит на този гост днес.',
+  'You have no Night Shield to give.': 'Нямаш Нощен щит за подаряване.',
+  'No new shield reports to share.': 'Няма нови сведения за щитове, които да споделиш.',
+  'You already have a personal pact.': 'Вече имате личен пакт.',
+  "There's no tension to resolve.": 'Няма напрежение помежду ви.',
+  "You've already asked today.": 'Вече попита днес.',
+  'There is nobody else to discuss.': 'Няма кого другиго да обсъдите.',
+  'No new guests to discuss.': 'Няма нови гости за обсъждане.',
+  'another contestant': 'друг участник',
+  You: 'Ти',
+  'General actions': 'Общи действия',
+  'Around the castle': 'Из замъка',
+  'Execute general action': 'Изпълни общото действие',
+  'General action categories': 'Категории общи действия',
+  'Group Chat guests': 'Гости за груповия разговор',
+  'Alliance invitees': 'Поканени в съюза',
+  'Choose {minimum}–{maximum} guests · {count} selected':
+    'Избери {minimum}–{maximum} гости · избрани: {count}',
+  'Profile traits': 'Черти на характера',
+  '{name} profile traits': 'Черти на характера на {name}',
+  '{trait}, locked for Reality Mode or VIP': '{trait} се отключва с режим „Реалност“ или VIP',
+  'Too little to tell': 'Още няма достатъчно сведения',
+  'Unlock with Reality Mode or VIP': 'Отключи с режим „Реалност“ или VIP',
+  'Available with Reality Mode or VIP': 'Достъпно с режим „Реалност“ или VIP',
+  "Based on what you've seen so far.": 'Оценката се основава на видяното досега.',
+  Sociability: 'Екстровертност',
+  Openness: 'Откритост',
+  Impulsiveness: 'Импулсивност',
+  Composure: 'Самообладание',
+  'Seen spending time alone': 'Прекарва време насаме',
+  'Discussed their own choices': 'Обсъжда собствените си решения',
+  'Kept their side private': 'Пази своята версия в тайна',
+  'Has secured support': 'Получава подкрепа',
+  'Has tried to organise support': 'Търси подкрепа',
+  'Seen reacting quickly': 'Реагира бързо',
+  'No quick reactions seen': 'Липсват наблюдения на бързи реакции',
+  'Has worked on the vote in private': 'Уговаря вота насаме',
+  'No vote work seen': 'Липсват наблюдения за уговорки',
+  '{count} contact observed': 'Наблюдаван контакт: {count}',
+  '{count} contacts observed': 'Наблюдавани контакти: {count}',
+  'Seemed {mood}': 'Излъчва {mood}',
+  'at ease': 'спокойствие',
+  guarded: 'предпазливост',
+  hurried: 'прибързаност',
+  Actions: 'Действия',
+  Contacts: 'Контакти',
+  Demeanor: 'Държание',
+  'Credit the source': 'Посочи източника',
+  'Keep the source private': 'Запази източника в тайна',
+  'Dispute the account': 'Оспори сведението',
+  'Observation focus': 'Фокус на наблюдението',
+  'What to watch · {remaining} left today': 'Какво да наблюдаваш · остават {remaining} днес',
+  'Account to use': 'Сведение за разговора',
+  'What to ask about': 'За какво да попиташ',
+  'Choose an account': 'Избери сведение',
+  'General impression': 'Общо впечатление',
+  'Day {day} · {name}': 'Ден {day} · {name}',
+  'Speak to a guest': 'С кого да говориш',
+  'Speak to': 'С кого да говориш',
+  'How to share': 'Как да споделиш',
+  'will look tomorrow': 'ще наблюдава утре',
+  'declined to watch': 'отказа да наблюдава',
+  'sent an account': 'изпрати сведение',
+  'could not see enough': 'не успя да види достатъчно',
+  '{name} {status}.': '{name} {status}.',
+  '{name} was nearby.': '{name} беше наблизо.',
+  'Source · {name}': 'Източник · {name}',
+  'You discussed an account with {name}.': 'Обсъди сведение с {name}.',
+  'Saved to Intel': 'Запазено в досието',
+  'Save to Intel': 'Запази в досието',
+  'You overheard': 'Дочу',
+  'You observed': 'Наблюдение',
+  'Firsthand account': 'Пряко сведение',
+  'Secondhand account': 'Сведение от втора ръка',
+  'Their own account': 'Лична версия',
+  'Personal impression': 'Лично впечатление',
+  'Held back': 'Запази мълчание',
+  'Could not say': 'Без конкретен отговор',
+  'Recharge Social Energy': 'Възстановяване на енергия',
+  'Out of Energy': 'Енергията свърши',
+  "Today's ad recharge has already been used.": 'Днес вече възстанови енергия чрез реклама.',
+  'Opening ad.': 'Рекламата се зарежда.',
+  'Watch ad for +{amount} Energy': 'Гледай реклама за +{amount} енергия',
+  '{amount} {resource}': '{amount} · {resource}',
+  'You told {person} your Castle Role is {role}.':
+    'Разкри пред {person}, че ролята ти в замъка е „{role}“.',
+  '{person} revealed their Castle Role.': '{person} разкри ролята си в замъка.',
+  'You ended your pact with {person}.': 'Прекрати пакта си с {person}.',
+  '{person} ended their pact with you.': '{person} прекрати пакта си с теб.',
+  "You caught part of a private conversation. {subject}'s name came up. +{info} Info.":
+    'Дочу част от разговор насаме. Споменаха {subject}. +{info} информация.',
+  'You heard fragments, but no clear lead. +{info} Info.':
+    'Дочу откъслечни реплики без ясна следа. +{info} информация.',
+  'The group agreed to form {alliance}.': 'Групата се съгласи да създаде „{alliance}“.',
+  '{guests} declined. The alliance did not form.': 'Отказ от {guests}. Съюзът пропадна.',
+  'An invitee': 'един от поканените',
+  '{person} says they trust {subject}.': '{person} казва, че има доверие на {subject}.',
+  '{person} is wary of {subject} after the last vote.':
+    '{person} гледа с подозрение на {subject} след последния вот.',
+  '{person} was reluctant to give you a read.': '{person} предпочита да запази мнението си.',
+  '{person} is still undecided about {subject}.':
+    '{person} още се колебае какво да мисли за {subject}.',
+  'the alliance': 'съюза',
+  '{subject} joined {name}.': '{subject} се присъедини към {name}.',
+  "{subject}'s invitation to {name} fell through.": 'Поканата към {subject} за {name} пропадна.',
+  'You left {name}.': 'Напусна {name}.',
+  '{person} left {name}.': '{person} напусна {name}.',
+  '{person} was removed from {name}.': '{person} отпадна от {name}.',
+  'The alliance is now called {name}.': 'Съюзът вече се казва „{name}“.',
+  '{name} was dissolved.': 'Съюзът „{name}“ се разпусна.',
+  'The membership of {name} changed.': 'Съставът на „{name}“ се промени.',
+  'You caught up with {person} in a group chat.': 'Поговори с {person} в групов разговор.',
+  '{person} included you in a group chat.': '{person} те включи в групов разговор.',
+  'You kept to yourself and saved your Energy.': 'Остана в сянка и запази енергията си.',
+  'You overheard guests still talking about {subject} after the last vote. +{info} Info.':
+    'Дочу, че гостите още обсъждат {subject} след последния вот. +{info} информация.',
+  'You listened around the castle. +{info} Info.': 'Ослуша се из замъка. +{info} информация.',
+  'You built trust with {person}.': 'Спечели доверие у {person}.',
+  '{person} wanted to compare notes about {subject}.':
+    '{person} поиска да сравните впечатленията си от {subject}.',
+  'You formed an alliance with {person}.': 'Сключи съюз с {person}.',
+  '{person} needs more trust to form an alliance.':
+    'На {person} му трябва повече доверие, за да се споразумеете.',
+  'You declined an alliance with {person}.': 'Отказа съюз с {person}.',
+  'The pact with {person} no longer applied.': 'Пактът с {person} вече не важеше.',
+  'You and {person} kept your pact to vote for {subject}.':
+    'С {person} спазихте уговорката да гласувате за {subject}.',
+  'You and {person} both broke your pact to vote for {subject}.':
+    'С {person} нарушихте уговорката да гласувате за {subject}.',
+  '{person} broke the pact to vote for {subject}.':
+    '{person} наруши уговорката да гласува за {subject}.',
+  'You broke your pact with {person} to vote for {subject}.':
+    'Наруши уговорката си с {person} да гласуваш за {subject}.',
+  'You and {person} pledged to vote for {subject} if the witness speaks.':
+    'С {person} се уговорихте да гласувате за {subject}, ако свидетелят говори.',
+  'You and {person} pledged to vote for {subject}.':
+    'С {person} се уговорихте да гласувате за {subject}.',
+  '{person} declined your plan. Build trust to make a pact.':
+    '{person} отказа предложението ти. За пакт е нужно повече доверие.',
+  'You declined a vote plan from {person}.': 'Отказа предложението на {person} за гласуването.',
+  "{person} admits they're wary of {subject}.": '{person} признава, че има съмнения за {subject}.',
+  '{person} kept their opinion of {subject} private.':
+    '{person} запази мнението си за {subject} в тайна.',
+  "{person} says they haven't made up their mind about {subject}.":
+    '{person} казва, че още няма мнение за {subject}.',
+  '{person} will take a closer look at {subject}.':
+    '{person} ще наблюдава {subject} по-внимателно.',
+  '{person} pushed back on your theory about {subject}. The conversation strained your rapport.':
+    '{person} оспори версията ти за {subject}. Отношенията ви се обтегнаха.',
+  '{person} heard you out and kept their doubts about {subject} to themselves.':
+    '{person} те изслуша и запази съмненията си за {subject} за себе си.',
+  '{person} is reconsidering their doubts about {subject}.':
+    '{person} преосмисля съмненията си за {subject}.',
+  '{person} thought you were covering for {subject}. They questioned your motives.':
+    '{person} смята, че прикриваш {subject}, и поставя мотивите ти под въпрос.',
+  '{person} still has the same read on {subject}.':
+    'Мнението на {person} за {subject} остава същото.',
+  'You cleared the air with {person} and earned back some trust.':
+    'С {person} изяснихте отношенията си и възстановихте част от доверието.',
+  "{person} needs more time before they're ready to clear the air.":
+    'На {person} му трябва още време, преди да изясните отношенията си.',
+  '{person} kept their thoughts on the vote private.':
+    '{person} запази мнението си за гласуването в тайна.',
+  '{person} says the tie showed how divided the castle is.':
+    'Според {person} равенството показва колко разделен е замъкът.',
+  '{person} talked through their vote for {subject} and what they might do differently tomorrow.':
+    '{person} обясни вота си за {subject} и сподели какво може да промени утре.',
+  '{person} opened up about how the banishment changed the mood in the castle.':
+    '{person} ти сподели как прогонването е променило настроението в замъка.',
+  "{person} says they're leaning toward ending the game.": '{person} клони към край на играта.',
+  '{person} says they want another banishment.': '{person} иска още едно прогонване.',
+  '{person} kept their plans for the final vote to themselves.':
+    '{person} запази плановете си за последния вот в тайна.',
+  "{person} gave you a Night Shield after saying they didn't have one.":
+    '{person} ти даде Нощен щит, след като каза, че няма.',
+  '"Wait, I thought you didn\'t have one. Did something change?"':
+    '„Чакай, нали нямаше щит? Нещо промени ли се?“',
+  '"I\'ll take it. But why did you tell me you didn\'t have one?"':
+    '„Ще го взема. Но защо ми каза, че нямаш щит?“',
+  'You gave {person} a Night Shield. {reaction}': 'Даде Нощен щит на {person}. {reaction}',
+  'You gave {person} a Night Shield.': 'Даде Нощен щит на {person}.',
+  '{person} gave you a Night Shield.': '{person} ти даде Нощен щит.',
+  '{person} told you they have a Night Shield.': '{person} ти каза, че има Нощен щит.',
+  '{person} told you they have no Night Shield.': '{person} ти каза, че няма Нощен щит.',
+  'You told {person} you have a Night Shield.': 'Каза на {person}, че имаш Нощен щит.',
+  'You told {person} you have no Night Shield.': 'Каза на {person}, че нямаш Нощен щит.',
+  '{said} They questioned why your story changed.':
+    '{said} Гостът те попита защо версията ти се е променила.',
+  '{person} kept their shield status private.': '{person} запази в тайна дали има щит.',
+  'You kept your shield status private with {person}.': 'Запази в тайна от {person} дали имаш щит.',
+  '{person} accepted your request and gave you a Night Shield.':
+    '{person} прие молбата ти и ти даде Нощен щит.',
+  '{person} declined your request for a Night Shield.':
+    '{person} отхвърли молбата ти за Нощен щит.',
+  '{person} plans to keep the Night Shield.': '{person} смята да запази Нощния щит.',
+  '{person} might give the Night Shield away.': '{person} може да подари Нощния щит.',
+  '{person} kept their shield plans private.': '{person} запази плановете си за щита в тайна.',
+  'You kept the Night Shield you had promised to {person}.':
+    'Запази Нощния щит, който беше обещал на {person}.',
+  'You kept your promise and gave {person} a Night Shield.':
+    'Спази обещанието си и даде Нощен щит на {person}.',
+  'You promised {person} your shield if you win Safety.':
+    'Обеща щита си на {person}, ако спечелиш изпитанието за защита.',
+  '{person} agreed to cover you if they win Safety.':
+    '{person} се съгласи да те пази, ако спечели изпитанието за защита.',
+  '{person} did not agree to give away their shield.': '{person} отказа да подари щита си.',
+  '{person} passed a Night Shield to you.': '{person} ти предаде Нощен щит.',
+  '{person} passed a Night Shield to {subject}.': '{person} предаде Нощен щит на {subject}.',
+  '{person} did not agree to the transfer.': '{person} отказа да предаде щита.',
+  'You arranged to see {person} at breakfast.': 'Уговори се с {person} да се видите на закуска.',
+  'You left {person} a sealed account.': 'Остави на {person} запечатано сведение.',
+  'You told {person} that {subject} might have a Night Shield.':
+    'Каза на {person}, че {subject} може да има Нощен щит.',
+  'You told {person} that {subject} might be without a Night Shield.':
+    'Каза на {person}, че {subject} може да няма Нощен щит.',
+  '{person} told you that {subject} might have a Night Shield.':
+    '{person} ти каза, че {subject} може да има Нощен щит.',
+  '{person} told you that {subject} might be without a Night Shield.':
+    '{person} ти каза, че {subject} може да няма Нощен щит.',
+  'You hosted a group chat with {guests}.': 'Организира групов разговор с {guests}.',
+  'Strategic play': 'Стратегичност',
+  restless: 'неспокойствие',
+  subdued: 'униние',
+  'another guest': 'друг гост',
+  'another name': 'друго име',
+  ' in the {room}': ' в {room}',
+  Gallery: 'галерията',
+  Library: 'библиотеката',
+  Courtyard: 'двора',
+  'Drawing Room': 'салона',
+  'Great Hall': 'голямата зала',
+  '{guest} says they did not ask for a vote against {topic} that day.':
+    '{guest} отрича да е искал глас срещу {topic} в онзи ден.',
+  '{guest} says they did not make a case to keep {topic} that day.':
+    '{guest} отрича да е защитавал оставането на {topic} в онзи ден.',
+  '{guest} asked {contact} to consider voting for {topic}{where}.':
+    '{guest} предложи на {contact} да гласува за {topic}{where}.',
+  '{guest} talked about where the vote might go{where}.':
+    '{guest} обсъждаше как може да се развие вотът{where}.',
+  '{guest} made a case to {contact} for keeping {topic}{where}.':
+    '{guest} защити оставането на {topic} пред {contact}{where}.',
+  '{guest} urged caution about a name being discussed{where}.':
+    '{guest} призова към предпазливост за едно от обсъжданите имена{where}.',
+  '{guest} cut the conversation short when {contact} approached{where}.':
+    '{guest} прекъсна разговора, когато {contact} се приближи{where}.',
+  '{guest} spoke with {contact}{where}.': '{guest} говори с {contact}{where}.',
+  '{guest} checked in with {contact}{where}.': '{guest} заговори {contact}{where}.',
+  '{guest} spent some time on their own{where}.': '{guest} прекара известно време насаме{where}.',
+  '{guest} seemed {mood}{where}.': '{guest} излъчваше {mood}{where}.',
+  '{guest} passed through{where}.': '{guest} премина{where}.',
+  '{speaker}\'s impression of {guest}: "{impression}".':
+    'Впечатление на {speaker} за {guest}: „{impression}“.',
+  'open with me': 'говори открито с мен',
+  'keeps to a close circle': 'общува с тесен кръг хора',
+  'careful about votes': 'внимателно обмисля вота си',
+  'hard to read': 'трудно се разбира какво мисли',
+  '{speaker} kept their source to themselves.': '{speaker} запази източника си в тайна.',
+  '{speaker} chose to keep the conversation private.':
+    '{speaker} предпочете да запази разговора в тайна.',
+  '{speaker} did not get a clear look at {guest}.': '{speaker} не успя да наблюдава добре {guest}.',
+  '{speaker} had nothing specific to share about {guest}.':
+    '{speaker} нямаше нищо конкретно за {guest}.',
+  'The moment passed before you could see what happened.':
+    'Моментът отмина, преди да видиш какво стана.',
+}

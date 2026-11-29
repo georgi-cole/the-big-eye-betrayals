@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import BetrayalsStore, { type BetrayalsStoreSection } from './BetrayalsStore'
 import { BETRAYALS_PRODUCTS, type BetrayalsProductKey } from './commerce/catalog'
@@ -118,6 +118,39 @@ describe('Betrayals Store journeys', () => {
 
     await act(async () => fireEvent.click(pulse))
     expect(commerce.purchase).toHaveBeenCalledExactlyOnceWith('myPulse', 'profile-a')
+  })
+
+  it('opens feature details separately from checkout and restores keyboard focus', async () => {
+    render(<BetrayalsStore profileId="profile-a" initialSection="features" />)
+    const detailsButton = screen.getByRole('button', { name: 'Explore Reality Mode' })
+    detailsButton.focus()
+    fireEvent.click(detailsButton)
+
+    const details = screen.getByRole('dialog', { name: 'Reality Mode' })
+    expect(within(details).getByText(/read full guest profiles/i)).toBeVisible()
+    expect(commerce.purchase).not.toHaveBeenCalled()
+    fireEvent.click(within(details).getByRole('button', { name: 'Close feature details' }))
+    expect(details).not.toBeInTheDocument()
+    expect(detailsButton).toHaveFocus()
+
+    fireEvent.click(detailsButton)
+    await act(async () =>
+      fireEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', { name: 'Reality Mode — £5.99' })
+      )
+    )
+    expect(commerce.purchase).toHaveBeenCalledExactlyOnceWith('realityMode', 'profile-a')
+  })
+
+  it('routes the Public Mode feature to VIP without trying to buy a standalone SKU', () => {
+    render(<BetrayalsStore profileId="profile-a" focusProduct="publicMode" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Explore Public Mode' }))
+    const details = screen.getByRole('dialog', { name: 'Public Mode' })
+    expect(within(details).getByText(/The audience awards a Public Shield/)).toBeVisible()
+    fireEvent.click(within(details).getByRole('button', { name: 'Explore VIP' }))
+    expect(details).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Betrayals VIP — £12.49' })).toBeEnabled()
+    expect(commerce.purchase).not.toHaveBeenCalled()
   })
 
   it('offers Drama Mode as a standalone purchase', async () => {

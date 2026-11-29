@@ -1,3 +1,4 @@
+import { useBetrayalsLanguage } from '../../betrayals/localization/useBetrayalsLanguage'
 import { useSeasonAiCapability } from '../../ai/competition/SeasonAiContext'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { mulberry32 } from '../../store/rng'
@@ -80,6 +81,7 @@ export default function GatesOfTheEye({
   participants: participantProps,
   participantIds,
 }: Props) {
+  const { t } = useBetrayalsLanguage()
   const aiCapability = useSeasonAiCapability()
   const resolvedParticipants = useMemo(() => {
     const fromProps = participantProps?.length
@@ -273,7 +275,7 @@ export default function GatesOfTheEye({
         <span className="gate-final-row__rank">{index + 1}</span>
         <span className="gate-final-row__name">
           {player.name}
-          {player.isHuman ? ' · You' : ''}
+          {player.isHuman ? t(' · You') : ''}
         </span>
         <strong>{player.score}</strong>
         <span>{player.lives} ♥</span>
@@ -313,7 +315,7 @@ export default function GatesOfTheEye({
           placementsRole="list"
           placementsAriaLabel="Final standings"
           onContinue={handleFinish}
-          continueLabel={resultSent ? 'Result recorded' : 'Continue'}
+          continueLabel={t(resultSent ? 'Result recorded' : 'Continue')}
           continueButtonClassName="gate-primary gate-primary--complete"
         >
           <div className="gate-final-hero">
@@ -326,16 +328,19 @@ export default function GatesOfTheEye({
             <div className="gate-final-eye" aria-hidden="true">
               ◉
             </div>
-            <p className="gate-eyebrow">The Eye has chosen</p>
+            <p className="gate-eyebrow">{t('The Eye has chosen')}</p>
             <h1>
-              {winner?.isHuman ? 'You survived the Eye' : `${winner?.name ?? 'A rival'} survived`}
+              {winner?.isHuman
+                ? t('You survived the Eye')
+                : t('{p1} survived', { p1: winner?.name ?? 'A rival' })}
             </h1>
             <p className="gate-final-subtitle">
-              {winner?.score ?? 0} points · {winner?.lives ?? 0} lives remaining
+              {winner?.score ?? 0} {' ' + t('points ·') + ' '} {winner?.lives ?? 0}{' '}
+              {' ' + t('lives remaining')}
             </p>
             {winner?.lives === 0 && (
               <p className="gate-final-subtitle">
-                The final crossings collapsed together. Highest score wins.
+                {t('The final crossings collapsed together. Highest score wins.')}
               </p>
             )}
           </div>
@@ -396,7 +401,7 @@ export default function GatesOfTheEye({
           aria-hidden="true"
         >
           <span className="gate-impact__label">
-            {humanWillBeEliminated ? 'ELIMINATED' : 'LIFE LOST'}
+            {humanWillBeEliminated ? t('ELIMINATED') : t('LIFE LOST')}
           </span>
           <span className="gate-impact__shard gate-impact__shard--one" />
           <span className="gate-impact__shard gate-impact__shard--two" />
@@ -414,16 +419,16 @@ export default function GatesOfTheEye({
             <button
               className="gate-header__eye"
               type="button"
-              aria-label={showHowTo ? 'Close game rules' : 'Show game rules'}
+              aria-label={showHowTo ? t('Close game rules') : t('Show game rules')}
               aria-expanded={showHowTo}
-              title={showHowTo ? 'Close game rules' : 'Show game rules'}
+              title={showHowTo ? t('Close game rules') : t('Show game rules')}
               onClick={() => setShowHowTo((value) => !value)}
             >
               <span aria-hidden="true">◉</span>
             </button>
             <div>
-              <p className="gate-eyebrow">The Big Eye presents</p>
-              <h1>Bigg Gates</h1>
+              <p className="gate-eyebrow">{t('The Big Eye presents')}</p>
+              <h1>{t('Bigg Gates')}</h1>
             </div>
           </div>
         </header>
@@ -431,42 +436,43 @@ export default function GatesOfTheEye({
         {showHowTo && (
           <section
             className="gate-howto game-ui-surface gate-glass-surface"
-            aria-label="How to play"
+            aria-label={t('How to play')}
           >
-            <strong>Pick a door. Keep your streak alive.</strong>
+            <strong>{t('Pick a door. Keep your streak alive.')}</strong>
             <span>
-              Start with 3 lives. One shared door collapses: its players lose a life and reset their
-              streak; everyone else scores the door’s points plus any streak bonus earned. Your
-              second safe crossing in a row earns +10%, then each later one adds +5 percentage
-              points. Last player standing wins, or highest score after Round 10.
+              {t(
+                'Start with 3 lives. One shared door collapses: its players lose a life and reset their streak; everyone else scores the door’s points plus any streak bonus earned. Your second safe crossing in a row earns +10%, then each later one adds +5 percentage points. Last player standing wins, or highest score after Round 10.'
+              )}
             </span>
           </section>
         )}
 
         <section
           className="gate-status game-ui-surface gate-glass-surface"
-          aria-label="Match status"
+          aria-label={t('Match status')}
         >
           <div className="gate-status__round">
             <span className="game-ui-eyebrow">
-              {roundOrdinal > 10 ? 'TIEBREAKER' : 'CURRENT ROUND'}
+              {roundOrdinal > 10 ? t('TIEBREAKER') : t('CURRENT ROUND')}
             </span>
             <strong>{formatRoundLabel(roundOrdinal)}</strong>
           </div>
           <div className="gate-status__your-score">
-            <span className="game-ui-eyebrow">YOUR SCORE</span>
+            <span className="game-ui-eyebrow">{t('YOUR SCORE')}</span>
             <strong>{human?.score ?? 0}</strong>
             {human && human.streak > 0 && (
               <small className="gate-status__streak">
-                {human.streak} safe · +{getStreakBonusPercent(human.streak + 1)}% next
+                {human.streak} {' ' + t('safe · +')}
+                {getStreakBonusPercent(human.streak + 1)}
+                {t('% next')}
               </small>
             )}
           </div>
           <div
             className={`gate-lives${phase === 'round-result' && humanCrossing?.collapsed ? ' is-hit' : ''}`}
-            aria-label={human ? lifeLabel(human) : 'No lives'}
+            aria-label={human ? lifeLabel(human) : t('No lives')}
           >
-            <span className="game-ui-eyebrow">LIVES</span>
+            <span className="game-ui-eyebrow">{t('LIVES')}</span>
             <strong aria-hidden="true">
               {Array.from({ length: GATES_OF_THE_EYE_LIVES }, (_, index) => (
                 <span
@@ -479,7 +485,7 @@ export default function GatesOfTheEye({
             </strong>
           </div>
           <div className="gate-status__active">
-            <span className="game-ui-eyebrow">STILL IN</span>
+            <span className="game-ui-eyebrow">{t('STILL IN')}</span>
             <strong>{activePlayers.length}</strong>
           </div>
         </section>
@@ -492,9 +498,9 @@ export default function GatesOfTheEye({
             <>
               <div className="gate-prompt">
                 <div>
-                  <p className="gate-eyebrow">A new set. A new gamble.</p>
+                  <p className="gate-eyebrow">{t('A new set. A new gamble.')}</p>
                   <h2>
-                    {humanIsActive ? 'Which door do you trust?' : 'The other players choose.'}
+                    {humanIsActive ? t('Which door do you trust?') : t('The other players choose.')}
                   </h2>
                 </div>
               </div>
@@ -504,7 +510,7 @@ export default function GatesOfTheEye({
                   <div
                     className={`gate-door-grid${selectedDoorId ? ' is-expanded' : ''}`}
                     role="radiogroup"
-                    aria-label="Choose a door"
+                    aria-label={t('Choose a door')}
                   >
                     {profile.doors.map((door, index) => {
                       const selected = selectedDoorId === door.id
@@ -526,20 +532,25 @@ export default function GatesOfTheEye({
                           <div className="gate-door-card__details">
                             <div className="gate-door-card__offer">
                               <strong>+{getStreakReward(door.points, humanNextStreak)}</strong>
-                              <span>points</span>
+                              <span>{t('points')}</span>
                               {humanNextBonusPercent > 0 && (
-                                <em>+{humanNextBonusPercent}% streak</em>
+                                <em>
+                                  +{humanNextBonusPercent}
+                                  {t('% streak')}
+                                </em>
                               )}
                             </div>
                             <div className="gate-door-card__risk">
-                              <span className="gate-door-card__risk-label">RISK</span>
+                              <span className="gate-door-card__risk-label">{t('RISK')}</span>
                               <strong>{door.collapseChance}%</strong>
                             </div>
                             <div className="gate-door-card__risk-meter" aria-hidden="true">
                               <span style={{ width: `${door.collapseChance}%` }} />
                             </div>
                           </div>
-                          {selected && <span className="gate-door-card__picked">SELECTED</span>}
+                          {selected && (
+                            <span className="gate-door-card__picked">{t('SELECTED')}</span>
+                          )}
                         </button>
                       )
                     })}
@@ -551,14 +562,15 @@ export default function GatesOfTheEye({
                         className="gate-secondary gate-secondary--change"
                         onClick={() => setSelectedDoorId(null)}
                       >
-                        Change door
+                        {t('Change door')}
                       </button>
                       <button
                         type="button"
                         className="gate-primary gate-primary--seal"
                         onClick={handleLockChoice}
                       >
-                        Seal Door {ROMAN_NUMERALS[getDoorIndex(profile, selectedDoorId)]}
+                        {t('Seal Door') + ' '}{' '}
+                        {ROMAN_NUMERALS[getDoorIndex(profile, selectedDoorId)]}
                       </button>
                     </div>
                   )}
@@ -569,14 +581,15 @@ export default function GatesOfTheEye({
                     ◉
                   </div>
                   <div>
-                    <strong>You have been eliminated</strong>
+                    <strong>{t('You have been eliminated')}</strong>
                     <p>
-                      Watch the remaining players choose. Their outcomes still follow the same
-                      shared odds.
+                      {t(
+                        'Watch the remaining players choose. Their outcomes still follow the same shared odds.'
+                      )}
                     </p>
                   </div>
                   <button type="button" className="gate-primary" onClick={() => beginRound()}>
-                    Watch this round
+                    {t('Watch this round')}
                   </button>
                 </div>
               )}
@@ -585,12 +598,12 @@ export default function GatesOfTheEye({
 
           {phase === 'reveal' && (
             <section className="gate-reveal game-ui-surface gate-glass-surface">
-              <p className="gate-eyebrow">Choices sealed</p>
-              <h2>The Eye is watching…</h2>
+              <p className="gate-eyebrow">{t('Choices sealed')}</p>
+              <h2>{t('The Eye is watching…')}</h2>
               <div className="gate-reveal__eye" aria-hidden="true">
                 ◉
               </div>
-              <div className="gate-reveal__doors" aria-label="The four doors opening">
+              <div className="gate-reveal__doors" aria-label={t('The four doors opening')}>
                 {profile.doors.map((door, index) => {
                   const choosers = activePlayers.filter((player) => choices[player.id] === door.id)
                   const isCollapsing = revealBeat === 'collapse' && door.id === collapsedDoorId
@@ -611,10 +624,10 @@ export default function GatesOfTheEye({
                       {choosers.length > 0 && (
                         <span
                           className="gate-reveal-door__players"
-                          aria-label={`${choosers.length} chose this door`}
+                          aria-label={t('{p1} chose this door', { p1: choosers.length })}
                         >
                           {choosers.slice(0, 5).map((player) => (
-                            <span key={player.id} title={player.isHuman ? 'You' : player.name}>
+                            <span key={player.id} title={player.isHuman ? t('You') : player.name}>
                               {player.name.slice(0, 1).toUpperCase()}
                             </span>
                           ))}
@@ -634,7 +647,7 @@ export default function GatesOfTheEye({
                       <span className="gate-reveal-player__avatar">
                         {player.name.slice(0, 1).toUpperCase()}
                       </span>
-                      <span>{player.isHuman ? 'You' : player.name}</span>
+                      <span>{player.isHuman ? t('You') : player.name}</span>
                       <span className={`gate-mini-door gate-mini-door--${index + 1}`}>
                         {ROMAN_NUMERALS[index]}
                       </span>
@@ -644,8 +657,8 @@ export default function GatesOfTheEye({
               </div>
               <p className="gate-reveal__caption">
                 {revealBeat === 'collapse'
-                  ? 'The Eye is choosing…'
-                  : 'The sealed doors are opening…'}
+                  ? t('The Eye is choosing…')
+                  : t('The sealed doors are opening…')}
               </p>
             </section>
           )}
@@ -658,14 +671,18 @@ export default function GatesOfTheEye({
                 {collapsedDoorIndex >= 0 && <DoorMark index={collapsedDoorIndex} collapsed />}
                 <span>
                   {collapsedDoorIndex >= 0
-                    ? `DOOR ${ROMAN_NUMERALS[collapsedDoorIndex]} COLLAPSED`
-                    : 'THE DOORS HAVE SETTLED'}
+                    ? t('DOOR {p1} COLLAPSED', { p1: ROMAN_NUMERALS[collapsedDoorIndex] })
+                    : t('THE DOORS HAVE SETTLED')}
                 </span>
               </div>
               <p className="gate-eyebrow">{lastResolution.roundLabel} complete</p>
-              <h2>{resultCopy.title}</h2>
-              <p className="gate-round-result__copy">{resultCopy.text}</p>
-              <div className="gate-round-result__players" role="list" aria-label="Round results">
+              <h2>{t(resultCopy.title)}</h2>
+              <p className="gate-round-result__copy">{t(resultCopy.text)}</p>
+              <div
+                className="gate-round-result__players"
+                role="list"
+                aria-label={t('Round results')}
+              >
                 {players.map((player) => {
                   const crossing = lastResolution.crossings.find(
                     (result) => result.participantId === player.id
@@ -679,28 +696,34 @@ export default function GatesOfTheEye({
                       role="listitem"
                     >
                       <span className="gate-result-player__name">
-                        {player.isHuman ? 'You' : player.name}
+                        {player.isHuman ? t('You') : player.name}
                       </span>
                       <span className="gate-result-player__standing">
-                        {player.score} pts <i>{player.lives} ♥</i>
+                        {player.score} {' ' + t('pts') + ' '} <i>{player.lives} ♥</i>
                       </span>
                       <strong className="gate-result-player__outcome">
                         {crossing?.collapsed
-                          ? '−1 life'
+                          ? t('−1 life')
                           : crossing
                             ? `+${crossing.pointsGained}`
                             : player.lives > 0
-                              ? 'Watching'
-                              : 'Out'}
+                              ? t('Watching')
+                              : t('Out')}
                         {crossing && (
                           <small>
                             {crossing.collapsed
-                              ? 'Streak reset'
-                              : `Streak ×${crossing.streakAfter}${crossing.streakBonusPercent > 0 ? ` · +${crossing.streakBonusPercent}%` : ''}`}
+                              ? t('Streak reset')
+                              : t('Streak ×{p1}{p2}', {
+                                  p1: crossing.streakAfter,
+                                  p2:
+                                    crossing.streakBonusPercent > 0
+                                      ? ` · +${crossing.streakBonusPercent}%`
+                                      : '',
+                                })}
                           </small>
                         )}
                       </strong>
-                      {player.lives === 0 && <em>OUT</em>}
+                      {player.lives === 0 && <em>{t('OUT')}</em>}
                     </div>
                   )
                 })}
@@ -710,7 +733,7 @@ export default function GatesOfTheEye({
                 className="gate-primary gate-primary--round"
                 onClick={handleContinue}
               >
-                Round {roundOrdinal + 1}
+                {t('Round') + ' '} {roundOrdinal + 1}
               </button>
             </section>
           )}

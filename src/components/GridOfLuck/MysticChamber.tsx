@@ -1,3 +1,4 @@
+import { useBetrayalsLanguage } from '../../betrayals/localization/useBetrayalsLanguage'
 import { useSeasonAiCapability } from '../../ai/competition/SeasonAiContext'
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -131,6 +132,7 @@ function getBoxExchangePreview(actor: ChamberPlayer, target: ChamberPlayer): str
 }
 
 export default function MysticChamber(props: GenericMinigameProps) {
+  const { t } = useBetrayalsLanguage()
   const aiCapability = useSeasonAiCapability()
   const checkpoint = useContext(CompetitionResultContext)
   const [sessionSeed] = useState(() =>
@@ -541,14 +543,14 @@ export default function MysticChamber(props: GenericMinigameProps) {
       onToggle={(event) => setHistoryOpen(event.currentTarget.open)}
     >
       <summary>
-        Chamber history{' '}
+        {t('Chamber history')}{' '}
         <span>
-          {state.events.length} of {totalTurns} actions
+          {state.events.length} {' ' + t('of') + ' '} {totalTurns} {' ' + t('actions')}
         </span>
       </summary>
       {state.events.length === 0 ? (
         <p className="mystic-chamber__empty-history">
-          The history will record every choice and score change.
+          {t('The history will record every choice and score change.')}
         </p>
       ) : (
         <ol>
@@ -563,9 +565,9 @@ export default function MysticChamber(props: GenericMinigameProps) {
               <li key={`${event.round}-${event.actorId}-${index}`}>
                 <span>R{event.round}</span>
                 <span>
-                  {name}: {event.message}
+                  {name}: {t(event.message)}
                 </span>
-                <small>{changes.join(' · ') || 'No score change'}</small>
+                <small>{changes.join(' · ') || t('No score change')}</small>
               </li>
             )
           })}
@@ -588,8 +590,8 @@ export default function MysticChamber(props: GenericMinigameProps) {
     >
       <header className="mystic-chamber__header">
         <div>
-          <p className="mystic-chamber__eyebrow">A social strategy game</p>
-          <h1>Mystic Chamber</h1>
+          <p className="mystic-chamber__eyebrow">{t('A social strategy game')}</p>
+          <h1>{t('Mystic Chamber')}</h1>
         </div>
         <div className="mystic-chamber__header-tools">
           <label className="mystic-chamber__autoplay">
@@ -598,15 +600,15 @@ export default function MysticChamber(props: GenericMinigameProps) {
               checked={autoplay}
               onChange={(event) => setAutoplay(event.target.checked)}
             />
-            Auto-advance AI turns
+            {t('Auto-advance other turns')}
           </label>
           <span className="mystic-chamber__round">
-            Round {roundLabel} of {CHAMBER_ROUNDS}
+            {t('Round') + ' '} {roundLabel} {' ' + t('of') + ' '} {CHAMBER_ROUNDS}
           </span>
         </div>
       </header>
 
-      <section className="mystic-chamber__roster" aria-label="Players and Power standings">
+      <section className="mystic-chamber__roster" aria-label={t('Players and Power standings')}>
         {state.players.map((player) => {
           const active = player.id === resultActorId && view !== 'finished' && !player.eliminated
           const scoreChange =
@@ -652,21 +654,26 @@ export default function MysticChamber(props: GenericMinigameProps) {
               <span className="mystic-chamber__player-info">
                 <strong>
                   {player.name === 'You'
-                    ? 'You'
+                    ? t('You')
                     : `${player.name}${player.isHuman ? ' · You' : ''}`}
                 </strong>
-                <span>{player.power} Power</span>
+                <span>
+                  {player.power} {' ' + t('Power')}
+                </span>
                 {relation && <small className={`is-${relation.toLowerCase()}`}>{relation}</small>}
                 {effects.length > 0 && (
                   <small className="mystic-chamber__effects">{effects.join(' · ')}</small>
                 )}
               </span>
               {player.ward && (
-                <span className="mystic-chamber__ward" title="Ward blocks one hostile power effect">
-                  Ward
+                <span
+                  className="mystic-chamber__ward"
+                  title={t('Ward blocks one hostile power effect')}
+                >
+                  {t('Ward')}
                 </span>
               )}
-              {active && <span className="mystic-chamber__active-mark">Up</span>}
+              {active && <span className="mystic-chamber__active-mark">{t('Up')}</span>}
               {scoreChange && scoreDelta !== 0 && (
                 <span
                   className={`mystic-chamber__power-float ${scoreDelta > 0 ? 'is-gain' : 'is-loss'}`}
@@ -684,8 +691,10 @@ export default function MysticChamber(props: GenericMinigameProps) {
       <section className="mystic-chamber__play-area" aria-live="polite">
         {view === 'choice' && actor.isHuman && !actor.eliminated && (
           <div className="mystic-chamber__decision">
-            <p className="mystic-chamber__eyebrow">Your turn · Round {round}</p>
-            <h2>Choose a power</h2>
+            <p className="mystic-chamber__eyebrow">
+              {t('Your turn · Round') + ' '} {round}
+            </p>
+            <h2>{t('Choose a power')}</h2>
             <div className="mystic-chamber__offers">
               {state.offers.map((action) => {
                 const offer = getChamberActionInfo(action, state)
@@ -706,14 +715,17 @@ export default function MysticChamber(props: GenericMinigameProps) {
                       {offer.symbol}
                     </span>
                     <span className="mystic-chamber__offer-copy">
-                      <strong>{used ? 'Forbidden Box · opened' : offer.title}</strong>
-                      <span>{used ? 'Spent' : offer.description}</span>
+                      <strong>{used ? t('Forbidden Box · opened') : t(offer.title)}</strong>
+                      <span>{used ? t('Spent') : t(offer.description)}</span>
                     </span>
                     {action === 'forbidden' && (
                       <small className="mystic-chamber__offer-tag">
                         {used
-                          ? 'No openings left'
-                          : `${openingsLeft} of ${CHAMBER_FORBIDDEN_OPENINGS} openings left`}
+                          ? t('No openings left')
+                          : t('{p1} of {p2} openings left', {
+                              p1: openingsLeft,
+                              p2: CHAMBER_FORBIDDEN_OPENINGS,
+                            })}
                       </small>
                     )}
                   </button>
@@ -725,33 +737,42 @@ export default function MysticChamber(props: GenericMinigameProps) {
 
         {view === 'choice' && !actor.isHuman && (
           <div className="mystic-chamber__status-card">
-            <p className="mystic-chamber__eyebrow">Round {round} · AI turn</p>
-            <h2>{actor.name} is weighing the offers…</h2>
-            <p>Their choice will appear here before the next turn.</p>
+            <p className="mystic-chamber__eyebrow">
+              {t('Round') + ' '} {round} {' ' + t('· Another contestant’s turn')}
+            </p>
+            <h2>
+              {actor.name} {' ' + t('is weighing the offers…')}
+            </h2>
+            <p>{t('Their choice will appear here before the next turn.')}</p>
           </div>
         )}
 
         {view === 'target' && selectedAction && (
           <div className="mystic-chamber__decision">
-            <p className="mystic-chamber__eyebrow">Your turn · Round {round}</p>
-            <h2>Choose who receives the effect</h2>
+            <p className="mystic-chamber__eyebrow">
+              {t('Your turn · Round') + ' '} {round}
+            </p>
+            <h2>{t('Choose who receives the effect')}</h2>
             <p>
-              {getChamberActionInfo(selectedAction, state).title}:{' '}
-              {getChamberActionInfo(selectedAction, state).description}
+              {t(getChamberActionInfo(selectedAction, state).title)}:{' '}
+              {t(getChamberActionInfo(selectedAction, state).description)}
             </p>
             <p className="mystic-chamber__hint">
-              Select a player above to preview the result. You can change your choice before
-              confirming.
+              {t(
+                'Select a player above to preview the result. You can change your choice before confirming.'
+              )}
             </p>
             {selectedTarget && (
               <div className="mystic-chamber__preview">
-                <strong>Preview for {selectedTarget.name}</strong>
+                <strong>
+                  {t('Preview for') + ' '} {selectedTarget.name}
+                </strong>
                 <span>{getActionTargetPreview(selectedAction, actor, selectedTarget, state)}</span>
               </div>
             )}
             <div className="mystic-chamber__actions">
               <GameBackButton
-                label="Back to powers"
+                label={t('Back to powers')}
                 showLabel
                 onClick={() => {
                   setSelectedAction(null)
@@ -764,7 +785,7 @@ export default function MysticChamber(props: GenericMinigameProps) {
                 disabled={!selectedTarget}
                 onClick={() => selectedTarget && startAction(selectedAction, selectedTarget.id)}
               >
-                Confirm choice
+                {t('Confirm choice')}
               </button>
             </div>
           </div>
@@ -772,13 +793,18 @@ export default function MysticChamber(props: GenericMinigameProps) {
 
         {view === 'confirm' && selectedAction && (
           <div className="mystic-chamber__decision">
-            <p className="mystic-chamber__eyebrow">Your turn · Round {round}</p>
-            <h2>Confirm {getChamberActionInfo(selectedAction, state).title.toLowerCase()}?</h2>
-            <p>{getChamberActionInfo(selectedAction, state).description}</p>
+            <p className="mystic-chamber__eyebrow">
+              {t('Your turn · Round') + ' '} {round}
+            </p>
+            <h2>
+              {t('Confirm') + ' '}{' '}
+              {t(getChamberActionInfo(selectedAction, state).title).toLowerCase()}?
+            </h2>
+            <p>{t(getChamberActionInfo(selectedAction, state).description)}</p>
             <p className="mystic-chamber__hint">
               {selectedAction === 'forbidden'
-                ? 'Once opened, the box cannot be closed.'
-                : 'The chamber answers as soon as you confirm.'}
+                ? t('Once opened, the box cannot be closed.')
+                : t('The chamber answers as soon as you confirm.')}
             </p>
             <div className="mystic-chamber__actions">
               <button
@@ -789,10 +815,10 @@ export default function MysticChamber(props: GenericMinigameProps) {
                   setView('choice')
                 }}
               >
-                Change power
+                {t('Change power')}
               </button>
               <button type="button" onClick={() => startAction(selectedAction)}>
-                Confirm power
+                {t('Confirm power')}
               </button>
             </div>
           </div>
@@ -809,24 +835,32 @@ export default function MysticChamber(props: GenericMinigameProps) {
             </span>
             <p className="mystic-chamber__eyebrow">
               {stageClass === 'is-box-opening' || stageClass === 'is-box-impact'
-                ? 'The Forbidden Box stirs'
-                : `Power awakening · ${pendingAction ? getChamberActionInfo(pendingAction.action, state).title : 'Chamber power'}`}
+                ? t('The Forbidden Box stirs')
+                : t('Power awakening · {p1}', {
+                    p1: pendingAction
+                      ? t(getChamberActionInfo(pendingAction.action, state).title)
+                      : 'Chamber power',
+                  })}
             </p>
             <h2>
               {stageClass === 'is-box-impact'
-                ? 'The chamber strikes'
+                ? t('The chamber strikes')
                 : stageClass === 'is-box-opening'
-                  ? 'The seal is breaking'
-                  : `${actor.name} calls on the chamber`}
+                  ? t('The seal is breaking')
+                  : t('{p1} calls on the chamber', { p1: actor.name })}
             </h2>
             <p>
               {stageClass === 'is-box-impact'
-                ? 'A force surges toward its target…'
+                ? t('A force surges toward its target…')
                 : stageClass === 'is-box-opening'
-                  ? 'Light gathers behind the seal…'
+                  ? t('Light gathers behind the seal…')
                   : pendingAction?.targetId
-                    ? `Target: ${state.players.find((player) => player.id === pendingAction.targetId)?.name ?? 'chosen player'}`
-                    : 'The chamber gathers its energy…'}
+                    ? t('Target: {p1}', {
+                        p1:
+                          state.players.find((player) => player.id === pendingAction.targetId)
+                            ?.name ?? 'chosen player',
+                      })
+                    : t('The chamber gathers its energy…')}
             </p>
           </div>
         )}
@@ -836,54 +870,64 @@ export default function MysticChamber(props: GenericMinigameProps) {
             <span className="mystic-chamber__activation-orbit" aria-hidden="true">
               ✦
             </span>
-            <p className="mystic-chamber__eyebrow">Forbidden Box · Revealed</p>
+            <p className="mystic-chamber__eyebrow">{t('Forbidden Box · Revealed')}</p>
             <h2>
               {state.pendingBox.effect === 'execution'
-                ? 'An execution seal'
+                ? t('An execution seal')
                 : state.pendingBox.effect === 'steal'
-                  ? 'A power theft'
+                  ? t('A power theft')
                   : state.pendingBox.effect === 'hex'
-                    ? 'A rival hex'
-                    : 'A power exchange'}
+                    ? t('A rival hex')
+                    : t('A power exchange')}
             </h2>
             <p>
-              {pendingBoxActor.name} sets the revealed force on{' '}
-              {state.players.find((player) => player.id === pendingBoxTargetId)?.name ?? 'a rival'}…
+              {pendingBoxActor.name} {' ' + t('sets the revealed force on')}{' '}
+              {state.players.find((player) => player.id === pendingBoxTargetId)?.name ??
+                t('a rival')}
+              …
             </p>
           </div>
         )}
 
         {view === 'box-target' && state.pendingBox && pendingBoxActor && (
           <div className="mystic-chamber__decision">
-            <p className="mystic-chamber__eyebrow">Forbidden Box · Choose a rival</p>
+            <p className="mystic-chamber__eyebrow">{t('Forbidden Box · Choose a rival')}</p>
             <h2>
               {state.pendingBox.effect === 'execution'
-                ? 'The box revealed an execution'
+                ? t('The box revealed an execution')
                 : state.pendingBox.effect === 'steal'
-                  ? 'The box revealed a theft'
+                  ? t('The box revealed a theft')
                   : state.pendingBox.effect === 'hex'
-                    ? 'The box revealed a rival hex'
-                    : 'The box revealed a Power exchange'}
+                    ? t('The box revealed a rival hex')
+                    : t('The box revealed a Power exchange')}
             </h2>
-            <p>Choose a rival to receive the revealed effect.</p>
+            <p>{t('Choose a rival to receive the revealed effect.')}</p>
             {selectedTarget && (
               <div className="mystic-chamber__preview">
-                <strong>Preview for {selectedTarget.name}</strong>
+                <strong>
+                  {t('Preview for') + ' '} {selectedTarget.name}
+                </strong>
                 <span>
                   {state.pendingBox.effect === 'execution'
                     ? selectedTarget.ward || selectedTarget.immune
-                      ? `${selectedTarget.name} is protected and will survive.`
-                      : `${selectedTarget.name} will be eliminated.`
+                      ? t('{p1} is protected and will survive.', { p1: selectedTarget.name })
+                      : t('{p1} will be eliminated.', { p1: selectedTarget.name })
                     : state.pendingBox.effect === 'steal'
                       ? selectedTarget.ward || selectedTarget.immune
-                        ? `${selectedTarget.name}'s protection will stop the theft.`
-                        : `${selectedTarget.name} loses up to 140 Power; you gain the same amount.`
+                        ? t("{p1}'s protection will stop the theft.", { p1: selectedTarget.name })
+                        : t('{p1} loses up to 140 Power; you gain the same amount.', {
+                            p1: selectedTarget.name,
+                          })
                       : state.pendingBox.effect === 'hex'
                         ? selectedTarget.immune
-                          ? `${selectedTarget.name}'s immunity repels the curse.`
+                          ? t("{p1}'s immunity repels the curse.", { p1: selectedTarget.name })
                           : selectedTarget.ward
-                            ? `${selectedTarget.name}'s Ward absorbs the curse and fades.`
-                            : `Hex ${selectedTarget.name}; their next Power loss will be doubled.`
+                            ? t("{p1}'s Ward absorbs the curse and fades.", {
+                                p1: selectedTarget.name,
+                              })
+                            : t('Hex {p1}; their next Power loss will be doubled.', {
+                                p1: selectedTarget.name,
+                              })
                         : getBoxExchangePreview(pendingBoxActor, selectedTarget)}
                 </span>
               </div>
@@ -898,7 +942,7 @@ export default function MysticChamber(props: GenericMinigameProps) {
                   setView('activation')
                 }}
               >
-                Release power
+                {t('Release power')}
               </button>
             </div>
           </div>
@@ -907,12 +951,14 @@ export default function MysticChamber(props: GenericMinigameProps) {
         {view === 'result' && state.lastEvent && (
           <div className="mystic-chamber__result">
             <p className="mystic-chamber__eyebrow">
-              Round {state.lastEvent.round} ·{' '}
-              {state.players.find((player) => player.id === state.lastEvent?.actorId)?.name}'s
-              action
+              {t('Round') + ' '} {state.lastEvent.round} ·{' '}
+              {state.players.find((player) => player.id === state.lastEvent?.actorId)?.name}
+              {t("'s action")}
             </p>
-            <h2>{getChamberActionTitle(state.lastEvent.action, state.lastEvent.copiedAction)}</h2>
-            <p className="mystic-chamber__result-message">{state.lastEvent.message}</p>
+            <h2>
+              {t(getChamberActionTitle(state.lastEvent.action, state.lastEvent.copiedAction))}
+            </h2>
+            <p className="mystic-chamber__result-message">{t(state.lastEvent.message)}</p>
             {state.lastEvent.changes.length > 0 && (
               <ul className="mystic-chamber__changes">
                 {state.lastEvent.changes.map((change) => {
@@ -922,7 +968,7 @@ export default function MysticChamber(props: GenericMinigameProps) {
                     <li key={change.playerId}>
                       <strong>{player?.name}</strong>
                       <span>
-                        {change.before} → {change.after} Power
+                        {change.before} → {change.after} {' ' + t('Power')}
                       </span>
                       <b className={difference >= 0 ? 'is-gain' : 'is-loss'}>
                         {difference > 0 ? '+' : ''}
@@ -935,15 +981,15 @@ export default function MysticChamber(props: GenericMinigameProps) {
             )}
             <p className="mystic-chamber__next-turn">
               {state.completedTurns < totalTurns
-                ? `Next up: ${getChamberActor(state).name}`
-                : 'All six rounds are complete.'}
+                ? t('Next up: {p1}', { p1: getChamberActor(state).name })
+                : t('All six rounds are complete.')}
             </p>
             <button type="button" onClick={advanceAfterResult}>
-              {state.completedTurns < totalTurns ? 'Continue' : 'Show final standings'}
+              {state.completedTurns < totalTurns ? t('Continue') : t('Show final standings')}
             </button>
             {autoplay && state.lastEvent.actorId !== humanPlayer?.id && (
               <p className="mystic-chamber__autoplay-hint">
-                AI auto-advance is on. Pause it or continue now.
+                {t('Other contestants’ turns advance automatically. Pause or continue now.')}
               </p>
             )}
           </div>
@@ -952,30 +998,31 @@ export default function MysticChamber(props: GenericMinigameProps) {
         {view === 'round-break' && (
           <div className="mystic-chamber__result">
             <p className="mystic-chamber__eyebrow">
-              Round {state.completedTurns / state.players.length} complete
+              {t('Round') + ' '} {state.completedTurns / state.players.length} {' ' + t('complete')}
             </p>
-            <h2>The chamber shifts</h2>
-            <p>Check the Power standings, then continue when you’re ready.</p>
+            <h2>{t('The chamber shifts')}</h2>
+            <p>{t('Check the Power standings, then continue when you’re ready.')}</p>
             <button type="button" onClick={() => setView('choice')}>
-              Start round {state.completedTurns / state.players.length + 1}
+              {t('Start round') + ' '} {state.completedTurns / state.players.length + 1}
             </button>
           </div>
         )}
 
         {view === 'eliminated-choice' && (
           <div className="mystic-chamber__result">
-            <p className="mystic-chamber__eyebrow">You were eliminated</p>
-            <h2>Stay for the final rounds?</h2>
+            <p className="mystic-chamber__eyebrow">{t('You were eliminated')}</p>
+            <h2>{t('Stay for the final rounds?')}</h2>
             <p>
-              Your Power is now zero. You can watch the chamber finish or skip to the final
-              standings.
+              {t(
+                'Your Power is now zero. You can watch the chamber finish or skip to the final standings.'
+              )}
             </p>
             <div className="mystic-chamber__actions">
               <button type="button" onClick={continueAsSpectator}>
-                Watch the rest
+                {t('Watch the rest')}
               </button>
               <button type="button" className="is-secondary" onClick={skipToResults}>
-                Skip to results
+                {t('Skip to results')}
               </button>
             </div>
           </div>
@@ -983,14 +1030,16 @@ export default function MysticChamber(props: GenericMinigameProps) {
 
         {view === 'finished' && (
           <div className="mystic-chamber__result mystic-chamber__final">
-            <p className="mystic-chamber__eyebrow">Six rounds complete</p>
-            <h2>{winner?.name ?? rankedPlayers[0]?.name} wins the chamber</h2>
+            <p className="mystic-chamber__eyebrow">{t('Six rounds complete')}</p>
+            <h2>
+              {winner?.name ?? rankedPlayers[0]?.name} {' ' + t('wins the chamber')}
+            </h2>
             <p>
-              {winner?.power ?? 0} Power · {winnerReason}
+              {winner?.power ?? 0} {' ' + t('Power ·') + ' '} {winnerReason}
             </p>
             {state.tieBreak?.method === 'sigil' && state.tieBreak.sigils && (
               <p className="mystic-chamber__sigils">
-                Final sigils:{' '}
+                {t('Final sigils:')}{' '}
                 {state.tieBreak.sigils
                   .map(
                     (sigil) =>
@@ -1006,17 +1055,19 @@ export default function MysticChamber(props: GenericMinigameProps) {
                   <strong>
                     {player.name}
                     {player.id === state.winnerId
-                      ? ' · Winner'
+                      ? t(' · Winner')
                       : player.eliminated
-                        ? ' · Eliminated'
+                        ? t(' · Eliminated')
                         : ''}
                   </strong>
-                  <b>{player.power} Power</b>
+                  <b>
+                    {player.power} {' ' + t('Power')}
+                  </b>
                 </li>
               ))}
             </ol>
             <button type="button" onClick={finishMinigame}>
-              Continue to results
+              {t('Continue to results')}
             </button>
             {chamberHistory}
           </div>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import HubmateChoiceChip from '../components/SocialPanelV2/HubmateChoiceChip'
 import GameBackButton from '../components/ui/GameBackButton/GameBackButton'
 import '../components/HousePulse/HousePulse.css'
@@ -17,6 +18,7 @@ export type PulseLocation = { tab: (typeof tabs)[number]; guestId?: string }
 type View = ReturnType<typeof pulseView>
 
 function Timelines({ entries, day }: { entries: readonly GameLogEntry[]; day: number }) {
+  const { t } = useBetrayalsLanguage()
   const byDay = new Map<number, GameLogEntry[]>()
   for (const entry of entries) {
     const events = byDay.get(entry.day) ?? []
@@ -30,21 +32,23 @@ function Timelines({ entries, day }: { entries: readonly GameLogEntry[]; day: nu
         .map(([entryDay, events]) => (
           <details key={entryDay} open={entryDay === day || undefined}>
             <summary>
-              Day {entryDay}
+              {t('Day')} {entryDay}
               <span>
-                {events.length} {events.length === 1 ? 'event' : 'events'}
+                {t(events.length === 1 ? '{count} event' : '{count} events', {
+                  count: events.length,
+                })}
               </span>
             </summary>
             <ol>
               {events.map(({ text, kind }, index) => (
                 <li key={index} data-kind={kind}>
-                  {text}
+                  {t(text)}
                 </li>
               ))}
             </ol>
           </details>
         ))}
-      {!byDay.size && <p className="pulse-empty">Your season journal is ready.</p>}
+      {!byDay.size && <p className="pulse-empty">{t('Your season journal is ready.')}</p>}
     </div>
   )
 }
@@ -60,13 +64,14 @@ function Commitments({
   humanId: string
   name: (id: string) => string
 }) {
+  const { t } = useBetrayalsLanguage()
   const { activePacts, alliances, commitments, watches, witnesses, accounts } = view
   return (
     <ul className="pulse-commitments">
       {activePacts.map(({ id, name }) => (
         <li key={id}>
           <strong>{name}</strong>
-          <span>Personal pact</span>
+          <span>{t('Personal pact')}</span>
         </li>
       ))}
       {alliances.map(({ id, name, memberIds }) => (
@@ -76,8 +81,8 @@ function Commitments({
             {memberIds
               .map((member) =>
                 member === humanId
-                  ? 'You'
-                  : (view.guests.find(({ id }) => id === member)?.name ?? 'Guest')
+                  ? t('You')
+                  : (view.guests.find(({ id }) => id === member)?.name ?? t('Guest'))
               )
               .join(', ')}
           </span>
@@ -89,9 +94,9 @@ function Commitments({
         if (!account?.speakerId) return null
         return (
           <li key={`${askedDay}:${reportId}`}>
-            <strong>{name(account.speakerId)} · witness</strong>
+            <strong>{t('{name} · witness', { name: name(account.speakerId) })}</strong>
             <span>
-              Day {askedDay} · {witnessReply(request)}
+              {t('Day {day}', { day: askedDay })} · {t(witnessReply(request))}
             </span>
           </li>
         )
@@ -99,18 +104,18 @@ function Commitments({
       {watches.map(({ guestId, watcherId, day: askedDay, status }) => (
         <li key={askedDay}>
           <strong>
-            {name(watcherId)} · watch {name(guestId)}
+            {t('{name} · watch {guest}', { name: name(watcherId), guest: name(guestId) })}
           </strong>
           <span>
-            Day {askedDay} ·{' '}
-            {
+            {t('Day')} {askedDay} ·{' '}
+            {t(
               {
                 waiting: 'Waiting for the next Social phase',
                 declined: 'Declined',
                 reported: 'Account added to Intel',
                 missed: 'Could not see enough',
               }[status]
-            }
+            )}
           </span>
         </li>
       ))}
@@ -130,10 +135,12 @@ function Commitments({
         return (
           <li key={`${agreed}:${guestId}:${index}`}>
             <strong>
-              {name(guestId)} · vote {suspectId ? `for ${name(suspectId)}` : 'agreement'}
+              {suspectId
+                ? t('{name} · vote for {guest}', { name: name(guestId), guest: name(suspectId) })
+                : t('{name} · vote agreement', { name: name(guestId) })}
             </strong>
             <span>
-              Day {agreed} · {status}
+              {t('Day {day}', { day: agreed })} · {t(status)}
             </span>
           </li>
         )
@@ -144,7 +151,7 @@ function Commitments({
         !watches.length &&
         !witnesses.length && (
           <li className="pulse-empty">
-            Your vote agreements, pacts and witness arrangements will appear here.
+            {t('Your vote agreements, pacts and witness arrangements will appear here.')}
           </li>
         )}
     </ul>
@@ -170,13 +177,14 @@ export function BetrayalsPulse({
   onAction: (action: InvestigationAction) => void
   investigation?: InvestigationControls
 }) {
+  const { t } = useBetrayalsLanguage()
   const dialog = useRef<HTMLDialogElement>(null)
   const [tab, setTab] = useState(initial.tab)
   const [guestId, setGuestId] = useState(initial.guestId ?? '')
   const [savedOnly, setSavedOnly] = useState(false)
   const [compareIds, setCompareIds] = useState<string[]>([])
   const name = (id: string) =>
-    id === humanId ? 'You' : (view.guests.find((guest) => guest.id === id)?.name ?? 'Guest')
+    id === humanId ? t('You') : (view.guests.find((guest) => guest.id === id)?.name ?? t('Guest'))
   const accounts = view.accounts.filter(
     (account) =>
       (!guestId || account.guestId === guestId) && (!savedOnly || view.saved.includes(account.id))
@@ -222,13 +230,19 @@ export function BetrayalsPulse({
     >
       <header className="house-pulse__header">
         <div>
-          <span className="house-pulse__eyebrow">Day {day}</span>
-          <h2 id="betrayals-pulse-title">My Pulse</h2>
-          <p>Your latest developments, learned intel and commitments.</p>
+          <span className="house-pulse__eyebrow">
+            {t('Day')} {day}
+          </span>
+          <h2 id="betrayals-pulse-title">{t('My Pulse')}</h2>
+          <p>{t('Your latest developments, learned intel and commitments.')}</p>
         </div>
-        <GameBackButton className="house-pulse__back" label="Back to Social" onClick={onClose} />
+        <GameBackButton
+          className="house-pulse__back"
+          label={t('Back to Social')}
+          onClick={onClose}
+        />
       </header>
-      <nav className="house-pulse__tabs" aria-label="My Pulse sections">
+      <nav className="house-pulse__tabs" aria-label={t('My Pulse sections')}>
         {tabs.map((item) => (
           <button
             type="button"
@@ -237,7 +251,7 @@ export function BetrayalsPulse({
             aria-pressed={tab === item}
             onClick={() => setTab(item)}
           >
-            {item}
+            {t(item)}
           </button>
         ))}
       </nav>
@@ -245,11 +259,11 @@ export function BetrayalsPulse({
         {tab === 'Today' && (
           <>
             {recent.length > 0 && (
-              <section className="pulse-new" aria-label="New intel today">
+              <section className="pulse-new" aria-label={t('New intel today')}>
                 <header>
-                  <h3>New intel</h3>
+                  <h3>{t('New intel')}</h3>
                   <button type="button" onClick={() => setTab('Intel')}>
-                    Open Intel
+                    {t('Open Intel')}
                   </button>
                 </header>
                 {recent.map((account) => (
@@ -269,20 +283,20 @@ export function BetrayalsPulse({
           <>
             <div className="pulse-tools">
               <div className="pulse-tools__top">
-                <span>{guestId ? name(guestId) : 'All guests'}</span>
+                <span>{guestId ? name(guestId) : t('All guests')}</span>
                 <button
                   type="button"
                   className="house-pulse__link"
                   aria-pressed={savedOnly}
                   onClick={() => setSavedOnly(!savedOnly)}
                 >
-                  Saved only
+                  {t('Saved only')}
                 </button>
               </div>
               <div
                 className="investigation-choices investigation-choices--scroll"
                 role="group"
-                aria-label="Filter intel by guest"
+                aria-label={t('Filter intel by guest')}
               >
                 <button
                   type="button"
@@ -290,7 +304,7 @@ export function BetrayalsPulse({
                   aria-pressed={!guestId}
                   onClick={() => setGuestId('')}
                 >
-                  All guests
+                  {t('All guests')}
                 </button>
                 {view.guests.map(({ id, name, portrait }) => (
                   <HubmateChoiceChip
@@ -304,11 +318,11 @@ export function BetrayalsPulse({
               </div>
             </div>
             {selected.length > 0 && (
-              <section className="pulse-comparison" aria-label="Compare accounts">
+              <section className="pulse-comparison" aria-label={t('Compare accounts')}>
                 <header>
-                  <h3>Compare accounts</h3>
+                  <h3>{t('Compare accounts')}</h3>
                   <button type="button" onClick={() => setCompareIds([])}>
-                    Clear
+                    {t('Clear')}
                   </button>
                 </header>
                 <div>
@@ -323,14 +337,14 @@ export function BetrayalsPulse({
                 </div>
                 <p role="status">
                   {selected.length === 2
-                    ? compareReportAccounts(selected[0], selected[1])
-                    : 'Choose another account.'}
+                    ? t(compareReportAccounts(selected[0], selected[1]))
+                    : t('Choose another account.')}
                 </p>
               </section>
             )}
             {notes.length > 0 && (
               <details className="pulse-ballots">
-                <summary>Private notes</summary>
+                <summary>{t('Private notes')}</summary>
                 <ul>
                   {notes.map(([id, note]) => (
                     <li key={id}>
@@ -342,10 +356,12 @@ export function BetrayalsPulse({
             )}
             {view.votes.length > 0 && (
               <details className="pulse-ballots">
-                <summary>Public ballots</summary>
+                <summary>{t('Public ballots')}</summary>
                 {view.votes.map(({ day, ballots }) => (
                   <section key={day}>
-                    <h3>Day {day}</h3>
+                    <h3>
+                      {t('Day')} {day}
+                    </h3>
                     <ul>
                       {ballots
                         .filter(
@@ -354,7 +370,7 @@ export function BetrayalsPulse({
                         )
                         .map(({ voterId, targetId }) => (
                           <li key={voterId}>
-                            {name(voterId)} voted for {name(targetId)}.
+                            {name(voterId)} {t('voted for')} {name(targetId)}.
                           </li>
                         ))}
                     </ul>
@@ -379,7 +395,7 @@ export function BetrayalsPulse({
                       aria-pressed={view.saved.includes(account.id)}
                       onClick={() => onAction({ kind: 'save', reportId: account.id })}
                     >
-                      {view.saved.includes(account.id) ? 'Saved' : 'Save'}
+                      {t(view.saved.includes(account.id) ? 'Saved' : 'Save')}
                     </button>
                     {account.claim && (
                       <button
@@ -387,12 +403,12 @@ export function BetrayalsPulse({
                         aria-pressed={compareIds.includes(account.id)}
                         onClick={() => chooseForComparison(account.id)}
                       >
-                        Compare
+                        {t('Compare')}
                       </button>
                     )}
                     {witness &&
                       (request ? (
-                        <small>{witnessReply(request)}</small>
+                        <small>{t(witnessReply(request))}</small>
                       ) : (
                         investigation?.open && (
                           <InvestigationButton
@@ -408,9 +424,11 @@ export function BetrayalsPulse({
               })}
               {!accounts.length && (
                 <p className="pulse-empty">
-                  {savedOnly
-                    ? 'No saved accounts match this guest.'
-                    : 'Observe a guest or ask what someone saw to start a case.'}
+                  {t(
+                    savedOnly
+                      ? 'No saved accounts match this guest.'
+                      : 'Observe a guest or ask what someone saw to start a case.'
+                  )}
                 </p>
               )}
             </div>

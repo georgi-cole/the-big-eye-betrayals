@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import './BetrayalsSeasonOutro.css'
 
 const clips = {
@@ -17,6 +18,7 @@ export function BetrayalsSeasonOutro({
   volume: number
   onComplete: () => void
 }) {
+  const { t } = useBetrayalsLanguage()
   const player = useRef<HTMLVideoElement>(null)
   const stalled = useRef<number | undefined>(undefined)
   const completed = useRef(false)
@@ -70,10 +72,10 @@ export function BetrayalsSeasonOutro({
   }, [])
 
   return (
-    <main className="betrayals-outro" aria-label={label}>
+    <main className="betrayals-outro" aria-label={t(label)}>
       <video
         ref={player}
-        aria-label={label}
+        aria-label={t(label)}
         src={import.meta.env.BASE_URL + 'assets/betrayals/outro/' + file}
         playsInline
         preload="auto"
@@ -93,11 +95,11 @@ export function BetrayalsSeasonOutro({
               setBlockedSound(false)
             }}
           >
-            Enable sound
+            {t('Enable sound')}
           </button>
         )}
-        <button type="button" onClick={finish} aria-label={'Skip ' + label.toLowerCase()}>
-          Skip
+        <button type="button" onClick={finish} aria-label={t('Skip ' + label.toLowerCase())}>
+          {t('Skip')}
         </button>
       </div>
     </main>

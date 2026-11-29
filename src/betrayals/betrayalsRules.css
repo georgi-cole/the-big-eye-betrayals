@@ -174,13 +174,98 @@
   margin-top: 0.62rem;
 }
 
-.betrayals-rules__leaf strong {
-  color: #663d30;
+.betrayals-rules__section,
+.betrayals-rules__feature {
+  margin-block-start: 0.95rem;
 }
 
-.betrayals-rules__leaf .betrayals-rules__oath {
-  padding-block-start: 0.48rem;
-  border-top: 1px solid #8d61386e;
+.betrayals-rules__feature {
+  padding: 0.7rem 0.75rem;
+  border: 1px solid #a57243a6;
+  border-inline-start: 3px solid #8e5630;
+  border-radius: 0.4rem;
+  background: #fff4d769;
+}
+
+.betrayals-rules__leaf h4 {
+  margin: 0 0 0.32rem;
+  color: #663d30;
+  font-size: 1.08em;
+  line-height: 1.23;
+}
+
+.betrayals-rules__odds {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.24rem;
+  margin: 0.55rem 0;
+  text-align: center;
+}
+
+.betrayals-rules__odds div {
+  display: flex;
+  flex-direction: column-reverse;
+  padding: 0.2rem 0.12rem 0.32rem;
+  border: 1px solid #a5724352;
+  border-radius: 0.32rem;
+  background: #95643112;
+}
+
+.betrayals-rules__odds dt {
+  color: #5e3728;
+  font-size: 0.8em;
+  line-height: 1.18;
+  overflow-wrap: anywhere;
+}
+
+.betrayals-rules__odds dd {
+  margin: 0;
+  color: #663d30;
+  font-size: 1.27em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.betrayals-rules__role-groups {
+  display: grid;
+  gap: 0.32rem;
+  margin: 0.58rem 0 0.68rem;
+}
+
+.betrayals-rules__role-group {
+  border: 1px solid #9b694247;
+  border-radius: 0.32rem;
+  background: #fff6de49;
+}
+
+.betrayals-rules__role-group summary {
+  padding: 0.37rem 0.55rem;
+  color: #633c2d;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.betrayals-rules__role-group dl {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0.35rem 0.62rem 0.52rem;
+  border-block-start: 1px solid #9b694247;
+}
+
+.betrayals-rules__role-group dt {
+  color: #663d30;
+  font-weight: 700;
+}
+
+.betrayals-rules__role-group dd {
+  margin: 0;
+  font-size: 0.93em;
+}
+
+.betrayals-rules__role-group dd span {
+  display: block;
+  margin-block-start: 0.12rem;
 }
 
 @media (min-width: 580px) {

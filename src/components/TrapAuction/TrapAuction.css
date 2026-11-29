@@ -3,6 +3,7 @@
 /* ─── Root ───────────────────────────────────────────────────────────────────── */
 
 .ta-root {
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -14,6 +15,10 @@
   background: #0e0e18;
   color: #f0f0f5;
   font-family: inherit;
+}
+
+.betrayals-challenge-game > .ta-root {
+  height: 100%;
 }
 
 /* ─── Header ─────────────────────────────────────────────────────────────────── */
@@ -683,8 +688,15 @@
 }
 
 @keyframes ta-dot-pulse {
-  0%, 100% { opacity: 0.3; transform: scale(0.8); }
-  50%       { opacity: 1;   transform: scale(1.1); }
+  0%,
+  100% {
+    opacity: 0.3;
+    transform: scale(0.8);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
 }
 
 /* ─── Elimination Phase ──────────────────────────────────────────────────────── */
@@ -718,8 +730,14 @@
 }
 
 @keyframes ta-elimination-in {
-  from { opacity: 0; transform: scale(0.8) translateY(20px); }
-  to   { opacity: 1; transform: scale(1) translateY(0); }
+  from {
+    opacity: 0;
+    transform: scale(0.8) translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
 }
 
 .ta-elimination-card__avatar {
@@ -874,8 +892,14 @@
 }
 
 @keyframes ta-fade-in {
-  from { opacity: 0; transform: translateY(12px); }
-  to   { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .ta-spectate-prompt__msg {
@@ -916,8 +940,14 @@
 }
 
 @keyframes ta-winner-in {
-  from { opacity: 0; transform: scale(0.85); }
-  to   { opacity: 1; transform: scale(1); }
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 .ta-complete-winner__crown {
@@ -1016,12 +1046,30 @@
   color: #666880;
 }
 
+.ta-complete-placements__other summary {
+  min-height: 44px;
+  padding: 0.75rem;
+  border-radius: 10px;
+  background: rgba(226, 199, 107, 0.09);
+  color: #e2c76b;
+  font-size: 0.85rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.ta-complete-placements__other[open] .ta-complete-placements__list {
+  margin-top: 6px;
+}
+
 .ta-complete-actions {
-  position: sticky;
-  bottom: 0;
-  padding-top: 8px;
-  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
-  background: linear-gradient(180deg, rgba(14, 14, 24, 0) 0%, rgba(14, 14, 24, 0.92) 30%, #0e0e18 100%);
+  flex: none;
+  padding: 8px 16px 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background: #0e0e18;
+}
+
+.ta-complete-actions .ta-btn {
+  width: 100%;
 }
 
 /* ─── Personality Map ────────────────────────────────────────────────────────── */
@@ -1052,8 +1100,12 @@
 }
 
 @keyframes ta-sheet-up {
-  from { transform: translateY(100%); }
-  to   { transform: translateY(0); }
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
 }
 
 .ta-pm__header {

@@ -49,6 +49,7 @@ vi.mock('../../../services/sound/cinematicAudio', () => ({
 describe('Housemates archive', () => {
   afterEach(() => {
     document.head.querySelectorAll('[data-game-image-preload]').forEach((link) => link.remove())
+    vi.clearAllMocks()
   })
 
   it('preloads the optimized room backdrops during the intro before the carousel opens', () => {
@@ -98,7 +99,7 @@ describe('Housemates archive', () => {
     expect(onComplete).toHaveBeenCalledTimes(1)
   })
 
-  it('uses the castle gallery and keeps the original player biographies', async () => {
+  it('opens all 24 castle biographies without starting the original soundtrack', async () => {
     const onComplete = vi.fn()
     render(<HousematesBioCinematic variant="betrayals" onComplete={onComplete} />)
     expect(screen.getByRole('dialog', { name: 'Players' })).toHaveAttribute(
@@ -106,9 +107,13 @@ describe('Housemates archive', () => {
       'betrayals'
     )
     expect(await screen.findByRole('heading', { name: 'The Portrait Gallery' })).toBeVisible()
-    fireEvent.click(screen.getByRole('button', { name: "Open Aria's full story" }))
-    expect(screen.getByRole('heading', { name: 'Aria' })).toBeVisible()
-    expect(screen.getByText(/i.m aria from/i)).toBeVisible()
+    const { createCinematicAudio } = await import('../../../services/sound/cinematicAudio')
+    expect(createCinematicAudio).not.toHaveBeenCalled()
+    expect(screen.getAllByRole('button', { name: /show |open .* full story/i })).toHaveLength(24)
+    fireEvent.click(screen.getByRole('button', { name: 'Show Noa' }))
+    fireEvent.click(screen.getByRole('button', { name: "Open Noa's full story" }))
+    expect(screen.getByRole('heading', { name: 'Noa' })).toBeVisible()
+    expect(screen.getByText(/i.m noa from haifa/i)).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: 'Back to the portrait gallery' }))
     expect(screen.getByRole('heading', { name: 'The Portrait Gallery' })).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: 'Close Players' }))

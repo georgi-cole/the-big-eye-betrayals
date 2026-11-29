@@ -1,3 +1,4 @@
+import { majorityRulesMinorityInstructions } from '../features/majorityRules/majorityRulesRules'
 import { getVerdictBoardRules } from '../components/HangmanChallengeComp/verdictRules'
 // MODULE: src/minigames/registry.ts
 // Unified minigame registry ported from bbmobile/js/minigames/registry.js
@@ -441,7 +442,7 @@ const REGISTRY: Record<string, GameRegistryEntry> = {
     instructions: [
       'Press and HOLD the wall panel to stay in the competition.',
       'Releasing the wall means you drop out immediately.',
-      'AI players will drop off at random times — outlast them all.',
+      'Outlast the other contestants. The last person holding on wins.',
       'Last player standing wins the prize.',
     ],
     resultMode: 'placement',
@@ -576,8 +577,7 @@ const REGISTRY: Record<string, GameRegistryEntry> = {
       'Each round presents a social question with several answer options.',
       'Everyone locks in an answer at the same time.',
       'You get 3 hints for the whole game, and each hint can only be used once.',
-      'Players in the minority are eliminated.',
-      'If no distinct, small minority is found (including ties), nobody is eliminated and a new question begins.',
+      ...majorityRulesMinorityInstructions,
       'The last contestants face a final head-to-head to decide the winner.',
     ],
     resultMode: 'placement',
@@ -974,11 +974,11 @@ const REGISTRY: Record<string, GameRegistryEntry> = {
     title: 'Capitalization',
     description: 'A globe-spinning tournament of capital city trivia.',
     instructions: [
-      'The globe spins and lands on one of three randomly selected continents.',
+      'The globe spins to reveal which of the three continents you will play.',
       'Answer the capital city for three countries on that continent.',
       'You have unlimited attempts, but faster first-try answers score much higher.',
       'You may skip any country for zero points.',
-      'After questions 3 and 6, roughly 30% of the lowest-scoring AI players are eliminated.',
+      'After questions 3 and 6, roughly 30% of the lowest-scoring opponents are eliminated.',
       'Question 9 is the finale, and the highest surviving score is crowned LOH.',
     ],
     metricKind: 'points',
@@ -1487,7 +1487,7 @@ const REGISTRY: Record<string, GameRegistryEntry> = {
       'Each turn offers three changing powers and a Forbidden Box with three openings shared across the match.',
       'Powers can build Power, protect a player, or turn the tide between rivals. The choices and any target preview appear on the board.',
       'The Forbidden Box bends the rules with protection, rival curses, stolen or exchanged Power, a possible Power wipe, or execution.',
-      'Human choices always require your input. Auto-advance only moves past AI results. An eliminated player can watch the remaining turns or skip to the results.',
+      'You make each choice on your turn. Auto-advance moves through the other contestants’ results. If you are eliminated, you can watch the remaining turns or skip to the results.',
       'Sharing and protection can build goodwill; attacks can strain relationships. Each pair of players can shift relationship at most once this match.',
       'Highest final Power wins. A tie goes to higher net Power gained in Round 6; if still tied, the chamber draws unique sigils to choose one winner.',
     ],

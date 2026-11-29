@@ -1,3 +1,4 @@
+import { useBetrayalsLanguage } from '../../betrayals/localization/useBetrayalsLanguage'
 import { useSeasonAiCapability } from '../../ai/competition/SeasonAiContext'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useCompetitionResultCheckpoint } from '../../minigames/competitionResultContext'
@@ -75,6 +76,8 @@ export default function NumberTrivia({
   participants,
   seed = 0,
 }: GenericMinigameProps) {
+  const { t: localize } = useBetrayalsLanguage()
+
   const aiCapability = useSeasonAiCapability()
   const resolvedParticipants = useMemo<ResolvedParticipant[]>(() => {
     if (participants && participants.length > 0) {
@@ -681,24 +684,27 @@ export default function NumberTrivia({
       <div className="number-trivia__shell">
         <header className="number-trivia__header">
           <div>
-            <p className="number-trivia__eyebrow">The Big Eye presents</p>
+            <p className="number-trivia__eyebrow">{localize('The Big Eye presents')}</p>
             <h2 className="number-trivia__title">
-              NUMBER <span>TRIVIA</span>
+              {localize('NUMBER') + ' '}
+              <span>{localize('TRIVIA')}</span>
             </h2>
           </div>
           <span className="number-trivia__on-air">
-            <i /> ON AIR
+            <i />
+            {' ' + localize('ON AIR') + ' '}
           </span>
         </header>
-        <section className="number-trivia__summary" aria-label="Tournament summary">
-          <span className="number-trivia__stage-label">{currentStage}</span>
+        <section className="number-trivia__summary" aria-label={localize('Tournament summary')}>
+          <span className="number-trivia__stage-label">{localize(currentStage)}</span>
           <span>
-            {activeStandings.length} {displayPhase === 'duel' ? 'finalists' : 'in play'}
+            {activeStandings.length}{' '}
+            {displayPhase === 'duel' ? localize('finalists') : localize('in play')}
           </span>
           <strong>
             {displayPhase === 'duel'
-              ? `${duelLives[humanId] ?? 0} lives`
-              : `${humanStanding?.cumulativeScore ?? 0} pts`}
+              ? localize(`${duelLives[humanId] ?? 0} lives`)
+              : localize(`${humanStanding?.cumulativeScore ?? 0} pts`)}
           </strong>
         </section>
         <main className="number-trivia__content" ref={gameContentRef}>
@@ -706,7 +712,11 @@ export default function NumberTrivia({
             <section className="number-trivia__round" key={`${phase}-${currentQuestion.prompt}`}>
               <div
                 className="number-trivia__contestants"
-                aria-label={displayPhase === 'duel' ? 'Finalists' : 'Contestants still in play'}
+                aria-label={
+                  displayPhase === 'duel'
+                    ? localize('Finalists')
+                    : localize('Contestants still in play')
+                }
               >
                 {activeStandings.map((entry) => (
                   <div
@@ -719,11 +729,11 @@ export default function NumberTrivia({
                         resolvedParticipants.find((p) => p.id === entry.participantId)?.avatar
                       }
                     />
-                    <span>{entry.isHuman ? 'You' : entry.participantName}</span>
+                    <span>{entry.isHuman ? localize('You') : entry.participantName}</span>
                     {displayPhase === 'duel' && (
                       <span
                         className="number-trivia__mini-lives"
-                        aria-label={`${duelLives[entry.participantId]} lives`}
+                        aria-label={localize(`${duelLives[entry.participantId]} lives`)}
                       >
                         {'●'.repeat(duelLives[entry.participantId] ?? 0)}
                       </span>
@@ -731,35 +741,44 @@ export default function NumberTrivia({
                   </div>
                 ))}
               </div>
-              <div className="number-trivia__gameplay-card" aria-label="Gameplay panel">
+              <div className="number-trivia__gameplay-card" aria-label={localize('Gameplay panel')}>
                 <div className="number-trivia__question-heading">
-                  <p className="number-trivia__question-label">Question</p>
+                  <p className="number-trivia__question-label">{localize('Question')}</p>
                   <span>
-                    {displayPhase === 'duel' ? 'ONE LIFE ON THE LINE' : 'FIND THE EXACT NUMBER'}
+                    {displayPhase === 'duel'
+                      ? localize('ONE LIFE ON THE LINE')
+                      : localize('FIND THE EXACT NUMBER')}
                   </span>
                 </div>
-                <p className="number-trivia__question-text">{currentQuestion.prompt}</p>
+                <p className="number-trivia__question-text">{localize(currentQuestion.prompt)}</p>
                 <div className="number-trivia__status" role="status" aria-live="polite">
                   {!answeringOpen ? (
-                    <div className="number-trivia__reading-buffer" aria-label="Reading time">
+                    <div
+                      className="number-trivia__reading-buffer"
+                      aria-label={localize('Reading time')}
+                    >
                       <strong key={readingSeconds}>{readingSeconds}s</strong>
                       <span>
-                        Read first<span>Everyone's clock is paused</span>
+                        {localize('Read first')}
+                        <span>{localize("Everyone's clock is paused")}</span>
                       </span>
                     </div>
                   ) : (
                     <>
                       <strong className="number-trivia__hint" key={roundAttempts}>
-                        {hint}
+                        {localize(hint)}
                       </strong>
-                      <span>{NUMBER_TRIVIA_MAX_ATTEMPTS - roundAttempts} attempts left</span>
+                      <span>
+                        {NUMBER_TRIVIA_MAX_ATTEMPTS - roundAttempts}
+                        {' ' + localize('attempts left')}
+                      </span>
                     </>
                   )}
                 </div>
                 {humanStillActive && (
                   <div className="number-trivia__answer-console">
                     <label className="number-trivia__input-label" htmlFor="number-trivia-answer">
-                      Your answer
+                      {localize('Your answer') + ' '}
                     </label>
                     <div className="number-trivia__answer-display">
                       <input
@@ -772,7 +791,7 @@ export default function NumberTrivia({
                         value={answerInput}
                         placeholder="—"
                         disabled={!answeringOpen}
-                        aria-label="Answer input"
+                        aria-label={localize('Answer input')}
                         aria-describedby="number-trivia-input-help"
                         aria-invalid={Boolean(inputError)}
                         onKeyDown={(event) => {
@@ -796,7 +815,7 @@ export default function NumberTrivia({
                       </span>
                     </div>
                     <p id="number-trivia-input-help" className="number-trivia__input-help">
-                      Use the number pad below
+                      {localize('Use the number pad below') + ' '}
                     </p>
                     <NumericKeypad
                       className="number-trivia__keypad"
@@ -810,7 +829,7 @@ export default function NumberTrivia({
                         onClick={skipQuestion}
                         disabled={!answeringOpen}
                       >
-                        Skip
+                        {localize('Skip') + ' '}
                       </button>
                       <button
                         type="button"
@@ -818,12 +837,13 @@ export default function NumberTrivia({
                         onClick={submitAnswer}
                         disabled={!answeringOpen || answerInput === ''}
                       >
-                        Lock in answer <span aria-hidden="true">→</span>
+                        {localize('Lock in answer') + ' '}
+                        <span aria-hidden="true">→</span>
                       </button>
                     </div>
                     {inputError && (
                       <p className="number-trivia__error" role="alert">
-                        {inputError}
+                        {localize(inputError)}
                       </p>
                     )}
                   </div>
@@ -842,26 +862,26 @@ export default function NumberTrivia({
           )}
         </main>
         {scoreboard && (
-          <footer className="number-trivia__footer" aria-label="Game actions">
+          <footer className="number-trivia__footer" aria-label={localize('Game actions')}>
             {!scoreboard.final && humanStanding?.eliminatedRound !== null ? (
               <div
                 className="number-trivia__spectator-actions"
                 role="group"
-                aria-label="Eliminated player options"
+                aria-label={localize('Eliminated player options')}
               >
                 <button
                   className="number-trivia__button number-trivia__button--secondary"
                   type="button"
                   onClick={continueFromScoreboard}
                 >
-                  Keep watching
+                  {localize('Keep watching') + ' '}
                 </button>
                 <button
                   className="number-trivia__button number-trivia__button--primary"
                   type="button"
                   onClick={fastForwardToResults}
                 >
-                  Fast-forward to results
+                  {localize('Fast-forward to results') + ' '}
                 </button>
               </div>
             ) : (
@@ -873,8 +893,8 @@ export default function NumberTrivia({
                 {scoreboard.phase === 'qualifier' &&
                 scoreboard.roundNumber === NUMBER_TRIVIA_TOTAL_ROUNDS &&
                 !scoreboard.final
-                  ? 'Start three-life final'
-                  : 'Continue'}{' '}
+                  ? localize('Start three-life final')
+                  : localize('Continue')}{' '}
                 <span aria-hidden="true">→</span>
               </button>
             )}

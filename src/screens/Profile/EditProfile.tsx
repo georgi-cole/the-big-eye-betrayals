@@ -1,3 +1,4 @@
+import { useBetrayalsProfileText } from '../../betrayals/localization/profileBg'
 import { getProfilePhotoAvatarId } from '../../utils/avatar'
 import { useState, useRef, useEffect, useLayoutEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router'
@@ -61,6 +62,7 @@ function isSafePreviewFile(file: File | Blob): boolean {
  * stored in IndexedDB; a `photoId` reference is kept in the Redux profile.
  */
 export default function EditProfile() {
+  const t = useBetrayalsProfileText()
   const navigate = useNavigate()
   const routeLocation = useLocation()
   const dispatch = useAppDispatch()
@@ -381,11 +383,13 @@ export default function EditProfile() {
   return (
     <div className="placeholder-screen edit-profile">
       <h1 className="edit-profile__title">
-        {creatingProfile ? 'Create your profile' : '✏️ Edit Profile'}
+        {creatingProfile ? t('Create your profile') : t('✏️ Edit Profile')}
       </h1>
 
       <p>
-        Saving updates your defaults for future seasons. Existing seasons keep their own contestant.
+        {t(
+          'Saving updates your defaults for future seasons. Existing seasons keep their own contestant.'
+        )}
       </p>
       {/* Profile photo or selected character portrait */}
       <div className="edit-profile__photo-section">
@@ -399,7 +403,7 @@ export default function EditProfile() {
             type="button"
             className="edit-profile__photo-btn"
             onClick={() => fileInputRef.current?.click()}
-            aria-label="Upload photo"
+            aria-label={t('Upload photo')}
             disabled={saving}
           >
             📷
@@ -414,16 +418,20 @@ export default function EditProfile() {
           />
         </div>
         <div>
-          <div className="edit-profile__photo-label">Profile Photo</div>
-          <div className="edit-profile__photo-hint">Tap the camera to upload from your gallery</div>
-          {processingPhoto && <div className="edit-profile__processing">Processing image…</div>}
+          <div className="edit-profile__photo-label">{t('Profile Photo')}</div>
+          <div className="edit-profile__photo-hint">
+            {t('Tap the camera to upload from your gallery')}
+          </div>
+          {processingPhoto && (
+            <div className="edit-profile__processing">{t('Processing image…')}</div>
+          )}
         </div>
       </div>
 
       {/* Name */}
       <div className="edit-profile__field">
         <label className="edit-profile__label" htmlFor="ep-name">
-          Display Name {creatingProfile && <span aria-hidden="true">*</span>}
+          {t('Display Name')} {creatingProfile && <span aria-hidden="true">*</span>}
         </label>
         <input
           id="ep-name"
@@ -432,14 +440,14 @@ export default function EditProfile() {
           maxLength={24}
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="Your name in the house"
+          placeholder={t('Your name in the house')}
           required={creatingProfile}
         />
       </div>
 
       <div className="edit-profile__field">
         <label className="edit-profile__label" htmlFor="ep-age">
-          Age {creatingProfile && <span aria-hidden="true">*</span>}
+          {t('Age')} {creatingProfile && <span aria-hidden="true">*</span>}
         </label>
         <input
           id="ep-age"
@@ -449,14 +457,14 @@ export default function EditProfile() {
           max={creatingProfile ? 120 : undefined}
           value={bio.age ?? ''}
           onChange={(event) => setBio({ ...bio, age: event.target.value })}
-          placeholder="e.g. 28"
+          placeholder={t('e.g. 28')}
           required={creatingProfile}
         />
       </div>
       {creatingProfile && (
         <div className="edit-profile__field">
           <label className="edit-profile__label" htmlFor="ep-location">
-            Location <span aria-hidden="true">*</span>
+            {t('Location')} <span aria-hidden="true">*</span>
           </label>
           <input
             id="ep-location"
@@ -465,14 +473,14 @@ export default function EditProfile() {
             maxLength={50}
             value={bio.location ?? ''}
             onChange={(event) => setBio({ ...bio, location: event.target.value })}
-            placeholder="City, State"
+            placeholder={t('City, State')}
             required
           />
         </div>
       )}
       <div className="edit-profile__field">
         <label className="edit-profile__label" htmlFor="ep-sex">
-          Sex (Reality storylines) {creatingProfile && <span aria-hidden="true">*</span>}
+          {t('Sex (Reality storylines)')} {creatingProfile && <span aria-hidden="true">*</span>}
         </label>
         <select
           id="ep-sex"
@@ -481,12 +489,14 @@ export default function EditProfile() {
           onChange={(event) => setBio({ ...bio, sex: event.target.value })}
         >
           <option value="" disabled={creatingProfile}>
-            {creatingProfile ? 'Select your sex' : 'Not specified - ask me in-game when needed'}
+            {creatingProfile
+              ? t('Select your sex')
+              : t('Not specified - ask me in-game when needed')}
           </option>
-          <option value="Male">Male</option>
-          <option value="Female">Female</option>
-          <option value="Other">Other</option>
-          <option value="Prefer not to say">Prefer not to say</option>
+          <option value="Male">{t('Male')}</option>
+          <option value="Female">{t('Female')}</option>
+          <option value="Other">{t('Other')}</option>
+          <option value="Prefer not to say">{t('Prefer not to say')}</option>
         </select>
       </div>
       <ProfileEmailFields form={emailForm} idPrefix="ep" disabled={saving} />
@@ -500,11 +510,12 @@ export default function EditProfile() {
         <section className="edit-profile__danger-zone" aria-labelledby="delete-profile-heading">
           <div>
             <h2 id="delete-profile-heading" className="edit-profile__danger-title">
-              Delete Profile
+              {t('Delete Profile')}
             </h2>
             <p className="edit-profile__danger-copy">
-              Permanently remove {profile?.name} and this profile&apos;s saved games from this
-              device.
+              {t("Permanently remove {name} and this profile's saved games from this device.", {
+                name: profile?.name ?? '',
+              })}
             </p>
           </div>
           <button
@@ -513,7 +524,7 @@ export default function EditProfile() {
             onClick={() => setDeleteConfirmationOpen(true)}
             disabled={saving}
           >
-            Delete Profile
+            {t('Delete Profile')}
           </button>
         </section>
       )}
@@ -523,7 +534,7 @@ export default function EditProfile() {
         {creatingProfile ? (
           <GameBackButton
             className="edit-profile__back"
-            label="Back to looks"
+            label={t('Back to looks')}
             showLabel
             disabled={saving}
             onClick={handleCancel}
@@ -535,7 +546,7 @@ export default function EditProfile() {
             disabled={saving}
             onClick={handleCancel}
           >
-            Cancel
+            {t('Cancel')}
           </button>
         )}
         <button
@@ -544,16 +555,19 @@ export default function EditProfile() {
           onClick={() => void handleSave()}
           disabled={processingPhoto || saving || (creatingProfile && !creationFormValid)}
         >
-          {saving ? 'Saving…' : 'Save Profile'}
+          {saving ? t('Saving…') : t('Save Profile')}
         </button>
       </div>
 
       <ConfirmExitModal
         open={deleteConfirmationOpen}
-        title="Delete Profile?"
-        description={`"${profile?.name ?? ''}" and all of its saved games will be permanently removed from this device.`}
-        confirmLabel="Delete Profile"
-        cancelLabel="Keep Profile"
+        title={t('Delete Profile?')}
+        description={t(
+          '"{name}" and all of its saved games will be permanently removed from this device.',
+          { name: profile?.name ?? '' }
+        )}
+        confirmLabel={t('Delete Profile')}
+        cancelLabel={t('Keep Profile')}
         onConfirm={() => void handleDeleteProfile()}
         onCancel={() => setDeleteConfirmationOpen(false)}
       />

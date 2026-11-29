@@ -1,3 +1,4 @@
+import { useBetrayalsProfileText } from '../../betrayals/localization/profileBg'
 import { useState, useEffect, useRef } from 'react'
 import type { CSSProperties } from 'react'
 import { useLocation, useNavigate } from 'react-router'
@@ -18,6 +19,7 @@ import './Profile.css'
 import GameBackButton from '../../components/ui/GameBackButton/GameBackButton'
 
 export default function Profile() {
+  const t = useBetrayalsProfileText()
   const navigate = useNavigate()
   const location = useLocation()
   const routeState = location.state as { from?: string; fromLookReveal?: boolean } | null
@@ -107,7 +109,7 @@ export default function Profile() {
                 })
               }
             >
-              Create Profile
+              {t('Create Profile')}
             </button>
           </p>
         </div>
@@ -116,7 +118,7 @@ export default function Profile() {
           className="profile-screen__switch-btn game-button game-button--secondary"
           onClick={() => navigate('/profile-picker', { state: { from: returnTo } })}
         >
-          Select Profile
+          {t('Select Profile')}
         </button>
         {showAccount && (
           <button
@@ -124,7 +126,7 @@ export default function Profile() {
             className="profile-screen__switch-btn game-button game-button--secondary"
             onClick={openAccount}
           >
-            Account sign-in
+            {t('Account sign-in')}
           </button>
         )}
       </div>
@@ -179,8 +181,8 @@ export default function Profile() {
               type="button"
               className="profile-screen__account-btn"
               onClick={openAccount}
-              aria-label="Account sign-in"
-              title="Account sign-in"
+              aria-label={t('Account sign-in')}
+              title={t('Account sign-in')}
             >
               <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                 <circle cx="12" cy="8" r="3.5" />
@@ -188,8 +190,12 @@ export default function Profile() {
               </svg>
             </button>
           )}
-          <h1 className="profile-screen__page-title">My profile</h1>
-          <GameBackButton className="profile-screen__back-btn" onClick={goBack} />
+          <h1 className="profile-screen__page-title">{t('My profile')}</h1>
+          <GameBackButton
+            className="profile-screen__back-btn"
+            onClick={goBack}
+            label={t('Go back')}
+          />
         </div>
         <div
           className="profile-screen__hero"
@@ -202,16 +208,16 @@ export default function Profile() {
         >
           <div className="profile-screen__hero-copy">
             <p className="profile-screen__name">{heroName}</p>
-            <p className="profile-screen__hero-meta">Your story. Your style.</p>
+            <p className="profile-screen__hero-meta">{t('Your story. Your style.')}</p>
             {hasAboutContent && (
-              <section className="profile-screen__hero-about" aria-label="About you">
-                <p className="profile-screen__hero-about-title">About you</p>
+              <section className="profile-screen__hero-about" aria-label={t('About you')}>
+                <p className="profile-screen__hero-about-title">{t('About you')}</p>
                 {bio?.story && <p className="profile-screen__hero-story">{bio.story}</p>}
                 {profileFacts.length > 0 && (
                   <div className="profile-screen__hero-facts">
                     {profileFacts.map((fact) => (
                       <div className="profile-screen__hero-fact" key={fact.label}>
-                        <span>{fact.label}</span>
+                        <span>{t(fact.label)}</span>
                         <strong>{fact.value}</strong>
                       </div>
                     ))}
@@ -221,13 +227,13 @@ export default function Profile() {
                   <div className="profile-screen__hero-notes">
                     {bio?.funFact && (
                       <p>
-                        <span>Fun fact</span>
+                        <span>{t('Fun fact')}</span>
                         <strong>{bio.funFact}</strong>
                       </p>
                     )}
                     {bio?.motto && (
                       <p>
-                        <span>Motto</span>
+                        <span>{t('Motto')}</span>
                         <strong>“{bio.motto}”</strong>
                       </p>
                     )}
@@ -241,7 +247,7 @@ export default function Profile() {
               <img
                 className="profile-screen__character-figure"
                 src={heroFigure}
-                alt={`${heroName}'s selected look`}
+                alt={t("{name}'s selected look", { name: heroName })}
               />
               <img
                 className="profile-screen__character-platform"
@@ -261,11 +267,11 @@ export default function Profile() {
 
         {hasNextSeasonChange && (
           <p className="profile-screen__next-look">
-            Your new look is selected for the next season.
+            {t('Your new look is selected for the next season.')}
           </p>
         )}
 
-        <div className="profile-screen__quick-actions" aria-label="Profile actions">
+        <div className="profile-screen__quick-actions" aria-label={t('Profile actions')}>
           <button
             type="button"
             className="profile-screen__quick-action"
@@ -274,7 +280,7 @@ export default function Profile() {
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
               <path d="M12 8.4a2.5 2.5 0 1 0-2.5-2.5M12 8.4v2.1l-9.5 6.9c-1 .7-.5 2.2.7 2.2h17.6c1.2 0 1.7-1.5.7-2.2L12 10.5" />
             </svg>
-            <span>Changing room</span>
+            <span>{t('Changing room')}</span>
           </button>
           <button
             type="button"
@@ -285,7 +291,7 @@ export default function Profile() {
               <circle cx="9" cy="8" r="3.2" />
               <path d="M3.5 19c.6-2.6 2.4-4 5.5-4 2.9 0 4.8 1.4 5.4 4M16.1 5.6a3.2 3.2 0 0 1 0 6.2M16.5 15c2.1.4 3.4 1.7 4 4" />
             </svg>
-            <span>Manage profiles</span>
+            <span>{t('Manage profiles')}</span>
           </button>
         </div>
       </div>

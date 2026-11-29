@@ -40,6 +40,7 @@ import WeatherRosterReveal from './weather/WeatherRosterReveal'
 import SeasonStartOnboardingController from './onboarding/SeasonStartOnboardingController'
 import FauxTvProgrammingController from './broadcasting/FauxTvProgrammingController'
 import { I18nProvider } from './i18n'
+import { protectBetrayalsGameSurface } from './betrayals/gameSurface'
 import './styles/gameCopyPolish.css'
 import './styles/performanceOverrides.css'
 import './styles/majorityRulesFinalDuel.css'
@@ -75,6 +76,10 @@ if (import.meta.env.DEV) {
 }
 
 export default function App() {
+  useEffect(() => {
+    if (IS_BETRAYALS) return protectBetrayalsGameSurface(document)
+  }, [])
+
   // The router commits in-app navigation with history.pushState, which does
   // not fire `hashchange`. Subscribe to the router itself so audio always sees
   // the same location as the rendered screen.
@@ -160,7 +165,7 @@ export default function App() {
   if (IS_BETRAYALS) {
     return (
       <Provider store={store}>
-        <I18nProvider>
+        <I18nProvider betrayals>
           <RouterProvider router={router} />
         </I18nProvider>
       </Provider>

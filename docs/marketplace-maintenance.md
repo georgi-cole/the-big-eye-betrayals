@@ -52,6 +52,12 @@ store listings or change configured prices.
 
 ## Review log
 
+- 2026-11-28. Reviewed Bulgarian store and challenge copy, the feature detail
+  dialogs, and mode links from Betrayals Settings. Public Mode is included with
+  Betrayals VIP and uses the existing VIP purchase. The standalone Reality
+  and Drama Mode purchases retain their product IDs and prices. The shared
+  challenge localization preserves the Original Big Eye offers and ownership.
+
 - 2026-11-25: Reviewed the optional Betrayals Social Energy ad. Players with an
   empty Energy balance can earn 6 Energy once per UTC day through the existing
   native rewarded-ad flow. The reward uses the Betrayals season wallet. Store

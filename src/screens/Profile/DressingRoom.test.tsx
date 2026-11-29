@@ -6,6 +6,8 @@ import profilesReducer, {
   debugGrantEyeoleans,
   type ProfilesState,
 } from '../../store/profilesSlice'
+import { I18nContext } from '../../i18n/I18nContext'
+import { translate } from '../../i18n'
 import DressingRoom from './DressingRoom'
 
 const mockNavigate = vi.fn()
@@ -134,6 +136,29 @@ describe('Changing room look lock-in and market', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+  })
+
+  it('uses Bulgarian during Betrayals profile setup', () => {
+    mockEdition.betrayals = true
+    mockLocationState = { createProfile: true, from: '/' }
+    const language = 'bg-BG'
+    render(
+      <I18nContext.Provider
+        value={{
+          language,
+          preference: language,
+          systemLanguage: language,
+          t: (key, params) => translate(language, key, params),
+          formatNumber: (value) => value.toLocaleString(language),
+          formatDate: (value) => new Date(value).toLocaleDateString(language),
+        }}
+      >
+        <DressingRoom />
+      </I18nContext.Provider>
+    )
+    expect(screen.getByRole('heading', { name: 'Избери визия' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Избери тази визия' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Назад към началото' })).toBeEnabled()
   })
 
   it('saves the chosen look, reveals its portrait, then returns to the profile', async () => {

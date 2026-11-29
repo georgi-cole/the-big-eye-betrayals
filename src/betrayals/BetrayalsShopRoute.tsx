@@ -3,11 +3,13 @@ import GameBackButton from '../components/ui/GameBackButton/GameBackButton'
 import { useAppSelector } from '../store/hooks'
 import { selectCurrentProfile } from '../store/profilesSlice'
 import BetrayalsStore, { type BetrayalsStoreSection } from './BetrayalsStore'
+import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import './betrayals-premium.css'
 
 export default function BetrayalsShopRoute() {
   const navigate = useNavigate()
   const location = useLocation()
+  const { t } = useBetrayalsLanguage()
   const { section: requestedSection } = useParams<{ section?: string }>()
   const profile = useAppSelector(selectCurrentProfile)
   const returnState = location.state as {
@@ -46,10 +48,10 @@ export default function BetrayalsShopRoute() {
       <header>
         <GameBackButton
           className="betrayals-shop-page__back"
-          label={returnToChangingRoom ? 'Back to changing room' : 'Back to game'}
+          label={returnToChangingRoom ? t('Back to changing room') : t('Back to game')}
           onClick={leaveStore}
         />
-        <h1>{section === 'wallet' ? 'Wallet' : 'Betrayals Store'}</h1>
+        <h1>{section === 'wallet' ? t('Wallet') : t('Betrayals Store')}</h1>
       </header>
       <BetrayalsStore
         key={profile?.id ?? 'no-profile'}

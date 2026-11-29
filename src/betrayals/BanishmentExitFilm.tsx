@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef } from 'react'
 import type { ClipController } from '../cinematic/ceremonies/renderer'
+import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 
 export function BanishmentExitFilm({
   castId,
@@ -12,6 +13,7 @@ export function BanishmentExitFilm({
   onStart: () => void
   onComplete: () => void
 }) {
+  const { t } = useBetrayalsLanguage()
   const host = useRef<HTMLDivElement>(null)
   const start = useEffectEvent(onStart)
   const finish = useEffectEvent(onComplete)
@@ -45,6 +47,10 @@ export function BanishmentExitFilm({
       clip = createClip()
       const ready = await clip.prepare('exit', { a: subject, b: subject, c: subject }, undefined, {
         edition: 'betrayals',
+        betrayalsExitCopy: {
+          brand: t('THE BIG EYE BETRAYALS'),
+          caption: t('BANISHED FROM THE CASTLE'),
+        },
       })
       if (cancelled) return
       if (!ready) {
@@ -68,7 +74,7 @@ export function BanishmentExitFilm({
       window.clearTimeout(timeout)
       clip?.stop()
     }
-  }, [castId, name])
+  }, [castId, name, t])
 
   return <div ref={host} className="betrayals-cine__shared-exit" aria-hidden="true" />
 }

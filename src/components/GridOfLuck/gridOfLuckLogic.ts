@@ -140,7 +140,7 @@ const BOX_META: Record<BoxType, { label: string; symbol: string; category: BoxCa
   doubleGain: { label: 'Double Next Gain', symbol: '⬖', category: 'positive', description: 'Your next LP gain is doubled.' },
   reveal2: { label: 'Reveal 2', symbol: '◈', category: 'positive', description: 'Glimpse two dormant boxes.' },
   immunity: { label: 'Immunity', symbol: '☉', category: 'positive', description: 'Cannot be targeted for one round.' },
-  hiddenBonus: { label: 'Hidden Bonus', symbol: '✺', category: 'positive', description: 'The chamber grants a random boon.' },
+  hiddenBonus: { label: 'Hidden Bonus', symbol: '✺', category: 'positive', description: 'The chamber reveals a hidden boon.' },
   lose150: { label: '-150 LP', symbol: '☠', category: 'negative', description: 'The chamber drinks your life.' },
   loseNextTurn: { label: 'Lose Next Turn', symbol: '⌛', category: 'negative', description: 'Your voice is silenced next round.' },
   give100: { label: 'Give 100 LP', symbol: '⇄', category: 'negative', description: 'Transfer your strength to someone else.' },
