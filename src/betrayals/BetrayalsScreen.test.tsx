@@ -12,6 +12,7 @@ import { challengeContestantIds, resolveChallenge } from './challenges'
 import { investigationFor } from './investigationRecords'
 import { getConclaveView, resolveNightCastleRole } from './night'
 import { restoreRun, saveRun } from './persistence'
+import { presentationAfter } from './presentation'
 import { commandToken, startRun } from './run'
 import { settleRun } from './settlement'
 import { recordSeasonCheckpoints } from './seasonRewards'
@@ -1498,6 +1499,55 @@ describe('Betrayals season review', () => {
     }
   )
 
+  it('automatically queues the credits and promo after the winner reveal and returns to the hub', async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined)
+    const videoPlays = () => play.mock.contexts.filter((media) => media instanceof HTMLVideoElement)
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
+    const finale = startRun(
+      { id: 'human', name: 'Georgi' },
+      BETRAYALS_AI_POOL,
+      { publicMode: false, realityMode: 'off' },
+      { id: 'test-finale-outro', roleSeed: 32, publicSeed: 12 }
+    )
+    const voting = { ...finale, phase: 'end-vote' as const }
+    const settled = settleRun(voting, 'unanimous')
+    const presentation = presentationAfter(voting, settled)
+    expect(presentation).toEqual(['finale', 'credits', 'promo'])
+    saveRun(localStorage, 'edition-local', { ...settled, presentation })
+    localStorage.setItem('betrayals.preferences.v1', JSON.stringify({ reducedMotion: true }))
+
+    vi.useFakeTimers()
+    const app = render(<BetrayalsScreen />)
+    try {
+      expect(screen.getByRole('dialog')).toHaveAttribute('data-scene', 'finale')
+      await act(async () => vi.advanceTimersByTimeAsync(3000))
+    } finally {
+      vi.useRealTimers()
+    }
+    const credits = await screen.findByLabelText('Season credits', { selector: 'video' })
+    expect(credits).toHaveAttribute('src', expect.stringMatching(/betrayals-credits\.mp4$/))
+    expect(app.container.querySelector('video')).toHaveProperty('muted', true)
+    expect(videoPlays()).toHaveLength(1)
+    await act(async () => fireEvent.ended(credits))
+
+    const promo = await screen.findByLabelText('Kolequant Games promo', { selector: 'video' })
+    expect(promo).toHaveAttribute('src', expect.stringMatching(/kolequant-promo\.mp4$/))
+    expect(videoPlays()).toHaveLength(2)
+    app.unmount()
+    render(<BetrayalsScreen />)
+    const resumed = await screen.findByLabelText('Kolequant Games promo', { selector: 'video' })
+    expect(screen.queryByLabelText('Season credits', { selector: 'video' })).not.toBeInTheDocument()
+    await act(async () => fireEvent.ended(resumed))
+
+    const result = await screen.findByRole('button', { name: 'View season result' })
+    expect(
+      screen.queryByLabelText('Kolequant Games promo', { selector: 'video' })
+    ).not.toBeInTheDocument()
+    await clickAndSave(result)
+    expect(screen.getByText(/^The (Loyals|Betrayers) win\.$/)).toBeVisible()
+    expect(screen.queryByLabelText('Season credits', { selector: 'video' })).not.toBeInTheDocument()
+  })
+
   it('explains the sealed finale vote and why a loyal final two win', () => {
     const base = startRun(
       { id: 'human', name: 'Georgi' },
@@ -1615,7 +1665,8 @@ describe('Betrayals season review', () => {
     const firstPlace = within(standings[0]).getAllByRole('cell')
     expect(firstPlace[0]).toHaveTextContent(/^1$/)
     expect(firstPlace[1]).toHaveTextContent(/\d/)
-    expect(firstPlace[2]).toHaveAccessibleName('Shield result hidden')
+    const hiddenStanding = standings.find((row) => within(row).queryByLabelText('Hidden'))!
+    expect(within(hiddenStanding).getByRole('cell', { name: 'Shield result hidden' })).toBeVisible()
     await finishCinematic()
     expect(screen.getByRole('heading', { name: 'Before the Table' })).toBeVisible()
     await clickAndSave(screen.getByRole('button', { name: 'Continue to Round Table' }))

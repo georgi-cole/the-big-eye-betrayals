@@ -101,6 +101,10 @@ const chapters: readonly HandbookChapter[] = [
           the Conclave meets. In the finale, the remaining guests decide whether to end the season
           or banish again.
         </p>
+        <p>
+          After the winner reveal, the credits and Kolequant Games promo play before you return to
+          the Intro Hub. You can revisit the result from there.
+        </p>
       </>
     ),
   },

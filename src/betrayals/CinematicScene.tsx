@@ -684,18 +684,25 @@ export function CinematicScene({
   }, [beat, hold, motionReduced])
 
   useEffect(() => {
-    if (!complete || (!timedScene && (!autoAdvance || motionReduced || departure))) return
-    const lastBeatHold = motionReduced
-      ? 0
-      : castleTransition
-        ? castleTransitionHold + castleTransitionFade
-        : conclaveArrival
-          ? conclaveTableHold
-          : scene.kind === 'conclave-shadow'
-            ? 2450
-            : scene.kind === 'interlude'
-              ? 2200
-              : 900
+    const finaleHandoff = scene.kind === 'finale' && autoAdvance
+    if (
+      !complete ||
+      (!timedScene && !finaleHandoff && (!autoAdvance || motionReduced || departure))
+    )
+      return
+    const lastBeatHold = finaleHandoff
+      ? 3000
+      : motionReduced
+        ? 0
+        : castleTransition
+          ? castleTransitionHold + castleTransitionFade
+          : conclaveArrival
+            ? conclaveTableHold
+            : scene.kind === 'conclave-shadow'
+              ? 2450
+              : scene.kind === 'interlude'
+                ? 2200
+                : 900
     const timer = window.setTimeout(
       () => autoFinish(motionReduced ? 'skipped' : 'played'),
       lastBeatHold

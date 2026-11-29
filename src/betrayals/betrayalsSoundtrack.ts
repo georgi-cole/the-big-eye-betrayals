@@ -190,13 +190,15 @@ export class BetrayalsSoundtrackController {
   ): Promise<void> {
     const previous = this.active
     if (previous) {
-      const walkTransition = scene === 'walk-of-shame' || previous.scene === 'walk-of-shame'
-      await this.fade(
-        previous,
-        0,
-        previous.audio.ended ? 0 : walkTransition ? WALK_FADE_MS : FADE_OUT_MS,
-        generation
-      )
+      if (scene) {
+        const walkTransition = scene === 'walk-of-shame' || previous.scene === 'walk-of-shame'
+        await this.fade(
+          previous,
+          0,
+          previous.audio.ended ? 0 : walkTransition ? WALK_FADE_MS : FADE_OUT_MS,
+          generation
+        )
+      }
       if (generation !== this.generation) return
       this.release(previous, false)
     }
@@ -446,7 +448,10 @@ export class BetrayalsSoundtrackController {
   }
 }
 
-export function useBetrayalsSoundtrack(scene: BetrayalsMusicScene, prepareWalk = false): void {
+export function useBetrayalsSoundtrack(
+  scene: BetrayalsMusicScene | null,
+  prepareWalk = false
+): void {
   const controllerRef = useRef<BetrayalsSoundtrackController | null>(null)
 
   useEffect(() => {

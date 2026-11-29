@@ -243,7 +243,11 @@ describe('Betrayals soundtrack routing', () => {
       )
       expect(audioElements[0].src).toContain('/assets/betrayals/music/offline/' + file)
       expect(audioElements[0].loop).toBe(loop)
-      await controller.dispose()
+
+      vi.mocked(window.requestAnimationFrame).mockClear()
+      await controller.transition(null)
+      expect(audioElements[0].pause).toHaveBeenCalled()
+      expect(window.requestAnimationFrame).not.toHaveBeenCalled()
     }
   )
 
