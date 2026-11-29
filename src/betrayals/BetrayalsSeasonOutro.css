@@ -22,6 +22,17 @@
   gap: 0.5rem;
 }
 
+.betrayals-outro__status {
+  position: absolute;
+  inset-inline: 1.25rem;
+  top: 50%;
+  transform: translateY(-50%);
+  text-align: center;
+  color: #fae6c4;
+  text-shadow: 0 1px 5px #060204;
+}
+
+.betrayals-outro__status button,
 .betrayals-outro__actions button {
   min-height: 2.75rem;
   padding: 0.45rem 0.9rem;
@@ -32,6 +43,7 @@
   font: inherit;
 }
 
+.betrayals-outro__status button:focus-visible,
 .betrayals-outro__actions button:focus-visible {
   outline: 2px solid #f6c382;
   outline-offset: 2px;

@@ -103,7 +103,7 @@ const chapters: readonly HandbookChapter[] = [
         </p>
         <p>
           After the winner reveal, the credits and Kolequant Games promo play before you return to
-          the Intro Hub. You can revisit the result from there.
+          the Intro Hub. You can revisit the result from there and replay the credits.
         </p>
       </>
     ),

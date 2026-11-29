@@ -1654,6 +1654,15 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
               .
             </p>
           )}
+          {!cue && (
+            <button
+              type="button"
+              className="betrayals-inline-action"
+              onClick={() => apply((active) => ({ ...active, presentation: ['credits', 'promo'] }))}
+            >
+              Replay credits
+            </button>
+          )}
         </div>
       )
       play = {

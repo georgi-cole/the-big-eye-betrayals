@@ -1499,7 +1499,7 @@ describe('Betrayals season review', () => {
     }
   )
 
-  it('automatically queues the credits and promo after the winner reveal and returns to the hub', async () => {
+  it('plays the credits and promo after a Betrayers win and returns to the hub', async () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined)
     const videoPlays = () => play.mock.contexts.filter((media) => media instanceof HTMLVideoElement)
     vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
@@ -1511,6 +1511,7 @@ describe('Betrayals season review', () => {
     )
     const voting = { ...finale, phase: 'end-vote' as const }
     const settled = settleRun(voting, 'unanimous')
+    expect(settled.result?.winningRole).toBe('betrayer')
     const presentation = presentationAfter(voting, settled)
     expect(presentation).toEqual(['finale', 'credits', 'promo'])
     saveRun(localStorage, 'edition-local', { ...settled, presentation })
@@ -1528,11 +1529,20 @@ describe('Betrayals season review', () => {
     expect(credits).toHaveAttribute('src', expect.stringMatching(/betrayals-credits\.mp4$/))
     expect(app.container.querySelector('video')).toHaveProperty('muted', true)
     expect(videoPlays()).toHaveLength(1)
-    await act(async () => fireEvent.ended(credits))
+    fireEvent.error(credits)
+    expect(screen.queryByLabelText('Kolequant Games promo')).not.toBeInTheDocument()
+    expect(restoreRun(localStorage, 'edition-local')).toMatchObject({
+      status: 'ready',
+      run: { presentation: ['credits', 'promo'] },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    const retriedCredits = screen.getByLabelText('Season credits', { selector: 'video' })
+    expect(retriedCredits).not.toBe(credits)
+    await act(async () => fireEvent.ended(retriedCredits))
 
     const promo = await screen.findByLabelText('Kolequant Games promo', { selector: 'video' })
     expect(promo).toHaveAttribute('src', expect.stringMatching(/kolequant-promo\.mp4$/))
-    expect(videoPlays()).toHaveLength(2)
+    expect(videoPlays()).toHaveLength(3)
     app.unmount()
     render(<BetrayalsScreen />)
     const resumed = await screen.findByLabelText('Kolequant Games promo', { selector: 'video' })
@@ -1544,8 +1554,10 @@ describe('Betrayals season review', () => {
       screen.queryByLabelText('Kolequant Games promo', { selector: 'video' })
     ).not.toBeInTheDocument()
     await clickAndSave(result)
-    expect(screen.getByText(/^The (Loyals|Betrayers) win\.$/)).toBeVisible()
+    expect(screen.getByText('The Betrayers win.')).toBeVisible()
     expect(screen.queryByLabelText('Season credits', { selector: 'video' })).not.toBeInTheDocument()
+    await clickAndSave(screen.getByRole('button', { name: 'Replay credits' }))
+    expect(await screen.findByLabelText('Season credits', { selector: 'video' })).toBeVisible()
   })
 
   it('explains the sealed finale vote and why a loyal final two win', () => {
