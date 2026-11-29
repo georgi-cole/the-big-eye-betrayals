@@ -3,16 +3,29 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { BETRAYALS_PORTRAITS, getBetrayalsPortrait } from './betrayalsAppearance'
 import { ConclaveDiscussion } from './BetrayalsConclave'
 import { BETRAYALS_AI_POOL } from './cast'
-import { CinematicScene } from './CinematicScene'
+import { BriefRosterExit, CinematicScene } from './CinematicScene'
 import { conclaveOpeningBeats, conclaveRevealed, conclaveTableHold } from './conclaveDirection'
 import { cinematicFor, dawnBroadcast, presentationAfter } from './presentation'
 import { startRun, viewFor } from './run'
 
 vi.mock('./BanishmentExitFilm', () => ({
-  BanishmentExitFilm: ({ castId, onComplete }: { castId: string; onComplete: () => void }) => (
-    <button type="button" data-cast={castId} onClick={onComplete}>
-      Finish shared exit
-    </button>
+  BanishmentExitFilm: ({
+    castId,
+    onStart,
+    onComplete,
+  }: {
+    castId: string
+    onStart: () => void
+    onComplete: () => void
+  }) => (
+    <>
+      <button type="button" onClick={onStart}>
+        Start shared exit
+      </button>
+      <button type="button" data-cast={castId} onClick={onComplete}>
+        Finish shared exit
+      </button>
+    </>
   ),
 }))
 
@@ -337,6 +350,7 @@ describe('Betrayals cinematic scenes', () => {
     vi.useFakeTimers()
     const onComplete = vi.fn()
     const playEffect = vi.fn()
+    const onDepartureWalkChange = vi.fn()
     const { container } = render(
       <CinematicScene
         scene={{
@@ -352,6 +366,7 @@ describe('Betrayals cinematic scenes', () => {
         }}
         onComplete={onComplete}
         playEffect={playEffect}
+        onDepartureWalkChange={onDepartureWalkChange}
       />
     )
     expect(container.querySelector('.betrayals-cine__reveal-actor img')).toHaveAttribute(
@@ -360,25 +375,50 @@ describe('Betrayals cinematic scenes', () => {
     )
     expect(screen.getByText(/Now that my game is over/)).toBeVisible()
     expect(screen.queryByText(/I was a/)).not.toBeInTheDocument()
+    expect(playEffect).not.toHaveBeenCalledWith('tv:betrayals_role_betrayer', expect.any(Number))
     act(() => vi.advanceTimersByTime(2100))
     expect(screen.getByText(/I was a Betrayer/)).toBeVisible()
     expect(container.querySelector('.betrayals-cine__curtain img')).toHaveAttribute(
       'src',
       expect.stringContaining('closed-stage-curtain.jpg')
     )
-    expect(playEffect).toHaveBeenCalledWith('minigame:risk_wheel_666', 0.72)
+    expect(playEffect).toHaveBeenCalledWith('tv:betrayals_role_betrayer', 0.82)
     act(() => vi.advanceTimersByTime(4199))
     expect(container.querySelector('.betrayals-cine__reveal-actor img')).toBeInTheDocument()
     act(() => vi.advanceTimersByTime(1))
     const film = screen.getByRole('button', { name: 'Finish shared exit' })
     expect(film).toHaveAttribute('data-cast', 'character-15')
     expect(screen.getByRole('button', { name: 'Skip cinematic' })).toBeVisible()
+    expect(onDepartureWalkChange).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Start shared exit' }))
+    expect(onDepartureWalkChange).toHaveBeenCalledExactlyOnceWith('exit')
     fireEvent.click(film)
+    expect(onDepartureWalkChange).toHaveBeenCalledExactlyOnceWith('exit')
     expect(screen.getByText('The Big Eye')).toBeInTheDocument()
     expect(container.querySelector('.banishment-ident__envelope')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument()
     act(() => vi.advanceTimersByTime(3350))
+    expect(onDepartureWalkChange.mock.calls).toEqual([['exit'], [undefined]])
     expect(onComplete).toHaveBeenCalledWith('played')
+  })
+
+  it('stops the departure cue when the player skips the walk', () => {
+    vi.useFakeTimers()
+    const onComplete = vi.fn()
+    const onDepartureWalkChange = vi.fn()
+    render(
+      <CinematicScene
+        scene={{ id: 'skip-walk', kind: 'departure', role: 'Loyal', subject: known }}
+        onComplete={onComplete}
+        onDepartureWalkChange={onDepartureWalkChange}
+      />
+    )
+    act(() => vi.advanceTimersByTime(2100))
+    act(() => vi.advanceTimersByTime(3100))
+    fireEvent.click(screen.getByRole('button', { name: 'Start shared exit' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Skip cinematic' }))
+    expect(onDepartureWalkChange.mock.calls).toEqual([['skip-walk'], [undefined]])
+    expect(onComplete).toHaveBeenCalledExactlyOnceWith('skipped')
   })
 
   it('lights the Loyal reveal with wings and a separate sound cue', () => {
@@ -395,9 +435,44 @@ describe('Betrayals cinematic scenes', () => {
     act(() => vi.advanceTimersByTime(2100))
     expect(container.querySelector('.betrayals-cine__loyal-wings')).toBeInTheDocument()
     expect(container.querySelector('.betrayals-cine__loyal-halo')).toBeInTheDocument()
-    expect(playEffect).toHaveBeenCalledWith('tv:loyal_light', 0.72)
+    expect(playEffect).toHaveBeenCalledWith('tv:betrayals_role_loyal', 0.82)
     act(() => vi.advanceTimersByTime(3100))
     expect(container.querySelector('.betrayals-cine__loyal-light')).not.toBeInTheDocument()
+  })
+
+  it('uses only the neutral stinger for a compact sealed departure', () => {
+    const playEffect = vi.fn()
+    render(
+      <BriefRosterExit
+        scene={{ id: 'sealed-exit', kind: 'departure', subject: known }}
+        playEffect={playEffect}
+        onComplete={vi.fn()}
+      />
+    )
+    expect(screen.getByRole('dialog')).toHaveTextContent('was banished')
+    expect(playEffect).toHaveBeenCalledExactlyOnceWith('tv:betrayals_role_sealed', 0.82)
+  })
+
+  it('reports the finale reveal when the winning side is visible', () => {
+    vi.useFakeTimers()
+    const onFinaleReveal = vi.fn()
+    render(
+      <CinematicScene
+        scene={{
+          id: 'finale',
+          kind: 'finale',
+          title: 'The Betrayers win',
+          verdict: 'betrayer',
+        }}
+        onComplete={vi.fn()}
+        onFinaleReveal={onFinaleReveal}
+      />
+    )
+    expect(screen.queryByText('The Betrayers win')).not.toBeInTheDocument()
+    expect(onFinaleReveal).not.toHaveBeenCalled()
+    act(() => vi.advanceTimersByTime(900))
+    expect(screen.getByText('The Betrayers win')).toBeVisible()
+    expect(onFinaleReveal).toHaveBeenCalledExactlyOnceWith('finale')
   })
 
   it('keeps the Loyal Conclave image in place and gives both titles time', () => {

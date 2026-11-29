@@ -10,6 +10,7 @@ import { cinematicLookId, seatedCutout } from './cinematicCast'
 import { RoundTableShot } from './RoundTableShot'
 import { SleepMask } from './SleepMask'
 import { BanishmentExitFilm } from './BanishmentExitFilm'
+import { betrayalsRoleRevealCue } from './betrayalsSoundtrack'
 import {
   BanishmentIdent,
   banishmentCoin,
@@ -513,6 +514,8 @@ export function CinematicScene({
   autoAdvance = false,
   fadeToGame = true,
   getRosterSeat,
+  onFinaleReveal,
+  onDepartureWalkChange,
 }: {
   scene: CinematicSceneData
   onComplete: (completion: CinematicCompletion) => void
@@ -521,10 +524,13 @@ export function CinematicScene({
   autoAdvance?: boolean
   fadeToGame?: boolean
   getRosterSeat?: (id: string) => HTMLElement | null
+  onFinaleReveal?: (id: string) => void
+  onDepartureWalkChange?: (id: string | undefined) => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const lastCue = useRef<number>(-1)
   const finished = useRef(false)
+  const departureWalkStarted = useRef(false)
   const titleId = useId()
   const [step, setStep] = useState(0)
   const [handoff, setHandoff] = useState<{ from: DOMRect; to: DOMRect; captionHeight: number }>()
@@ -569,12 +575,9 @@ export function CinematicScene({
   const departure = scene.kind === 'departure'
   const reveal = departure && stageBeat < 2
   const exitIdent = departure && stageBeat === 3
-  const roleCue =
-    scene.role === 'Loyal'
-      ? 'tv:loyal_light'
-      : scene.role === 'Betrayer'
-        ? 'minigame:risk_wheel_666'
-        : 'tv:ceremony_reveal'
+  const roleCue = betrayalsRoleRevealCue(
+    scene.role === 'Loyal' ? 'loyal' : scene.role === 'Betrayer' ? 'betrayer' : null
+  )
   const sceneTitle = complete ? scene.title : beat === 0 ? scene.openingTitle : undefined
   const title = departure && subject ? subject.name : (sceneTitle ?? current.title)
   const caption = departure
@@ -595,9 +598,16 @@ export function CinematicScene({
             ? knownConclave.map(({ name }) => name).join(' · ')
             : undefined))
 
+  function startDepartureWalk() {
+    if (finished.current || departureWalkStarted.current) return
+    departureWalkStarted.current = true
+    onDepartureWalkChange?.(scene.id)
+  }
+
   function finish(completion: CinematicCompletion = 'played') {
     if (finished.current) return
     finished.current = true
+    if (departureWalkStarted.current) onDepartureWalkChange?.(undefined)
     onComplete(completion)
   }
 
@@ -712,8 +722,10 @@ export function CinematicScene({
   useEffect(() => {
     if (lastCue.current === beat) return
     lastCue.current = beat
-    if (scene.kind === 'finale' && complete) playEffect?.('tv:finale_winner_stinger', 0.72)
-    else if (departure && stageBeat === 1 && !motionReduced) playEffect?.(roleCue, 0.72)
+    if (scene.kind === 'finale' && complete) {
+      onFinaleReveal?.(scene.id)
+      playEffect?.('tv:finale_winner_stinger', 0.72)
+    } else if (departure && stageBeat === 1) playEffect?.(roleCue, 0.82)
     else if (current.cue)
       playEffect?.(
         'tv:ceremony_' + current.cue,
@@ -725,9 +737,10 @@ export function CinematicScene({
     conclaveCast,
     current.cue,
     departure,
-    motionReduced,
+    onFinaleReveal,
     playEffect,
     roleCue,
+    scene.id,
     scene.kind,
     stageBeat,
   ])
@@ -824,6 +837,7 @@ export function CinematicScene({
           <BanishmentExitFilm
             castId={subject && ceremonyCharacter(subject)}
             name={subject?.name}
+            onStart={startDepartureWalk}
             onComplete={() => setStep(3)}
           />
         )}
@@ -881,12 +895,15 @@ export function CinematicScene({
 export function BriefRosterExit({
   scene,
   onComplete,
+  playEffect,
 }: {
   scene: CinematicSceneData
   onComplete: () => void
+  playEffect?: (key: string, volume?: number) => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const finished = useRef(false)
+  const sounded = useRef(false)
   const titleId = useId()
   const night = scene.kind !== 'departure'
 
@@ -897,11 +914,18 @@ export function BriefRosterExit({
   }
 
   const autoFinish = useEffectEvent(finish)
+  const playDeparture = useEffectEvent(() => {
+    if (night || sounded.current) return
+    sounded.current = true
+    const role = scene.role === 'Loyal' ? 'loyal' : scene.role === 'Betrayer' ? 'betrayer' : null
+    playEffect?.(betrayalsRoleRevealCue(role), 0.82)
+  })
   useEffect(() => {
     const element = dialog.current
     if (!element) return
     element.showModal?.()
     if (!element.open) element.setAttribute('open', '')
+    playDeparture()
     const timer = window.setTimeout(() => autoFinish(), 1200)
     return () => {
       window.clearTimeout(timer)

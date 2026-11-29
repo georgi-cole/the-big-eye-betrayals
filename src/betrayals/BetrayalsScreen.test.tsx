@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { declarePlayerAge } from '../safety/playerSafety'
+import { SoundManager } from '../services/sound/SoundManager'
 import * as durablePersistence from '../store/durablePersistence'
 import BetrayalsScreen from './BetrayalsScreen'
 import { BETRAYALS_AI_POOL } from './cast'
@@ -339,6 +340,24 @@ describe('Betrayals season review', () => {
       expect(social.getByText(`You told ${guest.name} your Castle Role is Doctor.`)).toBeVisible()
     }
   )
+
+  it('sounds the private role on a fresh season and stays quiet on restore', async () => {
+    vi.mocked(SoundManager.play).mockClear()
+    const visit = render(<BetrayalsScreen />)
+    await clickAndSave(screen.getByRole('button', { name: 'Start season' }))
+    const roleMessage = screen.getByText(/You are a (Loyal|Betrayer)\./)
+    const role = roleMessage.textContent?.includes('Betrayer') ? 'betrayer' : 'loyal'
+    expect(SoundManager.play).toHaveBeenCalledWith('tv:betrayals_role_' + role, { volume: 0.82 })
+    visit.unmount()
+
+    vi.mocked(SoundManager.play).mockClear()
+    render(<BetrayalsScreen />)
+    expect(screen.getByText(/You are a (Loyal|Betrayer)\./)).toBeVisible()
+    expect(SoundManager.play).not.toHaveBeenCalledWith(
+      expect.stringMatching(/^tv:betrayals_role_/),
+      expect.anything()
+    )
+  })
 
   it('saves and resumes the same season, then starts at Day 1 after abandonment', async () => {
     const run = startRun(
@@ -1482,6 +1501,7 @@ describe('Betrayals season review', () => {
 
   it('automatically queues the credits and promo after the winner reveal and returns to the hub', async () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined)
+    const videoPlays = () => play.mock.contexts.filter((media) => media instanceof HTMLVideoElement)
     vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
     const finale = startRun(
       { id: 'human', name: 'Georgi' },
@@ -1507,12 +1527,12 @@ describe('Betrayals season review', () => {
     const credits = await screen.findByLabelText('Season credits', { selector: 'video' })
     expect(credits).toHaveAttribute('src', expect.stringMatching(/betrayals-credits\.mp4$/))
     expect(app.container.querySelector('video')).toHaveProperty('muted', true)
-    expect(play).toHaveBeenCalledTimes(1)
+    expect(videoPlays()).toHaveLength(1)
     await act(async () => fireEvent.ended(credits))
 
     const promo = await screen.findByLabelText('Kolequant Games promo', { selector: 'video' })
     expect(promo).toHaveAttribute('src', expect.stringMatching(/kolequant-promo\.mp4$/))
-    expect(play).toHaveBeenCalledTimes(2)
+    expect(videoPlays()).toHaveLength(2)
     app.unmount()
     render(<BetrayalsScreen />)
     const resumed = await screen.findByLabelText('Kolequant Games promo', { selector: 'video' })
@@ -1645,7 +1665,8 @@ describe('Betrayals season review', () => {
     const firstPlace = within(standings[0]).getAllByRole('cell')
     expect(firstPlace[0]).toHaveTextContent(/^1$/)
     expect(firstPlace[1]).toHaveTextContent(/\d/)
-    expect(firstPlace[2]).toHaveAccessibleName('Shield result hidden')
+    const hiddenStanding = standings.find((row) => within(row).queryByLabelText('Hidden'))!
+    expect(within(hiddenStanding).getByRole('cell', { name: 'Shield result hidden' })).toBeVisible()
     await finishCinematic()
     expect(screen.getByRole('heading', { name: 'Before the Table' })).toBeVisible()
     await clickAndSave(screen.getByRole('button', { name: 'Continue to Round Table' }))
