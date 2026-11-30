@@ -1,0 +1,85 @@
+.betrayals-qa :is(p, dl, ul) {
+  margin: 0;
+}
+
+.betrayals-qa .betrayals-qa__position {
+  color: #f7d498;
+  font-weight: 600;
+}
+
+.betrayals-qa__role,
+.betrayals-qa__section p {
+  color: #d0c3ae;
+  font-size: 0.875rem;
+}
+
+.betrayals-qa__section {
+  display: grid;
+  gap: 0.65rem;
+  margin-top: 0.9rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid #a6865d4d;
+}
+
+.betrayals-qa__quick {
+  display: grid;
+  gap: 0.45rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.betrayals-qa__quick button:last-child {
+  grid-column: 1 / -1;
+}
+
+.betrayals-qa__jump {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.5rem;
+}
+
+.betrayals-qa__section label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.betrayals-qa__section :is(button, select) {
+  min-height: 2.75rem;
+}
+
+.betrayals-qa__section select {
+  min-width: 0;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid #a6865d85;
+  border-radius: 0.35rem;
+  color: inherit;
+  background: #161820;
+  font: inherit;
+}
+
+.betrayals-qa__section summary {
+  width: fit-content;
+  color: #f7d498;
+  cursor: pointer;
+}
+
+.betrayals-qa__state {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 0.4rem 0.7rem;
+  overflow-wrap: anywhere;
+}
+
+.betrayals-qa__state dt {
+  color: #d0c3ae;
+}
+
+.betrayals-qa__state dd {
+  margin: 0;
+}
+
+.betrayals-qa__cast {
+  display: grid;
+  gap: 0.35rem;
+  padding-inline-start: 1.15rem;
+}

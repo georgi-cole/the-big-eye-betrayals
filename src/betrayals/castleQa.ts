@@ -14,7 +14,7 @@ import {
   revealDawn,
 } from './night.ts'
 import { awardPublicShield } from './publicShield.ts'
-import { answerRecruitment, recruitmentFor } from './recruitment.ts'
+import { answerRecruitment, recruitmentFor, requiredRecruiterId } from './recruitment.ts'
 import { acknowledgeRole, commandToken, publicShieldPending, type Run } from './run.ts'
 import { recordSeasonCheckpoints } from './seasonRewards.ts'
 import { intendsToEnd, resolveEndVote } from './settlement.ts'
@@ -30,7 +30,27 @@ import {
   tableTargets,
 } from './table.ts'
 
-export type QaAdvance = 'phase' | 'day' | 'season'
+export const QA_DESTINATIONS = [
+  ['immunity', 'Immunity Challenge'],
+  ['safety', 'Shield Challenge'],
+  ['shield-deals', 'Shield Deals'],
+  ['round-table', 'Round Table'],
+  ['table-reveal', 'Banishment reveal'],
+  ['night', 'Night / Conclave'],
+  ['recruitment', 'Recruitment night'],
+  ['night-resolved', 'Night verdict'],
+  ['final-challenge', 'Final Five challenge'],
+  ['end-vote', 'Dark Forest end vote'],
+] as const
+
+type QaDestination = (typeof QA_DESTINATIONS)[number][0]
+export type QaAdvance = 'phase' | 'day' | 'season' | QaDestination
+
+export function qaDestinationReached(run: Run, destination: QaDestination): boolean {
+  return destination === 'recruitment'
+    ? Boolean(requiredRecruiterId(run))
+    : run.phase === destination
+}
 
 type AudienceApproval = (run: Run) => Record<string, number>
 
@@ -110,24 +130,36 @@ function simulateBeat(run: Run, getAudienceApproval: AudienceApproval): Run {
 export function simulateCastleQa(
   run: Run,
   advance: QaAdvance,
-  getAudienceApproval: AudienceApproval
+  getAudienceApproval: AudienceApproval,
+  landingPresentation?: (before: Run, after: Run) => Run['presentation']
 ) {
+  const quickAdvance = advance === 'phase' || advance === 'day' || advance === 'season'
+  if (run.result || (!quickAdvance && qaDestinationReached(run, advance))) return
   let current: Run = { ...run, presentation: undefined, pendingAdBreak: undefined }
-  const limit = advance === 'season' ? 1024 : 160
+  const limit = advance === 'phase' || advance === 'day' ? 160 : 1024
   for (let step = 0; step < limit; step++) {
     let next = simulateBeat(current, getAudienceApproval)
     if (next === current) return
     if (next.phase !== current.phase && (next.phase === 'dawn' || next.phase === 'final-challenge'))
       next = openDayFlow(next)
+    const previous = current
     current = recordSeasonCheckpoints(
       current,
       recordGameActivity(current, { ...next, economy: run.economy })
     )
-    if (
-      current.result ||
-      (advance === 'day' && current.day > run.day) ||
-      (advance === 'phase' && current.phase !== run.phase)
-    )
-      return current
+    if (quickAdvance) {
+      if (
+        current.result ||
+        (advance === 'day' && current.day > run.day) ||
+        (advance === 'phase' && current.phase !== run.phase)
+      )
+        return current
+    } else {
+      if (qaDestinationReached(current, advance)) {
+        const presentation = landingPresentation?.(previous, current)
+        return presentation?.length ? { ...current, presentation } : current
+      }
+      if (current.result) return
+    }
   }
 }

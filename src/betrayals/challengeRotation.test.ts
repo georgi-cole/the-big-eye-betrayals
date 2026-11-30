@@ -75,6 +75,18 @@ it('opens with a public Wall challenge and keeps fresh games in their preferred 
   }
 })
 
+it('honors a QA game override only when the live challenge can host it', () => {
+  const fullCast = field(25)
+  expect(challengeGame(fullCast, 'quickTap')?.key).toBe('quickTap')
+  expect(challengeGame(fullCast, 'gridOfLuck')?.key).toBe('holdWall')
+  const smallCast = field(6, 'safety')
+  expect(challengeGame(smallCast, 'gridOfLuck')?.key).toBe('gridOfLuck')
+  const finale = field(5, 'final-challenge')
+  const normalGame = challengeGame(finale)
+  const override = normalGame?.key === 'quickTap' ? 'gridOfLuck' : 'quickTap'
+  expect(challengeGame(finale, override)).toBe(normalGame)
+})
+
 it('uses the surviving cast for the turn gate and the actual field for game capacity', () => {
   expect(availableGames(field(17)).has('boxedOut')).toBe(false)
   expect(availableGames(field(16)).has('boxedOut')).toBe(true)

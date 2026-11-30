@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { castleRoleFor } from '../src/betrayals/castleRoles.ts'
 import { simulateCastleQa } from '../src/betrayals/castleQa.ts'
 import { openDayFlow } from '../src/betrayals/dayFlow.ts'
+import { requiredRecruiterId } from '../src/betrayals/recruitment.ts'
 import { startRun } from '../src/betrayals/run.ts'
 
 const guests = Array.from({ length: 24 }, (_, index) => ({
@@ -45,6 +46,44 @@ test('QA simulation advances one phase or day and preserves the wallet ledger', 
   assert.equal(nextDay.phase, 'dawn')
   assert.deepEqual(nextDay.economy, initial.economy)
   assert.equal(initial.phase, 'role-reveal')
+})
+
+test('QA jumps to real castle phases and keeps only the landing presentation', () => {
+  const run = season('betrayer')
+  const shieldDeals = simulateCastleQa(run, 'shield-deals', neutralAudience, (before, after) => {
+    assert.equal(before.phase, 'safety')
+    assert.equal(after.phase, 'shield-deals')
+    return ['safety-results']
+  })
+  assert.equal(shieldDeals?.day, 1)
+  assert.equal(shieldDeals.private.nightShieldIds.length, 2)
+  assert.equal(shieldDeals.publicShieldDecisionDay, 1)
+  assert.deepEqual(shieldDeals.presentation, ['safety-results'])
+
+  const finalFive = simulateCastleQa(shieldDeals, 'final-challenge', neutralAudience)
+  assert.equal(finalFive?.seats.filter(({ exit }) => !exit).length, 5)
+  assert.equal(finalFive.phase, 'final-challenge')
+  assert.equal(finalFive.result, undefined)
+  assert.deepEqual(finalFive.economy, run.economy)
+})
+
+test('QA stops before recruitment and leaves an unreachable destination untouched', () => {
+  const run = season('betrayer')
+  const cocktail = {
+    ...run,
+    day: 2,
+    phase: 'cocktail',
+    private: { ...run.private, betrayers: [run.humanId] },
+  }
+  const recruitment = simulateCastleQa(cocktail, 'recruitment', neutralAudience)
+  assert.equal(recruitment?.phase, 'night')
+  assert.equal(requiredRecruiterId(recruitment), run.humanId)
+  assert.equal(recruitment.private.pendingNight, undefined)
+
+  const lateCocktail = { ...cocktail, day: 5 }
+  assert.equal(simulateCastleQa(lateCocktail, 'recruitment', neutralAudience), undefined)
+  assert.equal(lateCocktail.phase, 'cocktail')
+  assert.equal(lateCocktail.result, undefined)
 })
 
 for (const [role, options] of [

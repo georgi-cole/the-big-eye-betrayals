@@ -98,7 +98,7 @@ import {
   resolveChallenge,
   safetyResultsFor,
 } from './challenges'
-import { challengeGame, scoreField } from './challengeRotation'
+import { challengeGame, eligibleChallengeGames, scoreField } from './challengeRotation'
 import type { ReactMinigameCompletion } from '../minigames/competitionResult'
 import { BriefRosterExit, CinematicScene, type CinematicCompletion } from './CinematicScene'
 import { getIncomingInteractions, respondToIncomingInteraction } from './incoming'
@@ -280,6 +280,7 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
   const [castleRolesPreview, setCastleRolesPreview] = useState<CastleRolesPreview>('off')
   const [castleRoleOpen, setCastleRoleOpen] = useState(false)
   const [qaOpen, setQaOpen] = useState(false)
+  const [qaGame, setQaGame] = useState<{ challenge: string; key: string }>()
   const [armedNightPower, setArmedNightPower] = useState<string>()
   const [directedVoter, setDirectedVoter] = useState<{ key: string; voterId: string }>()
   const [columbusPick, setColumbusPick] = useState<{ key: string; ids: string[] }>()
@@ -348,6 +349,17 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
   const needsLook = Boolean(profiles && !portrait)
   const showHome = !run || homeOpen || needsLook
   useGameMode(!showHome)
+  useEffect(() => {
+    if (!CastleQaDialog || showHome || playing || playingOutro) return
+    function openQa(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.code === 'KeyD') {
+        event.preventDefault()
+        setQaOpen(true)
+      }
+    }
+    window.addEventListener('keydown', openQa)
+    return () => window.removeEventListener('keydown', openQa)
+  }, [showHome, playing, playingOutro])
   const bypassHotel =
     firstCue === 'death-letter' && !playNightFilm && run?.presentation?.includes('awakening')
   const presentationId = run && `${run.id}:${run.day}:${run.revision}:${firstCue}`
@@ -958,7 +970,9 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
         : (recruitmentTargets ?? conclave?.targetIds ?? []))
   const field = challengeContestantIds(run)
   const canPlay = field.includes(run.humanId)
-  const game = challengeGame(run)
+  const qaChallenge = `${run.id}:${run.day}:${stage}`
+  const qaGameKey = CastleQaDialog && qaGame?.challenge === qaChallenge ? qaGame.key : undefined
+  const game = challengeGame(run, qaGameKey)
   const challengeName = game?.title ?? 'Challenge'
   const activeCast = view.seats.filter(({ exit }) => !exit)
   const countKey = [run.id, run.day, stage, activeCast.length, run.tableCount?.round].join(':')
@@ -1133,24 +1147,35 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
     if (next !== active) return commit(next)
   }
 
-  async function simulateQa(advance: QaAdvance) {
+  async function simulateQa(advance: QaAdvance | 'replay-ending') {
     const active = current.current
-    if (
-      (import.meta.env.MODE !== 'betrayals-qa' && !import.meta.env.DEV) ||
-      !active ||
-      active !== run ||
-      financialBusy.current ||
-      recharging.current
-    )
+    if (!CastleQaDialog || !active || active !== run || financialBusy.current || recharging.current)
       return 'Wait for the current action to finish, then try again.'
     if (pendingPaidNightShieldPurchase(active))
       return 'Finish the pending Night Shield purchase first.'
     try {
+      if (advance === 'replay-ending') {
+        if (!active.result) return 'Finish the season to replay the ending.'
+        setQaOpen(false)
+        await commit(
+          {
+            ...active,
+            revision: active.revision + 1,
+            presentation: ['finale', 'credits', 'promo'],
+          },
+          false,
+          true,
+          active
+        )
+        return ''
+      }
       const { simulateCastleQa } = await import('./castleQa')
       if (current.current !== active || financialBusy.current || recharging.current)
         return 'The season changed. Try again.'
-      const next = simulateCastleQa(active, advance, currentAudienceApproval)
-      if (!next) return 'Simulation could not advance this position.'
+      const next = simulateCastleQa(active, advance, currentAudienceApproval, (before, after) =>
+        presentationAfter(before, after, playNightFilm)
+      )
+      if (!next) return 'This season could not reach the selected point. Your save is unchanged.'
       const saved = await commit(next, false, true, active)
       setArmedNightPower(undefined)
       setDirectedVoter(undefined)
@@ -2652,7 +2677,21 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
       <BetrayalsAdBreak active={adBreak.active} />
       {CastleQaDialog && qaOpen && (
         <Suspense fallback={null}>
-          <CastleQaDialog run={run} onClose={() => setQaOpen(false)} onSimulate={simulateQa} />
+          <CastleQaDialog
+            run={run}
+            onClose={() => setQaOpen(false)}
+            onSimulate={simulateQa}
+            challenge={
+              canPlay && (stage === 'immunity' || stage === 'safety')
+                ? {
+                    games: eligibleChallengeGames(run),
+                    currentGame: game?.title,
+                    overrideKey: qaGameKey,
+                    onChange: (key) => setQaGame(key ? { challenge: qaChallenge, key } : undefined),
+                  }
+                : undefined
+            }
+          />
         </Suspense>
       )}
       <PortraitOrientationGuard />

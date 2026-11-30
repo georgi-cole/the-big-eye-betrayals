@@ -227,6 +227,59 @@ describe('Betrayals season review', () => {
     if (saved.status === 'ready') expect(saved.run.phase).toBe('dawn')
   })
 
+  it('jumps to the Immunity Challenge and lets QA select an eligible game', async () => {
+    const run = openDayFlow(
+      startRun(
+        { id: 'human', name: 'Georgi' },
+        BETRAYALS_AI_POOL,
+        { publicMode: false, realityMode: 'off' },
+        { id: 'qa-immunity', roleSeed: 32, publicSeed: 12 }
+      )
+    )
+    saveRun(localStorage, 'edition-local', run)
+    render(<BetrayalsScreen />)
+    fireEvent.keyDown(window, { code: 'KeyD', ctrlKey: true, shiftKey: true })
+    const qa = within(await screen.findByRole('dialog', { name: 'Castle QA' }))
+    fireEvent.change(qa.getByLabelText('Jump to'), { target: { value: 'immunity' } })
+    await clickAndSave(qa.getByRole('button', { name: 'Jump' }))
+    expect(restoreRun(localStorage, 'edition-local')).toMatchObject({
+      status: 'ready',
+      run: { phase: 'immunity', day: 1 },
+    })
+    const games = qa.getByLabelText('Current minigame')
+    expect(within(games).queryByRole('option', { name: 'Grid of Luck' })).not.toBeInTheDocument()
+    fireEvent.change(games, { target: { value: 'quickTap' } })
+    const quickTap = within(games).getByRole('option', { selected: true }).textContent
+    await clickAndSave(qa.getByRole('button', { name: 'Close QA' }))
+    expect(screen.getByRole('button', { name: `Play ${quickTap}` })).toBeVisible()
+  })
+
+  it('queues the winner reveal and both outro videos from the Castle QA result', async () => {
+    const run = settleRun(
+      startRun(
+        { id: 'human', name: 'Georgi' },
+        BETRAYALS_AI_POOL,
+        { publicMode: false, realityMode: 'off' },
+        { id: 'qa-replay', roleSeed: 32, publicSeed: 12 }
+      ),
+      'unanimous'
+    )
+    saveRun(localStorage, 'edition-local', run)
+    render(<BetrayalsScreen />)
+    await clickAndSave(screen.getByRole('button', { name: 'Open Castle QA' }))
+    const qa = within(await screen.findByRole('dialog', { name: 'Castle QA' }))
+    await clickAndSave(qa.getByRole('button', { name: 'Replay winner reveal, credits and promo' }))
+    const replay = restoreRun(localStorage, 'edition-local')
+    expect(replay).toMatchObject({
+      status: 'ready',
+      run: {
+        result: run.result,
+        presentation: ['finale', 'credits', 'promo'],
+      },
+    })
+    if (replay.status === 'ready') expect(replay.run.economy).toEqual(run.economy)
+  })
+
   it('lets the Bad Witch cast the sleep spell from the start of the Round Table', async () => {
     const run = {
       ...startCastleRoleNight('bad-witch'),
