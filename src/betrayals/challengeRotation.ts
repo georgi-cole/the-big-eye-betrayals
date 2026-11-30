@@ -110,18 +110,27 @@ const rotation = [
   sharedGame('houseOfDarkness', 'parallel', 'placement'),
 ]
 
-export function challengeGame(run: Run): ChallengeGame | undefined {
+export function eligibleChallengeGames(run: Run): ChallengeGame[] {
   const fieldSize = challengeContestantIds(run).length
-  if (!fieldSize) return undefined
+  if (!fieldSize) return []
   const castSize = run.seats.filter(({ exit }) => !exit).length
-  const eligible = rotation.filter(
+  return rotation.filter(
     (game) =>
       supportsPlayerCount(game, fieldSize) &&
       castSize <= (game.maxCastSize ?? Infinity) &&
       (game.play !== 'turn-based' || (castSize <= TURN_BASED_CAST_LIMIT && fieldSize >= 2))
   )
-  const history = run.challengeHistory ?? []
+}
+
+export function challengeGame(run: Run, overrideKey?: string): ChallengeGame | undefined {
+  const eligible = eligibleChallengeGames(run)
   if (!eligible.length) return undefined
+  if (overrideKey && (run.phase === 'immunity' || run.phase === 'safety')) {
+    const override = eligible.find(({ key }) => key === overrideKey)
+    if (override) return override
+  }
+  const castSize = run.seats.filter(({ exit }) => !exit).length
+  const history = run.challengeHistory ?? []
   if (run.day === 1 && castSize === CAST_SIZE) {
     const opening =
       run.phase === 'immunity' ? 'holdWall' : run.phase === 'safety' ? 'quickTap' : undefined
