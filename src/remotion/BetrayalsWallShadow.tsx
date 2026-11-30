@@ -203,7 +203,7 @@ function drawStem(
   time: number,
   light: WallLight,
   strength: number,
-  castsWake = false
+  wakeBlur = 0
 ) {
   if (time <= stem.samples[0].at) return
   const { tip, before } = stemTip(stem, time)
@@ -244,50 +244,54 @@ function drawStem(
   }
 
   ctx.save()
-  if (castsWake) {
+  if (wakeBlur) {
     // The path lowers the light on the wall around it as it advances.
     ctx.globalAlpha = 0.16
     ctx.fillStyle = light.depth
-    ctx.filter = 'blur(24px)'
+    ctx.filter = `blur(${wakeBlur}px)`
     ctx.fill(ribbonOutline(ribbon, -4.7, 4.9, 0.35, castX * 10, castY * 10))
+    ctx.filter = 'none'
   }
 
-  ctx.globalAlpha = strength * 0.32
+  ctx.globalAlpha = strength * 0.16
   ctx.fillStyle = light.depth
-  ctx.filter = 'blur(' + (2.2 + stem.width * 0.31) + 'px)'
   ctx.fill(
-    ribbonOutline(ribbon, -1.18, 1.22, 0.3, castX * stem.width * 0.58, castY * stem.width * 0.58)
+    ribbonOutline(ribbon, -1.55, 1.58, 0.3, castX * stem.width * 0.58, castY * stem.width * 0.58)
+  )
+  ctx.globalAlpha = strength * 0.19
+  ctx.fill(
+    ribbonOutline(ribbon, -1.15, 1.22, 0.3, castX * stem.width * 0.4, castY * stem.width * 0.4)
   )
 
   ctx.globalAlpha = strength * 0.36
   ctx.fillStyle = light.shade
-  ctx.filter = 'blur(1.55px)'
   ctx.fill(ribbonOutline(ribbon, -1.06, 1.06, 0.04))
 
   ctx.globalAlpha = strength * 0.49
   ctx.fillStyle = light.depth
-  ctx.filter = 'blur(1.25px)'
   ctx.fill(ribbonOutline(ribbon, -0.63, 0.68, 0.22))
 
-  // Reflected light catches broken ridges on the raised edge. The wall grain
-  // remains visible beneath the translucent layers and the soft cast shadow.
-  ctx.filter = 'blur(0.5px)'
+  // Batch reflected light by intensity so each ridge does not require a separate paint pass.
+  const glints: Path2D[] = []
   ctx.globalCompositeOperation = 'source-atop'
   ctx.lineCap = 'round'
   ctx.globalAlpha = strength
+  ctx.lineWidth = Math.min(2.6, Math.max(0.75, stem.width * 0.17))
   for (let index = 0; index < ribbon.length - 1; index += 2) {
     const a = ribbon[index]
     const b = ribbon[Math.min(ribbon.length - 1, index + 2)]
     const glint = Math.abs(a.facing) * a.grain * 0.65
     if (glint < 0.075 || a.radius < 1.6) continue
     const edge = Math.sign(-a.facing) * (0.48 + a.roughness * 0.8)
-    ctx.strokeStyle = 'rgba(' + light.ridge + ', ' + glint + ')'
-    ctx.lineWidth = Math.min(3.25, a.radius * (0.22 + a.grain * 0.11))
-    ctx.beginPath()
-    ctx.moveTo(a.x + a.nx * a.radius * edge, a.y + a.ny * a.radius * edge)
-    ctx.lineTo(b.x + b.nx * b.radius * edge, b.y + b.ny * b.radius * edge)
-    ctx.stroke()
+    const bucket = Math.min(3, Math.floor((glint - 0.075) * 11))
+    const path = (glints[bucket] ??= new Path2D())
+    path.moveTo(a.x + a.nx * a.radius * edge, a.y + a.ny * a.radius * edge)
+    path.lineTo(b.x + b.nx * b.radius * edge, b.y + b.ny * b.radius * edge)
   }
+  glints.forEach((path, bucket) => {
+    ctx.strokeStyle = `rgba(${light.ridge}, ${0.11 + bucket * 0.09})`
+    ctx.stroke(path)
+  })
   ctx.restore()
 }
 
@@ -295,16 +299,21 @@ export function BetrayalsWallShadow({
   room,
   cues,
   progress,
+  livePlayback,
 }: {
   room: number
   cues: readonly PortraitFractureCue[]
   progress: number
+  livePlayback: boolean
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
+  // The shadow is soft and translucent. Keep the 1080p backing canvas for video exports.
+  const canvasScale = livePlayback ? 0.5 : 1
 
   useLayoutEffect(() => {
     const ctx = canvas.current?.getContext('2d')
     if (!ctx) return
+    ctx.setTransform(canvasScale, 0, 0, canvasScale, 0, 0)
     ctx.clearRect(0, 0, SEASON_INTRO_WIDTH, SEASON_INTRO_HEIGHT)
     const { trunk, tendrils, branches } = geometry[room]
     const light = roomLights[room]
@@ -314,15 +323,15 @@ export function BetrayalsWallShadow({
       drawStem(ctx, fork, progress, light, 0.69)
       drawStem(ctx, branch, progress, light, 0.95)
     }
-    drawStem(ctx, trunk, progress, light, 1, true)
-  }, [cues, progress, room])
+    drawStem(ctx, trunk, progress, light, 1, 24 * canvasScale)
+  }, [canvasScale, cues, progress, room])
 
   return (
     <canvas
       ref={canvas}
       className="betrayals-intro-wall-shadow"
-      width={SEASON_INTRO_WIDTH}
-      height={SEASON_INTRO_HEIGHT}
+      width={SEASON_INTRO_WIDTH * canvasScale}
+      height={SEASON_INTRO_HEIGHT * canvasScale}
       aria-hidden="true"
     />
   )
