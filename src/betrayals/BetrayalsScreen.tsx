@@ -45,6 +45,7 @@ import { BETRAYALS_SOCIAL_RECHARGE_PLACEMENT } from '../services/ads/adsService'
 import { getAdAvailabilityMessage } from '../services/ads/adAvailability'
 import { useRewardedAd } from '../services/ads/useRewardedAd'
 import { BetrayalsBroadcast } from './BetrayalsBroadcast'
+import BetrayalsSeasonOpening from './BetrayalsSeasonOpening'
 import { BetrayalsSeasonOutro } from './BetrayalsSeasonOutro'
 import { CastleRoleCard, CastleRoleDialog, CastleRoleResult } from './BetrayalsCastleRole'
 import {
@@ -273,6 +274,8 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
   const [incomingOpen, setIncomingOpen] = useState(false)
   const [pulse, setPulse] = useState<PulseLocation>()
   const [homeOpen, setHomeOpen] = useState(false)
+  const [seasonIntroId, setSeasonIntroId] = useState<string>()
+  const finishSeasonIntro = useCallback(() => setSeasonIntroId(undefined), [])
   const [revealedFinaleId, setRevealedFinaleId] = useState<string>()
   const [departureWalkId, setDepartureWalkId] = useState<string>()
   const pendingRoleReveal = useRef<string | undefined>(undefined)
@@ -329,9 +332,10 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
 
   const firstCue = run?.presentation?.[0]
   const playingOutro = !homeOpen && (firstCue === 'credits' || firstCue === 'promo')
+  const playingIntro = !homeOpen && run?.phase === 'role-reveal' && run.id === seasonIntroId
   const utilities = useBetrayalsUtilities(
     homeOpen ? undefined : run?.phase,
-    playing || playingOutro,
+    playing || playingOutro || playingIntro,
     run?.options
   )
   const systemReducedMotion = usePresentationReducedMotion()
@@ -374,7 +378,7 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
     }
   )
   useBetrayalsSoundtrack(
-    playingOutro ? null : soundtrackScene,
+    playingIntro || playingOutro ? null : soundtrackScene,
     !showHome && firstCue === 'departure' && playNightFilm
   )
 
@@ -383,10 +387,16 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
     utilities.playEffect(betrayalsRoleRevealCue(role), 0.82)
   })
   useEffect(() => {
-    if (showHome || run.phase !== 'role-reveal' || pendingRoleReveal.current !== run.id) return
+    if (
+      showHome ||
+      playingIntro ||
+      run.phase !== 'role-reveal' ||
+      pendingRoleReveal.current !== run.id
+    )
+      return
     pendingRoleReveal.current = undefined
     playInitialRole(run)
-  }, [run, showHome])
+  }, [run, showHome, playingIntro])
 
   function openIncoming() {
     utilities.playEffect('ui:navigate', 0.45)
@@ -497,7 +507,7 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
       : saved?.status === 'empty'
         ? (saved.lastSeasonNumber ?? 0)
         : 0
-    void commit({
+    const next = {
       ...begin(
         name,
         utilities.seasonOptions.publicMode,
@@ -507,7 +517,9 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
         castleRolesPreview
       ),
       seasonNumber: lastSeasonNumber + 1,
-    })
+    }
+    setSeasonIntroId(next.id)
+    void commit(next)
   }
 
   async function leaveSeason(abandon: boolean, declineRewind = false) {
@@ -839,6 +851,22 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
         onReturnToSeason={() => setHomeOpen(false)}
         onResumeLegacy={resumeLegacy}
       />
+    )
+  }
+
+  if (playingIntro) {
+    return (
+      <>
+        <BetrayalsSeasonOpening
+          key={run.id}
+          cast={run.seats}
+          seasonNumber={run.seasonNumber ?? 1}
+          reducedMotion={!playNightFilm}
+          volume={utilities.preferences.musicOn ? utilities.preferences.musicVolume : 0}
+          onComplete={finishSeasonIntro}
+        />
+        <PortraitOrientationGuard />
+      </>
     )
   }
 

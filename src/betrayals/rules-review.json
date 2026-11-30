@@ -2,7 +2,7 @@
   "src/betrayals/BetrayalsRules.tsx": "835ae88352fed6930d2b32e6bbfbad69b3cf4545b5f2156680d8c82fc30232e9",
   "src/betrayals/BetrayalsCastleRole.tsx": "00a3587babd070c8c4b2b44ba8b7c0f67fbb9f83b5c69dca7054b48cb6767897",
   "src/betrayals/BetrayalsHome.tsx": "b3bbb54a18ef5e8e41088f3ac5c9e4ca5809a8507b11293eb6dd887ae150f898",
-  "src/betrayals/BetrayalsScreen.tsx": "6a1b9542700ddc87e4be329a530ca57568311962fb945211c691b9bc134d1aea",
+  "src/betrayals/BetrayalsScreen.tsx": "4e88200eebe8d009d75048f5419486c66573dd9bc092e55599221a972568ce75",
   "src/betrayals/allianceRecords.ts": "651c426fa2dc1bbc2eb1a1fc035c2233fcba8f180c48efeb11e33c154e3ff33f",
   "src/betrayals/castleLife.ts": "00b2317c57fd2a922c6c7f5ff32149dba8ee0068e03934875d6aca1b822c172d",
   "src/betrayals/castleLifeBank.ts": "3e840f0b2b58f4a372f3d746b67559bcb9220a9cd1472cc31f9d3f8796958962",

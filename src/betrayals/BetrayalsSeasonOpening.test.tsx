@@ -1,0 +1,212 @@
+import { Capacitor } from '@capacitor/core'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import type { Ref } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { BetrayalsSeasonIntroProps } from '../remotion/betrayalsSeasonIntroTiming'
+import BetrayalsSeasonOpening from './BetrayalsSeasonOpening'
+import {
+  COMPACT_CASTLE_MS,
+  COMPACT_GUESTS_PER_GROUP,
+  COMPACT_OPENING_MS,
+  COMPACT_WELCOME_MS,
+} from './compactOpeningTiming'
+
+const film = vi.hoisted(() => ({
+  render: vi.fn(),
+  addEventListener: vi.fn(),
+  removeEventListener: vi.fn(),
+  getCurrentFrame: vi.fn(() => 0),
+}))
+
+vi.mock('@remotion/player', async () => {
+  const { useImperativeHandle } = await import('react')
+  return {
+    Player: ({
+      ref,
+      inputProps,
+      durationInFrames,
+    }: {
+      ref: Ref<typeof film>
+      inputProps: BetrayalsSeasonIntroProps
+      durationInFrames: number
+    }) => {
+      useImperativeHandle(ref, () => film, [])
+      film.render(inputProps, durationInFrames)
+      return (
+        <div data-testid="opening-film">
+          <audio data-testid="opening-score" />
+        </div>
+      )
+    },
+  }
+})
+
+const cast = [
+  { id: 'human', name: 'Mira', portrait: '/looks/mira.webp' },
+  { id: 'finn', name: 'Finn', portrait: '/skins/finn.webp' },
+  { id: 'nova', name: 'Nova', portrait: '/skins/nova.webp' },
+  { id: 'vee', name: 'Vee', portrait: '/skins/vee.webp' },
+  { id: 'dex', name: 'Dex', portrait: '/skins/dex.webp' },
+  { id: 'ash', name: 'Ash', portrait: '/skins/ash.webp' },
+  ...Array.from({ length: 19 }, (_, index) => ({
+    id: 'guest-' + index,
+    name: 'Guest ' + (index + 7),
+    portrait: '/skins/guest-' + index + '.webp',
+  })),
+]
+
+describe('Betrayals season opening', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined)
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined)
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it.each([
+    { seasonNumber: 1, cut: 'haunting', frames: 1038, online: true },
+    { seasonNumber: 2, cut: 'short', frames: 510, online: true },
+    { seasonNumber: 1, cut: 'haunting', frames: 1038, online: false },
+    { seasonNumber: 9, cut: 'short', frames: 510, online: false },
+  ])(
+    'uses the $cut film and cast for Season $seasonNumber when online=$online',
+    async ({ seasonNumber, cut, frames, online }) => {
+      vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(!online)
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(online)
+      render(
+        <BetrayalsSeasonOpening
+          cast={cast}
+          seasonNumber={seasonNumber}
+          reducedMotion={false}
+          volume={0}
+          onComplete={vi.fn()}
+        />
+      )
+      await screen.findByTestId('opening-film')
+      expect(film.render).toHaveBeenLastCalledWith(
+        expect.objectContaining({ cast, seasonNumber, cut }),
+        frames
+      )
+      if (!online) {
+        fireEvent(window, new Event('offline'))
+        expect(screen.getByTestId('opening-film')).toBeVisible()
+      }
+    }
+  )
+
+  it.each([
+    { native: true, online: false, reducedMotion: true, motion: 'off' },
+    { native: false, online: false, reducedMotion: false, motion: 'on' },
+  ])('uses the compact opening when online=$online and motion=$motion', (mode) => {
+    vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(mode.native)
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(mode.online)
+    vi.useFakeTimers()
+    const onComplete = vi.fn()
+    const { unmount } = render(
+      <BetrayalsSeasonOpening
+        cast={cast}
+        seasonNumber={7}
+        reducedMotion={mode.reducedMotion}
+        volume={0.8}
+        onComplete={onComplete}
+      />
+    )
+    const opening = screen.getByRole('main', { name: 'Season intro' })
+    expect(opening.querySelector('audio')?.volume).toBe(0.8)
+    expect(HTMLMediaElement.prototype.play).toHaveBeenCalledOnce()
+    expect(opening).toHaveAttribute('data-cut', 'compact')
+    expect(opening.querySelector('[data-motion]')).toHaveAttribute('data-motion', mode.motion)
+    expect(opening.querySelector('[data-scene]')).toHaveAttribute('data-scene', 'castle')
+    act(() => vi.advanceTimersByTime(COMPACT_CASTLE_MS))
+    const corridor = opening.querySelector('[data-scene="corridor"]')
+    expect(corridor).toBeInTheDocument()
+    const guests = screen.getByRole('list', { name: 'Featured season guests' })
+    const entries = within(guests).getAllByRole('listitem')
+    expect(entries).toHaveLength(mode.reducedMotion ? COMPACT_GUESTS_PER_GROUP : cast.length)
+    entries.forEach((entry, index) => {
+      expect(within(entry).getByText(cast[index].name, { exact: true })).toBeVisible()
+    })
+    expect(entries[0].querySelector('.betrayals-opening-portrait__frame-art')).toBeInTheDocument()
+    const human = entries[0].querySelector('.betrayals-opening-portrait__picture img')!
+    expect(human).toHaveAttribute('src', cast[0].portrait)
+    fireEvent.error(human)
+    expect(entries[0]).toHaveTextContent('Mira')
+    expect(human).not.toBeVisible()
+    const timeToWelcome = COMPACT_WELCOME_MS - COMPACT_CASTLE_MS
+    if (mode.reducedMotion) {
+      const groups = cast.length / COMPACT_GUESTS_PER_GROUP
+      for (let group = 1; group < groups; group++) {
+        act(() => vi.advanceTimersByTime(timeToWelcome / groups))
+        const page = within(guests).getAllByRole('listitem')
+        expect(page).toHaveLength(COMPACT_GUESTS_PER_GROUP)
+        page.forEach((entry, slot) => {
+          expect(
+            within(entry).getByText(cast[group * COMPACT_GUESTS_PER_GROUP + slot].name, {
+              exact: true,
+            })
+          ).toBeVisible()
+        })
+      }
+      act(() => vi.advanceTimersByTime(timeToWelcome / groups))
+    } else {
+      act(() => vi.advanceTimersByTime(timeToWelcome))
+    }
+    expect(screen.getByRole('heading', { name: 'Welcome to Season 7, guests.' })).toBeVisible()
+    expect(opening.querySelector('[data-scene="corridor"]')).toBe(corridor)
+    expect(film.render).not.toHaveBeenCalled()
+    act(() => vi.advanceTimersByTime(COMPACT_OPENING_MS - COMPACT_WELCOME_MS))
+    expect(onComplete).toHaveBeenCalledOnce()
+    unmount()
+    expect(HTMLMediaElement.prototype.pause).toHaveBeenCalledOnce()
+  })
+
+  it('switches to the compact opening on playback failure and completes once', async () => {
+    const onComplete = vi.fn()
+    render(
+      <BetrayalsSeasonOpening
+        cast={cast}
+        seasonNumber={1}
+        reducedMotion={false}
+        volume={0}
+        onComplete={onComplete}
+      />
+    )
+    await screen.findByTestId('opening-film')
+    const onFailure = film.addEventListener.mock.calls.find(([event]) => event === 'error')?.[1]
+    expect(onFailure).toBeTypeOf('function')
+    vi.useFakeTimers()
+    act(() => onFailure())
+    expect(screen.getByRole('main', { name: 'Season intro' })).toHaveAttribute(
+      'data-cut',
+      'compact'
+    )
+    expect(screen.queryByTestId('opening-film')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Skip season intro' }))
+    expect(screen.getByRole('main', { name: 'Season intro' }).querySelector('audio')).toBeNull()
+    act(() => vi.advanceTimersByTime(COMPACT_OPENING_MS))
+    expect(onComplete).toHaveBeenCalledOnce()
+  })
+
+  it('recovers when the shared audio tag reports a soundtrack failure', async () => {
+    render(
+      <BetrayalsSeasonOpening
+        cast={cast}
+        seasonNumber={1}
+        reducedMotion={false}
+        volume={0.8}
+        onComplete={vi.fn()}
+      />
+    )
+    fireEvent.error(await screen.findByTestId('opening-score'))
+    expect(screen.getByRole('main', { name: 'Season intro' })).toHaveAttribute(
+      'data-cut',
+      'compact'
+    )
+  })
+})

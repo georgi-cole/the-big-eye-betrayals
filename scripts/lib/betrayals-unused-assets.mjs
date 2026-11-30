@@ -11,7 +11,9 @@ const originalOnlyDirectories = [
   'minigames/twin-remastered/',
 ]
 
-const originalOnlyFiles = new Set([
+const excludedFiles = new Set([
+  // The original castle-tour composition is only used to render Remotion previews.
+  'assets/betrayals/season-intro/opening-score.mp3',
   'assets/cinematic-backgrounds/tribunal-chamber.webp',
   'assets/finale_stage/final-two-hub-living-room.webp',
   'assets/music/jury_voting.mp3',
@@ -63,7 +65,7 @@ export async function excludeBetrayalsUnusedAssets(root, outputDirectory) {
     const target = path.join(entry.parentPath, entry.name)
     const relative = path.relative(output, target).split(path.sep).join('/')
     if (
-      !originalOnlyFiles.has(relative) &&
+      !excludedFiles.has(relative) &&
       !originalOnlyDirectories.some((prefix) => relative.startsWith(prefix)) &&
       !originalOnlyCeremonyPose.test(relative)
     ) {

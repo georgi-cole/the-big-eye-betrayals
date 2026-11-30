@@ -1,0 +1,279 @@
+.betrayals-season-opening {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #090605;
+}
+
+.betrayals-season-opening > button {
+  position: absolute;
+  z-index: 4;
+  top: max(0.75rem, env(safe-area-inset-top));
+  right: max(0.75rem, env(safe-area-inset-right));
+  min-height: 2.75rem;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid #c59f6266;
+  border-radius: 2rem;
+  background: #120910d9;
+  color: #fae6c4;
+  font: inherit;
+}
+
+.betrayals-season-opening > button:focus-visible {
+  outline: 2px solid #f6c382;
+  outline-offset: 2px;
+}
+
+.betrayals-opening-stills {
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 56.25dvh);
+  height: 100%;
+  overflow: hidden;
+  background: #0c0a08;
+  color: #f7e5c4;
+  font-family: Georgia, 'Times New Roman', serif;
+}
+
+.betrayals-opening-stills__shot,
+.betrayals-opening-stills__art,
+.betrayals-compact-corridor,
+.betrayals-compact-corridor__backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.betrayals-opening-stills__shot {
+  transform-origin: 50% 56%;
+}
+
+.betrayals-opening-stills__art,
+.betrayals-compact-corridor__backdrop {
+  object-fit: cover;
+  filter: saturate(0.86) brightness(0.83);
+}
+
+.betrayals-opening-stills__shot::after,
+.betrayals-compact-corridor::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 51%, transparent 36%, #0805079c 100%),
+    linear-gradient(0deg, #0b0709a8, transparent 39% 91%, #08040569);
+  pointer-events: none;
+  content: '';
+}
+
+.betrayals-compact-corridor__view {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(var(--betrayals-corridor-fit, 1));
+  transform-style: preserve-3d;
+}
+
+.betrayals-compact-corridor__world,
+.betrayals-compact-corridor__portraits {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+
+.betrayals-compact-corridor__plane {
+  position: absolute;
+  display: block;
+  max-width: none;
+  max-height: none;
+  transform-origin: 0 0;
+  backface-visibility: hidden;
+  filter: brightness(0.8) saturate(0.89);
+}
+
+.betrayals-compact-corridor__portraits {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.betrayals-compact-corridor__stills {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.betrayals-compact-corridor__stills .betrayals-opening-portrait__name {
+  font-size: clamp(0.65rem, 1.5dvh, 0.88rem);
+}
+
+.betrayals-compact-corridor__stills .betrayals-opening-portrait__picture {
+  font-size: clamp(1.05rem, 3.2dvh, 1.7rem);
+}
+
+.betrayals-opening-portrait {
+  position: absolute;
+  backface-visibility: hidden;
+  color: #f2d5a5;
+  text-align: center;
+}
+
+.betrayals-opening-portrait__frame {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  aspect-ratio: 0.8;
+  box-shadow:
+    0 0 0 1px #271607,
+    4px 11px 17px #100905c4;
+}
+
+.betrayals-opening-portrait__frame-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  filter: brightness(0.82) saturate(0.75);
+}
+
+.betrayals-opening-portrait__picture {
+  position: absolute;
+  inset: 7.7% 10.2% 7.7% 10.4%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 46% 35%, #4c3424, #1d130d 76%);
+  color: #d7b17b;
+  font-size: 41px;
+}
+
+.betrayals-opening-portrait__picture img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+  object-position: 50% 28%;
+  filter: saturate(0.75) sepia(0.17) brightness(0.83);
+}
+
+.betrayals-opening-portrait__name {
+  display: inline-block;
+  max-width: 100%;
+  margin-top: 5px;
+  padding: 2px 9px 5px;
+  background: linear-gradient(90deg, transparent, #211309c4 17% 83%, transparent);
+  font-size: 23px;
+  line-height: 1.08;
+  letter-spacing: 0.035em;
+  overflow-wrap: anywhere;
+  text-shadow: 0 2px 5px #0e0805;
+}
+
+.betrayals-opening-stills__welcome {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  pointer-events: none;
+}
+
+.betrayals-opening-stills__welcome:has(h1) {
+  background: radial-gradient(ellipse at 50% 51%, #09060bb8 7%, #09060b63 43%, transparent 75%);
+}
+
+.betrayals-opening-stills__welcome h1 {
+  margin: 0;
+  color: #e2bc82;
+  font: inherit;
+  font-size: clamp(0.95rem, 2.65dvh, 1.35rem);
+  letter-spacing: 0.13em;
+  line-height: 1.1;
+  text-shadow: 0 3px 14px #080305;
+}
+
+.betrayals-opening-stills__welcome strong {
+  display: block;
+  margin-top: 0.23rem;
+  color: #f9e6c1;
+  font-size: clamp(2.35rem, 6.15dvh, 3.8rem);
+  font-weight: normal;
+  letter-spacing: 0.018em;
+}
+
+.betrayals-opening-stills__welcome em {
+  display: block;
+  margin-top: 0.33rem;
+  font-size: 0.85em;
+  letter-spacing: 0.06em;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .betrayals-opening-stills[data-motion='on'] .betrayals-opening-stills__shot {
+    animation: betrayals-castle-approach var(--compact-castle-duration) ease-in both;
+  }
+
+  .betrayals-compact-corridor[data-motion='on'] .betrayals-compact-corridor__world {
+    animation: betrayals-corridor-travel var(--compact-corridor-duration) linear both;
+  }
+
+  .betrayals-opening-stills[data-motion='on'] .betrayals-opening-stills__welcome h1 {
+    animation: betrayals-opening-welcome 350ms ease-out both;
+  }
+}
+
+@keyframes betrayals-castle-approach {
+  from {
+    transform: scale(1.02);
+  }
+
+  to {
+    transform: scale(1.42);
+  }
+}
+
+@keyframes betrayals-corridor-travel {
+  0% {
+    transform: translate3d(0, 0, 0);
+    animation-timing-function: ease-in;
+  }
+
+  24% {
+    transform: translate3d(-4px, 2px, 260px);
+  }
+
+  50% {
+    transform: translate3d(4px, 3px, 650px);
+  }
+
+  79% {
+    transform: translate3d(-3px, 1px, 1090px);
+    animation-timing-function: ease-out;
+  }
+
+  100% {
+    transform: translate3d(0, 0, 1300px);
+  }
+}
+
+@keyframes betrayals-opening-welcome {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
