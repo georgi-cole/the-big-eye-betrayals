@@ -15,6 +15,7 @@ export type BetrayalsSeasonIntroProps = {
   cast: IntroPortrait[]
   seasonNumber: number
   cut?: SeasonIntroCut
+  livePlayback?: boolean
   onSceneError?: () => void
 }
 

@@ -59,7 +59,14 @@ export default function BetrayalsSeasonOpeningFilm({
     <Player
       ref={player}
       component={BetrayalsSeasonIntro}
-      inputProps={{ assetBase, cast, seasonNumber, cut, onSceneError: onFailure }}
+      inputProps={{
+        assetBase,
+        cast,
+        seasonNumber,
+        cut,
+        livePlayback: true,
+        onSceneError: onFailure,
+      }}
       compositionWidth={SEASON_INTRO_WIDTH}
       compositionHeight={SEASON_INTRO_HEIGHT}
       fps={SEASON_INTRO_FPS}

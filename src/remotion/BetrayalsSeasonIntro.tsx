@@ -110,6 +110,7 @@ function Shot({
   cast,
   seasonNumber,
   cut,
+  livePlayback,
   onSceneError,
 }: {
   assetBase: string
@@ -117,6 +118,7 @@ function Shot({
   cast: IntroPortrait[]
   seasonNumber: number
   cut: SeasonIntroCut
+  livePlayback: boolean
   onSceneError?: () => void
 }) {
   const frame = useCurrentFrame()
@@ -174,9 +176,6 @@ function Shot({
           style={{
             transform: `translate(${x}px, ${y}px) scale(${cameraScale + cameraPush})`,
             transformOrigin: haunted && room !== undefined ? '50% 42%' : undefined,
-            filter: lightLoss
-              ? `brightness(${1 - lightLoss}) saturate(${1 - 0.44 * lightLoss})`
-              : undefined,
           }}
         >
           <Img
@@ -187,7 +186,12 @@ function Shot({
             onError={onSceneError}
           />
           {room !== undefined && shadowActive && (
-            <BetrayalsWallShadow room={room} cues={shadowCues} progress={shadowProgress} />
+            <BetrayalsWallShadow
+              room={room}
+              cues={shadowCues}
+              progress={shadowProgress}
+              livePlayback={livePlayback}
+            />
           )}
           {room !== undefined &&
             roomPortraits[room].map((slot, index) => {
@@ -216,6 +220,13 @@ function Shot({
               )
             })}
           {isTitle && <Title seasonNumber={seasonNumber} short={short} />}
+          {lightLoss > 0 && (
+            <AbsoluteFill
+              aria-hidden="true"
+              className="betrayals-intro-light-loss"
+              style={{ opacity: lightLoss }}
+            />
+          )}
         </AbsoluteFill>
         <Atmosphere outside={plate === 'approach'} />
         <AbsoluteFill className="betrayals-intro-warm-light" style={{ opacity: glow }} />
@@ -290,6 +301,7 @@ export function BetrayalsSeasonIntro({
   cast,
   seasonNumber,
   cut = 'castle-tour',
+  livePlayback = false,
   onSceneError,
 }: BetrayalsSeasonIntroProps) {
   const { durationInFrames } = useVideoConfig()
@@ -325,6 +337,7 @@ export function BetrayalsSeasonIntro({
             cast={cast}
             seasonNumber={seasonNumber}
             cut={cut}
+            livePlayback={livePlayback}
             onSceneError={onSceneError}
           />
         </Sequence>
