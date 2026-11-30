@@ -16,6 +16,7 @@ test('Betrayals packaging prunes legacy media and preserves shared gameplay medi
   const source = path.join(root, 'public')
   const output = path.join(root, 'dist')
   const removed = [
+    'assets/betrayals/season-intro/opening-score.mp3',
     'assets/credits/big-eye-cinematic-background.mp4',
     'assets/music/weekend_2.mp3',
     'assets/music/move into me confessional.mp3',
@@ -23,6 +24,9 @@ test('Betrayals packaging prunes legacy media and preserves shared gameplay medi
     'minigames/twin-remastered/part2/index.html',
   ]
   const retained = [
+    'assets/betrayals/season-intro/haunting-score.mp3',
+    'assets/betrayals/season-intro/short-score.mp3',
+    'assets/betrayals/season-intro/approach.webp',
     'assets/music/final_three_week.mp3',
     'assets/ceremonies/characters/pax/ceremony-front.webp',
     'assets/ceremonies/characters/pax/ceremony-exit-back.webp',

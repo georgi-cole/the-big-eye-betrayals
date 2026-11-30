@@ -54,6 +54,7 @@ export default defineConfig(({ mode }) => ({
   define: {
     ...(isBetrayalsBuild(mode) && { 'import.meta.env.VITE_BETRAYALS_EDITION': '"true"' }),
     'import.meta.env.VITE_APP_VERSION': JSON.stringify(appVersion),
+    'import.meta.env.VITE_NATIVE_BUILD': JSON.stringify(isNativeBuild(mode) ? 'true' : 'false'),
     'import.meta.env.VITE_CINEMATIC_PACK_EXTERNAL': JSON.stringify(
       isNativeBuild(mode) && !isBetrayalsBuild(mode) ? 'true' : 'false'
     ),

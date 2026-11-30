@@ -19,6 +19,34 @@ import { recordSeasonCheckpoints } from './seasonRewards'
 import { applySocialMove } from './social'
 import { resolveTable } from './table'
 import { preparePaidNightShieldPurchase, recordBetrayalsEconomy } from './economy'
+import type { IntroPortrait } from '../remotion/betrayalsSeasonIntroTiming'
+
+vi.mock('./BetrayalsSeasonOpening', () => ({
+  default: ({
+    cast,
+    seasonNumber,
+    reducedMotion,
+    onComplete,
+  }: {
+    cast: IntroPortrait[]
+    seasonNumber: number
+    reducedMotion: boolean
+    onComplete: () => void
+  }) => (
+    <main
+      aria-label="Season intro"
+      data-season={seasonNumber}
+      data-motion={reducedMotion ? 'off' : 'on'}
+    >
+      <ul>
+        {cast.map(({ id, name }) => (
+          <li key={id}>{name}</li>
+        ))}
+      </ul>
+      <button onClick={onComplete}>Skip season intro</button>
+    </main>
+  ),
+}))
 
 const recharge = vi.hoisted(() => ({ request: vi.fn(), dailyLimitReached: vi.fn() }))
 vi.mock('../services/ads/useRewardedAd', () => ({
@@ -398,6 +426,18 @@ describe('Betrayals season review', () => {
     vi.mocked(SoundManager.play).mockClear()
     const visit = render(<BetrayalsScreen />)
     await clickAndSave(screen.getByRole('button', { name: 'Start season' }))
+    expect(screen.queryByText(/You are a (Loyal|Betrayer)\./)).toBeNull()
+    expect(SoundManager.play).not.toHaveBeenCalledWith(
+      expect.stringMatching(/^tv:betrayals_role_/),
+      expect.anything()
+    )
+    const intro = within(screen.getByRole('main', { name: 'Season intro' }))
+    const save = restoreRun(localStorage, 'edition-local')
+    if (save.status !== 'ready') throw new Error('Expected the new season to be saved')
+    expect(intro.getAllByRole('listitem').map((item) => item.textContent)).toEqual(
+      save.run.seats.map(({ name }) => name)
+    )
+    await clickAndSave(intro.getByRole('button', { name: 'Skip season intro' }))
     const roleMessage = screen.getByText(/You are a (Loyal|Betrayer)\./)
     const role = roleMessage.textContent?.includes('Betrayer') ? 'betrayer' : 'loyal'
     expect(SoundManager.play).toHaveBeenCalledWith('tv:betrayals_role_' + role, { volume: 0.82 })
@@ -405,11 +445,24 @@ describe('Betrayals season review', () => {
 
     vi.mocked(SoundManager.play).mockClear()
     render(<BetrayalsScreen />)
+    expect(screen.queryByRole('main', { name: 'Season intro' })).toBeNull()
     expect(screen.getByText(/You are a (Loyal|Betrayer)\./)).toBeVisible()
     expect(SoundManager.play).not.toHaveBeenCalledWith(
       expect.stringMatching(/^tv:betrayals_role_/),
       expect.anything()
     )
+  })
+
+  it('uses the reduced-motion intro before the role reveal', async () => {
+    localStorage.setItem('betrayals.preferences.v1', JSON.stringify({ reducedMotion: true }))
+    render(<BetrayalsScreen />)
+    await clickAndSave(screen.getByRole('button', { name: 'Start season' }))
+    const intro = screen.getByRole('main', { name: 'Season intro' })
+    expect(intro).toHaveAttribute('data-season', '1')
+    expect(intro).toHaveAttribute('data-motion', 'off')
+    expect(screen.queryByRole('heading', { name: 'Your role' })).toBeNull()
+    await clickAndSave(within(intro).getByRole('button', { name: 'Skip season intro' }))
+    expect(screen.getByRole('heading', { name: 'Your role' })).toBeVisible()
   })
 
   it('saves and resumes the same season, then starts at Day 1 after abandonment', async () => {
@@ -452,6 +505,8 @@ describe('Betrayals season review', () => {
     visit.unmount()
     render(<BetrayalsScreen />)
     await clickAndSave(screen.getByRole('button', { name: 'Start season' }))
+    expect(screen.getByRole('main', { name: 'Season intro' })).toHaveAttribute('data-season', '2')
+    await clickAndSave(screen.getByRole('button', { name: 'Skip season intro' }))
     expect(screen.getByText('Season 2')).toBeVisible()
     const restarted = restoreRun(localStorage, 'edition-local')
     expect(restarted).toMatchObject({
@@ -550,6 +605,7 @@ describe('Betrayals season review', () => {
       target: { value: 'doctor' },
     })
     await clickAndSave(screen.getByRole('button', { name: 'Start season' }))
+    await clickAndSave(screen.getByRole('button', { name: 'Skip season intro' }))
     const broadcast = within(screen.getByRole('region', { name: 'Faux TV' }))
     expect(broadcast.getByText('You are a Loyal.')).toBeVisible()
     expect(broadcast.getByText('Doctor · Ready')).toBeVisible()
@@ -1429,6 +1485,7 @@ describe('Betrayals season review', () => {
   it('waits for the save before showing a scene that must survive an immediate reload', async () => {
     render(<BetrayalsScreen />)
     await clickAndSave(screen.getByRole('button', { name: 'Start season' }))
+    await clickAndSave(screen.getByRole('button', { name: 'Skip season intro' }))
 
     let completeSave: (result: boolean) => void = () => {}
     const pendingSave = new Promise<boolean>((resolve) => {
@@ -1674,6 +1731,7 @@ describe('Betrayals season review', () => {
     const app = render(<BetrayalsScreen />)
     fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Georgi' } })
     await clickAndSave(screen.getByRole('button', { name: 'Start season' }))
+    await clickAndSave(screen.getByRole('button', { name: 'Skip season intro' }))
 
     expect(screen.getByRole('heading', { name: 'Your role' })).toBeInTheDocument()
     const cast = screen.getByRole('list', { name: 'Contestant roster' })
