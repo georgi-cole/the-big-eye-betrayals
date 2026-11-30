@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/betrayals-pages.yml'
+      - '.github/actions/betrayals-pages-validation/**'
       - 'scripts/lib/betrayals-pages-incident.mjs'
       - 'scripts/check-betrayals-rules.mjs'
       - 'tests/betrayals-pages-incident.test.mjs'
@@ -40,21 +41,9 @@ jobs:
       url: ${{ steps.retry.outputs.page_url || steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
       - uses: actions/configure-pages@v5
-      - run: npm ci
-      - run: node scripts/check-betrayals-rules.mjs
-      - run: node --test tests/betrayals-*.mjs
-      - run: npx vitest run src/betrayals
-      - run: npm run build
-        env:
-          VITE_BETRAYALS_EDITION: 'true'
-          VITE_BASE_PATH: /the-big-eye-betrayals/
-      - run: npx playwright install --with-deps chromium webkit
-      - run: npx playwright test --config playwright.betrayals.config.ts
+      - name: Validate the Pages build
+        uses: ./.github/actions/betrayals-pages-validation
       - name: Mark the build for public verification
         run: printf '%s\n' "$GITHUB_SHA" > dist/deployed-commit.txt
       - uses: actions/upload-pages-artifact@v3

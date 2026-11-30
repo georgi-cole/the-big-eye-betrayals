@@ -29,6 +29,7 @@ for (const viewport of [
     await page.getByRole('button', { name: 'Go back', exact: true }).click()
     await page.getByRole('button', { name: 'Start season' }).click()
     const intro = page.getByRole('main', { name: 'Season intro' })
+    await expect(intro.locator('.betrayals-intro-film[data-cut="haunting"]')).toBeVisible()
     await expect(intro.getByText('Georgi', { exact: true })).toBeVisible({ timeout: 12000 })
     await intro.getByRole('button', { name: 'Skip season intro' }).click()
     const television = page.getByRole('region', { name: 'Faux TV' })

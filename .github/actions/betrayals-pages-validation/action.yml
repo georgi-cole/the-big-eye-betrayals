@@ -1,0 +1,27 @@
+name: Validate the Betrayals Pages build
+description: Run the tests and build required to publish Betrayals on GitHub Pages
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+        cache: npm
+    - run: npm ci
+      shell: bash
+    - run: node scripts/check-betrayals-rules.mjs
+      shell: bash
+    - run: node --test tests/betrayals-*.mjs
+      shell: bash
+    - run: npx vitest run src/betrayals
+      shell: bash
+    - run: npm run build
+      shell: bash
+      env:
+        VITE_BETRAYALS_EDITION: 'true'
+        VITE_BASE_PATH: /the-big-eye-betrayals/
+    - run: npx playwright install --with-deps chromium webkit
+      shell: bash
+    - run: npx playwright test --config playwright.betrayals.config.ts
+      shell: bash

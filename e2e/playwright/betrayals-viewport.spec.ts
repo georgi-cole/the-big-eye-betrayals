@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 
-test.use({ reducedMotion: 'reduce' })
+test.beforeEach(async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+})
 
 async function startSeason(page: Page) {
   await page.goto('./#/betrayals')
@@ -15,6 +17,9 @@ async function startSeason(page: Page) {
   await expect(page.getByRole('heading', { name: 'My profile' })).toBeVisible()
   await page.getByRole('button', { name: 'Go back', exact: true }).click()
   await page.getByRole('button', { name: 'Start season' }).click()
+  const intro = page.getByRole('main', { name: 'Season intro' })
+  await expect(intro).toHaveAttribute('data-cut', 'compact')
+  await intro.getByRole('button', { name: 'Skip season intro' }).click()
 }
 
 for (const { width, height, topInset, bottomInset } of [

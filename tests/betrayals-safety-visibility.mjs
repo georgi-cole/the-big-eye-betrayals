@@ -54,10 +54,10 @@ test('safety standings show rank and score while hiding contestant identities', 
   assert.deepEqual(
     rows.slice(0, 4).map(({ score, name, shield }) => [score, name, shield]),
     [
-      [92, null, true],
+      [92, null, undefined],
       [85, name(known), true],
       [68, name(human), false],
-      [40, null, false],
+      [40, null, undefined],
     ]
   )
   assert.deepEqual(
@@ -70,7 +70,7 @@ test('safety standings show rank and score while hiding contestant identities', 
     score: 92,
     place: 1,
     forfeited: false,
-    shield: true,
+    shield: undefined,
   })
   assert.equal(rows[2].own, true)
   assert.equal(rows.at(-1).forfeited, true)
@@ -83,9 +83,11 @@ test('safety standings show rank and score while hiding contestant identities', 
   )
   assert.equal(safetyResultsFor(restored.run, hidden)[0].name, name(hidden))
   const spectatorRows = safetyResultsFor(restored.run, null)
-  assert.ok(spectatorRows.every(({ name, own }) => name === null && !own))
+  assert.ok(
+    spectatorRows.every(({ name, own, shield }) => name === null && !own && shield === undefined)
+  )
   assert.deepEqual(
-    spectatorRows.map(({ place, score, shield }) => [place, score, shield]),
-    rows.map(({ place, score, shield }) => [place, score, shield])
+    spectatorRows.map(({ place, score }) => [place, score]),
+    rows.map(({ place, score }) => [place, score])
   )
 })
