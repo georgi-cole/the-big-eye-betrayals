@@ -28,8 +28,14 @@ jobs:
     name: Betrayals Pages validation
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    container:
+      # Match the Playwright version in package-lock.json.
+      image: mcr.microsoft.com/playwright:v1.58.2-noble@sha256:6446946a1d9fd62d9ae501312a2d76a43ee688542b21622056a372959b65d63d
+      options: --user 1001 --shm-size=1g
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - uses: ./.github/actions/betrayals-pages-validation
+        with:
+          install-browsers: 'false'
