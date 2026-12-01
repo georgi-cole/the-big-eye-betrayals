@@ -1,5 +1,20 @@
 import type { CastleAlliance, SocialEntry } from './run.ts'
 
+export const CASTLE_ALLIANCE_CHANGES = [
+  'invite',
+  'leave',
+  'rename',
+  'suggest-rename',
+  'clear-coleader',
+  'dissolve',
+  'remove',
+  'suggest-remove',
+  'appoint',
+  'transfer',
+] as const
+
+export type CastleAllianceChange = (typeof CASTLE_ALLIANCE_CHANGES)[number]
+
 export function socialEntryVisibleTo(entry: SocialEntry, actorId: string): boolean {
   return (
     entry.actorId === actorId ||
@@ -20,4 +35,54 @@ export function castleAlliances(entries: readonly SocialEntry[]): CastleAlliance
     }
   }
   return [...latest.values()].filter((alliance) => !alliance.closed)
+}
+
+export function activeCastleAlliances(
+  entries: readonly SocialEntry[],
+  activeIds: ReadonlySet<string>
+): CastleAlliance[] {
+  return castleAlliances(entries).flatMap((group) => {
+    const memberIds = group.memberIds.filter((id) => activeIds.has(id))
+    if (memberIds.length < 2) return []
+    const deputy = memberIds.find((id) => id === group.coLeaderId)
+    const leaderId = memberIds.includes(group.leaderId) ? group.leaderId : (deputy ?? memberIds[0])
+    return [{ ...group, memberIds, leaderId, coLeaderId: deputy === leaderId ? undefined : deputy }]
+  })
+}
+
+export function canManageCastleAlliance(
+  group: CastleAlliance,
+  actorId: string,
+  change: CastleAllianceChange,
+  targetId?: string
+): boolean {
+  if (group.closed || !group.memberIds.includes(actorId)) return false
+  const leader = group.leaderId === actorId
+  const officer = leader || group.coLeaderId === actorId
+  const otherMember = targetId !== actorId && group.memberIds.some((id) => id === targetId)
+  switch (change) {
+    case 'invite':
+    case 'leave':
+      return true
+    case 'rename':
+    case 'dissolve':
+      return leader
+    case 'suggest-rename':
+      return !leader
+    case 'clear-coleader':
+      return leader && Boolean(group.coLeaderId)
+    case 'appoint':
+      return leader && otherMember && group.coLeaderId !== targetId
+    case 'transfer':
+      return leader && otherMember
+    case 'remove':
+      return (
+        officer &&
+        otherMember &&
+        targetId !== group.leaderId &&
+        (leader || targetId !== group.coLeaderId)
+      )
+    case 'suggest-remove':
+      return !officer && otherMember && targetId !== group.leaderId && targetId !== group.coLeaderId
+  }
 }

@@ -72,7 +72,7 @@ export function leadForPlayer(run: Run) {
     witness: name(lead.witnessId),
     promised: lead.promised === true && isPresent(run, lead.witnessId),
     canAsk:
-      (run.phase === 'social' || run.phase === 'round-table') &&
+      run.phase === 'social' &&
       run.tableSway === undefined &&
       eligibleBanishmentTargets(run, run.humanId).includes(lead.suspectId) &&
       !run.tableCount &&

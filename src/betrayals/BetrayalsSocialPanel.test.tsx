@@ -10,6 +10,19 @@ const prospects = [
   { id: 'opal', name: 'Opal' },
 ]
 const resources = { energy: 5, influence: 20, info: 100 }
+const formedAlliance: SocialEntry = {
+  actorId: 'human',
+  recipientId: 'human',
+  day: 1,
+  kind: 'found-alliance',
+  accepted: true,
+  alliance: {
+    id: 'lanterns',
+    name: 'The Lanterns',
+    leaderId: 'human',
+    memberIds: ['human', 'ren', 'sable'],
+  },
+}
 
 describe('Betrayals private conversations', () => {
   beforeEach(() => {
@@ -106,6 +119,171 @@ describe('Betrayals private conversations', () => {
     }
     expect(ask.queryByText(/Earn|\+\d+/)).toBeNull()
     expect(share.queryByText(/Earn|\+\d+/)).toBeNull()
+  })
+
+  it('uses alliance and portrait chips to pick the consultation and clears a stale guest', () => {
+    const onGeneralMove = vi.fn()
+    render(
+      <BetrayalsSocialPanel
+        hasRealityMode
+        actorId="human"
+        prospects={prospects}
+        resources={resources}
+        day={2}
+        onClose={vi.fn()}
+        onMove={vi.fn()}
+        onGeneralMove={onGeneralMove}
+        conversation={[
+          formedAlliance,
+          { actorId: 'human', recipientId: 'ren', kind: 'alliance', day: 1, accepted: true },
+        ]}
+      />
+    )
+    const actions = within(screen.getByRole('region', { name: 'General actions' }))
+    fireEvent.click(actions.getByRole('tab', { name: 'Alliances' }))
+    fireEvent.click(actions.getByRole('button', { name: /Consult Alliance/ }))
+    const alliances = within(actions.getByRole('group', { name: 'Choose an alliance' }))
+    const execute = actions.getByRole('button', { name: 'Execute general action' })
+    expect(actions.queryByRole('combobox')).toBeNull()
+    expect(execute).toBeDisabled()
+
+    fireEvent.click(alliances.getByRole('button', { name: 'The Lanterns' }))
+    const guests = within(actions.getByRole('group', { name: 'Guest to discuss' }))
+    expect(guests.queryByRole('button', { name: 'Sable' })).toBeNull()
+    fireEvent.click(guests.getByRole('button', { name: 'Opal' }))
+    expect(execute).toBeEnabled()
+    fireEvent.click(alliances.getByRole('button', { name: 'Pact with Ren' }))
+    expect(guests.getByRole('button', { name: 'Opal' })).toHaveAttribute('aria-pressed', 'false')
+    expect(guests.queryByRole('button', { name: 'Ren' })).toBeNull()
+    expect(execute).toBeDisabled()
+    fireEvent.click(guests.getByRole('button', { name: 'Sable' }))
+    fireEvent.click(execute)
+    expect(onGeneralMove).toHaveBeenCalledExactlyOnceWith('consult-alliance', [], {
+      allianceId: 'pact:ren',
+      subjectId: 'sable',
+    })
+  })
+
+  it('shows group and member cards with the original action-specific confirmations', () => {
+    const onAllianceChange = vi.fn()
+    const onGeneralMove = vi.fn()
+    render(
+      <BetrayalsSocialPanel
+        hasRealityMode
+        actorId="human"
+        prospects={prospects}
+        resources={resources}
+        day={2}
+        onClose={vi.fn()}
+        onMove={vi.fn()}
+        onGeneralMove={onGeneralMove}
+        onAllianceChange={onAllianceChange}
+        conversation={[formedAlliance]}
+      />
+    )
+    const alliances = within(screen.getByRole('region', { name: 'Your alliances' }))
+    const group = alliances.getByRole('button', { name: 'The Lanterns' })
+    fireEvent.click(group)
+    expect(group).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('region', { name: 'Player roster' })).toBeNull()
+    const summary = within(screen.getByRole('region', { name: 'The Lanterns' }))
+    expect(summary.getByText('3 active')).toBeVisible()
+    expect(summary.getByRole('button', { name: 'Ren' })).toBeVisible()
+
+    const getActions = () => within(screen.getByRole('region', { name: 'Alliance actions' }))
+    const actions = getActions()
+    expect(actions.queryByRole('button', { name: /^Remove / })).toBeNull()
+    fireEvent.click(actions.getByRole('button', { name: /^Invite a guest/ }))
+    const invitees = within(actions.getByRole('group', { name: 'Choose a guest' }))
+    expect(invitees.queryByRole('button', { name: 'Ren' })).toBeNull()
+    expect(actions.getByRole('button', { name: 'Start vote' })).toBeDisabled()
+    fireEvent.click(invitees.getByRole('button', { name: 'Opal' }))
+    expect(onAllianceChange).not.toHaveBeenCalled()
+    fireEvent.click(actions.getByRole('button', { name: 'Start vote' }))
+    expect(onAllianceChange).toHaveBeenLastCalledWith('lanterns', 'invite', 'opal')
+
+    fireEvent.click(actions.getByRole('button', { name: /^Rename The Lanterns/ }))
+    const rename = actions.getByRole('button', { name: 'Rename alliance' })
+    expect(rename).toBeDisabled()
+    fireEvent.change(actions.getByRole('textbox', { name: 'New alliance name' }), {
+      target: { value: '  Candle Room  ' },
+    })
+    fireEvent.click(rename)
+    expect(onAllianceChange).toHaveBeenLastCalledWith('lanterns', 'rename', 'Candle Room')
+
+    const sable = summary.getByRole('button', { name: 'Sable' })
+    fireEvent.click(sable)
+    expect(sable).toHaveAttribute('aria-pressed', 'true')
+    const memberActions = getActions()
+    expect(memberActions.getByRole('button', { name: /^Offer leadership to Sable/ })).toBeVisible()
+    expect(memberActions.queryByRole('button', { name: /^Dissolve / })).toBeNull()
+    fireEvent.click(memberActions.getByRole('button', { name: /^Offer co-leader to Sable/ }))
+    fireEvent.click(memberActions.getByRole('button', { name: 'Offer role' }))
+    expect(onAllianceChange).toHaveBeenLastCalledWith('lanterns', 'appoint', 'sable')
+    fireEvent.click(memberActions.getByRole('button', { name: /^Remove Sable/ }))
+    fireEvent.click(memberActions.getByRole('button', { name: 'Remove member' }))
+    expect(onAllianceChange).toHaveBeenLastCalledWith('lanterns', 'remove', 'sable')
+
+    fireEvent.click(sable)
+    const groupActions = getActions()
+    fireEvent.click(groupActions.getByRole('button', { name: /Consult Alliance/ }))
+    expect(groupActions.queryByRole('group', { name: 'Choose an alliance' })).toBeNull()
+    const subjects = within(groupActions.getByRole('group', { name: 'Guest to discuss' }))
+    fireEvent.click(subjects.getByRole('button', { name: 'Opal' }))
+    fireEvent.click(groupActions.getByRole('button', { name: 'Consult' }))
+    expect(onGeneralMove).toHaveBeenCalledExactlyOnceWith('consult-alliance', [], {
+      allianceId: 'lanterns',
+      subjectId: 'opal',
+    })
+
+    fireEvent.click(group)
+    expect(screen.getByRole('region', { name: 'Player roster' })).toBeVisible()
+    expect(screen.queryByRole('region', { name: 'Alliance actions' })).toBeNull()
+  })
+
+  it('lets regular members suggest changes without offering officer powers', () => {
+    const onAllianceChange = vi.fn()
+    render(
+      <BetrayalsSocialPanel
+        hasRealityMode
+        actorId="human"
+        prospects={prospects}
+        resources={resources}
+        day={2}
+        onClose={vi.fn()}
+        onMove={vi.fn()}
+        onAllianceChange={onAllianceChange}
+        conversation={[
+          {
+            ...formedAlliance,
+            actorId: 'ren',
+            recipientId: 'ren',
+            alliance: {
+              id: 'lanterns',
+              name: 'The Lanterns',
+              leaderId: 'ren',
+              memberIds: ['ren', 'human', 'sable'],
+            },
+          },
+        ]}
+      />
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'The Lanterns' }))
+    const actions = within(screen.getByRole('region', { name: 'Alliance actions' }))
+    expect(actions.getByRole('button', { name: /^Invite a guest/ })).toBeVisible()
+    expect(actions.getByRole('button', { name: /^Suggest a new name/ })).toBeVisible()
+    expect(actions.queryByRole('button', { name: /^(Rename|Remove|Dissolve) / })).toBeNull()
+    const members = within(screen.getByRole('group', { name: 'Alliance members' }))
+    fireEvent.click(members.getByRole('button', { name: 'Sable' }))
+    const singleMember = within(screen.getByRole('region', { name: 'Alliance actions' }))
+    expect(singleMember.getByRole('button', { name: /^Suggest removing Sable/ })).toBeVisible()
+    expect(singleMember.queryByRole('button', { name: /^Offer / })).toBeNull()
+    fireEvent.click(members.getByRole('button', { name: 'Sable' }))
+    const general = within(screen.getByRole('region', { name: 'Alliance actions' }))
+    fireEvent.click(general.getByRole('button', { name: /^Leave The Lanterns/ }))
+    expect(onAllianceChange).not.toHaveBeenCalled()
+    fireEvent.click(general.getByRole('button', { name: 'Leave group' }))
+    expect(onAllianceChange).toHaveBeenCalledExactlyOnceWith('lanterns', 'leave', undefined)
   })
 
   it('chooses a contact independently and sends a vote plan to that contact', () => {

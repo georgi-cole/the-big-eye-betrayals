@@ -142,7 +142,9 @@ test('a corroborated observation can reach the table as testimony and influence 
     recordTableSway(unstaged, commandToken(unstaged), { ...choice, targetId: scene.fact.topicId }),
     unstaged
   )
-  run = act(unstaged, { kind: 'witness', reportId: testimony.id })
+  const witness = { kind: 'witness', reportId: testimony.id }
+  assert.strictEqual(act(unstaged, witness), unstaged)
+  run = { ...act(run, witness), phase: 'round-table' }
   assert.equal(caseReports(run, guestId)[0].witnessAsked?.accepted, true)
   const ready = restore(recordTableSway(run, commandToken(run), choice))
   const withoutWitness = recordTableSway(run, commandToken(run), {

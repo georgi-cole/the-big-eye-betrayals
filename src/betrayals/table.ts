@@ -20,7 +20,6 @@ import { openLoyalSweep, settleRun } from './settlement.ts'
 import { fireRulesFor } from './fireRules.ts'
 import { argumentBasis, hearArgument, relationship, trackRecord } from './perception.ts'
 import { getSocialView, settleVotePacts } from './social.ts'
-import { finishShieldConversations } from './shieldSocial.ts'
 import { chooseTarget, resolutionPerspective } from './strategy.ts'
 import { activeLead, canPresentEvidence, evidenceSpeech, voluntaryWitness } from './intel.ts'
 import { tableDialogue } from './tableDialogue.ts'
@@ -71,7 +70,7 @@ export function tableTargets(run: Run, voterId: string): string[] {
 function cancelTable(run: Run, witchId: string): Run {
   const card = castleRoleFor(run, witchId)
   if (!card || !roleTableOpen(run) || !eligibleCastleRole(run, witchId, 'bad-witch')) return run
-  const used = recordCastleRoleUse(finishShieldConversations(run), card, {
+  const used = recordCastleRoleUse(run, card, {
     roleId: 'bad-witch',
     day: run.day,
   })
@@ -475,8 +474,7 @@ export function resolveTable(run: Run, token: CommandToken, ballots: readonly Ba
   if (tied.length === 0) return run
 
   const tableArguments = argumentsAtTable(run)
-  const withShieldTalk = finishShieldConversations(votingRun)
-  const revision = withShieldTalk.revision + 1
+  const revision = votingRun.revision + 1
   const random = mulberry32(run.publicSeed ^ Math.imul(run.day, 547) ^ revision)
   const round = tableRoundNumber(run)
   const tableCount = {
@@ -485,7 +483,7 @@ export function resolveTable(run: Run, token: CommandToken, ballots: readonly Ba
     tiedIds: tied.length > 1 ? tied : [],
   }
   if (tied.length > 1 && round < MAX_TABLE_ROUNDS) {
-    return { ...withShieldTalk, revision, runoffIds: tied, tableCount, tableArguments }
+    return { ...votingRun, revision, runoffIds: tied, tableCount, tableArguments }
   }
 
   const receipt: TableReceipt = {
@@ -495,13 +493,13 @@ export function resolveTable(run: Run, token: CommandToken, ballots: readonly Ba
     tiedByDraw: tied.length > 1,
   }
   return {
-    ...withShieldTalk,
+    ...votingRun,
     phase: 'table-reveal',
     revision,
     runoffIds: undefined,
     tableCount,
     tableArguments,
-    private: { ...withShieldTalk.private, pendingTable: receipt },
+    private: { ...votingRun.private, pendingTable: receipt },
   }
 }
 

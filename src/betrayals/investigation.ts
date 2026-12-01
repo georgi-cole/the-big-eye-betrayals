@@ -53,17 +53,6 @@ export function investigationOpen(run: Run) {
   return (run.phase === 'social' || castleWindow) && !run.result && isActiveGuest(run, run.humanId)
 }
 
-function witnessWindow(run: Run) {
-  return (
-    investigationOpen(run) ||
-    (run.phase === 'round-table' &&
-      isActiveGuest(run, run.humanId) &&
-      run.tableSway === undefined &&
-      !run.tableCount &&
-      !run.runoffIds)
-  )
-}
-
 export function investigationActionReason(run: Run, action: InvestigationAction) {
   const block = investigationActionBlock(run, action)
   return typeof block === 'object' ? `Requires ${INVESTIGATION_ENERGY_COST} Energy.` : block
@@ -94,8 +83,7 @@ export function investigationActionBlock(
       return 'Choose a valid impression.'
     return
   }
-  if (action.kind === 'witness' ? !witnessWindow(run) : !investigationOpen(run))
-    return 'Available during Social.'
+  if (!investigationOpen(run)) return 'Available during Social.'
   if (!guestId || guestId === run.humanId || !isActiveGuest(run, guestId))
     return 'This guest has left the castle.'
   if (

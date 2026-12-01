@@ -2,7 +2,12 @@ import { hashId, isCurrentCommand } from './run.ts'
 import type { CastleAlliance, CommandToken, Run, SocialEntry } from './run.ts'
 import { mulberry32, seededPick } from '../store/rng.ts'
 import { ALLIANCE_LIMITS } from '../social/reality/allianceIdentity.ts'
-import { castleAlliances } from './allianceRecords.ts'
+import {
+  activeCastleAlliances,
+  canManageCastleAlliance,
+  type CastleAllianceChange,
+} from './allianceRecords.ts'
+import { allianceConsultationRead } from './allianceConsultation.ts'
 import { addIntelReport, isVoteClaim } from './investigationRecords.ts'
 import { hasPersonalAlliance, rapport } from './perception.ts'
 import {
@@ -22,7 +27,6 @@ export const GENERAL_SOCIAL_MOVES = [
 ] as const
 export type GeneralSocialMove = (typeof GENERAL_SOCIAL_MOVES)[number]
 export type AllianceMoveDetails = { allianceId?: string; subjectId?: string }
-type AllianceChange = NonNullable<SocialEntry['allianceChange']>
 export const MIN_CHAT_GUESTS = 2
 export const MAX_CHAT_GUESTS = 4
 
@@ -37,23 +41,10 @@ export function generalSocialOpen(
     !run.result &&
     !run.tableCount &&
     !run.runoffIds &&
-    [
-      'dawn',
-      'social',
-      'immunity',
-      'after-immunity',
-      'safety',
-      'shield-deals',
-      'round-table',
-      'cocktail',
-    ].includes(run.phase)
+    ['dawn', 'social', 'immunity', 'after-immunity', 'safety', 'shield-deals', 'cocktail'].includes(
+      run.phase
+    )
   )
-}
-
-export function alliancePlanningOpen(
-  run: Pick<Run, 'phase' | 'result' | 'tableCount' | 'runoffIds'>
-): boolean {
-  return generalSocialOpen(run) && run.phase !== 'round-table'
 }
 
 export function consultableAlliances(
@@ -61,13 +52,9 @@ export function consultableAlliances(
   actorId: string,
   activeIds: readonly string[]
 ) {
-  const groups = castleAlliances(entries)
-    .filter(({ memberIds }) => memberIds.includes(actorId))
-    .map((group) => ({
-      ...group,
-      memberIds: group.memberIds.filter((id) => activeIds.includes(id)),
-    }))
-    .filter(({ memberIds }) => memberIds.length >= 2)
+  const groups = activeCastleAlliances(entries, new Set(activeIds)).filter(({ memberIds }) =>
+    memberIds.includes(actorId)
+  )
   return [
     ...groups,
     ...activeIds
@@ -100,7 +87,10 @@ function overAllianceLimit(groups: readonly CastleAlliance[], id: string) {
 function foundAlliance(run: Run, guestIds: readonly string[]): SocialEntry | undefined {
   const actorId = run.humanId
   const memberIds = [actorId, ...guestIds]
-  const groups = castleAlliances(run.social)
+  const groups = activeCastleAlliances(
+    run.social,
+    new Set(run.seats.filter(({ exit }) => !exit).map(({ id }) => id))
+  )
   if (
     overAllianceLimit(groups, actorId) ||
     groups.some(
@@ -134,22 +124,17 @@ export function applyCastleAllianceChange(
   run: Run,
   token: CommandToken,
   allianceId: string,
-  change: AllianceChange,
+  change: CastleAllianceChange,
   value?: string
 ): Run {
-  if (!isCurrentCommand(run, token) || !alliancePlanningOpen(run) || introvertDay(run, run.humanId))
+  if (!isCurrentCommand(run, token) || !generalSocialOpen(run) || introvertDay(run, run.humanId))
     return run
   const actorId = run.humanId
   const active = new Set(run.seats.filter(({ exit }) => !exit).map(({ id }) => id))
-  const groups = castleAlliances(run.social)
+  const groups = activeCastleAlliances(run.social, active)
   const group = groups.find(({ id, memberIds }) => id === allianceId && memberIds.includes(actorId))
-  if (
-    !active.has(actorId) ||
-    !group ||
-    (change !== 'leave' && change !== 'invite' && group.leaderId !== actorId)
-  )
-    return run
-  const alliance = { ...group, memberIds: group.memberIds.filter((id) => active.has(id)) }
+  if (!group || !canManageCastleAlliance(group, actorId, change, value)) return run
+  const alliance = { ...group, memberIds: [...group.memberIds] }
   const entry: SocialEntry = {
     day: run.day,
     actorId,
@@ -179,34 +164,66 @@ export function applyCastleAllianceChange(
         (id) => id === actorId || rapport(run.social, id, value) >= 0.12
       )
       entry.suspectId = value
+      entry.allianceVotePassed =
+        supporters.length * 2 > alliance.memberIds.length ||
+        (supporters.length * 2 === alliance.memberIds.length &&
+          supporters.includes(alliance.leaderId))
       entry.accepted =
+        entry.allianceVotePassed &&
         !overAllianceLimit(groups, value) &&
-        supporters.length > alliance.memberIds.length / 2 &&
         !inviteDeclined(run, alliance.memberIds, value, actorId)
       if (entry.accepted) alliance.memberIds.push(value)
       break
     }
     case 'leave':
-    case 'remove': {
+    case 'remove':
+    case 'suggest-remove': {
       const departed = change === 'leave' ? actorId : value
-      if (
-        !departed ||
-        !alliance.memberIds.includes(departed) ||
-        (change === 'remove' && departed === actorId)
-      )
-        return run
+      if (!departed) return run
+      entry.suspectId = departed
+      if (change === 'suggest-remove') {
+        const officers = [group.leaderId, group.coLeaderId]
+        entry.accepted = officers.some(
+          (id) => id && rapport(run.social, id, actorId) >= rapport(run.social, id, departed) + 0.12
+        )
+        if (!entry.accepted) break
+      }
       entry.recipientId = departed
       alliance.memberIds = alliance.memberIds.filter((id) => id !== departed)
-      if (alliance.leaderId === departed) alliance.leaderId = alliance.memberIds[0] ?? actorId
+      if (alliance.leaderId === departed)
+        alliance.leaderId = alliance.coLeaderId ?? alliance.memberIds[0] ?? actorId
+      if (alliance.coLeaderId === departed || alliance.coLeaderId === alliance.leaderId)
+        alliance.coLeaderId = undefined
       alliance.closed = alliance.memberIds.length < 2
       break
     }
-    case 'rename': {
+    case 'rename':
+    case 'suggest-rename': {
       const name = value?.trim()
-      if (!name || name.length > 32 || name === alliance.name) return run
-      alliance.name = name
+      if (!name || name.length < 2 || name.length > 32 || name === alliance.name) return run
+      if (change === 'suggest-rename')
+        entry.accepted = rapport(run.social, alliance.leaderId, actorId) >= 0.32
+      if (entry.accepted) alliance.name = name
       break
     }
+    case 'appoint':
+    case 'transfer': {
+      if (!value) return run
+      entry.suspectId = value
+      entry.recipientId = value
+      entry.accepted = rapport(run.social, value, actorId) >= 0.3
+      if (!entry.accepted) break
+      if (change === 'appoint') alliance.coLeaderId = value
+      else {
+        alliance.leaderId = value
+        alliance.coLeaderId = undefined
+      }
+      break
+    }
+    case 'clear-coleader':
+      entry.suspectId = alliance.coLeaderId
+      alliance.coLeaderId = undefined
+      break
     case 'dissolve':
       alliance.closed = true
       break
@@ -230,7 +247,6 @@ export function applyGeneralSocialMove(
     introvertDay(run, run.humanId)
   )
     return run
-  if (kind !== 'lay-low' && !alliancePlanningOpen(run)) return run
   const actorId = run.humanId
   const active = new Set(run.seats.filter(({ exit }) => !exit).map(({ id }) => id))
   if (
@@ -282,15 +298,7 @@ export function applyGeneralSocialMove(
         recipientId,
         kind,
         suspectId: subjectId,
-        reaction:
-          !hasPersonalAlliance(run.social, actorId, recipientId) &&
-          rapport(run.social, recipientId, actorId) < 0.18
-            ? 'held-back'
-            : rapport(run.social, recipientId, subjectId) >= 0.24
-              ? 'trusts'
-              : run.lastTable?.blind === false && (run.lastTable.tally[subjectId] ?? 0) >= 2
-                ? 'wary'
-                : 'uncertain',
+        ...allianceConsultationRead(run, recipientId, subjectId),
       }))
   }
   if (kind === 'explore-castle' && run.lastTable?.blind === false) {

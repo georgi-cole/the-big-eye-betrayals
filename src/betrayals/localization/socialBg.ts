@@ -150,8 +150,124 @@ export const betrayalsSocialBg: Readonly<Record<string, string>> = {
   Alliance: 'Съюз',
   'Alliance consultation': 'Допитване до съюза',
   'Choose an alliance': 'Избери съюз',
+  'Alliance actions': 'Действия на съюза',
+  'Alliance members': 'Членове на съюза',
+  'Leader · {name}': 'Водач · {name}',
+  'Co-leader · {name}': 'Заместник · {name}',
+  'Your allies vote first. The guest can then accept or decline.':
+    'Първо гласуват съюзниците ти. След това гостът може да приеме или откаже.',
+  'Start vote': 'Започни гласуване',
+  'Rename {alliance}': 'Преименувай {alliance}',
+  'Choose the name shown to your alliance.': 'Избери името, което съюзниците ти ще виждат.',
+  'Suggest a new name': 'Предложи ново име',
+  'Send a name idea to the alliance leader for approval.':
+    'Изпрати предложение за име на водача на съюза.',
+  'Suggest name': 'Предложи име',
+  'New alliance name': 'Ново име на съюза',
+  'Suggested alliance name': 'Предложено име на съюза',
+  'Leave {alliance}': 'Напусни {alliance}',
+  'Leave this group and keep your other commitments.':
+    'Напусни тази група. Другите ти съюзи и пактове остават в сила.',
+  'Leave group': 'Напусни съюза',
+  'Clear co-leader': 'Освободи заместника',
+  '{name} returns to regular member status.': '{name} отново става редови член.',
+  'Clear role': 'Освободи от ролята',
+  'Dissolve {alliance}': 'Разпусни {alliance}',
+  'End the group for everyone. Personal pacts stay active.':
+    'Разпусни съюза за всички членове. Личните пактове остават в сила.',
+  'Dissolve group': 'Разпусни съюза',
+  'Offer co-leader to {name}': 'Предложи на {name} да стане заместник',
+  '{name} must accept before taking the role.': '{name} трябва да приеме ролята.',
+  'Offer role': 'Предложи роля',
+  'Offer leadership to {name}': 'Предложи водачеството на {name}',
+  'If {name} accepts, you become a regular member.':
+    '{name} трябва да приеме. След това ставаш редови член.',
+  'Offer leadership': 'Предложи водачеството',
+  'Remove {name}': 'Отстрани {name}',
+  'End {name}’s membership in this group.': 'Прекрати членството на {name} в този съюз.',
+  'Remove member': 'Отстрани член',
+  'Suggest removing {name}': 'Предложи отстраняване на {name}',
+  'Ask the alliance officers to decide whether {name} should leave.':
+    'Помоли ръководителите на съюза да решат дали да отстранят {name}.',
+  'Send suggestion': 'Изпрати предложение',
+  'No eligible guests to invite.': 'Няма гости, които можеш да поканиш.',
+  'No management actions for {name}.': 'Няма действия за {name}.',
+  Consult: 'Посъветвай се',
+  '{name} voted against inviting {subject}.': '{name} отхвърли поканата за {subject}.',
+  '{subject} declined the invitation to {name}.': '{subject} отказа поканата за {name}.',
+  'The officers agreed to remove {subject} from {name}.':
+    'Ръководителите се съгласиха да отстранят {subject} от {name}.',
+  'The officers decided to keep {subject} in {name}.':
+    'Ръководителите решиха {subject} да остане в {name}.',
+  'The leader accepted the name {name}.': 'Водачът прие името {name}.',
+  'The leader kept the name {name}.': 'Водачът запази името {name}.',
+  '{subject} accepted co-leadership of {name}.': '{subject} прие да бъде заместник в {name}.',
+  '{subject} declined co-leadership of {name}.': '{subject} отказа да бъде заместник в {name}.',
+  '{subject} is now the leader of {name}.': '{subject} вече е водач на {name}.',
+  '{subject} declined leadership of {name}.': '{subject} отказа водачеството на {name}.',
+  '{subject} returned to regular member status in {name}.':
+    '{subject} отново е редови член на {name}.',
+  'Compare a guest’s breakfast account and first impressions.':
+    'Сравни разказа на госта на закуска с първите впечатления.',
+  'Ask whether a guest is worth comparing approaches with before Immunity.':
+    'Попитай с кого си струва да обсъдиш подхода си преди изпитанието за имунитет.',
+  'Privately compare a possible Round Table case.':
+    'Обсъди насаме възможен аргумент за Кръглата маса.',
+  'Ask whether to make a deal before the Night Shield trial.':
+    'Попитай дали да сключиш сделка преди изпитанието за Нощен щит.',
+  'Talk through a Night Shield deal before the Round Table.':
+    'Обсъди сделка за Нощен щит преди Кръглата маса.',
+  'Discuss a guest’s conduct and any public votes before nightfall.':
+    'Обсъди поведението на госта и разкритите гласове преди падането на нощта.',
+  '{person} would compare breakfast accounts with {subject}.':
+    '{person} би сравнил разказите на закуска с {subject}.',
+  '{person} would check {subject}’s account with someone else before trusting it.':
+    '{person} би проверил разказа на {subject} с друг гост, преди да му се довери.',
+  '{person} wants to hear {subject}’s account before drawing conclusions.':
+    '{person} иска да чуе разказа на {subject}, преди да си направи изводи.',
+  '{person} would compare approaches with {subject} before the Immunity Challenge.':
+    '{person} би обсъдил подхода си с {subject} преди изпитанието за имунитет.',
+  '{person} would keep their challenge approach to themselves around {subject}.':
+    '{person} би запазил подхода си за изпитанието в тайна от {subject}.',
+  '{person} wants to see how {subject} handles the Immunity Challenge first.':
+    '{person} първо иска да види как {subject} ще се справи в изпитанието за имунитет.',
+  '{person} would hear {subject} out before putting their name forward at the Round Table.':
+    '{person} би изслушал {subject}, преди да спомене името на Кръглата маса.',
+  '{person} would raise what they know about {subject} at the Round Table.':
+    '{person} би споделил какво знае за {subject} на Кръглата маса.',
+  '{person} wants more evidence before making a case against {subject}.':
+    '{person} иска още доказателства, преди да обвини {subject}.',
+  '{person} would ask {subject} to share a Night Shield if they earn one.':
+    '{person} би помолил {subject} да сподели Нощен щит, ако спечели такъв.',
+  '{person} would avoid relying on {subject} for cover before the Safety Challenge.':
+    '{person} не би разчитал на {subject} за защита преди изпитанието за щит.',
+  '{person} would wait for the Safety Challenge results before approaching {subject}.':
+    '{person} би изчакал резултатите от изпитанието за щит, преди да говори с {subject}.',
+  '{person} expects {subject} to honor a deal for a Night Shield.':
+    '{person} очаква {subject} да спази сделката за Нощен щит.',
+  '{person} would ask for a clear agreement before trusting {subject} with a Night Shield.':
+    '{person} би поискал ясна уговорка, преди да довери Нощен щит на {subject}.',
+  '{person} would ask {subject} directly before counting on a Night Shield deal.':
+    '{person} би попитал {subject} лично, преди да разчита на сделка за Нощен щит.',
+  '{person} would speak with {subject} over cocktails about where the group stands.':
+    '{person} би обсъдил с {subject} позицията на групата по време на коктейлите.',
+  '{person} would compare notes on {subject} before sharing any plans for the night.':
+    '{person} би сравнил какво се знае за {subject}, преди да сподели планове за нощта.',
+  '{person} would hold off on promises to {subject} until breakfast.':
+    '{person} би изчакал до закуска, преди да обещае нещо на {subject}.',
+  '{person} points out that {subject} has Full Immunity through the vote and Night.':
+    '{person} напомня, че {subject} има Пълен имунитет при гласуването и през нощта.',
+  '{person} points out that {subject} has the Public Shield and is off today’s ballot.':
+    '{person} напомня, че {subject} има Публичния щит и не може да бъде избран при днешното гласуване.',
+  '{person} would wait for the Public Shield reveal before settling on {subject}.':
+    '{person} би изчакал да се разкрие Публичният щит, преди да се спре на {subject}.',
+  '{person} saw {subject} win a Night Shield. A private handoff could change who holds it.':
+    '{person} видя как {subject} спечели Нощен щит. Гостите могат да си го предават насаме.',
+  'Execute alliance action': 'Изпълни действие на съюза',
+  'Choose a member': 'Избери член',
+  'No guests available.': 'Няма достъпни гости.',
   'Pact with {name}': 'Пакт с {name}',
-  '{name} · {count} active': '{name} · {count} в играта',
+  '{count} active': '{count} в играта',
   'Already used today.': 'Вече е използвано днес.',
   'You need at least two guests.': 'Трябват ти поне двама гости.',
   'You already belong to two alliances.': 'Вече членуваш в два съюза.',

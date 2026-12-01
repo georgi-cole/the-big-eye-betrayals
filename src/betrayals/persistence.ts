@@ -8,6 +8,8 @@ import {
   RULES_VERSION,
 } from './run.ts'
 import type { Run, Seat } from './run.ts'
+import { CASTLE_ALLIANCE_CHANGES } from './allianceRecords.ts'
+import { isAllianceConsultationTopic } from './allianceConsultation.ts'
 import {
   CASTLE_ROLE_CATALOG,
   COLUMBUS_GROUP_SIZE,
@@ -315,6 +317,8 @@ function validRoleDisclosures(
 function validShieldConversations(entries: unknown[], ids: Set<string>, day: number) {
   return entries.every((value) => {
     const entry = asObject(value)
+    if (entry?.kind === 'consult-alliance' && entry.consultation !== undefined)
+      return isAllianceConsultationTopic(entry.consultation)
     if (entry?.kind === 'found-alliance' || entry?.kind === 'alliance-update') {
       const group = asObject(entry.alliance)
       return Boolean(
@@ -326,8 +330,15 @@ function validShieldConversations(entries: unknown[], ids: Set<string>, day: num
         typeof group.leaderId === 'string' &&
         ids.has(group.leaderId) &&
         validIds(group.memberIds, ids, group.closed === true ? 0 : 2, 6) &&
+        (group.coLeaderId === undefined ||
+          (group.coLeaderId !== group.leaderId &&
+            Array.isArray(group.memberIds) &&
+            group.memberIds.includes(group.coLeaderId))) &&
         (group.closed === undefined || typeof group.closed === 'boolean') &&
         typeof entry.accepted === 'boolean' &&
+        (entry.allianceChange === undefined ||
+          CASTLE_ALLIANCE_CHANGES.some((change) => change === entry.allianceChange)) &&
+        (entry.allianceVotePassed === undefined || typeof entry.allianceVotePassed === 'boolean') &&
         typeof entry.day === 'number' &&
         Number.isSafeInteger(entry.day) &&
         entry.day >= 1 &&

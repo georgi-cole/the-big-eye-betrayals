@@ -101,7 +101,7 @@ export const betrayalsTutorialLessons = {
   },
   'table-discussion': {
     title: 'Hear the cases',
-    body: 'Read the discussion or take the floor to speak. When you are ready to cast a ballot, choose Voting.',
+    body: 'Everyone hears the Round Table discussion. Take the floor to speak publicly, or choose Voting when you are ready to cast your ballot.',
     target: '.round-table-room[open] .round-table-room__vote',
   },
   'table-target': {

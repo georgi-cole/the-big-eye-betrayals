@@ -9,8 +9,7 @@ type ShieldWindow = Pick<Run, 'phase' | 'tableCount' | 'runoffIds' | 'result'> &
 
 export function nightShieldWindowOpen(run: ShieldWindow): boolean {
   return (
-    (run.phase === 'shield-deals' ||
-      (run.phase === 'round-table' && !run.private?.safetyStandings?.dealsClosed)) &&
+    run.phase === 'shield-deals' &&
     !run.result &&
     !run.tableCount &&
     !run.runoffIds &&

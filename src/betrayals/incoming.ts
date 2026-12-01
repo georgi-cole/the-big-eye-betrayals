@@ -24,7 +24,6 @@ import type { ShieldFollowUpAction } from './shieldSocial.ts'
 import { applySocialMove, getSocialView, hasAlliance, latestPact, rapport } from './social.ts'
 import { recordSocialWallet } from './socialResources.ts'
 import { chooseTarget, resolutionPerspective } from './strategy.ts'
-import { tableDiscussionOpen } from './table.ts'
 import { voteOfferId } from './votePlans.ts'
 
 type OrdinaryEncounter = 'confidence' | 'alliance' | 'vote-plan'
@@ -384,12 +383,9 @@ function ordinaryIncomingInteractions(run: Run): IncomingInteraction[] {
     ...shieldInteractions(run),
     ...offers.filter(({ response }) => afternoon || response),
   ]
-  if (run.phase !== 'social' && !tableDiscussionOpen(run)) return messages
+  if (run.phase !== 'social') return messages
 
-  const atTable = run.phase === 'round-table'
-  const random = mulberry32(
-    run.publicSeed ^ Math.imul(run.day, 641) ^ (atTable ? 0x23456 : 0x86273)
-  )
+  const random = mulberry32(run.publicSeed ^ Math.imul(run.day, 641) ^ 0x86273)
   const earlier = run.social.filter(({ day }) => day < run.day)
   const earlierRun = { ...run, social: earlier }
   const active = run.seats.filter(({ id, exit }) => id !== run.humanId && !exit)
@@ -400,7 +396,7 @@ function ordinaryIncomingInteractions(run: Run): IncomingInteraction[] {
     })
     .filter(({ trust }) => !afternoon || trust >= 0.12)
     .sort((first, second) => second.initiative - first.initiative)
-  const count = atTable || afternoon || run.options.realityMode === 'off' ? 1 : 2
+  const count = afternoon || run.options.realityMode === 'off' ? 1 : 2
 
   const ordinary = speakers.slice(0, count).map(({ speaker, trust }, index) => {
     const id = `${run.day}:${run.phase}:${index + 1}`
@@ -409,9 +405,8 @@ function ordinaryIncomingInteractions(run: Run): IncomingInteraction[] {
       ({ actorId, recipientId }) => actorId === run.humanId || recipientId === run.humanId
     )
     let kind: OrdinaryEncounter = 'confidence'
-    if (!atTable && index === 1) kind = 'vote-plan'
-    else if (!atTable && trust >= 0.12 && !hasAlliance(earlier, run.humanId, speaker.id))
-      kind = 'alliance'
+    if (index === 1) kind = 'vote-plan'
+    else if (trust >= 0.12 && !hasAlliance(earlier, run.humanId, speaker.id)) kind = 'alliance'
 
     const candidates = active.filter(({ id }) => id !== speaker.id)
     const targetId =
@@ -447,6 +442,7 @@ export function getIncomingInteractions(
   run: Run,
   t?: Parameters<typeof castleSocialMoment>[1]
 ): IncomingInteraction[] {
+  if (run.phase === 'round-table') return []
   const ordinary = ordinaryIncomingInteractions(run)
   const castleMoment = castleSocialMoment(run, t)
   const speaker = castleMoment && run.seats.find(({ id }) => id === castleMoment.guestId)

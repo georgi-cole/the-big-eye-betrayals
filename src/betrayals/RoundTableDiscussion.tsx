@@ -11,8 +11,6 @@ import { WitnessLeadCard } from './WitnessLeadCard'
 import { caseReports } from './investigationEvidence'
 import { InvestigationAccountCard } from './InvestigationAccountCard'
 import { witnessReply } from './investigationRecords'
-import { InvestigationButton } from './BetrayalsInvestigationOptions'
-import type { InvestigationControls } from './socialInvestigation'
 import { BetrayalsPremiumButton } from './BetrayalsPremiumButton'
 import { canUseBetrayalsTableSway } from './premiumAccess'
 import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
@@ -31,8 +29,6 @@ type Props = {
   onSleepTable?: () => void
   onOpenQa?: () => void
   onBack: () => void
-  onAskWitness: () => void
-  investigation?: Pick<InvestigationControls, 'act' | 'reason'>
   onSway: (choice: TableSway | null) => void
 }
 
@@ -57,8 +53,6 @@ export function RoundTableDiscussion({
   onSleepTable,
   onOpenQa,
   onBack,
-  onAskWitness,
-  investigation,
   onSway,
 }: Props) {
   const { t } = useBetrayalsLanguage()
@@ -232,10 +226,10 @@ export function RoundTableDiscussion({
 
         <section className="round-table-room__body" aria-label={t('Round Table proceedings')}>
           <div className="round-table-room__status">
-            <span>{t(caseOpen ? 'The floor is yours' : 'Discussion')}</span>
+            <span>{t(caseOpen ? 'The floor is yours' : 'Public discussion')}</span>
             {caseOpen ? (
               <button type="button" onClick={() => setCaseOpen(false)}>
-                {t('Discussion')}
+                {t('Public discussion')}
               </button>
             ) : (
               <span>{t('{visible} / {total} heard', { visible, total: speeches.length })}</span>
@@ -294,9 +288,7 @@ export function RoundTableDiscussion({
                   onClick={onUpgrade}
                 />
               )}
-              {lead && candidates.includes(lead.suspectId) && (
-                <WitnessLeadCard lead={lead} onAsk={onAskWitness} />
-              )}
+              {lead && candidates.includes(lead.suspectId) && <WitnessLeadCard lead={lead} />}
               <h3 ref={caseHeading} tabIndex={-1}>
                 {t('Who do you want to discuss?')}
               </h3>
@@ -361,16 +353,7 @@ export function RoundTableDiscussion({
                                 </button>
                               )}
                             </>
-                          ) : (
-                            investigation && (
-                              <InvestigationButton
-                                investigation={investigation}
-                                action={{ kind: 'witness', reportId: report.id }}
-                              >
-                                {t('Ask {name} to testify', { name: name(witness) })}
-                              </InvestigationButton>
-                            )
-                          ))}
+                          ) : null)}
                       </InvestigationAccountCard>
                     ))}
                   </div>

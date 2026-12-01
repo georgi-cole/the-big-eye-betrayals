@@ -3,69 +3,135 @@ import type { Player } from '../types'
 import ActionCard from '../components/SocialPanelV2/ActionCard'
 import HubmateChoiceChip from '../components/SocialPanelV2/HubmateChoiceChip'
 import { ALLIANCE_LIMITS } from '../social/reality/allianceIdentity'
-import { consultableAlliances, MAX_CHAT_GUESTS, MIN_CHAT_GUESTS } from './generalSocial'
+import { BetrayalsAllianceChip } from './BetrayalsAllianceGroup'
+import {
+  allianceActionCards,
+  GROUP_ALLIANCE_CHANGES,
+  MEMBER_ALLIANCE_CHANGES,
+} from './allianceActionCards'
+import { allianceConsultationDescription } from './allianceConsultation'
+import {
+  activeCastleAlliances,
+  canManageCastleAlliance,
+  type CastleAllianceChange,
+} from './allianceRecords'
+import {
+  consultableAlliances,
+  isGeneralSocialMove,
+  MAX_CHAT_GUESTS,
+  MIN_CHAT_GUESTS,
+} from './generalSocial'
 import type { AllianceMoveDetails, GeneralSocialMove } from './generalSocial'
-import { castleAlliances } from './allianceRecords'
 import { generalActionCards } from './generalSocialCards'
-import type { RealityPreset, SocialEntry } from './run'
+import type { CastleAlliance, Phase, RealityPreset, SocialEntry } from './run'
 import { socialMoveCost } from './socialResources'
 import { BETRAYALS_RESOURCE_ICONS } from './socialResourcePresentation'
 import { canUseBetrayalsAction, isPremiumBetrayalsAction } from './premiumAccess'
 import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 
-export function BetrayalsGeneralActions({
-  contacts,
-  energy,
-  realityMode,
-  day,
-  actorId,
-  notes,
-  planningOpen,
-  hasRealityMode = false,
-  onUpgrade,
-  onMove,
-}: {
+type Props = {
   contacts: readonly Player[]
   energy: number
   realityMode: RealityPreset
+  phase: Phase
   day: number
   actorId: string
   notes: readonly SocialEntry[]
-  planningOpen: boolean
-  hasRealityMode?: boolean
+  hasRealityMode: boolean
+  alliance?: CastleAlliance
+  member?: Player
   onUpgrade?: () => void
-  onMove: (
+  onMove?: (
     kind: GeneralSocialMove,
     guestIds: readonly string[],
     details?: AllianceMoveDetails
   ) => void
-}) {
+  onAllianceChange?: (id: string, change: CastleAllianceChange, value?: string) => void
+}
+
+export function BetrayalsGeneralActions({
+  contacts,
+  energy,
+  realityMode,
+  phase,
+  day,
+  actorId,
+  notes,
+  hasRealityMode,
+  alliance,
+  member,
+  onUpgrade,
+  onMove,
+  onAllianceChange,
+}: Props) {
   const { t } = useBetrayalsLanguage()
-  const [selected, setSelected] = useState<GeneralSocialMove>()
+  const [selected, setSelected] = useState<GeneralSocialMove | CastleAllianceChange>()
   const [invited, setInvited] = useState<string[]>([])
-  const [allianceId, setAllianceId] = useState('')
-  const [subjectId, setSubjectId] = useState('')
+  const [consultedId, setConsultedId] = useState<string>()
+  const [guestId, setGuestId] = useState<string>()
+  const [name, setName] = useState('')
   const [filter, setFilter] = useState('all')
-  const heading = useRef<HTMLDivElement>(null)
+  const section = useRef<HTMLElement>(null)
   const picker = useRef<HTMLDivElement>(null)
-  const guests = contacts.filter(({ id }) => invited.includes(id))
+
+  const invitedGuests = contacts.filter(({ id }) => invited.includes(id))
   const multiselect = selected === 'group-chat' || selected === 'found-alliance'
   const maximum = selected === 'found-alliance' ? ALLIANCE_LIMITS.groupMembers - 1 : MAX_CHAT_GUESTS
-  const choosingGuests = planningOpen && multiselect
-  const choosingAlliance = planningOpen && selected === 'consult-alliance'
+  const choosingAlliance = selected === 'consult-alliance'
+  const selectedMove = selected && isGeneralSocialMove(selected) ? selected : undefined
+  const changes =
+    alliance && onAllianceChange
+      ? (member ? MEMBER_ALLIANCE_CHANGES : GROUP_ALLIANCE_CHANGES).filter((change) =>
+          canManageCastleAlliance(alliance, actorId, change, member?.id)
+        )
+      : []
+  const selectedChange = changes.find((change) => change === selected)
+  const changeCard = selectedChange && allianceActionCards[selectedChange]
+  const choosingName = selectedChange === 'rename' || selectedChange === 'suggest-rename'
+  const showPicker = multiselect || choosingAlliance || selectedChange === 'invite' || choosingName
+
+  const activeIds = [actorId, ...contacts.map(({ id }) => id)]
+  const groups = consultableAlliances(notes, actorId, activeIds)
+  const council = groups.find(({ id }) => id === (alliance?.id ?? consultedId))
+  const councilId = council?.id
+  const subjects = council ? contacts.filter(({ id }) => !council.memberIds.includes(id)) : []
+  const invitees = alliance
+    ? contacts.filter(
+        ({ id }) =>
+          !alliance.memberIds.includes(id) &&
+          !notes.some(
+            (note) =>
+              note.day === day &&
+              note.alliance?.id === alliance.id &&
+              note.allianceChange === 'invite' &&
+              note.suspectId === id
+          )
+      )
+    : []
+  const inviteClosed =
+    !invitees.length || (alliance?.memberIds.length ?? 0) >= ALLIANCE_LIMITS.groupMembers
+  const guestChoices = multiselect
+    ? contacts
+    : choosingAlliance && council
+      ? subjects
+      : selectedChange === 'invite'
+        ? invitees
+        : undefined
+  const guestLabel = t(choosingAlliance ? 'Guest to discuss' : 'Choose a guest')
 
   useEffect(() => {
-    if (choosingGuests || choosingAlliance) {
-      heading.current?.scrollIntoView?.({ block: 'nearest' })
-      picker.current?.focus({ preventScroll: true })
-    }
-  }, [choosingGuests, choosingAlliance, selected])
+    if (!showPicker) return
+    picker.current?.scrollIntoView?.({ block: 'nearest' })
+    picker.current?.focus({ preventScroll: true })
+  }, [showPicker, selected])
 
-  const groups = consultableAlliances(notes, actorId, [actorId, ...contacts.map(({ id }) => id)])
-  const council = groups.find(({ id }) => id === allianceId)
-  const subjects = council ? contacts.filter(({ id }) => !council.memberIds.includes(id)) : []
+  useEffect(() => {
+    if (choosingAlliance && !alliance && filter === 'alliance' && councilId)
+      section.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [choosingAlliance, alliance, councilId, filter])
+
   const costFor = (kind: GeneralSocialMove) =>
-    socialMoveCost(kind, realityMode, Math.max(MIN_CHAT_GUESTS, guests.length))
+    socialMoveCost(kind, realityMode, Math.max(MIN_CHAT_GUESTS, invitedGuests.length))
   function unavailable(kind: GeneralSocialMove) {
     if (notes.some((note) => note.day === day && note.actorId === actorId && note.kind === kind))
       return 'Already used today.'
@@ -73,45 +139,102 @@ export function BetrayalsGeneralActions({
       return 'You need at least two guests.'
     if (
       kind === 'found-alliance' &&
-      castleAlliances(notes).filter(({ memberIds }) => memberIds.includes(actorId)).length >=
-        ALLIANCE_LIMITS.groupsPerMember
+      activeCastleAlliances(notes, new Set(activeIds)).filter(({ memberIds }) =>
+        memberIds.includes(actorId)
+      ).length >= ALLIANCE_LIMITS.groupsPerMember
     )
       return 'You already belong to two alliances.'
     if (kind === 'consult-alliance' && !groups.length)
       return 'You need an active alliance or personal pact.'
+    if (kind === 'consult-alliance' && alliance && !subjects.length) return 'No guests available.'
     if (energy < costFor(kind).energy)
       return t('Requires {amount} Energy.', { amount: costFor(kind).energy })
   }
-  const ready =
-    selected &&
-    canUseBetrayalsAction(selected, hasRealityMode) &&
-    (selected === 'lay-low' || planningOpen) &&
-    !unavailable(selected) &&
-    (!multiselect || guests.length >= MIN_CHAT_GUESTS) &&
-    (selected !== 'consult-alliance' || subjects.some(({ id }) => id === subjectId))
+
+  const readyMove =
+    onMove &&
+    selectedMove &&
+    canUseBetrayalsAction(selectedMove, hasRealityMode) &&
+    !unavailable(selectedMove) &&
+    (!multiselect || invitedGuests.length >= MIN_CHAT_GUESTS) &&
+    (!choosingAlliance || subjects.some(({ id }) => id === guestId))
+  const readyChange =
+    alliance &&
+    selectedChange &&
+    (selectedChange === 'invite'
+      ? !inviteClosed && invitees.some(({ id }) => id === guestId)
+      : !choosingName || (name.trim().length >= 2 && name.trim() !== alliance.name))
+
+  function chooseAction(next?: GeneralSocialMove | CastleAllianceChange) {
+    setSelected(next === selected ? undefined : next)
+    setInvited([])
+    setConsultedId(undefined)
+    setGuestId(undefined)
+    setName(next === 'rename' ? (alliance?.name ?? '') : '')
+  }
+
+  function chooseGuest(id: string) {
+    if (!multiselect) {
+      setGuestId(guestId === id ? undefined : id)
+      return
+    }
+    setInvited((ids) =>
+      ids.includes(id)
+        ? ids.filter((entry) => entry !== id)
+        : ids.length < maximum
+          ? [...ids, id]
+          : ids
+    )
+  }
+
+  function execute() {
+    if (readyMove && selectedMove) {
+      if (choosingAlliance)
+        onMove?.(selectedMove, [], { allianceId: councilId, subjectId: guestId })
+      else onMove?.(selectedMove, multiselect ? invitedGuests.map(({ id }) => id) : [])
+    } else if (readyChange && alliance && selectedChange) {
+      const value = choosingName ? name.trim() : selectedChange === 'invite' ? guestId : member?.id
+      onAllianceChange?.(alliance.id, selectedChange, value)
+    }
+    chooseAction()
+  }
+
+  const actions = onMove
+    ? generalActionCards.filter((action) =>
+        alliance
+          ? !member && action.id === 'consult-alliance'
+          : filter === 'all' || filter === action.category
+      )
+    : []
+  const groupName = alliance?.name ?? ''
+  const memberName =
+    member?.name ?? contacts.find(({ id }) => id === alliance?.coLeaderId)?.name ?? ''
+  const headingLabel = t(alliance ? 'Alliance actions' : 'Around the castle')
+  const executeLabel = t(changeCard ? changeCard.execute : choosingAlliance ? 'Consult' : 'Execute')
+  const nameLabel = t(
+    selectedChange === 'suggest-rename' ? 'Suggested alliance name' : 'New alliance name'
+  )
 
   return (
-    <section className="sp2-moves betrayals-general-actions" aria-label={t('General actions')}>
-      <div className="sp2-moves__top" ref={heading}>
+    <section
+      className={`sp2-moves betrayals-general-actions${alliance ? ' betrayals-alliance-actions' : ''}`}
+      ref={section}
+      aria-label={alliance ? headingLabel : t('General actions')}
+    >
+      <div className="sp2-moves__top">
         <div className="sp2-moves__heading">
-          <span className="sp2-section-heading__title">{t('Around the castle')}</span>
+          <span className="sp2-section-heading__title">{headingLabel}</span>
           <button
             className="sp2-execute"
             type="button"
-            aria-label={t('Execute general action')}
-            disabled={!ready}
-            onClick={() => {
-              if (!ready || !selected) return
-              if (selected === 'consult-alliance') onMove(selected, [], { allianceId, subjectId })
-              else onMove(selected, multiselect ? guests.map(({ id }) => id) : [])
-              setSelected(undefined)
-              setInvited([])
-            }}
+            aria-label={alliance ? executeLabel : t('Execute general action')}
+            disabled={!readyMove && !readyChange}
+            onClick={execute}
           >
-            {t('Execute')}
+            {executeLabel}
           </button>
         </div>
-        {planningOpen && (
+        {!alliance && (
           <div
             className="sp2-move-filters"
             role="tablist"
@@ -131,8 +254,7 @@ export function BetrayalsGeneralActions({
                 aria-selected={filter === id}
                 onClick={() => {
                   setFilter(id)
-                  setSelected(undefined)
-                  setInvited([])
+                  chooseAction()
                 }}
               >
                 {t(label)}
@@ -140,91 +262,104 @@ export function BetrayalsGeneralActions({
             ))}
           </div>
         )}
-        {choosingGuests && (
+        {showPicker && (
           <div
             ref={picker}
             className="sp2-consult-alliance-picker betrayals-action-picker"
             role="group"
             tabIndex={-1}
-            aria-label={t(selected === 'group-chat' ? 'Group Chat guests' : 'Alliance invitees')}
+            aria-label={t(
+              multiselect
+                ? selected === 'group-chat'
+                  ? 'Group Chat guests'
+                  : 'Alliance invitees'
+                : choosingAlliance
+                  ? 'Alliance consultation'
+                  : choosingName
+                    ? 'Alliance name'
+                    : 'Invite a guest'
+            )}
           >
-            <span className="betrayals-action-picker__label" aria-live="polite">
-              {t('Choose {minimum}–{maximum} guests · {count} selected', {
-                minimum: MIN_CHAT_GUESTS,
-                maximum,
-                count: guests.length,
-              })}
-            </span>
-            <div className="sp2-consult-alliance-picker__chips">
-              {contacts.map((contact) => (
-                <HubmateChoiceChip
-                  key={contact.id}
-                  player={contact}
-                  selected={invited.includes(contact.id)}
-                  onClick={() =>
-                    setInvited((ids) =>
-                      ids.includes(contact.id)
-                        ? ids.filter((id) => id !== contact.id)
-                        : ids.length < maximum
-                          ? [...ids, contact.id]
-                          : ids
-                    )
-                  }
-                />
-              ))}
-            </div>
-          </div>
-        )}
-        {choosingAlliance && (
-          <div
-            ref={picker}
-            className="sp2-consult-alliance-picker betrayals-action-picker"
-            role="group"
-            aria-label={t('Alliance consultation')}
-            tabIndex={-1}
-          >
-            <label>
-              {t('Alliance')}{' '}
-              <select
-                value={allianceId}
-                onChange={(event) => {
-                  setAllianceId(event.target.value)
-                  setSubjectId('')
-                }}
+            {choosingAlliance && !alliance && (
+              <div
+                className="betrayals-alliance-choice"
+                role="group"
+                aria-label={t('Choose an alliance')}
               >
-                <option value="">{t('Choose an alliance')}</option>
-                {groups.map((group) => (
-                  <option key={group.id} value={group.id}>
-                    {group.name ||
-                      t('Pact with {name}', {
-                        name: contacts.find(({ id }) => id === group.memberIds[1])?.name ?? '',
-                      })}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {council && (
-              <label>
-                {t('Guest to discuss')}{' '}
-                <select value={subjectId} onChange={(event) => setSubjectId(event.target.value)}>
-                  <option value="">{t('Choose a guest')}</option>
-                  {subjects.map((guest) => (
-                    <option key={guest.id} value={guest.id}>
-                      {guest.name}
-                    </option>
+                <span className="betrayals-action-picker__label">{t('Choose an alliance')}</span>
+                <div className="sp2-consult-alliance-picker__chips">
+                  {groups.map((group) => (
+                    <BetrayalsAllianceChip
+                      key={group.id}
+                      name={
+                        group.name ||
+                        t('Pact with {name}', {
+                          name: contacts.find(({ id }) => id === group.memberIds[1])?.name ?? '',
+                        })
+                      }
+                      selected={councilId === group.id}
+                      onClick={() => {
+                        setConsultedId(councilId === group.id ? undefined : group.id)
+                        setGuestId(undefined)
+                      }}
+                    />
                   ))}
-                </select>
+                </div>
+              </div>
+            )}
+            {guestChoices && (
+              <div className="betrayals-alliance-choice" role="group" aria-label={guestLabel}>
+                <span
+                  className="betrayals-action-picker__label"
+                  aria-live={multiselect ? 'polite' : undefined}
+                >
+                  {multiselect
+                    ? t('Choose {minimum}-{maximum} guests · {count} selected', {
+                        minimum: MIN_CHAT_GUESTS,
+                        maximum,
+                        count: invitedGuests.length,
+                      })
+                    : guestLabel}
+                </span>
+                {guestChoices.length > 0 ? (
+                  <div className="sp2-consult-alliance-picker__chips">
+                    {guestChoices.map((guest) => (
+                      <HubmateChoiceChip
+                        key={guest.id}
+                        player={guest}
+                        selected={multiselect ? invited.includes(guest.id) : guestId === guest.id}
+                        onClick={() => chooseGuest(guest.id)}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <span className="sp2-consult-alliance-picker__empty">
+                    {t('No guests available.')}
+                  </span>
+                )}
+              </div>
+            )}
+            {choosingName && (
+              <label className="sp2-alliance-name-field">
+                <span className="betrayals-action-picker__label">{nameLabel}</span>
+                <input
+                  value={name}
+                  minLength={2}
+                  maxLength={32}
+                  onChange={(event) => setName(event.target.value)}
+                />
               </label>
             )}
           </div>
         )}
       </div>
-      <div className="sp2-action-grid">
-        {generalActionCards
-          .filter((action) =>
-            planningOpen ? filter === 'all' || filter === action.category : action.id === 'lay-low'
-          )
-          .map((action) => {
+      {member && !changes.length ? (
+        <p className="betrayals-alliance-no-actions">
+          {t('No management actions for {name}.', { name: member.name })}
+        </p>
+      ) : (
+        <div className="sp2-action-grid">
+          {actions.map((action) => {
             const reason = unavailable(action.id)
             const cost = costFor(action.id)
             return (
@@ -233,7 +368,11 @@ export function BetrayalsGeneralActions({
                 action={{
                   ...action,
                   title: t(action.title),
-                  description: t(action.description),
+                  description: t(
+                    action.id === 'consult-alliance'
+                      ? allianceConsultationDescription(phase)
+                      : action.description
+                  ),
                   baseCost: cost.energy,
                 }}
                 costs={cost}
@@ -243,14 +382,34 @@ export function BetrayalsGeneralActions({
                 onPremiumLockedClick={onUpgrade}
                 disabled={Boolean(reason)}
                 disabledMessage={reason && t(reason)}
-                onClick={() => {
-                  setSelected(selected === action.id ? undefined : action.id)
-                  setInvited([])
-                }}
+                onClick={() => chooseAction(action.id)}
               />
             )
           })}
-      </div>
+          {changes.map((change) => {
+            const card = allianceActionCards[change]
+            const params = { alliance: groupName, name: memberName }
+            return (
+              <ActionCard
+                key={change}
+                action={{
+                  id: 'alliance:' + change,
+                  category: 'alliance',
+                  title: t(card.title, params),
+                  description: t(card.description, params),
+                  icon: card.icon,
+                  baseCost: 0,
+                }}
+                resourceIcons={BETRAYALS_RESOURCE_ICONS}
+                selected={selectedChange === change}
+                disabled={change === 'invite' && inviteClosed}
+                disabledMessage={t('No eligible guests to invite.')}
+                onClick={() => chooseAction(change)}
+              />
+            )
+          })}
+        </div>
+      )}
     </section>
   )
 }

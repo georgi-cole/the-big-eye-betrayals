@@ -145,6 +145,24 @@ function HandbookSpecials() {
         </p>
       </section>
       <section className="betrayals-rules__section">
+        <h4>{t('Alliances and discussion')}</h4>
+        <p>
+          {t(
+            'Choose an alliance in Social, then tap a member to see their available actions. The leader can rename or dissolve the group and offer leadership roles. Officers can remove members. Regular members can suggest a removal, and anyone other than the leader can suggest a name.'
+          )}
+        </p>
+        <p>
+          {t(
+            'An invitation needs the group’s approval and the guest’s consent. The leader breaks tied admission votes. Consult Alliance gives private advice for the current phase, from comparing accounts at breakfast to planning a case or discussing Night Shield deals.'
+          )}
+        </p>
+        <p>
+          {t(
+            'Everyone hears the Round Table discussion. Arrange witnesses, consult allies and trade Night Shields before the Table opens. You can call a prepared witness during the public discussion.'
+          )}
+        </p>
+      </section>
+      <section className="betrayals-rules__section">
         <h4>{t('Shields and immunity')}</h4>
         <p>
           {t(

@@ -1,106 +1,78 @@
-import { useState } from 'react'
+import PlayerAvatar from '../components/PlayerAvatar/PlayerAvatar'
+import HubmateChoiceChip from '../components/SocialPanelV2/HubmateChoiceChip'
 import type { Player } from '../types'
-import type { CastleAlliance, SocialEntry } from './run'
+import type { CastleAlliance } from './run'
 import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 
-export type AllianceGroupChange = NonNullable<SocialEntry['allianceChange']>
-
-const labels: Record<AllianceGroupChange, string> = {
-  invite: 'Invite a guest',
-  rename: 'Rename alliance',
-  remove: 'Remove a member',
-  leave: 'Leave alliance',
-  dissolve: 'Dissolve alliance',
+export function BetrayalsAllianceChip({
+  name,
+  selected,
+  onClick,
+}: {
+  name: string
+  selected: boolean
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      className={`sp2-consult-alliance-chip${selected ? ' is-active' : ''}`}
+      aria-pressed={selected}
+      title={name}
+      onClick={onClick}
+    >
+      <span className="sp2-consult-alliance-chip__name">{name}</span>
+    </button>
+  )
 }
 
 export function BetrayalsAllianceGroup({
   group,
-  actorId,
+  actor,
   contacts,
-  onChange,
+  selectedMember,
+  onChooseMember,
 }: {
   group: CastleAlliance
-  actorId: string
+  actor: Player
   contacts: readonly Player[]
-  onChange?: (id: string, change: AllianceGroupChange, value?: string) => void
+  selectedMember?: string
+  onChooseMember: (id: string) => void
 }) {
   const { t } = useBetrayalsLanguage()
-  const [action, setAction] = useState<AllianceGroupChange>('invite')
-  const [value, setValue] = useState('')
   const members = contacts.filter(({ id }) => group.memberIds.includes(id))
-  const leader = group.leaderId === actorId
-  const options: AllianceGroupChange[] = leader
-    ? ['invite', 'rename', 'remove', 'leave', 'dissolve']
-    : ['invite', 'leave']
-  const change = options.includes(action) ? action : 'invite'
-  const candidates =
-    change === 'invite' ? contacts.filter(({ id }) => !group.memberIds.includes(id)) : members
-  const requiresGuest = change === 'invite' || change === 'remove'
-  const canExecute = requiresGuest
-    ? candidates.some(({ id }) => id === value)
-    : change === 'rename'
-      ? Boolean(value.trim() && value.trim() !== group.name)
-      : true
+  const memberName = (id: string | undefined) =>
+    id === actor.id ? t('You') : members.find((guest) => guest.id === id)?.name
+  const leader = memberName(group.leaderId)
+  const deputy = memberName(group.coLeaderId)
   return (
-    <details className="sp2-consult-alliance-picker">
-      <summary>
-        {t('{name} · {count} active', { name: group.name, count: members.length + 1 })}
-      </summary>
-      <p>{[t('You'), ...members.map(({ name }) => name)].join(', ')}</p>
-      {onChange && (
-        <div className="betrayals-alliance-controls">
-          <label>
-            {t('Manage alliance')}{' '}
-            <select
-              value={change}
-              onChange={(event) => {
-                setAction(event.target.value as AllianceGroupChange)
-                setValue('')
-              }}
-            >
-              {options.map((option) => (
-                <option key={option} value={option}>
-                  {t(labels[option])}
-                </option>
-              ))}
-            </select>
-          </label>
-          {requiresGuest && (
-            <label>
-              {t('Guest')}{' '}
-              <select value={value} onChange={(event) => setValue(event.target.value)}>
-                <option value="">{t('Choose a guest')}</option>
-                {candidates.map(({ id, name }) => (
-                  <option key={id} value={id}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          {change === 'rename' && (
-            <label>
-              {t('Alliance name')}{' '}
-              <input
-                value={value}
-                maxLength={32}
-                onChange={(event) => setValue(event.target.value)}
-              />
-            </label>
-          )}
-          <button
-            className="sp2-execute"
-            type="button"
-            disabled={!canExecute}
-            onClick={() => {
-              onChange(group.id, change, value)
-              setValue('')
-            }}
-          >
-            {t(labels[change])}
-          </button>
-        </div>
-      )}
-    </details>
+    <section className="sp2-hubmates betrayals-alliance-summary" aria-label={group.name}>
+      <div className="betrayals-alliance-summary__heading">
+        <h2>{group.name}</h2>
+        <span>{t('{count} active', { count: members.length + 1 })}</span>
+      </div>
+      <div className="betrayals-alliance-roles">
+        {leader && <span>{t('Leader · {name}', { name: leader })}</span>}
+        {deputy && <span>{t('Co-leader · {name}', { name: deputy })}</span>}
+      </div>
+      <div
+        className="sp2-consult-alliance-picker__chips"
+        role="group"
+        aria-label={t('Alliance members')}
+      >
+        <span className="hubmate-choice-chip betrayals-alliance-member">
+          <PlayerAvatar player={actor} size="sm" showRelationshipOutline={false} />
+          {t('You')}
+        </span>
+        {members.map((guest) => (
+          <HubmateChoiceChip
+            key={guest.id}
+            player={guest}
+            selected={selectedMember === guest.id}
+            onClick={() => onChooseMember(guest.id)}
+          />
+        ))}
+      </div>
+    </section>
   )
 }

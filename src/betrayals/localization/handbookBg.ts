@@ -44,6 +44,13 @@ export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
   'Reality Mode and My Pulse': 'Режим „Риалити“ и „Моят пулс“',
   'In Reality Mode, choose a guest in Social to observe them, ask around or set a lookout. My Pulse keeps your accounts, commitments and votes together.':
     'В режим „Риалити“ избери гост в „Общуване“, за да го наблюдаваш, да разпиташ за него или да поставиш наблюдател. В „Моят пулс“ са събрани сведенията, уговорките и гласовете ти.',
+  'Alliances and discussion': 'Съюзи и обсъждане',
+  'Choose an alliance in Social, then tap a member to see their available actions. The leader can rename or dissolve the group and offer leadership roles. Officers can remove members. Regular members can suggest a removal, and anyone other than the leader can suggest a name.':
+    'Избери съюз в меню „Общуване“ и докосни негов член, за да видиш възможните действия. Водачът може да преименува или разпусне съюза и да предлага ръководни роли. Водачът и заместникът му могат да отстраняват членове. Редовните членове могат да предлагат отстраняване, а всеки освен водача може да предложи име.',
+  'An invitation needs the group’s approval and the guest’s consent. The leader breaks tied admission votes. Consult Alliance gives private advice for the current phase, from comparing accounts at breakfast to planning a case or discussing Night Shield deals.':
+    'За покана са нужни одобрение на съюза и съгласие на госта. При равенство решава гласът на водача. Консултацията със съюза дава личен съвет според етапа на деня. Можете да сравните разказите на закуска, да подготвите аргумент или да обсъдите сделка за Нощен щит.',
+  'Everyone hears the Round Table discussion. Arrange witnesses, consult allies and trade Night Shields before the Table opens. You can call a prepared witness during the public discussion.':
+    'Всички чуват обсъждането на Кръглата маса. Уговори свидетелите, посъветвай се със съюзниците си и размени Нощни щитове преди началото. По време на публичното обсъждане можеш да повикаш предварително уговорен свидетел.',
   'Shields and immunity': 'Щитове и имунитет',
   'A Public Shield protects you at the Round Table. A Night Shield protects you from the Conclave. Full Immunity protects you from both. The game shows which protection you hold.':
     'Публичният щит те пази на Кръглата маса, а Нощният щит те пази от Конклава. Пълният имунитет те защитава и в двата случая. Играта показва с каква защита разполагаш.',
