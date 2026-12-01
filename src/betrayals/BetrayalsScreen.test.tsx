@@ -22,6 +22,12 @@ import { resolveTable, revealTable } from './table'
 import { preparePaidNightShieldPurchase, recordBetrayalsEconomy } from './economy'
 import type { IntroPortrait } from '../remotion/betrayalsSeasonIntroTiming'
 
+// The Christmas HomeHub suite covers the seasonal calendar and entry animation.
+vi.mock('./useBetrayalsChristmas', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./useBetrayalsChristmas')>()),
+  useBetrayalsChristmas: () => false,
+}))
+
 vi.mock('./BetrayalsSeasonOpening', () => ({
   default: ({
     cast,
