@@ -56,7 +56,7 @@ const phaseMoves: Record<Phase, readonly SocialEntry['kind'][]> = {
   'after-immunity': talkBeforeVote,
   safety: talkBeforeVote,
   'shield-deals': talkBeforeVote,
-  'round-table': compareNotes,
+  'round-table': [],
   'table-reveal': makePeace,
   cocktail: [...discussSuspicions, ...personalPacts, 'debrief'],
   night: [...makePeace, 'debrief'],
@@ -82,7 +82,7 @@ export function socialMoveKinds(
       >
     >
 ): readonly SocialEntry['kind'][] {
-  if (run.result || run.phase === 'settled') return []
+  if (run.result || run.phase === 'settled' || run.phase === 'round-table') return []
   if (run.tableCount || run.runoffIds) return makePeace
   const ordinary =
     run.phase === 'after-immunity' &&

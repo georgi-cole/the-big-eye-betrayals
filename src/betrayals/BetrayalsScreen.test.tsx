@@ -2117,29 +2117,21 @@ describe('Betrayals season review', () => {
     await finishCinematic()
     const chamber = screen.getByRole('dialog', { name: 'Round Table' })
     expect(within(chamber).getByRole('log', { name: 'Round Table conversation' })).toBeVisible()
+    expect(within(chamber).getByText('Public discussion')).toBeVisible()
     const tv = within(screen.getByRole('region', { name: 'Faux TV' }))
     expect(tv.queryByRole('log')).not.toBeInTheDocument()
     fireEvent.click(within(chamber).getByRole('button', { name: 'Back to castle' }))
     expect(screen.queryByRole('dialog', { name: 'Round Table' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /^Social/ }))
-    const privateTalk = within(screen.getByRole('dialog', { name: 'Social' }))
-    const general = within(privateTalk.getByRole('region', { name: 'General actions' }))
-    fireEvent.click(general.getByRole('button', { name: /Lay Low/ }))
-    await clickAndSave(general.getByRole('button', { name: 'Execute general action' }))
-    expect(privateTalk.getByText('You kept to yourself and saved your Energy.')).toBeVisible()
-    const guestRoster = within(privateTalk.getByRole('region', { name: 'Player roster' }))
-    fireEvent.click(guestRoster.getAllByRole('button')[0])
-    expect(privateTalk.getByRole('button', { name: /Speak one-on-one/ })).toBeVisible()
-    expect(privateTalk.queryByRole('button', { name: /Plan a vote/ })).toBeNull()
-    expect(privateTalk.queryByRole('button', { name: /Propose Personal Pact/ })).toBeNull()
-    fireEvent.click(privateTalk.getByRole('button', { name: 'Close social panel' }))
+    expect(screen.getByRole('button', { name: /^Social/ })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /^Inbox/ })).toBeDisabled()
+    expect(screen.queryByRole('dialog', { name: 'Social' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Enter Round Table' }))
     await clickAndSave(screen.getByRole('button', { name: 'Voting' }))
     expect(screen.queryByRole('dialog', { name: 'Round Table' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Lock vote' })).toBeDisabled()
   })
 
-  it('lets the player verify a lead privately and call the witness before voting', async () => {
+  it('arranges a witness before the Round Table and calls them in public', async () => {
     const start = startRun(
       { id: 'human', name: 'Player' },
       BETRAYALS_AI_POOL,
@@ -2149,7 +2141,7 @@ describe('Betrayals season review', () => {
     const [, suspect, pitch, source, witness, relay] = start.seats
     const run = {
       ...start,
-      phase: 'round-table' as const,
+      phase: 'social' as const,
       witnessLead: {
         day: start.day,
         suspectId: suspect.id,
@@ -2160,13 +2152,21 @@ describe('Betrayals season review', () => {
       },
     }
     saveRun(localStorage, 'edition-local', run)
+    const afternoon = render(<BetrayalsScreen />)
+    fireEvent.click(screen.getByRole('button', { name: /^Social/ }))
+    const social = within(screen.getByRole('dialog', { name: 'Social' }))
+    await clickAndSave(
+      social.getByRole('button', { name: new RegExp('^Ask ' + witness.name + ' privately') })
+    )
+    const prepared = restoreRun(localStorage, 'edition-local')
+    if (prepared.status !== 'ready') throw new Error('Expected the prepared witness to persist')
+    expect(prepared.run.witnessLead?.promised).toBe(true)
+    afternoon.unmount()
+    saveRun(localStorage, 'edition-local', { ...prepared.run, phase: 'round-table' })
     render(<BetrayalsScreen />)
     const room = within(screen.getByRole('dialog', { name: 'Round Table' }))
     fireEvent.click(room.getByRole('button', { name: 'Take the floor' }))
-    expect(room.queryByRole('button', { name: 'Call ' + witness.name })).not.toBeInTheDocument()
-    await clickAndSave(
-      room.getByRole('button', { name: 'Ask ' + witness.name + ' privately \u00b7 1 energy' })
-    )
+    expect(room.queryByRole('button', { name: /privately/ })).not.toBeInTheDocument()
     expect(room.getByRole('status')).toHaveTextContent(witness.name + ' will confirm')
     fireEvent.click(room.getByRole('button', { name: 'Previous action' }))
     fireEvent.click(room.getByRole('button', { name: 'Previous action' }))
@@ -2697,7 +2697,7 @@ describe('Betrayals season review', () => {
     const [human, donor, recipient, other] = run.seats
     const table = {
       ...run,
-      phase: 'round-table' as const,
+      phase: 'shield-deals' as const,
       private: { ...run.private, nightShieldIds: [donor.id, other.id] },
     }
     const gifted = applySocialMove(table, commandToken(table), {
@@ -2707,9 +2707,6 @@ describe('Betrayals season review', () => {
     })
     saveRun(localStorage, 'edition-local', gifted)
     render(<BetrayalsScreen />)
-
-    const chamber = within(screen.getByRole('dialog', { name: 'Round Table' }))
-    fireEvent.click(chamber.getByRole('button', { name: 'Back to castle' }))
 
     const roster = within(screen.getByRole('list', { name: 'Contestant roster' }))
     expect(roster.getByRole('button', { name: 'Georgi, Night Shield' })).toBeVisible()

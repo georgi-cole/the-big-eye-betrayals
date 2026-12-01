@@ -3,7 +3,7 @@ import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 
 type Props = {
   lead: NonNullable<ReturnType<typeof leadForPlayer>>
-  onAsk: () => void
+  onAsk?: () => void
 }
 
 export function WitnessLeadCard({ lead, onAsk }: Props) {
@@ -29,11 +29,11 @@ export function WitnessLeadCard({ lead, onAsk }: Props) {
             witness: lead.witness,
           })}
         </p>
-      ) : (
+      ) : onAsk ? (
         <button type="button" disabled={!lead.canAsk} onClick={onAsk}>
           {t('Ask {witness} privately', { witness: lead.witness })} <span>{t('· 1 energy')}</span>
         </button>
-      )}
+      ) : null}
     </section>
   )
 }

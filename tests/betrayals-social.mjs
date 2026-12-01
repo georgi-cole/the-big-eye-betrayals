@@ -7,6 +7,7 @@ import {
   applyGeneralSocialMove,
 } from '../src/betrayals/generalSocial.ts'
 import { castleAlliances } from '../src/betrayals/allianceRecords.ts'
+import { allianceConsultationReply } from '../src/betrayals/allianceConsultation.ts'
 import { restoreRun, saveRun } from '../src/betrayals/persistence.ts'
 import {
   acknowledgeRole,
@@ -139,6 +140,122 @@ test('alliance groups require consent, keep advice private, and let the leader m
   assert.equal(castleAlliances(getSocialView(dissolved, first)).length, 0)
 })
 
+test('alliance officers need consent and cannot use a power reserved for the leader', () => {
+  const start = createRun()
+  const [actor, deputy, member] = start.seats.map(({ id }) => id)
+  let bonded = exchange(exchange(start, actor, deputy, 'rapport'), actor, member, 'rapport')
+  bonded = applyGeneralSocialMove(bonded, commandToken(bonded), 'found-alliance', [deputy, member])
+  const [group] = castleAlliances(bonded.social)
+  const change = (run, move, value) =>
+    applyCastleAllianceChange(run, commandToken(run), group.id, move, value)
+  const appointed = change(bonded, 'appoint', deputy)
+  assert.equal(castleAlliances(appointed.social)[0].coLeaderId, deputy)
+  const deputyView = { ...appointed, humanId: deputy }
+  assert.strictEqual(change(deputyView, 'rename', 'New name'), deputyView)
+  assert.strictEqual(change(deputyView, 'remove', actor), deputyView)
+  assert.strictEqual(change(deputyView, 'transfer', member), deputyView)
+  const suggested = change(deputyView, 'suggest-rename', 'New name')
+  assert.equal(castleAlliances(suggested.social)[0].name, 'New name')
+  assert.equal(castleAlliances(change(deputyView, 'remove', member).social)[0].memberIds.length, 2)
+
+  const transferred = change(appointed, 'transfer', member)
+  assert.equal(castleAlliances(transferred.social)[0].leaderId, member)
+  assert.equal(castleAlliances(transferred.social)[0].coLeaderId, undefined)
+  assert.strictEqual(change(transferred, 'dissolve'), transferred)
+  const promoted = castleAlliances(change(appointed, 'leave').social)[0]
+  assert.equal(promoted.leaderId, deputy)
+  assert.equal(promoted.coLeaderId, undefined)
+})
+
+test('consultations follow the phase and only use confirmed public protections', () => {
+  const start = createRun()
+  const [actor, ally, subject, departed] = start.seats.map(({ id }) => id)
+  const run = {
+    ...start,
+    social: [
+      { day: start.day, actorId: actor, recipientId: ally, kind: 'alliance', accepted: true },
+    ],
+    lastTable: { blind: false, tally: { [subject]: 2 }, banishedId: departed, tiedByDraw: false },
+  }
+  const consult = (phase, overrides = {}) => {
+    const state = { ...run, ...overrides, phase }
+    return applyGeneralSocialMove(state, commandToken(state), 'consult-alliance', [], {
+      allianceId: 'pact:' + ally,
+      subjectId: subject,
+    })
+  }
+  const scenarios = [
+    ['dawn', {}, 'breakfast', 'wary', /account/],
+    ['immunity', {}, 'immunity-challenge', 'uncertain', /Immunity Challenge/],
+    ['social', {}, 'banishment', 'wary', /Round Table/],
+    [
+      'social',
+      { lastTable: { ...run.lastTable, blind: true } },
+      'banishment',
+      'uncertain',
+      /evidence/,
+    ],
+    [
+      'after-immunity',
+      {
+        options: { ...run.options, publicMode: true },
+        publicShield: { id: subject, day: run.day },
+      },
+      'waiting-for-shield',
+      undefined,
+      /reveal/,
+    ],
+    ['after-immunity', { immunityId: subject }, 'full-immunity', undefined, /Full Immunity/],
+    [
+      'social',
+      { publicShield: { id: subject, day: run.day } },
+      'public-shield',
+      undefined,
+      /off today/,
+    ],
+    ['safety', { immunityId: subject }, 'full-immunity', undefined, /Full Immunity/],
+    ['safety', {}, 'safety-challenge', 'uncertain', /Safety Challenge/],
+    [
+      'shield-deals',
+      { private: { ...run.private, nightShieldIds: [subject] } },
+      'shield-deals',
+      'uncertain',
+      /ask/,
+    ],
+    [
+      'shield-deals',
+      {
+        private: {
+          ...run.private,
+          nightShieldIds: [ally],
+          safetyStandings: {
+            publicResults: true,
+            day: run.day,
+            rows: [{ contestantId: subject, score: 100 }],
+          },
+        },
+      },
+      'public-night-award',
+      undefined,
+      /win a Night Shield/,
+    ],
+    ['cocktail', {}, 'cocktails', 'wary', /plans for the night/],
+  ]
+  for (const [phase, overrides, topic, reaction, copy] of scenarios) {
+    const next = consult(phase, overrides)
+    const advice = next.social.at(-1)
+    assert.equal(advice.kind, 'consult-alliance')
+    assert.equal(advice.consultation, topic)
+    assert.equal(advice.reaction, reaction)
+    assert.match(allianceConsultationReply(advice), copy)
+    assert.ok(!getSocialView(next, subject).some(({ kind }) => kind === 'consult-alliance'))
+  }
+
+  const after = consult('round-table')
+  assert.strictEqual(after.social, run.social)
+  assert.strictEqual(after.socialWallets, run.socialWallets)
+})
+
 test('Eavesdrop records uncertain intel and never exposes a private shield handoff', () => {
   const run = createRun()
   const [actor, first, second, subject] = run.seats.map(({ id }) => id)
@@ -198,12 +315,14 @@ test('private questions can be asked once per direction per day with current com
   assert.notStrictEqual(exchange(nextDay, actor, peer, 'question', witness), nextDay)
 })
 
-test('every live phase offers a check-in paid from the same Energy balance', () => {
+test('private check-ins use the same Energy balance and stay closed at the Round Table', () => {
   const original = createRun()
   const [actor, peer] = original.seats.map(({ id }) => id)
   for (const phase of PHASES.filter((phase) => phase !== 'settled')) {
     const changed = { ...original, phase }
-    assert.notStrictEqual(exchange(changed, actor, peer, 'rapport'), changed, phase)
+    if (phase === 'round-table')
+      assert.strictEqual(exchange(changed, actor, peer, 'rapport'), changed)
+    else assert.notStrictEqual(exchange(changed, actor, peer, 'rapport'), changed, phase)
   }
   const finished = { ...original, phase: 'settled' }
   assert.strictEqual(exchange(finished, actor, peer, 'rapport'), finished)

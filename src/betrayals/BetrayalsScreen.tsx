@@ -133,7 +133,6 @@ import { DawnWeather } from './DawnWeather'
 import { chooseTarget, resolutionPerspective } from './strategy'
 import { advanceDayBeat } from './daySocial'
 import { advanceDayAftermath } from './dayAftermath'
-import { nightShieldWindowOpen } from './nightShields'
 import {
   answerRecruitment,
   recruitmentClaimFor,
@@ -471,6 +470,7 @@ export default function BetrayalsScreen({
   }, [run, showHome, playingIntro])
 
   function openIncoming() {
+    if (run?.phase === 'round-table') return
     utilities.playEffect('ui:navigate', 0.45)
     setSocialOpen(false)
     setPulse(undefined)
@@ -478,6 +478,7 @@ export default function BetrayalsScreen({
   }
 
   function openSocial(guestId?: string, action?: SocialEntry['kind']) {
+    if (run?.phase === 'round-table') return
     utilities.playEffect('ui:navigate', 0.45)
     setIncomingOpen(false)
     setPulse(undefined)
@@ -1011,7 +1012,8 @@ export default function BetrayalsScreen({
   const glance = castleGlance(run, t)
   const stageTitle = titleFor(run)
   const stageGroup = (castleDay && castlePhaseLabels[stage]?.[0]) || phaseGroupLabel[stage]
-  const votePhase = stage === 'round-table' || stage === 'final-banishment'
+  const atRoundTable = stage === 'round-table'
+  const votePhase = atRoundTable || stage === 'final-banishment'
   const audiencePending = publicShieldPending(run)
   const discussion = !audiencePending && tableDiscussionOpen(run)
   const counting = Boolean(run.tableCount)
@@ -1744,9 +1746,7 @@ export default function BetrayalsScreen({
             : publicShieldId
               ? label(publicShieldId) + ' has the Public Shield.'
               : view.hasNightShield
-                ? nightShieldWindowOpen(run)
-                  ? 'You hold a Night Shield. You can give it away in Social before voting.'
-                  : 'Your Night Shield protects you at Night.'
+                ? 'Your Night Shield protects you at Night.'
                 : undefined)
         play = {
           label: targets.length > 0 ? 'Lock vote' : 'View votes',
@@ -2867,12 +2867,13 @@ export default function BetrayalsScreen({
           social={{
             onClick: () => openSocial(),
             active: socialOpen,
-            disabled: !participating || quietDay,
+            disabled: atRoundTable || !participating || quietDay,
             count: canSocialize ? socialResources.energy : undefined,
           }}
           incoming={{
             onClick: openIncoming,
             active: incomingOpen,
+            disabled: atRoundTable,
             count: pendingIncoming.length,
             unread: unreadIncoming.length,
             attentionKey: run.id + ':' + run.day + ':' + stage,
@@ -2886,7 +2887,7 @@ export default function BetrayalsScreen({
           }}
         />
 
-        {socialOpen && (
+        {socialOpen && !atRoundTable && (
           <BetrayalsSocialPanel
             key={run.id}
             actorId={run.humanId}
@@ -2979,7 +2980,7 @@ export default function BetrayalsScreen({
             }}
           />
         )}
-        {incomingOpen && (
+        {incomingOpen && !atRoundTable && (
           <BetrayalsIncomingInteractions
             interactions={incoming}
             resources={socialResources}
@@ -3077,8 +3078,6 @@ export default function BetrayalsScreen({
             utilities.playEffect('ui:navigate', 0.45)
             setClosedDiscussion(discussionKey)
           }}
-          onAskWitness={() => apply((active) => askWitness(active, token))}
-          investigation={investigation}
           hasRealityMode={commerce.realityMode}
           onUpgrade={() => openUpgrade('realityMode')}
           onSleepTable={

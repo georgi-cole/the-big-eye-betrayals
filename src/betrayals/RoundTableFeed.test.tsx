@@ -38,7 +38,6 @@ describe('Round Table broadcast', () => {
         open
         art="/council.jpg"
         onBack={vi.fn()}
-        onAskWitness={vi.fn()}
         onSway={onSway}
       />
     )

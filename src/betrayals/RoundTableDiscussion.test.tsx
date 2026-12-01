@@ -71,7 +71,6 @@ describe('Round Table premium interactions', () => {
         art="/table.webp"
         reducedMotion
         onBack={vi.fn()}
-        onAskWitness={vi.fn()}
         onSway={onSway}
         onUpgrade={onUpgrade}
       />
@@ -113,7 +112,6 @@ describe('Round Table premium interactions', () => {
       art: '/table.webp',
       reducedMotion: true,
       onBack: vi.fn(),
-      onAskWitness: vi.fn(),
       onSway: vi.fn(),
       onUpgrade: vi.fn(),
     }

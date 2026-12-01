@@ -11,6 +11,7 @@ export function revealableCastleRole(run: Run) {
     introvertDay(run, run.humanId) ||
     run.result ||
     run.phase === 'role-reveal' ||
+    run.phase === 'round-table' ||
     run.phase === 'settled' ||
     run.presentation?.length ||
     run.tableCount ||

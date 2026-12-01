@@ -48,18 +48,16 @@ test('an accepted confidence updates private rapport without using a move or all
   assert.equal(respondToIncomingInteraction(next, commandToken(run), encounter.id, 'dismiss'), next)
 })
 
-test('Round Table approaches become neutral check-ins and stop once debate closes', () => {
+test('private Inbox approaches and replies stay closed throughout the Round Table', () => {
   const run = season('round-table')
-  const [encounter] = getIncomingInteractions(run)
-  assert.equal(encounter.kind, 'confidence')
-  assert.equal(encounter.target, undefined)
-  const checkedIn = respondToIncomingInteraction(run, commandToken(run), encounter.id, 'engage')
-  assert.equal(getSocialView(checkedIn, run.humanId)[0].kind, 'rapport')
+  assert.deepEqual(getIncomingInteractions(run), [])
+  const formerId = '1:round-table:1'
+  assert.equal(respondToIncomingInteraction(run, commandToken(run), formerId, 'engage'), run)
 
   const closed = recordTableSway(run, commandToken(run), null)
   assert.deepEqual(getIncomingInteractions(closed), [])
   assert.equal(
-    respondToIncomingInteraction(closed, commandToken(closed), encounter.id, 'engage'),
+    respondToIncomingInteraction(closed, commandToken(closed), formerId, 'engage'),
     closed
   )
 })

@@ -6,6 +6,7 @@ export const betrayalsRoundAndGamesBg: Readonly<Record<string, string>> = {
   'Day {day}': 'Ден {day}',
   'Back to castle': 'Обратно в замъка',
   'The floor is yours': 'Думата е твоя',
+  'Public discussion': 'Публично обсъждане',
   Discussion: 'Обсъждане',
   '{visible} / {total} heard': 'Чути изказвания: {visible} от {total}',
   names: 'посочва',

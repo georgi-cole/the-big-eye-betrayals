@@ -11,11 +11,17 @@ import GameBackButton from '../components/ui/GameBackButton/GameBackButton'
 import { BetrayalsEnergyRecharge, type EnergyRechargeOffer } from './BetrayalsEnergyRecharge'
 import { BetrayalsGeneralActions } from './BetrayalsGeneralActions'
 import { generalActionCards } from './generalSocialCards'
-import { alliancePlanningOpen } from './generalSocial'
+import { generalSocialOpen } from './generalSocial'
 import type { AllianceMoveDetails, GeneralSocialMove } from './generalSocial'
-import { castleAlliances, socialEntryVisibleTo } from './allianceRecords'
+import {
+  activeCastleAlliances,
+  socialEntryVisibleTo,
+  type CastleAllianceChange,
+} from './allianceRecords'
+import { allianceActionCards } from './allianceActionCards'
+import { allianceConsultationReply } from './allianceConsultation'
 import { hasPersonalAlliance } from './perception'
-import { BetrayalsAllianceGroup } from './BetrayalsAllianceGroup'
+import { BetrayalsAllianceChip, BetrayalsAllianceGroup } from './BetrayalsAllianceGroup'
 import { BetrayalsGuestProfile } from './BetrayalsGuestProfile'
 import { CASTLE_ROLE_CATALOG } from './castleRoles'
 import {
@@ -40,7 +46,6 @@ import type {
   InvestigationMove,
 } from './socialInvestigation'
 import { canUseBetrayalsAction, isPremiumBetrayalsAction } from './premiumAccess'
-import type { AllianceGroupChange } from './BetrayalsAllianceGroup'
 import type { Contestant, Phase, RealityPreset, SocialEntry } from './run'
 import type { daySocialContext } from './dayFlowView'
 import type { SocialMove } from './social'
@@ -338,7 +343,7 @@ type Props = {
     guestIds: readonly string[],
     details?: AllianceMoveDetails
   ) => void
-  onAllianceChange?: (id: string, change: AllianceGroupChange, value?: string) => void
+  onAllianceChange?: (id: string, change: CastleAllianceChange, value?: string) => void
 }
 
 type NameLookup = (id: string | undefined) => string
@@ -381,28 +386,44 @@ function exchangeText(
             guests: entry.declinedIds?.map(label).join(', ') || t('An invitee'),
           })
     case 'consult-alliance':
-      return entry.reaction === 'trusts'
-        ? t('{person} says they trust {subject}.', { person, subject })
-        : entry.reaction === 'wary'
-          ? t('{person} is wary of {subject} after the last vote.', { person, subject })
-          : entry.reaction === 'held-back'
-            ? t('{person} was reluctant to give you a read.', { person })
-            : t('{person} is still undecided about {subject}.', { person, subject })
+      return t(allianceConsultationReply(entry), { person, subject })
     case 'alliance-update': {
       const name = entry.alliance?.name ?? t('the alliance')
       switch (entry.allianceChange) {
         case 'invite':
           return entry.accepted
             ? t('{subject} joined {name}.', { subject, name })
-            : t("{subject}'s invitation to {name} fell through.", { subject, name })
+            : entry.allianceVotePassed === false
+              ? t('{name} voted against inviting {subject}.', { subject, name })
+              : entry.allianceVotePassed
+                ? t('{subject} declined the invitation to {name}.', { subject, name })
+                : t("{subject}'s invitation to {name} fell through.", { subject, name })
         case 'leave':
           return outgoing
             ? t('You left {name}.', { name })
             : t('{person} left {name}.', { person: label(entry.actorId), name })
         case 'remove':
           return t('{person} was removed from {name}.', { person: label(entry.recipientId), name })
+        case 'suggest-remove':
+          return entry.accepted
+            ? t('The officers agreed to remove {subject} from {name}.', { subject, name })
+            : t('The officers decided to keep {subject} in {name}.', { subject, name })
         case 'rename':
           return t('The alliance is now called {name}.', { name })
+        case 'suggest-rename':
+          return entry.accepted
+            ? t('The leader accepted the name {name}.', { name })
+            : t('The leader kept the name {name}.', { name })
+        case 'appoint':
+          return entry.accepted
+            ? t('{subject} accepted co-leadership of {name}.', { subject, name })
+            : t('{subject} declined co-leadership of {name}.', { subject, name })
+        case 'transfer':
+          return entry.accepted
+            ? t('{subject} is now the leader of {name}.', { subject, name })
+            : t('{subject} declined leadership of {name}.', { subject, name })
+        case 'clear-coleader':
+          return t('{subject} returned to regular member status in {name}.', { subject, name })
         case 'dissolve':
           return t('{name} was dissolved.', { name })
         default:
@@ -684,6 +705,8 @@ function CastleWire({
           <ul className="ra-list">
             {entries.map((entry, index) => {
               const action = [...actions, ...generalActionCards].find(({ id }) => id === entry.kind)
+              const allianceAction =
+                entry.allianceChange && allianceActionCards[entry.allianceChange]
               const group =
                 !showHistory && entry.kind === 'group-chat' && entry.actorId === actorId
                   ? notes
@@ -706,10 +729,12 @@ function CastleWire({
                     }
                     aria-hidden="true"
                   >
-                    {action?.icon}
+                    {action?.icon ?? allianceAction?.icon}
                   </span>
                   <span className="ra-entry__body">
-                    <span className="ra-entry__action-tag">{action && t(action.title)}</span>
+                    <span className="ra-entry__action-tag">
+                      {action ? t(action.title) : allianceAction && t(allianceAction.execute)}
+                    </span>
                     <span className="ra-entry__narrative">
                       {group.length
                         ? t('You hosted a group chat with {guests}.', { guests: group.join(', ') })
@@ -777,6 +802,7 @@ export function BetrayalsSocialPanel({
   const actionHeading = useRef<HTMLDivElement>(null)
   const actionOptions = useRef<HTMLDivElement>(null)
   const [contactId, setContactId] = useState(initialContact)
+  const [allianceChoice, setAllianceChoice] = useState<{ id: string; memberId?: string }>()
   const [selectedAction, setSelectedAction] = useState<MoveId | undefined>(initialAction)
   const [investigationInput, setInvestigationInput] = useState<InvestigationInput>({})
   const [target, setTarget] = useState<string>()
@@ -817,8 +843,16 @@ export function BetrayalsSocialPanel({
   const allied = peer && hasAlliance(notes, actorId, peer.id)
   const personalPact = peer && hasPersonalAlliance(notes, actorId, peer.id)
   const allies = contacts.filter(({ id }) => hasPersonalAlliance(notes, actorId, id))
-  const groups = castleAlliances(notes).filter(({ memberIds }) => memberIds.includes(actorId))
-  const planningOpen = alliancePlanningOpen({ phase }) && moveKinds.includes('alliance')
+  const groups = activeCastleAlliances(
+    notes,
+    new Set([actorId, ...contacts.map(({ id }) => id)])
+  ).filter(({ memberIds }) => memberIds.includes(actorId))
+  const alliance = groups.find(({ id }) => id === allianceChoice?.id)
+  const member = contacts.find(
+    ({ id }) => id === allianceChoice?.memberId && alliance?.memberIds.includes(id)
+  )
+  const planningOpen = generalSocialOpen({ phase }) && moveKinds.includes('alliance')
+  const manageAlliance = planningOpen && hasRealityMode ? onAllianceChange : undefined
   const ordinaryActions = actions
     .filter(({ id }) => moveKinds.includes(id))
     .filter(({ id }) => id !== 'reveal-castle-role' || hasDramaMode)
@@ -857,6 +891,7 @@ export function BetrayalsSocialPanel({
 
   function chooseContact(id: string | undefined) {
     setContactId(id)
+    setAllianceChoice(undefined)
     chooseAction()
   }
 
@@ -1086,7 +1121,7 @@ export function BetrayalsSocialPanel({
           id="betrayals-social-body"
           className={'sp2-body' + (peer && canAct ? ' sp2-body--focused-target' : '')}
         >
-          {!peer && contacts.length > 0 && (
+          {!peer && !alliance && contacts.length > 0 && (
             <section className="sp2-hubmates" aria-label={t('Player roster')}>
               <div className="sp2-section-heading">
                 <span className="sp2-section-heading__title">{t('Choose a guest')}</span>
@@ -1109,30 +1144,50 @@ export function BetrayalsSocialPanel({
               <div className="sp2-section-heading">
                 <span className="sp2-section-heading__title">{t('Your alliances')}</span>
               </div>
-              {groups.map((group) => (
-                <BetrayalsAllianceGroup
-                  key={group.id}
-                  group={group}
-                  actorId={actorId}
-                  contacts={contacts}
-                  onChange={planningOpen && hasRealityMode ? onAllianceChange : undefined}
-                />
-              ))}
-              {allies.length > 0 && (
-                <div className="sp2-consult-alliance-picker__chips">
-                  {allies.map((ally) => (
-                    <HubmateChoiceChip
-                      key={ally.id}
-                      player={ally}
-                      selected={false}
-                      onClick={() => chooseContact(ally.id)}
-                    />
-                  ))}
-                </div>
-              )}
+              <div className="sp2-consult-alliance-picker__chips">
+                {groups.map((group) => (
+                  <BetrayalsAllianceChip
+                    key={group.id}
+                    name={group.name}
+                    selected={alliance?.id === group.id}
+                    onClick={() =>
+                      setAllianceChoice(alliance?.id === group.id ? undefined : { id: group.id })
+                    }
+                  />
+                ))}
+                {allies.map((ally) => (
+                  <HubmateChoiceChip
+                    key={ally.id}
+                    player={ally}
+                    label={t('Pact with {name}', { name: ally.name })}
+                    selected={false}
+                    onClick={() => chooseContact(ally.id)}
+                  />
+                ))}
+              </div>
             </section>
           )}
-          <section className={'sp2-focus' + (peer ? ' sp2-focus--active' : '')}>
+          {alliance && (
+            <BetrayalsAllianceGroup
+              group={alliance}
+              actor={{
+                id: actorId,
+                name: t('You'),
+                avatar: cast.find(({ id }) => id === actorId)?.portrait ?? '',
+                status: 'active',
+              }}
+              contacts={contacts}
+              selectedMember={member?.id}
+              onChooseMember={(id) => {
+                if (!manageAlliance) {
+                  chooseContact(id)
+                  return
+                }
+                setAllianceChoice({ id: alliance.id, memberId: member?.id === id ? undefined : id })
+              }}
+            />
+          )}
+          <section className={'sp2-focus' + (peer ? ' sp2-focus--active' : '')} hidden={!!alliance}>
             {peer ? (
               <>
                 <button
@@ -1263,7 +1318,7 @@ export function BetrayalsSocialPanel({
             )}
           </section>
 
-          {!peer && investigation && (
+          {!peer && !alliance && investigation && (
             <button
               className="house-pulse__summary betrayals-social-pulse"
               type="button"
@@ -1285,19 +1340,23 @@ export function BetrayalsSocialPanel({
               <b>{t(hasMyPulse ? 'Open My Pulse' : 'VIP · Unlock')}</b>
             </button>
           )}
-          {!peer && intel}
-          {!peer && canAct && onGeneralMove && (
+          {!peer && !alliance && intel}
+          {!peer && canAct && planningOpen && (onGeneralMove || (alliance && manageAlliance)) && (
             <BetrayalsGeneralActions
+              key={alliance ? alliance.id + ':' + (member?.id ?? '') : 'castle'}
               contacts={contacts}
               energy={resources.energy}
               realityMode={realityMode}
+              phase={phase}
               day={day}
               actorId={actorId}
               notes={notes}
-              planningOpen={planningOpen}
               hasRealityMode={hasRealityMode}
+              alliance={alliance}
+              member={member}
               onUpgrade={() => onUpgrade?.('realityMode')}
               onMove={onGeneralMove}
+              onAllianceChange={manageAlliance}
             />
           )}
 

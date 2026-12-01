@@ -73,7 +73,9 @@ function present(run, evidence) {
 test('corroboration and exposing a confidence settle the same close Round Table differently', () => {
   const initial = scene()
   assert.equal(present(initial, 'call-witness'), initial)
-  const asked = reload(askWitness(initial, commandToken(initial)))
+  assert.equal(askWitness(initial, commandToken(initial)), initial)
+  const afternoon = { ...initial, phase: 'social' }
+  const asked = reload({ ...askWitness(afternoon, commandToken(afternoon)), phase: 'round-table' })
   assert.equal(leadForPlayer(asked).promised, true)
   assert.equal(socialWalletFor(asked, 'human').energy, socialWalletFor(initial, 'human').energy - 1)
   assert.equal(askWitness(asked, commandToken(initial)), asked)
@@ -165,7 +167,8 @@ test('verified evidence helps on an opening table while leaving room for competi
         relayId: relay.id,
       },
     }
-    const ready = askWitness(run, commandToken(run))
+    const afternoon = { ...run, phase: 'social' }
+    const ready = { ...askWitness(afternoon, commandToken(afternoon)), phase: 'round-table' }
     const confirmed = recordTableSway(ready, commandToken(ready), {
       targetId: suspect.id,
       tone: 'careful',

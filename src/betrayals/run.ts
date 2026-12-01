@@ -76,6 +76,7 @@ export type CastleAlliance = {
   id: string
   name: string
   leaderId: string
+  coLeaderId?: string
   memberIds: string[]
   closed?: boolean
 }
@@ -120,7 +121,9 @@ export type SocialEntry = {
   shieldPlan?: NightShieldPlan
   accepted?: boolean
   alliance?: CastleAlliance
-  allianceChange?: 'invite' | 'leave' | 'rename' | 'remove' | 'dissolve'
+  consultation?: import('./allianceConsultation.ts').AllianceConsultationTopic
+  allianceChange?: import('./allianceRecords.ts').CastleAllianceChange
+  allianceVotePassed?: boolean
   declinedIds?: string[]
   reaction?: SocialReaction
   pledgeResult?: { actor: boolean; recipient: boolean } | 'void'

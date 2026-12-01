@@ -5,11 +5,12 @@ import {
   resolveChallenge,
   safetyResultsFor,
 } from '../src/betrayals/challenges.ts'
+import { advanceDayAftermath } from '../src/betrayals/dayAftermath.ts'
 import { getIncomingInteractions, respondToIncomingInteraction } from '../src/betrayals/incoming.ts'
 import { getConclaveView, nightTargets, resolveNight, revealDawn } from '../src/betrayals/night.ts'
 import { nightShieldReads, shieldReplyFor } from '../src/betrayals/nightShields.ts'
 import { restoreRun, saveRun } from '../src/betrayals/persistence.ts'
-import { commandToken, startRun, viewFor } from '../src/betrayals/run.ts'
+import { commandToken, eligibleBanishmentTargets, startRun, viewFor } from '../src/betrayals/run.ts'
 import { applySocialMove, getSocialView, rapport } from '../src/betrayals/social.ts'
 import { socialWalletFor } from '../src/betrayals/socialResources.ts'
 import { finishShieldConversations } from '../src/betrayals/shieldSocial.ts'
@@ -28,7 +29,7 @@ const [human, winner, betrayer, ally, immune, outsider, teammate, thirdBetrayer]
 function table(owners = [human, winner]) {
   return {
     ...started,
-    phase: 'round-table',
+    phase: 'shield-deals',
     immunityId: immune,
     private: {
       ...started.private,
@@ -64,6 +65,9 @@ function reload(run) {
 }
 
 function banish(run, targetId) {
+  run = advanceDayAftermath(run, commandToken(run))
+  assert.equal(run.phase, 'round-table')
+  assert.strictEqual(speak(run, human, ally, 'shield-gift'), run)
   const ballots = run.seats.flatMap(({ id: voterId }) => {
     const targets = tableTargets(run, voterId)
     if (!targets.length) return []
@@ -306,7 +310,7 @@ test('credible bluffs can change nominations, while real protection and hidden h
 test('the actual receiver is protected at Night, and banishing a receiver discards their shields', () => {
   const run = table([human, ally])
   const gifted = speak(run, human, ally, 'shield-gift')
-  assert.ok(tableTargets(gifted, human).includes(ally))
+  assert.ok(eligibleBanishmentTargets(gifted, human).includes(ally))
   const night = banish(gifted, human)
   assert.deepEqual(night.private.nightShieldIds, [ally, ally])
   assert.ok(!nightTargets(night, betrayer).includes(teammate))
