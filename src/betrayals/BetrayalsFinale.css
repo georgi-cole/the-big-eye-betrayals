@@ -1,0 +1,447 @@
+.betrayals-finale {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  gap: clamp(0.5rem, 1.7cqh, 1.05rem);
+  box-sizing: border-box;
+  padding: max(1.25rem, calc(var(--app-safe-area-top, 0px) + 0.75rem))
+    max(5.5cqw, var(--safe-right, 0px))
+    max(1rem, calc(var(--safe-bottom, env(safe-area-inset-bottom, 0px)) + 0.6rem))
+    max(5.5cqw, var(--safe-left, 0px));
+  overflow: hidden;
+  background: #100d0b;
+  color: #f7e9d3;
+  text-align: center;
+  --finale-brass: #c3a06b;
+  --finale-glint: #ead5ac;
+  --finale-shadow: #483524;
+  --finale-haze: #b3904b41;
+  --finale-matte: #221913;
+  --details-delay: 1.6s;
+}
+
+.betrayals-finale[data-verdict='betrayer'] {
+  --finale-brass: #b07b73;
+  --finale-glint: #e6b7a4;
+  --finale-shadow: #4b282c;
+  --finale-haze: #8c282c69;
+  --finale-matte: #241419;
+}
+
+.betrayals-finale::before,
+.betrayals-finale__backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.betrayals-finale__wall-drips {
+  position: absolute;
+  z-index: -1;
+  inset: -4% 0 auto;
+  width: 100%;
+  height: 91%;
+  pointer-events: none;
+  object-fit: fill;
+  transform-origin: center top;
+  filter: saturate(0.8) brightness(0.69);
+  opacity: 0.81;
+}
+
+.betrayals-finale__backdrop {
+  z-index: -2;
+  object-fit: cover;
+  object-position: 50% 36%;
+}
+
+.betrayals-finale::before {
+  z-index: -1;
+  content: '';
+  background:
+    linear-gradient(180deg, #0a0807b3, transparent 31%, transparent 60%, #0a0807c7),
+    radial-gradient(ellipse at 50% 41%, var(--finale-haze), transparent 70%);
+}
+
+.betrayals-finale__heading {
+  display: grid;
+  justify-items: center;
+  gap: clamp(0.4rem, 1.5cqh, 0.85rem);
+  padding-top: clamp(0rem, 3.3cqh, 2rem);
+}
+
+.betrayals-finale__heading h2 {
+  margin: 0;
+  font:
+    400 clamp(1.55rem, 8.9cqw, 3.8rem) / 1.04 Georgia,
+    serif;
+  letter-spacing: -0.043em;
+  text-wrap: balance;
+  text-shadow: 0 0.16em 0.7em #000c;
+}
+
+.betrayals-finale__ornament {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 0.55rem;
+  width: clamp(4rem, 35cqw, 10rem);
+  color: var(--finale-brass);
+}
+
+.betrayals-finale__ornament::before,
+.betrayals-finale__ornament::after {
+  content: '';
+  height: 1px;
+  background: linear-gradient(90deg, transparent, currentColor);
+}
+
+.betrayals-finale__ornament::after {
+  transform: scaleX(-1);
+}
+
+.betrayals-finale__ornament i {
+  width: 0.33rem;
+  aspect-ratio: 1;
+  rotate: 45deg;
+  border: 1px solid currentColor;
+}
+
+.betrayals-finale[data-revealed='false'] {
+  grid-template-rows: auto;
+  place-content: center;
+}
+
+.betrayals-finale[data-revealed='false'] h2 {
+  color: var(--finale-glint);
+  font-size: clamp(1.45rem, 7cqw, 2.9rem);
+}
+
+.betrayals-finale__gallery {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: min(1.6cqh, 0.85rem);
+  min-height: 0;
+}
+
+.betrayals-finale__portraits {
+  --portrait-width: min(23cqw, 17.4cqh, 9rem);
+  --column-gap: clamp(0.55rem, 3cqw, 1.65rem);
+  --columns: 3;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(0.4rem, 2cqh, 1.15rem) var(--column-gap);
+  width: calc(var(--portrait-width) * var(--columns) + var(--column-gap) * (var(--columns) - 1));
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.betrayals-finale__portraits[data-count='1'] {
+  --portrait-width: min(54cqw, 32cqh, 17.5rem);
+  --columns: 1;
+}
+
+.betrayals-finale__portraits[data-count='2'] {
+  --portrait-width: min(35cqw, 29cqh, 13rem);
+  --columns: 2;
+}
+
+.betrayals-finale__portraits[data-count='3'] {
+  --portrait-width: min(25cqw, 25cqh, 11.5rem);
+}
+
+.betrayals-finale__portraits[data-count='4'] {
+  --columns: 2;
+}
+
+.betrayals-finale__winner {
+  display: grid;
+  gap: clamp(0.25rem, 0.8cqh, 0.52rem);
+  flex: 0 0 var(--portrait-width);
+  min-width: 0;
+  list-style: none;
+}
+
+.betrayals-finale__portrait,
+.betrayals-finale__mat {
+  overflow: hidden;
+  border-radius: 48% 48% 0.25rem 0.25rem / 27% 27% 0.25rem 0.25rem;
+}
+
+.betrayals-finale__portrait {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  background: linear-gradient(
+    151deg,
+    var(--finale-glint),
+    var(--finale-brass) 23%,
+    var(--finale-shadow) 54%,
+    var(--finale-brass) 87%
+  );
+  box-shadow:
+    0 0.88rem 1.55rem #0008,
+    0 0 0 1px #000a;
+}
+
+.betrayals-finale__mat {
+  position: absolute;
+  inset: clamp(2px, 0.63cqw, 5px);
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--finale-shadow);
+  background: radial-gradient(ellipse at 50% 23%, var(--finale-shadow), var(--finale-matte) 80%);
+  color: var(--finale-glint);
+  font:
+    2.1rem Georgia,
+    serif;
+}
+
+.betrayals-finale__mat::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  background: linear-gradient(180deg, #08060423, transparent 27%, transparent 63%, #1009079c);
+  box-shadow: inset 0 0 1.1rem #0006;
+}
+
+.betrayals-finale__mat img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 37%;
+  filter: saturate(0.6) sepia(0.16) contrast(1.08) brightness(0.94);
+}
+
+.betrayals-finale[data-verdict='betrayer'] .betrayals-finale__mat img {
+  filter: saturate(0.48) sepia(0.14) contrast(1.15) brightness(0.88);
+}
+
+.betrayals-finale__name {
+  display: block;
+  overflow: hidden;
+  color: var(--finale-glint);
+  font:
+    400 clamp(0.84rem, 3.8cqw, 1.45rem) / 1.18 Georgia,
+    serif;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-shadow: 0 2px 0.4rem #000;
+}
+
+.betrayals-finale__portraits[data-count='1'] .betrayals-finale__name {
+  font-size: clamp(1.35rem, 6cqw, 2.3rem);
+}
+
+.betrayals-finale__reward {
+  color: #e5c789;
+  font:
+    600 clamp(0.59rem, 2.45cqw, 0.9rem) / 1.2 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-shadow: 0 2px 0.6rem #090705;
+}
+
+.betrayals-finale__pages {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--finale-glint);
+  font:
+    0.75rem / 1 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.betrayals-finale__pages button {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border: 1px solid #c3a06b52;
+  border-radius: 50%;
+  background: #140e0bdd;
+  color: inherit;
+  cursor: pointer;
+}
+
+.betrayals-finale__pages button::before {
+  width: 0.42rem;
+  aspect-ratio: 1;
+  content: '';
+  border-top: 1px solid currentColor;
+  border-right: 1px solid currentColor;
+  rotate: 45deg;
+}
+
+.betrayals-finale__pages button:first-child::before {
+  rotate: -135deg;
+}
+
+.betrayals-finale__reveal-slot {
+  min-width: 0;
+}
+
+.betrayals-finale__reveal {
+  display: grid;
+  gap: 0.3rem;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  padding: 0.48rem 0.95rem 0.52rem;
+  border-block: 1px solid #b7776666;
+  background: linear-gradient(90deg, transparent, #3c2024ee 20% 80%, transparent);
+  color: #f2d3c4;
+}
+
+.betrayals-finale__reveal p {
+  margin: 0;
+  color: #e9aaa0;
+  font:
+    600 clamp(0.57rem, 1.9cqw, 0.73rem) / 1.1 system-ui,
+    sans-serif;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+
+.betrayals-finale__reveal ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.15rem 0.85rem;
+  margin: 0;
+  padding: 0;
+  font:
+    clamp(0.84rem, 3.5cqw, 1.05rem) / 1.15 Georgia,
+    serif;
+  list-style: none;
+}
+
+.betrayals-finale__footer {
+  display: grid;
+  justify-items: center;
+  padding-top: clamp(0.1rem, 1cqh, 0.55rem);
+}
+
+.betrayals-finale__end {
+  min-width: 8.5rem;
+  min-height: 2.75rem;
+  padding: 0.55rem 1.75rem;
+  border: 1px solid var(--finale-brass);
+  border-radius: 0.22rem;
+  outline: 1px solid #241711;
+  outline-offset: -4px;
+  background: linear-gradient(145deg, #2e241b, #16100e 85%);
+  box-shadow: 0 0.3rem 1rem #0009;
+  color: #f7dfb8;
+  font:
+    400 1.08rem / 1.15 Georgia,
+    serif;
+  cursor: pointer;
+}
+
+.betrayals-finale__end:hover,
+.betrayals-finale__pages button:hover {
+  background: #3a2920;
+}
+
+.betrayals-finale button:focus-visible {
+  outline: 2px solid #f5deaa;
+  outline-offset: 3px;
+}
+
+.betrayals-finale[data-revealed='true'][data-reduced='false'] h2 {
+  animation: betrayals-finale-arrive 0.7s ease both;
+}
+
+.betrayals-finale[data-reduced='false'] .betrayals-finale__winner {
+  animation: betrayals-finale-arrive 0.68s cubic-bezier(0.2, 0.65, 0.28, 1) both;
+  animation-delay: calc(0.1s + var(--winner-order, 0) * 0.12s);
+}
+
+.betrayals-finale[data-reduced='false'] .betrayals-finale__reveal {
+  animation: betrayals-finale-reveal 6.4s var(--details-delay) ease both;
+}
+
+.betrayals-finale[data-reduced='false'] .betrayals-finale__reward {
+  animation: betrayals-finale-detail 0.6s var(--details-delay) ease both;
+}
+
+.betrayals-finale[data-reduced='false'] .betrayals-finale__wall-drips {
+  animation: betrayals-finale-bleed 10.5s 0.75s cubic-bezier(0.24, 0.56, 0.44, 1) both;
+}
+
+@keyframes betrayals-finale-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(0.45rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes betrayals-finale-reveal {
+  0%,
+  100% {
+    visibility: hidden;
+    opacity: 0;
+  }
+  10%,
+  92% {
+    visibility: visible;
+    opacity: 1;
+  }
+}
+
+@keyframes betrayals-finale-detail {
+  from {
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(0.15rem);
+  }
+  to {
+    visibility: visible;
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes betrayals-finale-bleed {
+  from {
+    clip-path: inset(0 0 100% 0);
+    transform: scaleY(0.9);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+    transform: scaleY(1);
+  }
+}
+
+@container (max-height: 540px) {
+  .betrayals-finale {
+    gap: 0.4rem;
+  }
+
+  .betrayals-finale__heading {
+    gap: 0.4rem;
+    padding-top: 0;
+  }
+
+  .betrayals-finale__portraits {
+    --portrait-width: min(23cqw, 15cqh, 8rem);
+  }
+
+  .betrayals-finale__reveal {
+    padding-block: 0.35rem;
+  }
+}

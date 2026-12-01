@@ -1,5 +1,5 @@
 import { mulberry32, seededPick } from '../store/rng.ts'
-import { commandToken, hashId, isCurrentCommand, knownTeammateIds, viewFor } from './run.ts'
+import { hashId, isCurrentCommand, knownTeammateIds, viewFor } from './run.ts'
 import type { CommandToken, Run } from './run.ts'
 import { nightExposure, nightShieldReads, shieldRoll } from './nightShields.ts'
 import type { ShieldRead } from './nightShields.ts'
@@ -9,8 +9,15 @@ import { chooseTarget, rankedTargets, resolutionPerspective } from './strategy.t
 import type { Ballot } from './table.ts'
 import { deliverNightDecision } from './dayFlow.ts'
 import { hasPaidNightShield, pendingPaidNightShieldPurchase } from './economy.ts'
-import { requiredRecruiterId, resolveRecruitment } from './recruitment.ts'
 import {
+  recruitmentFor,
+  recruitmentPending,
+  requiredRecruiterId,
+  resolveRecruitment,
+} from './recruitment.ts'
+import { openLoyalSweep } from './settlement.ts'
+import {
+  activeDoctorWard,
   castleRoleFor,
   COLUMBUS_GROUP_SIZE,
   doctorSelfWardUsed,
@@ -23,7 +30,6 @@ import {
   type NightPower,
 } from './castleRoles.ts'
 import { FINALE_CAST_SIZE } from './seasonPhases.ts'
-import { settleRun } from './settlement.ts'
 import { afterCastleDeparture, unsealSecretBetrayer } from './castleRoleEvents.ts'
 import { composeConclaveConversation } from './conclaveConversation.ts'
 import type { CinematicCastMember } from './CinematicScene'
@@ -66,6 +72,10 @@ function isActiveBetrayer(run: Run, actorId: string) {
   )
 }
 
+export function hasActiveBetrayer(run: Run) {
+  return run.private.betrayers.some((id) => isActiveBetrayer(run, id))
+}
+
 function mayAttendConclave(run: Run, actorId: string) {
   return isActiveBetrayer(run, actorId) && !isConcealedSecretBetrayer(run, actorId)
 }
@@ -82,8 +92,7 @@ type NightRolePrompt =
 
 function nightRoleFor(run: Run, actorId: string): NightRolePrompt | undefined {
   // The player's options must not disclose that recruitment is scheduled.
-  if (run.phase !== 'night' || run.private.conclaveVote || run.private.humanRecruitmentOffered)
-    return
+  if (run.phase !== 'night' || run.private.conclaveVote || recruitmentPending(run)) return
   const card = castleRoleFor(run, actorId)
   if (!card || card.passedDay === run.day || !eligibleCastleRole(run, actorId, card.roleId)) return
   if (card.roleId === 'good-witch' || card.roleId === 'illusionist') return { roleId: card.roleId }
@@ -128,11 +137,6 @@ export function resolveNightCastleRole(
       : run
   }
   if (choice !== true) return run
-  // A recruitment night has no murder ballot. Keep the charge and handle any invitation normally.
-  if (requiredRecruiterId(run)) {
-    const passed = passCastleRole(run, run.humanId)
-    return resolveConclave(passed, commandToken(passed))
-  }
   return resolveConclaveBallot(run, token, undefined, prompt.roleId)
 }
 
@@ -182,12 +186,6 @@ function spendAiNightRoles(run: Run) {
   return next === run ? run : { ...next, revision: run.revision }
 }
 
-function activeDoctorWard(run: Run, targetId: string) {
-  return run.private.castleRoles?.some(
-    ({ used }) => used?.roleId === 'doctor' && used.day === run.day && used.targetId === targetId
-  )
-}
-
 function hasNightShield(run: Run, targetId: string) {
   return run.private.nightShieldIds.includes(targetId) || hasPaidNightShield(run, targetId)
 }
@@ -229,7 +227,7 @@ function aiNightPower(run: Run, roleId: NightPower) {
 function hasMurderConclave(run: Run) {
   return (
     !run.private.conclaveVote &&
-    run.private.betrayers.some((id) => isActiveBetrayer(run, id)) &&
+    hasActiveBetrayer(run) &&
     run.seats.some(
       ({ id, exit }) => !exit && id !== run.immunityId && !run.private.betrayers.includes(id)
     )
@@ -384,6 +382,7 @@ export function resolveNight(
   if (
     run.private.departurePower ||
     pendingPaidNightShieldPurchase(run) ||
+    recruitmentPending(run) ||
     requiredRecruiterId(run) ||
     nightCastleRoleFor(run, run.humanId)
   )
@@ -699,8 +698,9 @@ export function getConclaveView(
     run.phase !== 'night' ||
     !actorId ||
     !isActiveBetrayer(run, actorId) ||
+    recruitmentPending(run) ||
     requiredRecruiterId(run) ||
-    aiGoodWitch(run)
+    (aiGoodWitch(run) && recruitmentFor(run, actorId)?.kind !== 'choose')
   )
     return null
 
@@ -834,6 +834,13 @@ export function describeConclaveVerdict(
       `${recruit?.name ?? translate('A guest')} accepted your invitation to join the Betrayers.`
     )
   }
+  const pending = run.private.pendingNight
+  if (pending?.recruitmentOutcome === 'blocked')
+    return translate('The summons was blocked. Everyone stays.')
+  if (pending?.ultimatumRefused)
+    return translate('The Loyal refused the ultimatum and will leave at dawn.')
+  if (pending?.recruitmentOutcome === 'declined')
+    return translate('The invitation was refused. Everyone stays.')
   if (!verdict.targetId) return translate('The Conclave chose no one.')
   const name = run.seats.find(({ id }) => id === verdict.targetId)?.name ?? translate('A guest')
   const sealedBallot = run.private.pendingNight?.sealedBallot
@@ -876,13 +883,14 @@ export function resolveConclave(
   run: Run,
   token: CommandToken,
   humanTargetId?: string,
-  humanDouble = false
+  humanDouble = false,
+  invite = false
 ): Run {
-  if (run.phase !== 'night' || !isCurrentCommand(run, token)) return run
+  if (run.phase !== 'night' || !isCurrentCommand(run, token) || recruitmentPending(run)) return run
   if (run.private.departurePower) return run
   if (pendingPaidNightShieldPurchase(run)) return run
   if (nightCastleRoleFor(run, run.humanId)) return run
-  return resolveConclaveBallot(run, token, humanTargetId, undefined, humanDouble)
+  return resolveConclaveBallot(run, token, humanTargetId, undefined, humanDouble, invite)
 }
 
 function resolveConclaveBallot(
@@ -890,12 +898,20 @@ function resolveConclaveBallot(
   token: CommandToken,
   humanTargetId?: string,
   power?: NightPower,
-  humanDouble = false
+  humanDouble = false,
+  invite = false
 ): Run {
-  if (requiredRecruiterId(run)) {
-    const prepared = spendAiNightRoles(run)
-    const recruited = resolveRecruitment(prepared, token, humanTargetId)
-    return recruited === prepared ? run : recruited
+  if (recruitmentPending(run)) return run
+  const compulsory = requiredRecruiterId(run)
+  if (
+    compulsory ||
+    invite ||
+    (!isActiveBetrayer(run, run.humanId) && !run.private.conclaveVote && hasActiveBetrayer(run))
+  ) {
+    const prepared = spendAiNightRoles(unsealSecretBetrayer(run))
+    const recruited = resolveRecruitment(prepared, token, humanTargetId, invite)
+    if (recruited !== prepared) return recruited
+    if (compulsory || invite) return run
   }
   const witch = power === 'good-witch' && hasMurderConclave(run) ? run.humanId : aiGoodWitch(run)
   if (witch) {
@@ -1029,8 +1045,9 @@ export function revealDawn(run: Run, token: CommandToken): Run {
       ? turnCursedGuest(run, night.targetId)
       : run
   const eliminatedId = night.blocked ? null : night.targetId
+  const cause: 'ultimatum' | 'night' = night.ultimatumRefused ? 'ultimatum' : 'night'
   const seats = run.seats.map((seat) =>
-    seat.id === eliminatedId ? { ...seat, exit: { cause: 'night' as const, day: run.day } } : seat
+    seat.id === eliminatedId ? { ...seat, exit: { cause, day: run.day } } : seat
   )
   const day = run.day + 1
   const dawn = deliverNightDecision(run, {
@@ -1055,9 +1072,7 @@ export function revealDawn(run: Run, token: CommandToken): Run {
       pendingNight: undefined,
     },
   })
-  return eliminatedId &&
-    run.private.betrayers.includes(eliminatedId) &&
-    !seats.some(({ id, exit }) => !exit && turned.private.betrayers.includes(id))
-    ? settleRun(dawn, 'last-betrayer')
-    : unsealSecretBetrayer(eliminatedId ? afterCastleDeparture(run, dawn, eliminatedId) : dawn)
+  return openLoyalSweep(
+    unsealSecretBetrayer(eliminatedId ? afterCastleDeparture(run, dawn, eliminatedId) : dawn)
+  )
 }

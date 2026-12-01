@@ -311,4 +311,137 @@ export const betrayalsSeasonBg: Readonly<Record<string, string>> = {
     '{name} казва, че няма щит. Може да ни примамва.',
   "I heard {name} might be open tonight. I can't vouch for it.":
     'Чух, че {name} може да е без защита тази нощ. Не знам дали е вярно.',
+  'Who receives the ultimatum?': 'Кой ще получи ултиматума?',
+  'Who will you invite?': 'Кого ще поканиш?',
+  'Send ultimatum': 'Изпрати ултиматум',
+  'A private summons': 'Тайно повикване',
+  'An invitation from the Conclave': 'Покана от Конклава',
+  'The visitor': 'Посетителят',
+  'The ultimatum': 'Ултиматумът',
+  'Skip to decision': 'Прескочи до избора',
+  'Will you join us?': 'Ще се присъединиш ли към нас?',
+  'I will join you.': 'Ще се присъединя.',
+  'I will stay Loyal.': 'Ще остана Лоялен.',
+  'Your visitor': 'Твоят посетител',
+  '{name} is the last Betrayer.': '{name} е последният Предател.',
+  '{name} is the last Betrayer. Join them or leave the castle at dawn.':
+    '{name} е последният Предател. Присъедини се или ще напуснеш замъка на разсъмване.',
+  'Join them or leave the castle at dawn.': 'Присъедини се или ще напуснеш замъка на разсъмване.',
+  'Join the Betrayers or stay Loyal.': 'Присъедини се към Предателите или остани Лоялен.',
+  'You joined the Betrayers': 'Вече си сред Предателите',
+  'You stayed Loyal': 'Остана Лоялен',
+  'Your allegiance now lies with the Conclave.': 'Вече си на страната на Конклава.',
+  'You will leave the castle at dawn.': 'Ще напуснеш замъка на разсъмване.',
+  'You stayed Loyal. You leave at dawn.': 'Остана Лоялен. Ще напуснеш замъка на разсъмване.',
+  'You set the letter aside. Everyone stays in the castle tonight.':
+    'Остави писмото настрана. Тази нощ всички остават в замъка.',
+  'The Conclave invites you to join. You can decline and stay Loyal.':
+    'Конклавът те кани да се присъединиш. Можеш да откажеш и да останеш Лоялен.',
+  'The summons was blocked. Everyone stays.': 'Повикването беше осуетено. Всички остават.',
+  'The Loyal refused the ultimatum and will leave at dawn.':
+    'Лоялният отказа ултиматума и ще напусне на разсъмване.',
+  'The invitation was refused. Everyone stays.': 'Поканата беше отказана. Всички остават.',
+  'Choose who receives the ultimatum.': 'Избери кой да получи ултиматума.',
+  'Choose a Loyal to invite.': 'Избери Лоялен, когото да поканиш.',
+  'The Conclave could not agree on an invitation. Choose a murder target.':
+    'Конклавът не стигна до съгласие за покана. Избери кого да отстраните.',
+  'Skip to the finale': 'Прескочи до финала',
+  'The finale could not load yet. You can keep watching this season.':
+    'Финалът още не се е заредил. Можеш да продължиш да гледаш сезона.',
+  'One last challenge adds to the pot. The top five go to the fire, and all surviving Loyals share the payout.':
+    'Последно изпитание увеличава наградния фонд. Първите петима застават край огъня, а всички оцелели Лоялни поделят наградата.',
+  '{game} adds the team bank to the pot. The Dark Forest ceremony follows.':
+    'Общата печалба от {game} влиза в наградния фонд. Следва церемонията в Тъмната гора.',
+  'Only Betrayers remain.': 'Останаха само Предатели.',
+  'Only Betrayers were left at the fire.': 'Край огъня останаха само Предатели.',
+  'The fire awaits in the Dark Forest.': 'Огънят ви очаква в Тъмната гора.',
+  'The payout follows the final pours.':
+    'Разпределението на наградата зависи от последния избор край огъня.',
+  'Every guest advances to the Dark Forest after this round.':
+    'След този кръг всички гости продължават към Тъмната гора.',
+  'The team bank is sealed.': 'Общата печалба е запечатана.',
+  '{count} contestant faces the vote after this round.':
+    'След този кръг {count} участник отива на гласуване.',
+  '{count} contestants face the vote after this round.':
+    'След този кръг {count} участници отиват на гласуване.',
+  'Dark Forest': 'Тъмната гора',
+  'Fire ceremony': 'Церемония край огъня',
+  'Enter the Dark Forest': 'Влез в Тъмната гора',
+  'Enter the forest': 'Влез в гората',
+  'The Loyals won the hunt. Pour water to close the season. Everyone who survived the sweep shares the pot.':
+    'Лоялните отстраниха всички Предатели. Излейте вода, за да приключите сезона. Всички оцелели Лоялни поделят наградния фонд.',
+  'Only Betrayers remain. If everyone pours water, you split the pot. Gasoline takes the pot for those who pour it. If everyone pours gasoline, the whole pot burns.':
+    'Останаха само Предатели. Ако всички излеят вода, поделяте наградния фонд. При смесен избор наградата отива при излелите бензин. Ако всички излеят бензин, целият фонд изгаря.',
+  'Everyone must choose water to end the season. Any gasoline calls another banishment.':
+    'За да приключи сезонът, всички трябва да изберат вода. Дори един избор на бензин води до ново прогонване.',
+  Water: 'Вода',
+  Gasoline: 'Бензин',
+  'Water to share the pot': 'Вода за подялба на наградния фонд',
+  'Gasoline to take the pot': 'Бензин за вземане на наградния фонд',
+  'Water to end the season': 'Вода за край на сезона',
+  'Gasoline to banish again': 'Бензин за ново прогонване',
+  'Share the pot': 'Подели наградния фонд',
+  'Take the pot': 'Вземи наградния фонд',
+  'Vote to end': 'Гласувай за край',
+  'Banish again': 'Прогони отново',
+  'The pot is shared': 'Наградният фонд се поделя',
+  'Everyone poured water. The Betrayers split the pot.':
+    'Всички изляха вода. Предателите поделят наградния фонд.',
+  'Gasoline takes the pot': 'Излелите бензин вземат наградата',
+  'The Betrayers who poured gasoline take the pot.':
+    'Предателите, които изляха бензин, вземат наградния фонд.',
+  'The pot burns': 'Наградният фонд изгаря',
+  'The pot burns.': 'Наградният фонд изгаря.',
+  'Everyone poured gasoline. No one takes the pot.':
+    'Всички изляха бензин. Никой не печели наградния фонд.',
+  'Everyone poured gasoline. No one receives a payout.':
+    'Всички изляха бензин. Никой не получава награда.',
+  'The fire still burns': 'Огънят още гори',
+  'The fire is out': 'Огънят угасна',
+  'Everyone chose water. The season is over.': 'Всички избраха вода. Сезонът приключи.',
+  'The guests return to the Round Table.': 'Гостите се връщат на Кръглата маса.',
+  'Reveal the winners': 'Обяви победителите',
+  'Return to the Round Table': 'Назад към Кръглата маса',
+  'Watch the ceremony': 'Гледай церемонията',
+  'Skip to the result': 'Прескочи до резултата',
+  'Gasoline poured by {names}.': 'Бензин изляха {names}.',
+  'Every Loyal who survived the sweep shares the pot.':
+    'Всички Лоялни, оцелели след отстраняването на Предателите, поделят наградния фонд.',
+  '{name} pours water.': '{name} излива вода.',
+  '{name} pours gasoline.': '{name} излива бензин.',
+  '{name} is banished': '{name} е прогонен',
+  '{name} is banished. Their role stays sealed.': '{name} е прогонен. Ролята остава тайна.',
+  '{name} leaves the forest': '{name} напуска гората',
+  'Their role stays sealed until the final reveal.': 'Ролята остава тайна до финалното разкритие.',
+  'The fire is still burning. The guests must vote to banish one more person.':
+    'Огънят още гори. Гостите трябва да прогонят още един участник.',
+  'The votes are sealed. The banished guest keeps their role hidden.':
+    'Гласовете са запечатани. Ролята на прогонения гост остава тайна.',
+  'The ballot tied. Choose among the tied guests.':
+    'Гласуването завърши наравно. Избери сред гостите с равен брой гласове.',
+  'Choose one guest to banish. Their role stays sealed.':
+    'Избери един гост за прогонване. Ролята му остава тайна.',
+  'The remaining guests are ready to cast their votes.': 'Останалите гости са готови да гласуват.',
+  'The guests return to the Round Table. The banished guest’s role will stay sealed.':
+    'Гостите се връщат на Кръглата маса. Ролята на прогонения гост ще остане тайна.',
+  'Dark Forest broadcast': 'Предаване от Тъмната гора',
+  'Finale cinematics': 'Финални сцени',
+  'Loading finale cinematics': 'Зареждане на финалните сцени',
+  'Loading the finale': 'Зареждане на финала',
+  'Connect to the internet to watch the cinematic finale?':
+    'Да се свържеш ли с интернет, за да гледаш финалната сцена?',
+  'Retry connection': 'Опитай отново',
+  'Continue without cinematics': 'Продължи без сцени',
+  'Betrayers revealed': 'Разкрити Предатели',
+  'Betrayer revealed': 'Разкрит Предател',
+  'Betrayer revealed: {name}': 'Разкрит Предател: {name}',
+  'Winner portraits': 'Портрети на победителите',
+  'Previous winners': 'Предишни победители',
+  'Next winners': 'Следващи победители',
+  Winners: 'Победители',
+  'Season results': 'Резултати от сезона',
+  'The End': 'Край',
+  '{count} point': '{count} точка',
+  '{count} points': '{count} точки',
+  '{reward} for each winner': '{reward} за всеки победител',
 }

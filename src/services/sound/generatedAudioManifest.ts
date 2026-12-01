@@ -559,6 +559,22 @@ export const GENERATED_AUDIO_ASSETS = [
     "loop": false
   },
   {
+    "key": "tv:betrayals_forest_fuel",
+    "category": "tv",
+    "relativePath": "sounds/tv/tv_betrayals_forest_fuel.wav",
+    "preload": false,
+    "volume": 1,
+    "loop": false
+  },
+  {
+    "key": "tv:betrayals_forest_water",
+    "category": "tv",
+    "relativePath": "sounds/tv/tv_betrayals_forest_water.wav",
+    "preload": false,
+    "volume": 1,
+    "loop": false
+  },
+  {
     "key": "tv:betrayals_role_betrayer",
     "category": "tv",
     "relativePath": "sounds/tv/tv_betrayals_role_betrayer.mp3",

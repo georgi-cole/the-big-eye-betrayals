@@ -5,7 +5,7 @@ import { translate } from '../i18n/messages'
 import { BetrayalsRules } from './BetrayalsRules'
 import { DRAMA_ROLE_ODDS } from './castleRoles'
 
-it('opens the Bulgarian Specials chapter with Drama odds and the special role guides', () => {
+it('keeps the Drama odds, recruitment and finale rules in the Bulgarian handbook', () => {
   render(
     <I18nContext.Provider
       value={{
@@ -39,4 +39,11 @@ it('opens the Bulgarian Specials chapter with Drama odds and the special role gu
   protection?.setAttribute('open', '')
   expect(specials.getByText('Лекар')).toBeVisible()
   expect(specials.getByText(/Пази по един гост всяка нощ/)).toBeVisible()
+
+  fireEvent.click(chapters.getByRole('button', { name: 'Лоялни' }))
+  expect(screen.getByText(/^Анонимната покана ти дава избор/)).toBeVisible()
+  expect(screen.getByText(/^При ултиматум последният Предател/)).toBeVisible()
+
+  fireEvent.click(chapters.getByRole('button', { name: 'Сезонът' }))
+  expect(screen.getByText(/^Ако останат само Предатели и всички излеят вода/)).toBeVisible()
 })

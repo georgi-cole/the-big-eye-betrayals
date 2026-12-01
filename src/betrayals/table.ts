@@ -16,7 +16,8 @@ import type {
   TableReceipt,
   TableSway,
 } from './run.ts'
-import { settleRun } from './settlement.ts'
+import { openLoyalSweep, settleRun } from './settlement.ts'
+import { fireRulesFor } from './fireRules.ts'
 import { argumentBasis, hearArgument, relationship, trackRecord } from './perception.ts'
 import { getSocialView, settleVotePacts } from './social.ts'
 import { finishShieldConversations } from './shieldSocial.ts'
@@ -544,17 +545,13 @@ export function revealTable(run: Run, token: CommandToken): Run {
     }
   })
   const active = seats.filter(({ exit }) => !exit)
-  const lastBetrayer =
-    !outcome.blind && !active.some(({ id }) => run.private.betrayers.includes(id))
-  const phase = lastBetrayer
-    ? 'settled'
-    : outcome.blind
-      ? 'end-vote'
-      : active.length === FINALE_CAST_SIZE
-        ? 'final-challenge'
-        : run.dayFlow?.castleDay
-          ? 'cocktail'
-          : 'night'
+  const phase = outcome.blind
+    ? 'end-vote'
+    : active.length === FINALE_CAST_SIZE
+      ? 'final-challenge'
+      : run.dayFlow?.castleDay
+        ? 'cocktail'
+        : 'night'
   const continuingTonight = phase === 'cocktail' || phase === 'night'
   const revealedRole = seats.find(({ id }) => id === outcome.banishedId)?.exit?.revealedRole
   const campaigns = (run.tableArguments ?? []).filter(
@@ -604,9 +601,15 @@ export function revealTable(run: Run, token: CommandToken): Run {
       nightShieldAwardIds: continuingTonight ? run.private.nightShieldAwardIds : undefined,
     },
   }
-  if (lastBetrayer) return settleRun(revealed, 'last-betrayer')
-  if (outcome.blind && active.length === FINAL_SURVIVOR_COUNT)
+  if (
+    outcome.blind &&
+    active.length === FINAL_SURVIVOR_COUNT &&
+    fireRulesFor(revealed) !== 'betrayers-only'
+  )
     return settleRun(revealed, 'final-two')
-  const next = phase === 'cocktail' ? openCastleMoment(revealed, 'cocktail') : revealed
-  return unsealSecretBetrayer(afterCastleDeparture(run, next, outcome.banishedId))
+  const afterDeparture = unsealSecretBetrayer(
+    afterCastleDeparture(run, revealed, outcome.banishedId)
+  )
+  const next = outcome.blind ? afterDeparture : openLoyalSweep(afterDeparture)
+  return next.phase === 'cocktail' ? openCastleMoment(next, 'cocktail') : next
 }

@@ -261,7 +261,8 @@ export default function BetrayalsChallengeGame({
         <ChainOfGreed
           {...field}
           premiumPresentation={experience.premiumPresentation}
-          soloRushOnly
+          soloRushOnly={run.phase !== 'final-challenge'}
+          finaleTeamRound={run.phase === 'final-challenge'}
           onFinish={onFinish}
         />
       )

@@ -506,54 +506,6 @@
     radial-gradient(ellipse at center, transparent 25%, #08060de0 93%);
 }
 
-.betrayals-cine__settlement {
-  box-sizing: border-box;
-  max-block-size: 84%;
-  width: min(85%, 25rem);
-  overflow: auto;
-  padding: clamp(1rem, 6cqw, 2rem);
-  border: 1px solid #946f4e;
-  border-radius: 1.25rem;
-  background: radial-gradient(ellipse at top, #483622df, #16121af5 65%);
-  box-shadow: 0 0.9rem 3rem #050306c9;
-  color: var(--cine-gold);
-  text-align: center;
-  animation: betrayals-cine-caption 420ms ease both;
-}
-
-.betrayals-cine__settlement[data-verdict='betrayer'] {
-  background: radial-gradient(ellipse at top, #492b28df, #16121af5 65%);
-}
-
-.betrayals-cine__settlement p {
-  margin: 0;
-  font-size: 0.88rem;
-}
-
-.betrayals-cine__settlement > strong {
-  display: block;
-  font:
-    normal clamp(2rem, 10cqw, 4rem) / 1.16 Georgia,
-    serif;
-  font-variant-numeric: tabular-nums;
-}
-
-.betrayals-cine__settlement ul {
-  display: grid;
-  gap: 0.45rem;
-  margin: 0.75rem 0 0;
-  padding: 0.75rem 0 0;
-  border-top: 1px solid #b4936e70;
-  list-style: none;
-}
-
-.betrayals-cine__settlement li {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.5rem;
-  color: #f4e9d8;
-}
-
 .betrayals-cine__letter {
   position: relative;
   width: min(70cqw, 28rem, 72cqh);

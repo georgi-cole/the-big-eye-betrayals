@@ -5,9 +5,12 @@ const repo = new URL('../', import.meta.url)
 const reviewFile = new URL('src/betrayals/rules-review.json', repo)
 const rulesSources = [
   'src/betrayals/BetrayalsRules.tsx',
+  'src/betrayals/BetrayalsRecruitmentOffer.tsx',
   'src/betrayals/BetrayalsCastleRole.tsx',
   'src/betrayals/BetrayalsHome.tsx',
   'src/betrayals/BetrayalsScreen.tsx',
+  'src/betrayals/DarkForestCeremony.tsx',
+  'src/betrayals/FinaleFilmOverlays.tsx',
   'src/betrayals/allianceRecords.ts',
   'src/betrayals/castleLife.ts',
   'src/betrayals/castleLifeBank.ts',
@@ -20,6 +23,7 @@ const rulesSources = [
   'src/betrayals/dayAftermath.ts',
   'src/betrayals/economy.ts',
   'src/betrayals/generalSocial.ts',
+  'src/betrayals/fireRules.ts',
   'src/betrayals/gameLog.ts',
   'src/betrayals/incoming.ts',
   'src/betrayals/investigation.ts',
@@ -39,6 +43,7 @@ const rulesSources = [
   'src/betrayals/socialResources.ts',
   'src/betrayals/strategy.ts',
   'src/betrayals/table.ts',
+  'src/components/ChainOfGreed/ChainOfGreed.tsx',
   'src/features/majorityRules/majorityRulesRules.ts',
   'src/services/ads/adsService.ts',
   'src/social/socialResourceCalibration.ts',

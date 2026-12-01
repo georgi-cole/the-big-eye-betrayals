@@ -5,7 +5,7 @@ import {
   ROLE_IMPACT_MIN_CAST,
   type CastleRoleId,
 } from './castleRoles'
-import { MIN_BETRAYERS } from './seasonPhases'
+import { FINALE_CAST_SIZE, FINAL_SURVIVOR_COUNT, MIN_BETRAYERS } from './seasonPhases'
 import { INBOX_RECHARGE_ENERGY, SOCIAL_RECHARGE_ENERGY } from './socialResources'
 import { castleRoleDescription } from './localization/castleRoleText'
 import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
@@ -209,7 +209,12 @@ function HandbookChapter({ chapter }: { chapter: (typeof chapters)[number]['key'
           </p>
           <p>
             {t(
-              'If the Conclave makes you a private offer, you can accept and become a Betrayer. Declining takes you out of the game unless a Night Shield protects you.'
+              'An anonymous invitation lets you join the Betrayers or stay Loyal. You can tell an ally about the offer in Social if you stay Loyal.'
+            )}
+          </p>
+          <p>
+            {t(
+              'During an ultimatum, the lone Betrayer reveals their identity. Accept to join or decline to leave the castle at dawn. A Night Shield or Doctor’s ward blocks the ultimatum before you meet. Skip goes straight to the decision.'
             )}
           </p>
         </section>
@@ -238,7 +243,8 @@ function HandbookChapter({ chapter }: { chapter: (typeof chapters)[number]['key'
           </p>
           <p>
             {t(
-              'The Conclave may call on a lone Betrayer to recruit an eligible Loyal in place of the regular Night vote. Full Immunity protects guests from the offer that night.'
+              'With two Betrayers and at least {invitationCast} guests, both can agree to send an anonymous invitation in place of the murder vote. A lone Betrayer with at least {ultimatumCast} guests uses an ultimatum when it is available. Full Immunity blocks both offers. The Conclave can attempt each kind once per season. Recruitment closes at the Final Five.',
+              { invitationCast: FINALE_CAST_SIZE + 2, ultimatumCast: FINALE_CAST_SIZE + 1 }
             )}
           </p>
         </section>
@@ -246,7 +252,7 @@ function HandbookChapter({ chapter }: { chapter: (typeof chapters)[number]['key'
           <h4>{t('How you win')}</h4>
           <p>
             {t(
-              'If a Betrayer is still in the castle at the end, the surviving Betrayers share the pot.'
+              'In a mixed finale, the surviving Betrayers take the pot. When only Betrayers remain, their final pours decide who gets paid.'
             )}
           </p>
         </section>
@@ -286,10 +292,31 @@ function HandbookChapter({ chapter }: { chapter: (typeof chapters)[number]['key'
       </section>
       <section className="betrayals-rules__section">
         <h4>{t('The finale')}</h4>
-        <p>{t('The remaining guests decide whether to end the season or banish again.')}</p>
         <p>
           {t(
-            'After the winner reveal, the credits and Kolequant Games promo play before you return to the Intro Hub. You can revisit the result from there and replay the credits.'
+            'At {count} guests, play a shared round of Chain of Greed to grow the pot. An early Loyal sweep goes straight to one ranked pot challenge. The top {count} stand at the fire, and all Loyals who survived the sweep share the payout.',
+            { count: FINALE_CAST_SIZE }
+          )}
+        </p>
+        <p>
+          {t(
+            'At the Dark Forest fire, water ends the season when everyone chooses it. Any gasoline calls for another banishment. Roles stay sealed until the result. The season ends at {count} guests unless both are Betrayers.',
+            { count: FINAL_SURVIVOR_COUNT }
+          )}
+        </p>
+        <p>
+          {t(
+            'When only Betrayers remain, unanimous water shares the pot. If some pour gasoline, only those guests split it. If everyone pours gasoline, the pot burns.'
+          )}
+        </p>
+        <p>
+          {t(
+            'The cinematic finale loads when you enter the forest. You can follow the votes, banishments and winner reveal on the castle TV while offline.'
+          )}
+        </p>
+        <p>
+          {t(
+            'Select The End after the winner reveal to play the credits and Kolequant Games promo. You can revisit the result from the Intro Hub and replay the credits.'
           )}
         </p>
       </section>

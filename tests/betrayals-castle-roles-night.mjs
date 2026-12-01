@@ -98,7 +98,7 @@ function findOffer(run) {
   for (let seed = 0; seed < 128; seed++) {
     const attempt = { ...run, private: { ...run.private, recruitmentSeed: seed } }
     const invite = resolveConclave(attempt, commandToken(attempt))
-    if (invite.private.humanRecruitmentOffered) return invite
+    if (invite.private.recruitment?.pending) return invite
   }
   assert.fail('The human should be eligible for a private offer.')
 }
@@ -333,18 +333,21 @@ test('redirecting away from or onto Cursed leaves the conversion dormant', () =>
   assert.ok(!dawn.private.betrayers.includes('ai-5'))
 })
 
-test('redirecting the letter to the last active Betrayer settles the season for the Loyals', () => {
+test('redirecting the letter to the last active Betrayer opens the Loyal sweep final challenge', () => {
   const run = withoutPower(withNightPowers(), 'good-witch')
   run.seats = run.seats.map((seat) =>
     ['ai-1', 'ai-2'].includes(seat.id)
       ? { ...seat, exit: { cause: 'banished', revealedRole: 'betrayer', day: 3 } }
       : seat
   )
+  run.private.recruitment = { ultimatumUsed: true, invitedIds: ['ai-7'] }
   const resolved = redirectTo(withAiRedirect(run), 'ai-6', 'ai-0').resolved
   const dawn = reload(revealDawn(resolved, commandToken(resolved)))
-  assert.equal(dawn.phase, 'settled')
-  assert.equal(dawn.result.winningRole, 'loyal')
-  assert.equal(dawn.result.reason, 'last-betrayer')
+  assert.equal(dawn.phase, 'final-challenge')
+  assert.deepEqual(dawn.loyalSweep, {})
+  assert.equal(dawn.lastDawn.eliminatedId, 'ai-0')
+  assert.equal(dawn.result, undefined)
+  assert.ok(!dawn.seats.some(({ id, exit }) => !exit && dawn.private.betrayers.includes(id)))
 })
 
 test('the Illusionist redirects a saved runoff and the Conclave verdict keeps the voted name', () => {
@@ -532,36 +535,33 @@ test('the human Secret chooses a valid private target, with a stable shortlist a
   }
 })
 
-test('a concealed human Secret can recruit without exposing their identity', () => {
-  const run = withSecret(night('doctor', 4), 'human', true)
-  assert.equal(recruitmentFor(run, 'human')?.kind, 'choose')
+test('a lone Secret unseals privately when making their ultimatum', () => {
+  const run = withSecret(night('doctor', 7), 'human', true)
+  assert.equal(recruitmentFor(run, 'human')?.offerKind, 'ultimatum')
   assert.ok(recruitmentFor(run, 'human')?.targetIds.includes('ai-3'))
-  const resolved = reload(resolveConclave(run, commandToken(run), 'ai-3'))
-  assert.deepEqual(resolved.private.hiddenBetrayerIds, ['human'])
-  assert.equal(resolved.private.pendingNight?.targetId, null)
-  assert.equal(castleRoleFor(resolved, 'ai-3')?.status, 'retired')
-  assert.deepEqual(viewFor(resolved, 'ai-3').teammateIds, [])
-  assert.equal(describeConclaveVerdict(resolved, 'ai-3'), 'You joined the Betrayers.')
-  assert.equal(revealDawn(resolved, commandToken(resolved)).day, 5)
+  const resolved = nightWhere(
+    run,
+    (ready) =>
+      resolveConclave(ready, commandToken(ready), 'ai-3').private.pendingNight?.recruitedId ===
+      'ai-3'
+  )
+  const accepted = reload(resolveConclave(resolved, commandToken(resolved), 'ai-3'))
+  assert.deepEqual(accepted.private.hiddenBetrayerIds, [])
+  assert.equal(castleRoleFor(accepted, 'ai-3')?.status, 'retired')
+  assert.deepEqual(viewFor(accepted, 'ai-3').teammateIds, ['human'])
+  assert.deepEqual(viewFor(accepted, null).teammateIds, [])
 })
 
-test('a lone concealed Secret after Night 4 still casts a Night ballot', () => {
-  const run = withSecret(night('doctor', 5), 'ai-0', true)
-  assert.equal(recruitmentFor(run, 'human'), undefined)
-  assert.ok(getConclaveView(run, 'ai-0').sealed)
+test('an unspent ultimatum is still available to a lone Secret late in the season', () => {
+  const run = withSecret(night('doctor', 8), 'ai-0', true)
+  assert.equal(getConclaveView(run, 'ai-0'), null)
   const passed = resolveNightCastleRole(run, commandToken(run))
   const resolved = resolveConclave(passed, commandToken(passed))
-  assert.equal(resolved.phase, 'night-resolved')
-  assert.ok(resolved.private.pendingNight?.targetId)
-  assert.equal(resolved.private.pendingNight.sealedBallot.voterId, 'ai-0')
-  assert.equal(resolved.private.pendingNight?.recruitedId, undefined)
-  const dawn = revealDawn(resolved, commandToken(resolved))
-  assert.equal(dawn.day, 6)
-  assert.equal(dawn.result, undefined)
-  assert.equal(viewFor(dawn, 'ai-0').role, 'betrayer')
+  assert.equal(resolved.private.recruitment?.ultimatumUsed, true)
+  assert.deepEqual(resolved.private.hiddenBetrayerIds, [])
 })
 
-test('a Night role prompt does not reveal pending recruitment and only acceptance retires the card', () => {
+test('a Night role prompt is private and accepting a summons retires the Loyal card', () => {
   const run = withSecret(night('doctor', 4), 'ai-0', true)
   const twoBetrayers = {
     ...run,
@@ -572,31 +572,27 @@ test('a Night role prompt does not reveal pending recruitment and only acceptanc
   assert.equal(recruitmentFor(run, 'human'), undefined)
   const passed = resolveNightCastleRole(run, commandToken(run))
   const offered = reload(findOffer(passed))
-  assert.deepEqual(recruitmentFor(offered, 'human'), { kind: 'offer', shielded: false })
+  assert.equal(recruitmentFor(offered, 'human').recruiterId, 'ai-0')
   assert.equal(nightCastleRoleFor(offered, 'human'), undefined)
-
   const accepted = reload(answerRecruitment(offered, commandToken(offered), true))
   assert.equal(castleRoleFor(accepted, 'human')?.status, 'retired')
-  assert.deepEqual(viewFor(accepted, 'human').teammateIds, [])
-  assert.equal(describeConclaveVerdict(accepted, 'human'), 'You joined the Betrayers.')
-
-  const shielded = { ...offered, private: { ...offered.private, nightShieldIds: ['human'] } }
-  const declined = answerRecruitment(shielded, commandToken(shielded), false)
-  assert.equal(declined.private.pendingNight?.blocked, true)
-  assert.notEqual(declined.private.pendingNight?.recruitedId, 'human')
+  assert.deepEqual(viewFor(accepted, 'human').teammateIds, ['ai-0'])
+  const declined = reload(answerRecruitment(offered, commandToken(offered), false))
   assert.equal(castleRoleFor(declined, 'human')?.status, 'ready')
-  const dawn = revealDawn(declined, commandToken(declined))
-  assert.equal(dawn.day, 5)
-  assert.equal(dawn.lastDawn?.eliminatedId, null)
+  assert.equal(revealDawn(declined, commandToken(declined)).lastDawn.eliminatedId, 'human')
 })
 
-test('a Doctor ward does not shield an unshielded recruitment refusal', () => {
+test('a Doctor ward stops the ultimatum before the recruiter can be revealed', () => {
   const run = withSecret(night('doctor', 4), 'ai-0', true)
-  const warded = resolveNightCastleRole(run, commandToken(run), 'human')
-  const offered = findOffer(warded)
-  assert.equal(castleRoleFor(offered, 'human')?.status, 'used')
-  assert.deepEqual(recruitmentFor(offered, 'human'), { kind: 'offer', shielded: false })
-  const declined = answerRecruitment(offered, commandToken(offered), false)
-  assert.equal(declined.private.pendingNight?.blocked, false)
-  assert.equal(revealDawn(declined, commandToken(declined)).lastDawn?.eliminatedId, 'human')
+  const offered = findOffer(resolveNightCastleRole(run, commandToken(run)))
+  const prepared = {
+    ...run,
+    private: { ...run.private, recruitmentSeed: offered.private.recruitmentSeed },
+  }
+  const warded = resolveNightCastleRole(prepared, commandToken(prepared), 'human')
+  const blocked = reload(resolveConclave(warded, commandToken(warded)))
+  assert.equal(castleRoleFor(blocked, 'human')?.status, 'used')
+  assert.equal(recruitmentFor(blocked, 'human'), undefined)
+  assert.equal(blocked.private.pendingNight.recruitmentOutcome, 'blocked')
+  assert.equal(revealDawn(blocked, commandToken(blocked)).lastDawn?.eliminatedId, null)
 })

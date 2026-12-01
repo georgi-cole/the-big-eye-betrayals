@@ -321,6 +321,11 @@ type Props = {
   hasMyPulse?: boolean
   onUpgrade?: (product: 'realityMode' | 'myPulse') => void
   energyRecharge?: EnergyRechargeOffer
+  recruitmentClaim?: {
+    allies: readonly string[]
+    sharedWith?: string
+    onShare: (id: string) => void
+  }
   onClose: () => void
   onMove: (
     kind: SocialEntry['kind'],
@@ -761,6 +766,7 @@ export function BetrayalsSocialPanel({
   hasMyPulse = false,
   onUpgrade,
   energyRecharge,
+  recruitmentClaim,
   onClose,
   onMove,
   onGeneralMove,
@@ -1318,6 +1324,19 @@ export function BetrayalsSocialPanel({
                     )}
                   </button>
                 </div>
+                {recruitmentClaim?.sharedWith === peer.id ? (
+                  <p>You told this guest about the anonymous invitation.</p>
+                ) : recruitmentClaim &&
+                  !recruitmentClaim.sharedWith &&
+                  recruitmentClaim.allies.includes(peer.id) ? (
+                  <button
+                    type="button"
+                    className="betrayals-inline-action"
+                    onClick={() => recruitmentClaim.onShare(peer.id)}
+                  >
+                    Tell this ally about the anonymous invitation
+                  </button>
+                ) : null}
                 {nightShieldCount > 0 && moveKinds.includes('shield-gift') && (
                   <p className="betrayals-shield-count">
                     {t(

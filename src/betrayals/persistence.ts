@@ -28,8 +28,16 @@ import { CASTLE_PERIODS, CASTLE_SCENES } from './castleLifeBank.ts'
 import type { CastleSceneId } from './castleLifeBank.ts'
 import { MORNING_MOVES, SAFETY_MOVES, SHIELD_MOVES, VOTE_MOVES } from './dayFlowState.ts'
 import { validBetrayalsEconomy } from './economy.ts'
-import { recruitmentFor, RECRUITMENT_END_DAY } from './recruitment.ts'
-import { MAX_BETRAYERS, MIN_BETRAYERS, NIGHT_SHIELD_COUNT } from './seasonPhases.ts'
+import { LEGACY_RECRUITMENT_END_DAY, recruitmentAnswerFor, recruitmentFor } from './recruitment.ts'
+import { activeBetrayerIds } from './run.ts'
+import { fireRulesFor } from './fireRules.ts'
+import {
+  FINALE_CAST_SIZE,
+  FINAL_SURVIVOR_COUNT,
+  MAX_BETRAYERS,
+  MIN_BETRAYERS,
+  NIGHT_SHIELD_COUNT,
+} from './seasonPhases.ts'
 import {
   CASTLE_ROOMS,
   DEMEANORS,
@@ -73,14 +81,14 @@ function validSeat(seat: unknown): seat is Seat {
   const exit = asObject(item.exit)
   return Boolean(
     exit &&
-    (exit.cause === 'banished' || exit.cause === 'night') &&
+    (exit.cause === 'banished' || exit.cause === 'night' || exit.cause === 'ultimatum') &&
     typeof exit.day === 'number' &&
     Number.isSafeInteger(exit.day) &&
     exit.day > 0 &&
     (exit.revealedRole === undefined ||
       exit.revealedRole === 'loyal' ||
       exit.revealedRole === 'betrayer') &&
-    (exit.cause !== 'night' || exit.revealedRole === undefined)
+    (exit.cause === 'banished' || exit.revealedRole === undefined)
   )
 }
 
@@ -1047,6 +1055,101 @@ function validSealedBallot(run: Run, ids: Set<string>) {
   )
 }
 
+function validRecruitment(run: Run, raw: unknown, ids: Set<string>) {
+  if (raw === undefined) return true
+  const state = asObject(raw)
+  if (
+    !state ||
+    (state.invitationUsed !== undefined && state.invitationUsed !== true) ||
+    (state.ultimatumUsed !== undefined && state.ultimatumUsed !== true) ||
+    !validIds(state.invitedIds, ids, 0, 2) ||
+    (state.invitedIds as string[]).length !==
+      Number(Boolean(state.invitationUsed)) + Number(Boolean(state.ultimatumUsed))
+  )
+    return false
+  if (
+    state.rejectedProposalDay !== undefined &&
+    (typeof state.rejectedProposalDay !== 'number' ||
+      !Number.isSafeInteger(state.rejectedProposalDay) ||
+      state.rejectedProposalDay < 1 ||
+      state.rejectedProposalDay > run.day)
+  )
+    return false
+  if (state.anonymousClaim !== undefined) {
+    const claim = asObject(state.anonymousClaim)
+    if (
+      !claim ||
+      !state.invitationUsed ||
+      !(state.invitedIds as string[]).includes(run.humanId) ||
+      typeof claim.day !== 'number' ||
+      !Number.isSafeInteger(claim.day) ||
+      claim.day < 1 ||
+      claim.day > run.day ||
+      (claim.sharedWith !== undefined &&
+        (typeof claim.sharedWith !== 'string' ||
+          claim.sharedWith === run.humanId ||
+          !ids.has(claim.sharedWith)))
+    )
+      return false
+  }
+  if (state.pending === undefined) return true
+  const offer = asObject(state.pending)
+  const living = run.seats.filter(({ exit }) => !exit)
+  const actors = activeBetrayerIds(run)
+  return Boolean(
+    offer &&
+    run.phase === 'night' &&
+    !run.private.conclaveVote &&
+    !run.private.humanRecruitmentOffered &&
+    offer.targetId === run.humanId &&
+    (state.invitedIds as string[]).includes(run.humanId) &&
+    living.some(({ id }) => id === offer.targetId) &&
+    run.immunityId !== offer.targetId &&
+    !actors.includes(run.humanId) &&
+    actors.some((id) => id === offer.recruiterId) &&
+    (offer.kind === 'invitation'
+      ? state.invitationUsed && actors.length === 2 && living.length > FINALE_CAST_SIZE + 1
+      : offer.kind === 'ultimatum' &&
+        state.ultimatumUsed &&
+        actors.length === 1 &&
+        living.length > FINALE_CAST_SIZE)
+  )
+}
+
+function validHumanRecruitmentAnswer(run: Run) {
+  const night = run.private.pendingNight
+  const kind = night?.humanRecruitmentKind
+  if (kind === undefined) return true
+  const recruitment = run.private.recruitment
+  if (!night || night.blocked || recruitment?.invitedIds.at(-1) !== run.humanId) return false
+  if (
+    kind === 'invitation'
+      ? !recruitment.invitationUsed
+      : kind !== 'ultimatum' || !recruitment.ultimatumUsed
+  )
+    return false
+  if (night.recruitedId === run.humanId) return night.targetId === null && !night.ultimatumRefused
+  return (
+    night.recruitmentOutcome === 'declined' &&
+    (kind === 'invitation'
+      ? night.targetId === null && !night.ultimatumRefused
+      : night.targetId === run.humanId && night.ultimatumRefused === true)
+  )
+}
+
+function validLoyalSweep(run: Run, raw: unknown) {
+  if (raw === undefined) return true
+  const sweep = asObject(raw)
+  if (!sweep || activeBetrayerIds(run).length) return false
+  if (run.phase === 'final-challenge') return sweep.finalists === undefined
+  const active = new Set(run.seats.filter(({ exit }) => !exit).map(({ id }) => id))
+  const count = Math.min(FINALE_CAST_SIZE, active.size)
+  return (
+    (run.phase === 'end-vote' || run.phase === 'settled') &&
+    validIds(sweep.finalists, active, count, count)
+  )
+}
+
 function isRun(value: unknown): value is Run {
   const item = asObject(value)
   if (!item || item.edition !== 'betrayals' || item.version !== RULES_VERSION) return false
@@ -1106,8 +1209,15 @@ function isRun(value: unknown): value is Run {
     (options.castleRoles === undefined || typeof options.castleRoles === 'boolean') &&
     ['off', 'casual', 'tv', 'adult'].some((preset) => preset === options.realityMode) &&
     hidden &&
-    // A Cursed guest can add one more Betrayer over the season's recruitment allowance.
-    validIds(hidden.betrayers, ids, MIN_BETRAYERS, MAX_BETRAYERS + RECRUITMENT_END_DAY) &&
+    // Include previous-season saves with the old recruitment window and Castle Role conversions.
+    validIds(
+      hidden.betrayers,
+      ids,
+      MIN_BETRAYERS,
+      MAX_BETRAYERS + LEGACY_RECRUITMENT_END_DAY + 2
+    ) &&
+    validRecruitment(value as Run, hidden.recruitment, ids) &&
+    validLoyalSweep(value as Run, item.loyalSweep) &&
     (options.castleRoles === true
       ? validCastleRoles(hidden.castleRoles, ids, new Set(hidden.betrayers as string[]), item.day)
       : hidden.castleRoles === undefined) &&
@@ -1195,11 +1305,35 @@ function isRun(value: unknown): value is Run {
           )
         }))) &&
     validSocialWallets(item.socialWallets, ids, item.day) &&
+    (item.fireVotes === undefined ||
+      (Array.isArray(item.fireVotes) &&
+        (item.fireVotes.length > FINAL_SURVIVOR_COUNT ||
+          (item.fireVotes.length === FINAL_SURVIVOR_COUNT &&
+            fireRulesFor(value as Run) === 'betrayers-only')) &&
+        item.fireVotes.length <= FINALE_CAST_SIZE &&
+        new Set(item.fireVotes.map((value) => asObject(value)?.voterId)).size ===
+          item.fireVotes.length &&
+        item.fireVotes.every((value) => {
+          const vote = asObject(value)
+          return (
+            typeof vote?.voterId === 'string' &&
+            ids.has(vote.voterId) &&
+            (vote.choice === 'end' || vote.choice === 'banish')
+          )
+        }))) &&
     (item.presentation === undefined ||
       (Array.isArray(item.presentation) &&
         item.presentation.length > 0 &&
         item.presentation.length <= 4 &&
-        item.presentation.every((cue) => PRESENTATION_CUES.some((valid) => valid === cue)))) &&
+        item.presentation.every((cue) => PRESENTATION_CUES.some((valid) => valid === cue)) &&
+        (!item.presentation.includes('fire-verdict') || Array.isArray(item.fireVotes)) &&
+        (!item.presentation.includes('recruitment-offer') ||
+          (item.presentation.length === 1 &&
+            hidden.recruitment !== undefined &&
+            Boolean((value as Run).private.recruitment?.pending))) &&
+        (!item.presentation.includes('recruitment-answer') ||
+          (item.presentation.length === 1 &&
+            Boolean(recruitmentAnswerFor(value as Run, item.humanId)))))) &&
     (item.phase === 'table-reveal'
       ? pendingTable &&
         typeof pendingTable.banishedId === 'string' &&
@@ -1214,12 +1348,26 @@ function isRun(value: unknown): value is Run {
         (pendingNight.byDraw === undefined || typeof pendingNight.byDraw === 'boolean') &&
         (pendingNight.filmPlayed === undefined || typeof pendingNight.filmPlayed === 'boolean') &&
         (pendingNight.recruitedId === undefined ||
-          (item.day < RECRUITMENT_END_DAY &&
+          ((item.day < LEGACY_RECRUITMENT_END_DAY ||
+            (value as Run).private.recruitment?.invitedIds.includes(
+              pendingNight.recruitedId as string
+            )) &&
             pendingNight.recruitedId === (hidden.betrayers as string[]).at(-1) &&
             pendingNight.recruitedId !== pendingNight.targetId &&
             item.seats.some(({ id, exit }) => id === pendingNight.recruitedId && !exit))) &&
         (pendingNight.targetId === null ||
           (typeof pendingNight.targetId === 'string' && ids.has(pendingNight.targetId))) &&
+        (pendingNight.recruitmentOutcome === undefined ||
+          ((pendingNight.recruitmentOutcome === 'declined' ||
+            pendingNight.recruitmentOutcome === 'blocked') &&
+            pendingNight.recruitedId === undefined &&
+            pendingNight.castleEffect === undefined)) &&
+        (pendingNight.ultimatumRefused === undefined ||
+          (pendingNight.ultimatumRefused === true &&
+            !pendingNight.blocked &&
+            typeof pendingNight.targetId === 'string' &&
+            pendingNight.recruitmentOutcome === 'declined')) &&
+        validHumanRecruitmentAnswer(value as Run) &&
         validNightCastleEffect(value as Run) &&
         validSealedBallot(value as Run, ids)
       : hidden.pendingNight === undefined) &&

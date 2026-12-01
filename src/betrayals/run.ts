@@ -44,7 +44,7 @@ export type Contestant = {
 }
 
 export type Seat = Contestant & {
-  exit?: { cause: 'banished' | 'night'; day: number; revealedRole?: Role }
+  exit?: { cause: 'banished' | 'night' | 'ultimatum'; day: number; revealedRole?: Role }
 }
 
 export type RunOptions = { publicMode: boolean; realityMode: RealityPreset; castleRoles?: boolean }
@@ -148,17 +148,22 @@ export const PRESENTATION_CUES = [
   'shield',
   'safety-results',
   'death-letter',
+  'recruitment-offer',
+  'recruitment-answer',
   'round-table',
   'departure',
   'elimination',
   'sunset',
   'interlude',
+  'final-five',
+  'fire-verdict',
   'finale',
   'credits',
   'promo',
 ] as const
 
 export type PresentationCue = (typeof PRESENTATION_CUES)[number]
+export type EndVote = { voterId: string; choice: 'end' | 'banish' }
 
 export type SafetyStanding = { contestantId: string; score: number; forfeited?: boolean }
 
@@ -219,12 +224,16 @@ export type Run = {
     conclaveVote?: { nominations: Ballot[]; runoff?: Ballot[] }
     recruitmentSeed?: number
     humanRecruitmentOffered?: true
+    recruitment?: import('./recruitment.ts').RecruitmentState
     pendingNight?: {
       targetId: string | null
       blocked: boolean
       byDraw?: boolean
       filmPlayed?: boolean
       recruitedId?: string
+      recruitmentOutcome?: 'declined' | 'blocked'
+      humanRecruitmentKind?: import('./recruitment.ts').RecruitmentKind
+      ultimatumRefused?: true
       sealedBallot?: Ballot & { shortlist: string[] }
       castleEffect?:
         | { kind: 'good-witch' | 'cursed' }
@@ -259,9 +268,11 @@ export type Run = {
   caseReviews?: CaseReview[]
   lastTable?: TableReceipt
   lastDawn?: { day: number; eliminatedId: string | null }
+  fireVotes?: readonly EndVote[]
+  loyalSweep?: { finalists?: readonly string[] }
   result?: {
-    reason: 'last-betrayer' | 'unanimous' | 'final-two'
-    winningRole: Role
+    reason: 'last-betrayer' | 'unanimous' | 'final-two' | 'betrayers-only'
+    winningRole: Role | 'none'
     payouts: Record<string, number>
   }
 }
@@ -334,7 +345,8 @@ export function startRun(
   const castRandom = mulberry32(entropy.publicSeed)
   const roster = seededPickN(castRandom, [...eligible.values()], CAST_SIZE - 1)
   const privateRandom = mulberry32(entropy.roleSeed)
-  const betrayerCount = privateRandom() < 0.5 ? MIN_BETRAYERS : MAX_BETRAYERS
+  const openingRoll = privateRandom()
+  const betrayerCount = openingRoll < 0.25 ? MIN_BETRAYERS : openingRoll < 0.85 ? 4 : MAX_BETRAYERS
   const seats = [human, ...roster].map(({ id, name, portrait }) => ({ id, name, portrait }))
 
   const betrayers = seededPickN(privateRandom, seats, betrayerCount).map(({ id }) => id)
@@ -415,6 +427,12 @@ export function advancePreparation(run: Run, token: CommandToken): Run {
   return run
 }
 
+export function activeBetrayerIds(run: Pick<Run, 'seats' | 'private'>) {
+  return run.seats
+    .filter(({ id, exit }) => !exit && run.private.betrayers.includes(id))
+    .map(({ id }) => id)
+}
+
 export function knownTeammateIds(run: Run, actorId: string | null): string[] {
   if (
     !actorId ||
@@ -491,7 +509,12 @@ export function viewFor(run: Run, actorId: string | null) {
       id,
       name,
       portrait,
-      exit: exit ? { ...exit } : undefined,
+      exit: exit
+        ? {
+            ...exit,
+            cause: exit.cause === 'ultimatum' && id !== actorId ? ('night' as const) : exit.cause,
+          }
+        : undefined,
       finaleRole:
         run.result && run.seasonRewards?.finaleRevealed
           ? run.private.betrayers.includes(id)

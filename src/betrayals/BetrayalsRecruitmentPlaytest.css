@@ -1,0 +1,35 @@
+.betrayals-recruitment-playtest {
+  box-sizing: border-box;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: clamp(1rem, 5vw, 2rem);
+  background: #101016 url('/assets/betrayals/hotel-night/arrival.webp') center / cover no-repeat;
+  color: #f4e3cd;
+}
+
+.betrayals-recruitment-playtest > section {
+  display: grid;
+  gap: 1rem;
+  width: min(100%, 27rem);
+  padding: clamp(1.2rem, 5vw, 2.2rem);
+  border: 1px solid #ad8b59;
+  border-radius: 0.65rem;
+  background: #17131aef;
+  box-shadow: 0 1.4rem 5rem #0009;
+}
+
+.betrayals-recruitment-playtest h1 {
+  margin: 0;
+  font:
+    normal clamp(1.8rem, 6vw, 2.9rem) / 1.1 Georgia,
+    serif;
+}
+
+.betrayals-recruitment-playtest p {
+  margin: 0 0 0.45rem;
+  font:
+    0.96rem / 1.5 system-ui,
+    sans-serif;
+  color: #dfd0bc;
+}

@@ -12,9 +12,10 @@ import {
 import { hasPaidNightShield } from './economy.ts'
 import { rapport } from './perception.ts'
 import { shieldRoll } from './nightShields.ts'
-import { eligibleBanishmentTargets, isCurrentCommand } from './run.ts'
+import { activeBetrayerIds, eligibleBanishmentTargets, isCurrentCommand } from './run.ts'
 import type { CommandToken, Run } from './run.ts'
-import { settleRun } from './settlement.ts'
+import { openLoyalSweep } from './settlement.ts'
+import { FINALE_CAST_SIZE } from './seasonPhases.ts'
 import { chooseTarget, resolutionPerspective } from './strategy.ts'
 
 type DayPower = 'medium' | 'diva' | 'change-of-heart'
@@ -130,7 +131,8 @@ export function unsealSecretBetrayer(run: Run): Run {
   const card = secretId && castleRoleFor(run, secretId)
   if (
     !card ||
-    run.seats.filter(({ exit }) => !exit).length > SECRET_BETRAYER_CAST ||
+    (run.seats.filter(({ exit }) => !exit).length > SECRET_BETRAYER_CAST &&
+      activeBetrayerIds(run).length > 2) ||
     !run.seats.some(({ id, exit }) => id === secretId && !exit)
   )
     return run
@@ -171,7 +173,13 @@ export function afterCastleDeparture(before: Run, after: Run, guestId: string): 
   }
   if (guestId === before.humanId) return queued
   const targets = after.seats.filter(({ exit }) => !exit).map(({ id }) => id)
-  const target = chooseTarget(resolutionPerspective(after, guestId, targets), 'case')
+  const refused = before.private.pendingNight
+  const knownRecruiter =
+    refused?.ultimatumRefused && refused.targetId === guestId
+      ? activeBetrayerIds(before)[0]
+      : undefined
+  const target =
+    knownRecruiter ?? chooseTarget(resolutionPerspective(after, guestId, targets), 'case')
   return applyDeparturePower(queued, target)
 }
 
@@ -192,7 +200,9 @@ function applyDeparturePower(run: Run, targetId?: string): Run {
       ...(targetRole && targetRole.status !== 'retired' && { revealedRole: targetRole.roleId }),
     })
   }
-  const blocked = pending.protectedIds.includes(targetId)
+  const blocked =
+    pending.protectedIds.includes(targetId) ||
+    run.seats.filter(({ exit }) => !exit).length <= FINALE_CAST_SIZE
   const used = recordCastleRoleUse(next, card, {
     roleId: 'kamikaze',
     day: run.day,
@@ -204,10 +214,7 @@ function applyDeparturePower(run: Run, targetId?: string): Run {
   const seats = used.seats.map((seat) =>
     seat.id === targetId ? { ...seat, exit: { day, cause: 'night' as const } } : seat
   )
-  const resolved: Run = { ...used, seats }
-  return seats.some(({ id, exit }) => !exit && run.private.betrayers.includes(id))
-    ? afterCastleDeparture(run, resolved, targetId)
-    : settleRun(resolved, 'last-betrayer')
+  return afterCastleDeparture(run, { ...used, seats }, targetId)
 }
 
 export function resolveDeparturePower(run: Run, token: CommandToken, targetId?: string): Run {
@@ -218,7 +225,9 @@ export function resolveDeparturePower(run: Run, token: CommandToken, targetId?: 
   )
     return run
   const next = applyDeparturePower(run, targetId)
-  return next === run ? run : { ...next, revision: run.revision + 1 }
+  return next === run
+    ? run
+    : { ...openLoyalSweep(unsealSecretBetrayer(next)), revision: run.revision + 1 }
 }
 
 export function politicianOrder(run: Run, voterId: string) {

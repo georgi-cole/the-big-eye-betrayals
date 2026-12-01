@@ -64,8 +64,6 @@ export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
   'What you can do': 'Какво можеш да правиш',
   'Speak and vote at the Round Table to banish someone you suspect. Compete to build the pot and earn protection. A Night Shield can save you if the Betrayers choose you after dark.':
     'Изкажи се и гласувай на Кръглата маса, за да прогониш гост, когото подозираш. Участвай в изпитанията, за да увеличиш общия фонд и да спечелиш защита. Нощният щит може да те спаси, ако предателите те изберат след мръкване.',
-  'If the Conclave makes you a private offer, you can accept and become a Betrayer. Declining takes you out of the game unless a Night Shield protects you.':
-    'Ако Конклавът ти отправи тайно предложение, можеш да го приемеш и да станеш предател. Ако откажеш, отпадаш, освен ако те пази Нощен щит.',
   'How you win': 'Как печелиш',
   'Survive until every Betrayer is out of the castle.':
     'Остани в играта, докато всички предатели напуснат замъка.',
@@ -73,10 +71,6 @@ export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
     'Сезонът започва с поне {count} предатели. Пази ролята си в тайна. През деня разговаряш, състезаваш се и гласуваш редом с лоялните.',
   'At night, meet in the secret Conclave. You can propose an eligible Loyal and vote on whom to eliminate. By morning, you’re back among the guests. What you tell them is up to you.':
     'Нощем се събирате на таен Конклав. Можеш да предложиш лоялен гост, който може да бъде елиминиран, и да гласуваш кого да отстраните. На сутринта отново си сред гостите. Сам решаваш какво да им кажеш.',
-  'The Conclave may call on a lone Betrayer to recruit an eligible Loyal in place of the regular Night vote. Full Immunity protects guests from the offer that night.':
-    'Ако е останал само един предател, Конклавът може да го призове да привлече лоялен гост вместо да проведе обичайното нощно гласуване. Пълният имунитет пази гостите от това предложение в съответната нощ.',
-  'If a Betrayer is still in the castle at the end, the surviving Betrayers share the pot.':
-    'Ако накрая в замъка е останал поне един предател, останалите предатели си поделят общия фонд.',
   'Breakfast to afternoon': 'От закуска до следобед',
   'At breakfast, find out who returned and check the Inbox. Play the Immunity Challenge, catch up at lunch and spend the afternoon comparing accounts, speaking privately or arranging cover for the Safety Challenge.':
     'На закуска разбери кой се е върнал и провери входящите си съобщения. Участвай в изпитанието за имунитет, поговори с другите на обяд, а следобед сравнявай сведения, води лични разговори или търси защита преди изпитанието за щит.',
@@ -89,10 +83,6 @@ export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
   'Hear the cases and cast your vote at the Round Table. Over cocktails, review the public ballot, talk through the result and make plans with your allies before the Conclave meets.':
     'Изслушай доводите и гласувай на Кръглата маса. На коктейла прегледай публичното гласуване, обсъди резултата и направи план със съюзниците си, преди да се събере Конклавът.',
   'The finale': 'Финалът',
-  'After the winner reveal, the credits and Kolequant Games promo play before you return to the Intro Hub. You can revisit the result from there and replay the credits.':
-    'След обявяването на победителите ще видиш финалните надписи и рекламния клип на Kolequant Games, преди да се върнеш в главното меню. Оттам можеш да прегледаш резултата и да пуснеш надписите отново.',
-  'The remaining guests decide whether to end the season or banish again.':
-    'Останалите гости решават дали да приключат сезона, или да прогонят още някого.',
   'Secret Betrayer': 'Таен предател',
   Doctor: 'Лекар',
   Medium: 'Медиум',
@@ -344,4 +334,22 @@ export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
     'Спазени обещания: {kept} · Нарушени: {broke} · Публични гласове срещу теб: {againstYou}',
   'Double this nomination': 'Удвои тази номинация',
   'Lock double nomination': 'Потвърди двойната номинация',
+  'An anonymous invitation lets you join the Betrayers or stay Loyal. You can tell an ally about the offer in Social if you stay Loyal.':
+    'Анонимната покана ти дава избор да се присъединиш към Предателите или да останеш Лоялен. Ако останеш Лоялен, можеш да споделиш за поканата със съюзник в „Контакти“.',
+  'During an ultimatum, the lone Betrayer reveals their identity. Accept to join or decline to leave the castle at dawn. A Night Shield or Doctor’s ward blocks the ultimatum before you meet. Skip goes straight to the decision.':
+    'При ултиматум последният Предател разкрива самоличността си. Приеми, за да се присъединиш, или откажи и ще напуснеш замъка на разсъмване. Нощният щит или защитата на Лекаря спира ултиматума преди срещата. „Пропусни“ те отвежда направо до избора.',
+  'With two Betrayers and at least {invitationCast} guests, both can agree to send an anonymous invitation in place of the murder vote. A lone Betrayer with at least {ultimatumCast} guests uses an ultimatum when it is available. Full Immunity blocks both offers. The Conclave can attempt each kind once per season. Recruitment closes at the Final Five.':
+    'При двама Предатели и поне {invitationCast} гости двамата могат да се споразумеят за анонимна покана вместо гласуване за убийство. Последният Предател отправя ултиматум, ако още е достъпен и има поне {ultimatumCast} гости. Пълният имунитет предпазва и от двете предложения. Конклавът разполага с по един опит от всеки вид на сезон. Набирането приключва с „Последните петима“.',
+  'In a mixed finale, the surviving Betrayers take the pot. When only Betrayers remain, their final pours decide who gets paid.':
+    'Ако на финала има Лоялни и Предатели, оцелелите Предатели вземат наградния фонд. Ако останат само Предатели, наградата зависи от това какво изливат в огъня.',
+  'At {count} guests, play a shared round of Chain of Greed to grow the pot. An early Loyal sweep goes straight to one ranked pot challenge. The top {count} stand at the fire, and all Loyals who survived the sweep share the payout.':
+    'Когато останат {count} гости, играйте общ кръг на „Верига на алчността“, за да увеличите наградния фонд. Ако Лоялните отстранят всички Предатели по-рано, следва едно финално изпитание с класиране. Първите {count} застават край огъня, а всички оцелели Лоялни поделят наградата.',
+  'At the Dark Forest fire, water ends the season when everyone chooses it. Any gasoline calls for another banishment. Roles stay sealed until the result. The season ends at {count} guests unless both are Betrayers.':
+    'Край огъня в Тъмната гора сезонът приключва, ако всички изберат вода. Дори един избор на бензин води до ново прогонване. Ролите на прогонените остават тайна до обявяването на резултата. Сезонът приключва при {count} гости, освен ако и двамата са Предатели.',
+  'When only Betrayers remain, unanimous water shares the pot. If some pour gasoline, only those guests split it. If everyone pours gasoline, the pot burns.':
+    'Ако останат само Предатели и всички излеят вода, те поделят наградния фонд. Ако само част от тях излеят бензин, те вземат наградата. Ако всички излеят бензин, целият фонд изгаря.',
+  'The cinematic finale loads when you enter the forest. You can follow the votes, banishments and winner reveal on the castle TV while offline.':
+    'Финалната сцена се зарежда, когато влезеш в гората. Без интернет можеш да проследиш гласуванията, прогонванията и обявяването на победителите на телевизора в замъка.',
+  'Select The End after the winner reveal to play the credits and Kolequant Games promo. You can revisit the result from the Intro Hub and replay the credits.':
+    'След обявяването на победителите избери „Край“, за да видиш финалните надписи и рекламния клип на Kolequant Games. От началния екран можеш да прегледаш резултата отново и да пуснеш надписите.',
 }

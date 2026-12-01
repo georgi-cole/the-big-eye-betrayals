@@ -15,20 +15,22 @@ const season = (seed) =>
 
 test('25 distinct seats with a fair starting chance for every seat', () => {
   const bySeat = Array(25).fill(0)
-  let three = 0
+  const counts = { 3: 0, 4: 0, 5: 0 }
   for (let seed = 0; seed < 10_000; seed++) {
     const run = season(seed)
     assert.equal(run.seats.length, 25)
     assert.equal(new Set(run.seats.map(({ id }) => id)).size, 25)
     const roles = new Set(run.private.betrayers)
-    assert.ok(roles.size === 3 || roles.size === 4)
-    three += Number(roles.size === 3)
+    assert.ok(roles.size >= 3 && roles.size <= 5)
+    counts[roles.size]++
     run.seats.forEach(({ id }, i) => {
       bySeat[i] += Number(roles.has(id))
     })
   }
-  assert.ok(three >= 4800 && three <= 5200, three)
-  for (const count of bySeat) assert.ok(count >= 1260 && count <= 1540, count)
+  assert.ok(Math.abs(counts[3] - 2500) <= 200, String(counts[3]))
+  assert.ok(Math.abs(counts[4] - 6000) <= 200, String(counts[4]))
+  assert.ok(Math.abs(counts[5] - 1500) <= 200, String(counts[5]))
+  for (const count of bySeat) assert.ok(count >= 1410 && count <= 1710, String(count))
 })
 
 test('unknown and Loyal views expose no private cast roles', () => {

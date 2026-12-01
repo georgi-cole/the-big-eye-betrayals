@@ -6,7 +6,7 @@ import { prepareVotePlans } from './votePlans.ts'
 import { walletsAfterChallenge } from './socialResources.ts'
 import { openCastleMoment } from './castleLife.ts'
 import { recordBetrayalsChallengeRewards } from './economy.ts'
-import { NIGHT_SHIELD_COUNT } from './seasonPhases.ts'
+import { FINALE_CAST_SIZE, NIGHT_SHIELD_COUNT } from './seasonPhases.ts'
 import {
   castleRoleFor,
   eligibleCastleRole,
@@ -84,9 +84,15 @@ export function resolveChallenge(
   token: CommandToken,
   scores: readonly RankedScore[],
   gameKey?: string,
-  publicResults = false
+  publicResults = false,
+  sharedBank?: number
 ): Run {
   if (!isCurrentCommand(run, token)) return run
+  if (
+    sharedBank !== undefined &&
+    (run.phase !== 'final-challenge' || !Number.isSafeInteger(sharedBank) || sharedBank < 0)
+  )
+    return run
   const expected = new Set(challengeContestantIds(run))
   if (expected.size === 0 || scores.length !== expected.size) return run
   for (const score of scores) {
@@ -112,7 +118,7 @@ export function resolveChallenge(
     (total, result) => total + (result.forfeited ? 0 : result.potContribution),
     0
   )
-  const pot = run.pot + Math.round((cap * contribution) / standings.length)
+  const pot = run.pot + (sharedBank ?? Math.round((cap * contribution) / standings.length))
   const revision = run.revision + 1
   let afterChallenge: Run = {
     ...run,
@@ -183,9 +189,12 @@ export function resolveChallenge(
     const next = openCastleMoment(openShieldDeals(awarded), 'supper')
     return recordBetrayalsChallengeRewards(run, next, standings)
   }
+  const loyalSweep = run.loyalSweep && {
+    finalists: standings.slice(0, FINALE_CAST_SIZE).map(({ contestantId }) => contestantId),
+  }
   return recordBetrayalsChallengeRewards(
     run,
-    { ...afterChallenge, phase: 'final-banishment' },
+    { ...afterChallenge, phase: 'end-vote', loyalSweep },
     standings
   )
 }

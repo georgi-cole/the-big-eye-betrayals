@@ -175,7 +175,7 @@ describe('Betrayals cinematic scenes', () => {
     }
     const { rerender } = render(<ConclaveDiscussion {...props} opening="first" />)
     const openingSkip = screen.getByRole('button', { name: 'Skip cinematic' })
-    expect(openingSkip).toHaveTextContent(/^Skip$/)
+    expect(openingSkip).toHaveClass('cinematic-skip-button')
     expect(openingSkip.closest('header')).not.toBeNull()
     fireEvent.click(openingSkip)
     expect(props.onFinishFilm).toHaveBeenCalledWith('skipped')
@@ -775,6 +775,64 @@ describe('Betrayals cinematic scenes', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: 'Skip cinematic' }))
     expect(onComplete).toHaveBeenCalledExactlyOnceWith('skipped')
+  })
+
+  it('presents five winners and the Betrayer reveal before waiting for The End', () => {
+    vi.useFakeTimers()
+    const onComplete = vi.fn()
+    const onFinaleReveal = vi.fn()
+    const winners = BETRAYALS_AI_POOL.slice(0, 5)
+    const revealedBetrayers = BETRAYALS_AI_POOL.slice(5, 8)
+    render(
+      <CinematicScene
+        scene={{
+          id: 'finale',
+          kind: 'finale',
+          title: 'The Loyals win',
+          verdict: 'loyal',
+          winners,
+          revealedBetrayers,
+        }}
+        autoAdvance
+        onComplete={onComplete}
+        onFinaleReveal={onFinaleReveal}
+      />
+    )
+    expect(screen.queryByRole('list', { name: 'Winners' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Skip cinematic' }))
+    const gallery = within(screen.getByRole('list', { name: 'Winners' }))
+    const frames = gallery.getAllByRole('listitem')
+    expect(frames).toHaveLength(5)
+    winners.forEach(({ name }, index) => {
+      expect(within(frames[index]).getByText(name)).toBeInTheDocument()
+      expect(within(frames[index]).getByText('+10,000 Eyeros')).toBeInTheDocument()
+    })
+    expect(screen.getByRole('list', { name: 'Betrayers revealed' })).toHaveTextContent(
+      revealedBetrayers[0].name
+    )
+    expect(onFinaleReveal).toHaveBeenCalledExactlyOnceWith('finale')
+    act(() => vi.advanceTimersByTime(10_000))
+    expect(onComplete).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'The End' }))
+    expect(onComplete).toHaveBeenCalledExactlyOnceWith('played')
+  })
+
+  it('keeps every winner accessible in a legacy early victory', () => {
+    const winners = BETRAYALS_AI_POOL.slice(0, 12)
+    render(
+      <CinematicScene
+        scene={{ id: 'legacy-finale', kind: 'finale', title: 'The Loyals win', winners }}
+        reducedMotion
+        onComplete={vi.fn()}
+      />
+    )
+    const seen = []
+    for (let page = 0; page < 3; page++) {
+      const list = within(screen.getByRole('list', { name: 'Winners' }))
+      seen.push(...list.getAllByRole('listitem').map(({ textContent }) => textContent))
+      fireEvent.click(screen.getByRole('button', { name: 'Next winners' }))
+    }
+    expect(seen).toEqual(winners.map(({ name }) => name))
   })
 
   it('hands off an intermediate scene once after its final beat', () => {

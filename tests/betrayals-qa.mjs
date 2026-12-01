@@ -80,10 +80,17 @@ test('QA stops before recruitment and leaves an unreachable destination untouche
   assert.equal(requiredRecruiterId(recruitment), run.humanId)
   assert.equal(recruitment.private.pendingNight, undefined)
 
-  const lateCocktail = { ...cocktail, day: 5 }
-  assert.equal(simulateCastleQa(lateCocktail, 'recruitment', neutralAudience), undefined)
-  assert.equal(lateCocktail.phase, 'cocktail')
-  assert.equal(lateCocktail.result, undefined)
+  const lateCocktail = { ...cocktail, day: 8 }
+  assert.equal(simulateCastleQa(lateCocktail, 'recruitment', neutralAudience)?.phase, 'night')
+  const finalFive = {
+    ...lateCocktail,
+    phase: 'final-challenge',
+    seats: lateCocktail.seats.map((seat, index) =>
+      index < 5 ? seat : { ...seat, exit: { cause: 'banished', day: 5 } }
+    ),
+  }
+  assert.equal(simulateCastleQa(finalFive, 'recruitment', neutralAudience), undefined)
+  assert.equal(finalFive.result, undefined)
 })
 
 for (const [role, options] of [

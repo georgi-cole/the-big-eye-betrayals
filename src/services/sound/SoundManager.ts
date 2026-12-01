@@ -263,6 +263,7 @@ class _SoundManager {
   })
   private _sfxPrimed = false
   private _externalMusic: ExternalMusicSession | null = null
+  private _externalMusicTail: ExternalMusicSession | null = null
   private _musicWasPlayingOnHide = false
   // BGM ownership / desired-track tracking (per-owner map with priority fallback)
   private _currentBgmOwner: BgmOwner | null = null
@@ -844,6 +845,8 @@ class _SoundManager {
       this._externalMusic.element.pause()
       this._externalMusic = null
     }
+    this._externalMusicTail?.element.pause()
+    this._externalMusicTail = null
     this._desiredCueIdentity = null
     this._desiredMusicTrack = 'none'
     this._desiredMusicReason = null
@@ -902,13 +905,15 @@ class _SoundManager {
     this._categories.set('music', state)
     if (value) {
       if (!wasMuted) {
-        if (this._externalMusic) this._externalMusic.element.pause()
+        this._externalMusic?.element.pause()
+        this._externalMusicTail?.element.pause()
         this._cueEngine.suspend()
       }
       return
     }
     void this._cueEngine.resume(false)
     void this._syncExternalMusic()
+    if (this._externalMusicTail) void this._syncExternalMusic(this._externalMusicTail)
     void this.syncMusic()
   }
 
@@ -932,7 +937,12 @@ class _SoundManager {
    * the music output. The state-resolved track remains remembered and resumes
    * only after the same owner releases this element.
    */
-  claimExternalMusic(owner: string, element: HTMLAudioElement, baseVolume = 1): void {
+  claimExternalMusic(
+    owner: string,
+    element: HTMLAudioElement,
+    baseVolume = 1,
+    overlap = false
+  ): void {
     const current = this._externalMusic
     if (current?.owner === owner && current.element === element) {
       current.baseVolume = Math.max(0, Math.min(1, baseVolume))
@@ -940,9 +950,9 @@ class _SoundManager {
       this._applyExternalMusicVolume()
       return
     }
-    if (current) {
-      current.element.pause()
-    }
+    this._externalMusicTail?.element.pause()
+    this._externalMusicTail = overlap && current?.owner === owner ? current : null
+    if (current && !this._externalMusicTail) current.element.pause()
     this._externalMusic = {
       owner,
       element,
@@ -971,32 +981,36 @@ class _SoundManager {
   }
 
   releaseExternalMusic(owner: string, element: HTMLAudioElement, restore = true): void {
-    const current = this._externalMusic
-    if (!current || current.owner !== owner || current.element !== element) return
+    const current = this._externalSession(owner, element)
+    if (!current) return
     current.shouldPlay = false
     current.element.pause()
-    this._externalMusic = null
+    if (current === this._externalMusic) this._externalMusic = this._externalMusicTail
+    this._externalMusicTail = null
     if (restore) void this.syncMusic()
   }
 
   setExternalMusicVolume(owner: string, element: HTMLAudioElement, baseVolume: number): void {
-    const current = this._externalMusic
-    if (!current || current.owner !== owner || current.element !== element) return
+    const current = this._externalSession(owner, element)
+    if (!current) return
     current.baseVolume = Math.max(0, Math.min(1, baseVolume))
     this._applyExternalMusicVolume()
   }
 
-  private _applyExternalMusicVolume(): void {
-    const session = this._externalMusic
-    if (!session) return
-    const enabled = !this._musicMuted && this._getCategory('music').enabled
-    session.element.volume = enabled
-      ? Math.max(0, Math.min(1, session.baseVolume * this._musicVolume))
-      : 0
+  private _externalSession(owner: string, element: HTMLAudioElement) {
+    return [this._externalMusic, this._externalMusicTail].find(
+      (session) => session?.owner === owner && session.element === element
+    )
   }
 
-  private async _syncExternalMusic(): Promise<void> {
-    const session = this._externalMusic
+  private _applyExternalMusicVolume(): void {
+    const enabled = !this._musicMuted && this._getCategory('music').enabled
+    for (const session of [this._externalMusic, this._externalMusicTail]) {
+      if (session) session.element.volume = enabled ? session.baseVolume * this._musicVolume : 0
+    }
+  }
+
+  private async _syncExternalMusic(session = this._externalMusic): Promise<void> {
     if (!session || !session.shouldPlay) return
     this._applyExternalMusicVolume()
     if (
@@ -1386,10 +1400,10 @@ class _SoundManager {
         this._musicWasPlayingOnHide = Boolean(
           this._musicEl && !this._musicEl.paused && !this._musicEl.ended
         )
-        if (this._externalMusic) {
-          this._externalMusic.wasPlayingOnHide =
-            !this._externalMusic.element.paused && !this._externalMusic.element.ended
-          this._externalMusic.element.pause()
+        for (const session of [this._externalMusic, this._externalMusicTail]) {
+          if (!session) continue
+          session.wasPlayingOnHide = !session.element.paused && !session.element.ended
+          session.element.pause()
         }
         this._cueEngine.suspend()
         this._musicEl?.pause()
@@ -1397,8 +1411,11 @@ class _SoundManager {
       }
       if (this._externalMusic) {
         void this._cueEngine.resume(false)
-        if (this._externalMusic.wasPlayingOnHide) void this._syncExternalMusic()
-        this._externalMusic.wasPlayingOnHide = false
+        for (const session of [this._externalMusic, this._externalMusicTail]) {
+          if (!session) continue
+          if (session.wasPlayingOnHide) void this._syncExternalMusic(session)
+          session.wasPlayingOnHide = false
+        }
         return
       }
       if (this._musicWasPlayingOnHide) void this._cueEngine.resume()

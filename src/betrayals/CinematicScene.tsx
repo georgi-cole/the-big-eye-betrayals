@@ -11,6 +11,7 @@ import { cinematicLookId, seatedCutout } from './cinematicCast'
 import { RoundTableShot } from './RoundTableShot'
 import { SleepMask } from './SleepMask'
 import { BanishmentExitFilm } from './BanishmentExitFilm'
+import { BetrayalsFinale, finaleBackdrop } from './BetrayalsFinale'
 import { betrayalsRoleRevealCue } from './betrayalsSoundtrack'
 import {
   BanishmentIdent,
@@ -22,6 +23,8 @@ import { sadBetrayalsPortrait } from './betrayalsAppearance'
 import type { CastleNightShot, CastleWeather, NightRoom } from './presentation'
 import { WeatherAtmosphere } from './WeatherAtmosphere'
 import { ConclaveFilm } from './ConclaveFilm'
+import { RecruitmentReplyShot, RecruitmentVisitor } from './RecruitmentCinematic'
+import { recruitmentDeclineLabel, type RecruitmentKind } from './recruitment'
 import { CastleNightfall, nightfallArt } from './CastleNightfall'
 import {
   conclaveCueVolume,
@@ -51,11 +54,14 @@ type SceneKind =
   | 'awakening'
   | 'shield'
   | 'death-letter'
+  | 'recruitment-offer'
+  | 'recruitment-answer'
   | 'round-table'
   | 'departure'
   | 'elimination'
   | 'sunset'
   | 'interlude'
+  | 'final-five'
   | 'finale'
 
 export type CinematicSceneData = {
@@ -76,9 +82,10 @@ export type CinematicSceneData = {
   backdrop?: string
   repeat?: boolean
   conclaveOpening?: boolean
-  winners?: readonly { name: string; amount: number }[]
-  pot?: number
+  winners?: readonly CinematicCastMember[]
+  revealedBetrayers?: readonly Pick<CinematicCastMember, 'id' | 'name'>[]
   verdict?: 'loyal' | 'betrayer'
+  recruitment?: { kind: RecruitmentKind; recruiter?: CinematicCastMember; accepted?: boolean }
 }
 
 export type CinematicCompletion = 'played' | 'skipped'
@@ -107,6 +114,16 @@ const hotelOpening = [['arrival', 'hotel-knock'], undefined, ['executor', 'hotel
 const handoffDuration = 1100
 const castleTransitionHold = 750
 const castleTransitionFade = 650
+const hotelArrivalBeats = [
+  { title: 'The guest wing', hold: 2200 },
+  { title: 'Asleep inside', hold: 2450 },
+  { title: 'A knock at the door', hold: 2650, cue: 'door' },
+] as const
+const ultimatumBeats: readonly SceneBeat[] = [
+  ...hotelArrivalBeats,
+  { title: 'The visitor', hold: 1700, cue: 'conclave_cloth' },
+  { title: 'The ultimatum' },
+]
 
 const direction: Record<SceneKind, { backdrop: string; beats: readonly SceneBeat[] }> = {
   'conclave-arrival': {
@@ -151,13 +168,23 @@ const direction: Record<SceneKind, { backdrop: string; beats: readonly SceneBeat
   'death-letter': {
     backdrop: corridor,
     beats: [
-      { title: 'The guest wing', hold: 2200 },
-      { title: 'Asleep inside', hold: 2450 },
-      { title: 'A knock at the door', hold: 2650, cue: 'door' },
+      ...hotelArrivalBeats,
       { title: 'A sealed letter', hold: 3600 },
       { title: 'The Conclave’s letter', hold: 5000 },
       { title: 'Murdered at night', cue: 'impact' },
     ],
+  },
+  'recruitment-offer': {
+    backdrop: corridor,
+    beats: [
+      ...hotelArrivalBeats,
+      { title: 'A sealed letter', hold: 2350 },
+      { title: 'An invitation from the Conclave' },
+    ],
+  },
+  'recruitment-answer': {
+    backdrop: corridor,
+    beats: [{ title: 'Your answer', hold: 1750 }, { title: 'The night goes on' }],
   },
   'round-table': {
     backdrop: council,
@@ -184,8 +211,12 @@ const direction: Record<SceneKind, { backdrop: string; beats: readonly SceneBeat
     beats: [{ title: 'The last of the light', hold: 2200 }, { title: 'The castle sleeps' }],
   },
   finale: {
-    backdrop: council,
+    backdrop: finaleBackdrop,
     beats: [{ title: 'The last decision', hold: 900 }, { title: 'Season result' }],
+  },
+  'final-five': {
+    backdrop: chamber,
+    beats: [{ title: 'Five guests remain', hold: 1450 }, { title: 'The Final Five' }],
   },
   interlude: {
     backdrop: chamber,
@@ -321,7 +352,13 @@ function GroundedReveal({ subject, role }: { subject: CinematicCastMember; role?
   )
 }
 
-function hotelShot(beat: number, lookId?: string, nightRoom?: NightRoom, hasSubject = false) {
+function hotelShot(
+  beat: number,
+  lookId?: string,
+  nightRoom?: NightRoom,
+  hasSubject = false,
+  offer?: RecruitmentKind
+) {
   if (beat === 1) {
     const { sky = 'full', silhouette = 'narrow' } = nightRoom ?? {}
     return {
@@ -329,6 +366,10 @@ function hotelShot(beat: number, lookId?: string, nightRoom?: NightRoom, hasSubj
       fallback: hotelArt + 'asleep-narrow-full.webp',
     }
   }
+  if (offer === 'ultimatum' && beat === 2)
+    return { src: sceneArt + 'hotel-door.webp', fallback: corridor }
+  if (offer === 'invitation' && beat === 4)
+    return { src: hotelArt + 'letter.webp', fallback: corridor }
   const opening = hotelOpening[beat]
   if (opening)
     return { src: hotelArt + opening[0] + '.webp', fallback: sceneArt + opening[1] + '.webp' }
@@ -345,6 +386,8 @@ function HotelCamera({
   nightRoom,
   portrait,
   weather,
+  offer,
+  invitationAnswer,
   reducedMotion,
 }: {
   beat: number
@@ -352,10 +395,13 @@ function HotelCamera({
   nightRoom?: NightRoom
   portrait?: string
   weather?: CastleWeather
+  offer?: RecruitmentKind
+  invitationAnswer?: boolean
   reducedMotion: boolean
 }) {
+  const { t } = useBetrayalsLanguage()
   const hasSubject = Boolean(lookId || portrait)
-  const shot = hotelShot(beat, lookId, nightRoom, hasSubject)
+  const shot = hotelShot(beat, lookId, nightRoom, hasSubject, offer)
   const [current, setCurrent] = useState(shot.src)
   const [cutoutFailed, setCutoutFailed] = useState(false)
   const composeGuest = beat === 3 && hasSubject && current === hotelChair
@@ -379,7 +425,8 @@ function HotelCamera({
       className="betrayals-hotel__camera"
       data-shot={beat}
       data-letter-portrait={
-        Boolean(lookId && (beat === 3 || beat === 4) && current === shot.src) || undefined
+        Boolean(lookId && (beat === 3 || (beat === 4 && !offer)) && current === shot.src) ||
+        undefined
       }
       data-composite={composeGuest || undefined}
       aria-hidden="true"
@@ -393,6 +440,18 @@ function HotelCamera({
         </div>
       ) : (
         backdrop
+      )}
+      {offer === 'invitation' && beat === 4 && current === shot.src && (
+        <div className="recruitment-letter__message">
+          {invitationAnswer === undefined ? (
+            <>
+              <span>{t('Will you join us?')}</span>
+              <span>{t('The Conclave')}</span>
+            </>
+          ) : (
+            <span>{t(invitationAnswer ? 'I will join you.' : 'I will stay Loyal.')}</span>
+          )}
+        </div>
       )}
       {reader && (
         <div
@@ -448,8 +507,6 @@ function Stage({
   beat: number
   reducedMotion: boolean
 }) {
-  const { language, t } = useBetrayalsLanguage()
-  const locale = language === 'bg' ? 'bg-BG' : 'en-US'
   const { kind, cast, concealed } = scene
   const subject = concealed || scene.subject?.concealed ? undefined : scene.subject
 
@@ -466,6 +523,8 @@ function Stage({
           <i />
         </div>
       )
+    case 'final-five':
+      return beat > 0 && <RollCall cast={cast} beat={1} />
     case 'awakening':
       return <RollCall cast={cast} darkSeatId={scene.darkSeatId ?? subject?.id} beat={beat} />
     case 'shield':
@@ -497,20 +556,8 @@ function Stage({
     case 'elimination':
       return subject && <PortraitVerdict subject={subject} stamp={beat > 0} />
     case 'finale':
-      return beat > 0 ? (
-        <div className="betrayals-cine__settlement" data-verdict={scene.verdict}>
-          <p>{t('Season pot')}</p>
-          <strong>{scene.pot?.toLocaleString(locale)}</strong>
-          <ul aria-label={t('Payouts')}>
-            {scene.winners?.map(({ name, amount }, index) => (
-              <li key={index}>
-                <span>{name}</span>
-                <b>{amount.toLocaleString(locale)}</b>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null
+    case 'recruitment-offer':
+    case 'recruitment-answer':
     case 'interlude':
       return null
   }
@@ -525,6 +572,7 @@ export function CinematicScene({
   fadeToGame = true,
   getRosterSeat,
   onFinaleReveal,
+  onRecruitmentAnswer,
   onDepartureWalkChange,
 }: {
   scene: CinematicSceneData
@@ -535,15 +583,16 @@ export function CinematicScene({
   fadeToGame?: boolean
   getRosterSeat?: (id: string) => HTMLElement | null
   onFinaleReveal?: (id: string) => void
+  onRecruitmentAnswer?: (accept: boolean) => void
   onDepartureWalkChange?: (id: string | undefined) => void
 }) {
   const { t } = useBetrayalsLanguage()
   const dialog = useRef<HTMLDialogElement>(null)
-  const lastCue = useRef<number>(-1)
+  const lastCue = useRef('')
   const finished = useRef(false)
   const departureWalkStarted = useRef(false)
   const titleId = useId()
-  const [step, setStep] = useState(0)
+  const [position, setPosition] = useState({ sceneId: scene.id, beat: 0 })
   const [handoff, setHandoff] = useState<{ from: DOMRect; to: DOMRect; captionHeight: number }>()
   const prefersReducedMotion = usePresentationReducedMotion()
   const motionReduced = reducedMotion || prefersReducedMotion
@@ -557,8 +606,10 @@ export function CinematicScene({
     conclaveArrival && conclaveCast?.length
       ? conclaveOpeningBeats(conclaveCast, scene.conclaveOpening !== false)
       : undefined
-  const beats = arrivalBeats ?? defaultBeats
-  const beat = motionReduced ? beats.length - 1 : step
+  const offer = scene.kind === 'recruitment-offer' ? scene.recruitment : undefined
+  const answer = scene.kind === 'recruitment-answer' ? scene.recruitment : undefined
+  const beats = offer?.kind === 'ultimatum' ? ultimatumBeats : (arrivalBeats ?? defaultBeats)
+  const beat = motionReduced ? beats.length - 1 : position.sceneId === scene.id ? position.beat : 0
   const current = beats[beat]
   const hold =
     scene.kind === 'departure' && beat === 1 && scene.role === 'Betrayer'
@@ -574,9 +625,16 @@ export function CinematicScene({
   const revealedConclave = conclaveRevealed(conclaveCast ?? [], arrival?.visibleCount)
   const subject = scene.concealed || scene.subject?.concealed ? undefined : scene.subject
   const deathLetter = scene.kind === 'death-letter'
+  const hotelSequence = deathLetter || Boolean(offer)
+  const visitor =
+    (offer?.kind === 'ultimatum' && beat >= 3) || (answer?.kind === 'ultimatum' && !complete)
+  const visitorRevealed = Boolean(answer) || complete
+  const recruitmentLetter =
+    (offer?.kind === 'invitation' && complete) || (answer?.kind === 'invitation' && !complete)
+  const recruitmentChoice = !!offer && complete && Boolean(onRecruitmentAnswer)
   const art = scene.backdrop ?? backdrop
-  const hotelLook = deathLetter && subject ? cinematicLookId(subject) : undefined
-  const hotelPortrait = deathLetter ? subject?.portrait : undefined
+  const hotelLook = hotelSequence && subject ? cinematicLookId(subject) : undefined
+  const hotelPortrait = hotelSequence ? subject?.portrait : undefined
   const stageBeat =
     motionReduced && scene.kind === 'departure'
       ? 1
@@ -584,15 +642,37 @@ export function CinematicScene({
         ? 1
         : beat
   const departure = scene.kind === 'departure'
+  const finale = scene.kind === 'finale'
   const reveal = departure && stageBeat < 2
   const exitIdent = departure && stageBeat === 3
   const roleCue = betrayalsRoleRevealCue(
     scene.role === 'Loyal' ? 'loyal' : scene.role === 'Betrayer' ? 'betrayer' : null
   )
-  const sceneTitle = complete ? scene.title : beat === 0 ? scene.openingTitle : undefined
+  const resultTitle = answer?.accepted ? 'You joined the Betrayers' : 'You stayed Loyal'
+  const sceneTitle = answer
+    ? resultTitle
+    : complete
+      ? scene.title
+      : beat === 0
+        ? scene.openingTitle
+        : undefined
   let title = t(sceneTitle ?? current.title)
   if (departure && subject) title = subject.name
   else if (!sceneTitle && arrival?.focusId) title = current.title
+  const recruitmentCaption =
+    offer?.kind === 'ultimatum'
+      ? t('{name} is the last Betrayer. Join them or leave the castle at dawn.', {
+          name: offer.recruiter?.name ?? t('Your visitor'),
+        })
+      : offer
+        ? t('Join the Betrayers or stay Loyal.')
+        : answer?.accepted
+          ? t('Your allegiance now lies with the Conclave.')
+          : answer?.kind === 'ultimatum'
+            ? t('You will leave the castle at dawn.')
+            : answer
+              ? t('You set the letter aside. Everyone stays in the castle tonight.')
+              : undefined
   const caption = departure
     ? reveal && stageBeat === 1
       ? scene.role
@@ -606,7 +686,8 @@ export function CinematicScene({
         ? t('You have been murdered.')
         : t('{name} has been murdered.', { name: subject.name })
       : complete &&
-        ((scene.subtitle === undefined ? undefined : t(scene.subtitle)) ??
+        (recruitmentCaption ??
+          (scene.subtitle === undefined ? undefined : t(scene.subtitle)) ??
           (conclaveArrival && knownConclave.length > 0
             ? knownConclave.map(({ name }) => name).join(' · ')
             : undefined))
@@ -624,8 +705,14 @@ export function CinematicScene({
     onComplete(completion)
   }
 
+  function goToBeat(beat: number) {
+    setPosition({ sceneId: scene.id, beat })
+  }
+
   function skipScene() {
-    if (conclaveSeal && !complete) setStep(beats.length - 1)
+    if (offer) {
+      if (!complete) goToBeat(beats.length - 1)
+    } else if (finale || (conclaveSeal && !complete)) goToBeat(beats.length - 1)
     else finish('skipped')
   }
 
@@ -672,12 +759,27 @@ export function CinematicScene({
   }, [departure, motionReduced, scene.role])
 
   useEffect(() => {
-    if (motionReduced || !deathLetter) return
+    if (motionReduced || !hotelSequence) return
     const hasSubject = Boolean(hotelLook || hotelPortrait)
-    for (const shot of direction['death-letter'].beats.keys())
-      void preloadImage(hotelShot(shot, hotelLook, scene.nightRoom, hasSubject).src)
-    void preloadImage(murderedStamp)
-  }, [deathLetter, motionReduced, hotelLook, hotelPortrait, scene.nightRoom])
+    const hotelShots = offer?.kind === 'ultimatum' ? 3 : beats.length
+    for (let shot = 0; shot < hotelShots; shot++)
+      void preloadImage(hotelShot(shot, hotelLook, scene.nightRoom, hasSubject, offer?.kind).src)
+    if (deathLetter) void preloadImage(murderedStamp)
+    if (offer?.kind === 'ultimatum') {
+      void preloadImage(sceneArt + 'conclave/hood-lift.webp')
+      const look = offer.recruiter && cinematicLookId(offer.recruiter)
+      if (look) void preloadImage(sceneArt + 'conclave/' + look + '-speaking.webp')
+    }
+  }, [
+    beats.length,
+    deathLetter,
+    hotelSequence,
+    motionReduced,
+    hotelLook,
+    hotelPortrait,
+    offer,
+    scene.nightRoom,
+  ])
 
   useLayoutEffect(() => {
     const element = dialog.current
@@ -692,30 +794,29 @@ export function CinematicScene({
 
   useEffect(() => {
     if (motionReduced || !hold) return
-    const timer = window.setTimeout(() => setStep(beat + 1), hold)
+    const timer = window.setTimeout(() => setPosition({ sceneId: scene.id, beat: beat + 1 }), hold)
     return () => window.clearTimeout(timer)
-  }, [beat, hold, motionReduced])
+  }, [beat, hold, motionReduced, scene.id])
 
   useEffect(() => {
-    const finaleHandoff = scene.kind === 'finale' && autoAdvance
     if (
       !complete ||
-      (!timedScene && !finaleHandoff && (!autoAdvance || motionReduced || departure))
+      finale ||
+      offer ||
+      (!timedScene && (!autoAdvance || motionReduced || departure))
     )
       return
-    const lastBeatHold = finaleHandoff
-      ? 3000
-      : motionReduced
-        ? 0
-        : castleTransition
-          ? castleTransitionHold + castleTransitionFade
-          : conclaveArrival
-            ? conclaveTableHold
-            : scene.kind === 'conclave-shadow'
-              ? 2450
-              : scene.kind === 'interlude'
-                ? 2200
-                : 900
+    const lastBeatHold = motionReduced
+      ? 0
+      : castleTransition
+        ? castleTransitionHold + castleTransitionFade
+        : conclaveArrival
+          ? conclaveTableHold
+          : scene.kind === 'conclave-shadow'
+            ? 2450
+            : scene.kind === 'interlude'
+              ? 2200
+              : 900
     const timer = window.setTimeout(
       () => autoFinish(motionReduced ? 'skipped' : 'played'),
       lastBeatHold
@@ -727,29 +828,41 @@ export function CinematicScene({
     complete,
     conclaveArrival,
     departure,
+    finale,
     motionReduced,
+    offer,
     scene.kind,
     timedScene,
   ])
 
   useEffect(() => {
-    if (lastCue.current === beat) return
-    lastCue.current = beat
-    if (scene.kind === 'finale' && complete) {
+    const cueId = scene.id + ':' + beat
+    if (lastCue.current === cueId) return
+    lastCue.current = cueId
+    if (finale && complete) {
       onFinaleReveal?.(scene.id)
-      playEffect?.('tv:finale_winner_stinger', 0.72)
     } else if (departure && stageBeat === 1) playEffect?.(roleCue, 0.82)
-    else if (current.cue)
+    else if (answer && complete && !motionReduced) {
+      const sound = answer.accepted
+        ? 'conclave_seal'
+        : answer.kind === 'ultimatum'
+          ? 'door'
+          : 'conclave_cloth'
+      playEffect?.('tv:ceremony_' + sound, 0.57)
+    } else if (current.cue)
       playEffect?.(
         'tv:ceremony_' + current.cue,
         conclaveCast?.length ? conclaveCueVolume(current.cue) : 0.6
       )
   }, [
+    answer,
     beat,
     complete,
     conclaveCast,
     current.cue,
     departure,
+    finale,
+    motionReduced,
     onFinaleReveal,
     playEffect,
     roleCue,
@@ -764,6 +877,9 @@ export function CinematicScene({
       className="betrayals-cine"
       aria-labelledby={titleId}
       data-scene={scene.kind}
+      data-recruitment-kind={scene.recruitment?.kind}
+      data-recruitment-choice={recruitmentChoice || undefined}
+      data-recruitment-response={answer && (answer.accepted ? 'accepted' : 'declined')}
       data-beat={beat}
       data-weather={scene.weather ?? 'clear'}
       data-reduced={motionReduced}
@@ -787,7 +903,18 @@ export function CinematicScene({
       }}
     >
       <div className="betrayals-cine__frame">
-        {conclaveCast?.length ? (
+        {finale ? (
+          <BetrayalsFinale
+            title={title}
+            titleId={titleId}
+            verdict={scene.verdict}
+            winners={scene.winners}
+            revealedBetrayers={scene.revealedBetrayers}
+            revealed={complete}
+            reducedMotion={motionReduced}
+            onEnd={continueScene}
+          />
+        ) : conclaveCast?.length ? (
           <ConclaveFilm
             cast={conclaveCast}
             frame={conclaveSeal && stageBeat > 0 ? 'sealed' : (arrival?.frame ?? 'table')}
@@ -814,7 +941,23 @@ export function CinematicScene({
               scene.kind === 'castle-wakes' ? (scene.nightWeather ?? 'clear') : undefined
             }
           />
-        ) : deathLetter ? (
+        ) : visitor ? (
+          <RecruitmentVisitor
+            key={visitorRevealed ? 'revealed-visitor' : 'hooded-visitor'}
+            recruiter={offer?.recruiter ?? answer?.recruiter}
+            revealed={visitorRevealed}
+          />
+        ) : recruitmentLetter ? (
+          <HotelCamera
+            key="recruitment-letter"
+            beat={4}
+            offer="invitation"
+            invitationAnswer={answer?.accepted}
+            reducedMotion={motionReduced}
+          />
+        ) : answer ? (
+          <RecruitmentReplyShot kind={answer.kind} accepted={Boolean(answer.accepted)} />
+        ) : hotelSequence ? (
           <HotelCamera
             key={beat}
             beat={beat}
@@ -822,6 +965,7 @@ export function CinematicScene({
             nightRoom={scene.nightRoom}
             portrait={hotelPortrait}
             weather={scene.weather}
+            offer={offer?.kind}
             reducedMotion={motionReduced}
           />
         ) : (
@@ -836,9 +980,11 @@ export function CinematicScene({
             </div>
           )
         )}
-        <div className="betrayals-cine__stage">
-          <Stage scene={scene} beat={stageBeat} reducedMotion={motionReduced} />
-        </div>
+        {!finale && (
+          <div className="betrayals-cine__stage">
+            <Stage scene={scene} beat={stageBeat} reducedMotion={motionReduced} />
+          </div>
+        )}
         {reveal && stageBeat === 1 && scene.role === 'Betrayer' && !motionReduced && (
           <div className="betrayals-cine__curtain" aria-hidden="true">
             <div className="betrayals-cine__curtain-drop">
@@ -851,30 +997,55 @@ export function CinematicScene({
             castId={subject && ceremonyCharacter(subject)}
             name={subject?.name}
             onStart={startDepartureWalk}
-            onComplete={() => setStep(3)}
+            onComplete={() => goToBeat(3)}
           />
         )}
         {exitIdent && <BanishmentIdent />}
-        <div className="betrayals-cine__edge" aria-hidden="true" />
-        <div className="betrayals-cine__caption" aria-live="polite" aria-atomic="true">
-          <div key={title + ':' + (caption || '')} className="betrayals-cine__caption-beat">
-            <h2 id={titleId} hidden={!title}>
-              {title || t('The Conclave')}
-            </h2>
-            {caption && <p>{caption}</p>}
-          </div>
-        </div>
-        <div className="betrayals-cine__controls">
-          {complete && !exitIdent && !timedScene && (
-            <button
-              type="button"
-              className="betrayals-ceremony-action--primary"
-              onClick={continueScene}
-            >
-              {t('Continue')}
-            </button>
-          )}
-        </div>
+        {!finale && (
+          <>
+            <div className="betrayals-cine__edge" aria-hidden="true" />
+            <div className="betrayals-cine__caption" aria-live="polite" aria-atomic="true">
+              <div key={title + ':' + (caption || '')} className="betrayals-cine__caption-beat">
+                <h2 id={titleId} hidden={!title}>
+                  {title || t('The Conclave')}
+                </h2>
+                {caption && <p>{caption}</p>}
+              </div>
+            </div>
+            <div className="betrayals-cine__controls">
+              {recruitmentChoice && offer ? (
+                <>
+                  <button
+                    type="button"
+                    className="betrayals-ceremony-action--secondary"
+                    onClick={() => onRecruitmentAnswer?.(false)}
+                  >
+                    {t(recruitmentDeclineLabel(offer.kind, false))}
+                  </button>
+                  <button
+                    type="button"
+                    className="betrayals-ceremony-action--primary"
+                    onClick={() => onRecruitmentAnswer?.(true)}
+                  >
+                    {t('Join the Betrayers')}
+                  </button>
+                </>
+              ) : (
+                complete &&
+                !exitIdent &&
+                !timedScene && (
+                  <button
+                    type="button"
+                    className="betrayals-ceremony-action--primary"
+                    onClick={continueScene}
+                  >
+                    {t('Continue')}
+                  </button>
+                )
+              )}
+            </div>
+          </>
+        )}
       </div>
       {handoff && subject && (
         <div
@@ -900,7 +1071,7 @@ export function CinematicScene({
       )}
       {(!complete || exitIdent || ((deathLetter || timedScene) && !motionReduced)) && (
         <CinematicSkipButton
-          ariaLabel={t('Skip cinematic')}
+          ariaLabel={t(offer ? 'Skip to decision' : 'Skip cinematic')}
           label={t('Skip')}
           onClick={skipScene}
         />

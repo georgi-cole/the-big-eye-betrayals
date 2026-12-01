@@ -1,0 +1,18 @@
+.betrayals-recruitment-offer {
+  display: grid;
+  justify-items: center;
+  gap: 0.3rem;
+}
+
+.betrayals-recruitment-offer img {
+  width: 4.25rem;
+  aspect-ratio: 1;
+  border: 1px solid #bb975f;
+  border-radius: 0.4rem;
+  object-fit: cover;
+  object-position: center 22%;
+}
+
+.betrayals-recruitment-offer p {
+  margin: 0;
+}

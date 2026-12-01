@@ -1,42 +1,175 @@
+import { getSocialPersonality } from '../social/socialPersonalityBank.ts'
 import { mulberry32 } from '../store/rng.ts'
-import { pendingPaidNightShieldPurchase } from './economy.ts'
-import { getSocialView, relationship } from './perception.ts'
-import { hashId, isCurrentCommand } from './run.ts'
+import { hasPaidNightShield, pendingPaidNightShieldPurchase } from './economy.ts'
+import { getSocialView, hasAlliance, relationship } from './perception.ts'
+import { activeBetrayerIds, hashId, isCurrentCommand } from './run.ts'
 import type { CommandToken, Run } from './run.ts'
 import { FINALE_CAST_SIZE } from './seasonPhases.ts'
-import { isConcealedSecretBetrayer, retireCastleRole } from './castleRoles.ts'
+import {
+  activeDoctorWard,
+  castleRoleFor,
+  eligibleCastleRole,
+  recordCastleRoleUse,
+  retireCastleRole,
+} from './castleRoles.ts'
 
-export const RECRUITMENT_END_DAY = 5
+export const LEGACY_RECRUITMENT_END_DAY = 5
+export type RecruitmentKind = 'invitation' | 'ultimatum'
 
-export function requiredRecruiterId(run: Run) {
-  if (run.phase !== 'night' || run.day >= RECRUITMENT_END_DAY) return
-  const active = run.seats.filter(({ exit }) => !exit)
-  if (active.length <= FINALE_CAST_SIZE) return
-  const survivors = active.filter(({ id }) => run.private.betrayers.includes(id))
-  if (survivors.length === 1) return survivors[0].id
+export function recruitmentDeclineLabel(kind: RecruitmentKind | 'legacy', shielded: boolean) {
+  return kind === 'invitation' || shielded ? 'Decline and stay Loyal' : 'Decline and leave'
+}
+export type RecruitmentOffer = { kind: RecruitmentKind; recruiterId: string; targetId: string }
+export type RecruitmentState = {
+  invitationUsed?: true
+  ultimatumUsed?: true
+  invitedIds: string[]
+  rejectedProposalDay?: number
+  anonymousClaim?: { day: number; sharedWith?: string }
+  pending?: RecruitmentOffer
 }
 
-function eligibleLoyals(run: Run) {
+type RecruitmentView =
+  | { kind: 'choose'; offerKind: RecruitmentKind; targetIds: string[] }
+  | {
+      kind: 'offer'
+      offerKind: RecruitmentKind | 'legacy'
+      recruiterId?: string
+      shielded: boolean
+    }
+
+function livingLoyals(run: Run) {
   return run.seats
     .filter(({ id, exit }) => !exit && id !== run.immunityId && !run.private.betrayers.includes(id))
     .map(({ id }) => id)
 }
 
-type RecruitmentView =
-  | { kind: 'choose'; targetIds: string[] }
-  | { kind: 'offer'; shielded: boolean }
+function eligibleLoyals(run: Run) {
+  const tried = run.private.recruitment?.invitedIds ?? []
+  return livingLoyals(run).filter((id) => !tried.includes(id))
+}
+
+export function recruitmentPending(run: Run) {
+  return Boolean(run.private.recruitment?.pending || run.private.humanRecruitmentOffered)
+}
+
+function availableRecruitment(run: Run) {
+  if (
+    run.phase !== 'night' ||
+    run.loyalSweep ||
+    run.private.conclaveVote ||
+    recruitmentPending(run)
+  )
+    return
+  const living = run.seats.filter(({ exit }) => !exit).length
+  if (living <= FINALE_CAST_SIZE) return
+  const actors = activeBetrayerIds(run)
+  const state = run.private.recruitment
+  const kind =
+    actors.length === 1 && !state?.ultimatumUsed
+      ? 'ultimatum'
+      : actors.length === 2 &&
+          living > FINALE_CAST_SIZE + 1 &&
+          !state?.invitationUsed &&
+          state?.rejectedProposalDay !== run.day
+        ? 'invitation'
+        : undefined
+  if (!kind) return
+  const targets = eligibleLoyals(run)
+  if (targets.length) return { kind, actors, targets } as const
+}
+
+export function requiredRecruiterId(run: Run) {
+  const available = availableRecruitment(run)
+  return available?.kind === 'ultimatum' ? available.actors[0] : undefined
+}
+
+function legacyRecruiterId(run: Run) {
+  if (
+    run.phase !== 'night' ||
+    run.day >= LEGACY_RECRUITMENT_END_DAY ||
+    run.seats.filter(({ exit }) => !exit).length <= FINALE_CAST_SIZE
+  )
+    return
+  const actors = activeBetrayerIds(run)
+  return actors.length === 1 ? actors[0] : undefined
+}
 
 export function recruitmentFor(run: Run, actorId: string | null): RecruitmentView | undefined {
-  const recruiter = requiredRecruiterId(run)
-  if (!actorId || !recruiter || actorId !== run.humanId) return
-  const targets = eligibleLoyals(run)
-  if (recruiter === actorId) return { kind: 'choose', targetIds: targets }
-  if (run.private.humanRecruitmentOffered && targets.includes(actorId)) {
-    return { kind: 'offer', shielded: run.private.nightShieldIds.includes(actorId) }
+  if (!actorId || actorId !== run.humanId) return
+  const offer = run.private.recruitment?.pending
+  if (offer?.targetId === actorId) {
+    return {
+      kind: 'offer',
+      offerKind: offer.kind,
+      recruiterId: offer.kind === 'ultimatum' ? offer.recruiterId : undefined,
+      shielded: false,
+    }
+  }
+  if (
+    run.private.humanRecruitmentOffered &&
+    legacyRecruiterId(run) &&
+    livingLoyals(run).includes(actorId)
+  ) {
+    return {
+      kind: 'offer',
+      offerKind: 'legacy',
+      shielded: run.private.nightShieldIds.includes(actorId),
+    }
+  }
+  const available = availableRecruitment(run)
+  if (available?.actors.includes(actorId)) {
+    return { kind: 'choose', offerKind: available.kind, targetIds: available.targets }
   }
 }
 
-function chooseRecruit(run: Run, recruiterId: string, targets: readonly string[], backup = false) {
+export function recruitmentClaimFor(run: Run) {
+  const claim = run.private.recruitment?.anonymousClaim
+  if (
+    !claim ||
+    !['social', 'after-immunity', 'cocktail'].includes(run.phase) ||
+    run.private.betrayers.includes(run.humanId) ||
+    !run.seats.some(({ id, exit }) => id === run.humanId && !exit)
+  )
+    return
+  const social = getSocialView(run, run.humanId)
+  const allies = run.seats
+    .filter(
+      ({ id, exit }) =>
+        !exit &&
+        id !== run.humanId &&
+        (hasAlliance(social, run.humanId, id) || relationship(social, run.humanId, id).bond >= 0.15)
+    )
+    .map(({ id }) => id)
+  return { ...claim, allies }
+}
+
+export function shareRecruitmentClaim(run: Run, token: CommandToken, guestId: string): Run {
+  if (!isCurrentCommand(run, token) || run.presentation?.length) return run
+  const claim = recruitmentClaimFor(run)
+  const recruitment = run.private.recruitment
+  if (!claim || !recruitment || claim.sharedWith || !claim.allies.includes(guestId)) return run
+  return {
+    ...run,
+    revision: run.revision + 1,
+    private: {
+      ...run.private,
+      recruitment: { ...recruitment, anonymousClaim: { day: claim.day, sharedWith: guestId } },
+    },
+  }
+}
+
+function roll(run: Run, actorId: string, targetId: string, salt: number) {
+  return mulberry32(
+    (run.private.recruitmentSeed ?? hashId(run.id)) ^
+      hashId(actorId) ^
+      Math.imul(hashId(targetId), 31) ^
+      Math.imul(run.day, 3943) ^
+      salt
+  )()
+}
+
+function chooseRecruit(run: Run, recruiterId: string, targets: readonly string[], salt = 0) {
   const conversations = getSocialView(run, recruiterId)
   const ballots = new Map(
     run.lastTable?.revealedBallots?.map(({ voterId, targetId }) => [voterId, targetId])
@@ -47,91 +180,227 @@ function chooseRecruit(run: Run, recruiterId: string, targets: readonly string[]
     const vote = ballots.get(id)
     const alignment =
       vote === recruiterId ? -0.15 : recruiterVote && vote === recruiterVote ? 0.2 : 0
-    // Public suspicion makes only a small difference, and every eligible guest can be drawn.
     const suspicion = Math.min(0.06, (run.lastTable?.tally[id] ?? 0) * 0.012)
     return { id, weight: 1 + bond * 0.9 + reliability * 0.6 + alignment - suspicion }
   })
-  const seed =
-    (run.private.recruitmentSeed ?? hashId(run.id)) ^
-    hashId(recruiterId) ^
-    Math.imul(run.day, 3943) ^
-    (backup ? 15331 : 0)
-  let roll = mulberry32(seed)() * weighted.reduce((sum, { weight }) => sum + weight, 0)
+  let draw =
+    roll(run, recruiterId, '', salt) * weighted.reduce((sum, { weight }) => sum + weight, 0)
   for (const { id, weight } of weighted) {
-    roll -= weight
-    if (roll < 0) return id
+    draw -= weight
+    if (draw < 0) return id
   }
   return weighted.at(-1)?.id
 }
 
-function completeRecruitment(
-  run: Run,
-  recruiterId: string,
-  recruitedId: string,
-  declined = false
-): Run {
-  const recruited = retireCastleRole(run, recruitedId)
+function supportsInvitation(run: Run, actorId: string, targetId: string) {
+  const { bond, reliability } = relationship(getSocialView(run, actorId), actorId, targetId)
+  const { strategicCalculation, riskTolerance } = getSocialPersonality(actorId)
+  const pressure = Math.min(0.2, (run.lastTable?.tally[actorId] ?? 0) * 0.045)
+  const likelihood =
+    0.41 +
+    bond * 0.3 +
+    reliability * 0.16 +
+    pressure +
+    (strategicCalculation - 0.5) * 0.12 +
+    (riskTolerance - 0.5) * 0.16
+  return roll(run, actorId, targetId, 12049) < likelihood
+}
+
+function acceptsOffer(run: Run, offer: RecruitmentOffer) {
+  const { recruiterId, targetId, kind } = offer
+  const { loyalty, deceptionComfort, riskTolerance } = getSocialPersonality(targetId)
+  const social = getSocialView(run, targetId)
+  const openPacts = social.filter(
+    ({ kind, actorId, recipientId, day, accepted }) =>
+      (kind === 'alliance' || kind === 'vote-plan' || kind === 'end-pact') &&
+      (actorId === targetId || recipientId === targetId) &&
+      day >= run.day - 3 &&
+      accepted
+  )
+  const pressure = Math.min(0.16, (run.lastTable?.tally[targetId] ?? 0) * 0.04)
+  let chance =
+    0.5 +
+    (0.5 - loyalty) * 0.65 +
+    (deceptionComfort - 0.5) * 0.4 -
+    Math.min(0.24, openPacts.length * 0.08) +
+    pressure
+  if (kind === 'ultimatum') {
+    const { bond, reliability } = relationship(social, targetId, recruiterId)
+    const opposed = run.lastTable?.revealedBallots?.some(
+      ({ voterId, targetId: vote }) => voterId === targetId && vote === recruiterId
+    )
+    chance +=
+      0.26 + bond * 0.25 + reliability * 0.16 - (riskTolerance - 0.5) * 0.14 - (opposed ? 0.27 : 0)
+  }
+  return (
+    roll(run, targetId, kind === 'ultimatum' ? recruiterId : '', 25789) <
+    Math.max(0.06, Math.min(0.97, chance))
+  )
+}
+
+export function recruitmentAnswerFor(run: Run, actorId: string | null) {
+  const night = run.private.pendingNight
+  if (actorId !== run.humanId || run.phase !== 'night-resolved' || !night?.humanRecruitmentKind)
+    return
+  return { kind: night.humanRecruitmentKind, accepted: night.recruitedId === actorId }
+}
+
+function completeRecruitment(run: Run, offer: RecruitmentOffer, accept: boolean): Run {
+  const recruited = accept ? retireCastleRole(run, offer.targetId) : run
+  const refused = !accept && offer.kind === 'ultimatum'
+  const state = recruited.private.recruitment
   return {
     ...recruited,
     phase: 'night-resolved',
+    presentation: undefined,
     revision: run.revision + 1,
     private: {
       ...recruited.private,
-      betrayers: [...run.private.betrayers, recruitedId],
-      hiddenBetrayerIds: isConcealedSecretBetrayer(run, recruiterId)
-        ? run.private.hiddenBetrayerIds
-        : run.private.hiddenBetrayerIds?.filter((id) => id !== recruiterId),
-      conclaveVote: undefined,
+      betrayers: accept ? [...run.private.betrayers, offer.targetId] : run.private.betrayers,
       humanRecruitmentOffered: undefined,
+      recruitment: state && {
+        ...state,
+        pending: undefined,
+        ...(!accept &&
+          offer.kind === 'invitation' &&
+          offer.targetId === run.humanId && { anonymousClaim: { day: run.day } }),
+      },
       pendingNight: {
-        targetId: declined ? run.humanId : null,
-        blocked: declined && run.private.nightShieldIds.includes(run.humanId),
-        recruitedId,
+        targetId: refused ? offer.targetId : null,
+        blocked: false,
+        ...(accept ? { recruitedId: offer.targetId } : { recruitmentOutcome: 'declined' }),
+        ...(refused && { ultimatumRefused: true }),
+        ...(offer.targetId === run.humanId &&
+          state?.pending && { humanRecruitmentKind: offer.kind }),
       },
     },
   }
 }
 
-export function resolveRecruitment(run: Run, token: CommandToken, humanTargetId?: string): Run {
+function darkAngelBlocks(run: Run, recruiterId: string, targetId: string) {
+  const card = castleRoleFor(run, targetId)
+  return card?.boundBetrayerId === recruiterId && eligibleCastleRole(run, targetId, 'dark-angel')
+    ? card
+    : undefined
+}
+
+export function resolveRecruitment(
+  run: Run,
+  token: CommandToken,
+  humanTargetId?: string,
+  invite = false
+): Run {
   if (
     !isCurrentCommand(run, token) ||
     run.presentation?.length ||
-    run.private.humanRecruitmentOffered ||
+    run.private.departurePower ||
     pendingPaidNightShieldPurchase(run)
   )
     return run
-  const recruiterId = requiredRecruiterId(run)
-  if (!recruiterId) return run
-  const targets = eligibleLoyals(run)
-  const target =
-    recruiterId === run.humanId ? humanTargetId : chooseRecruit(run, recruiterId, targets)
-  if (!target || !targets.includes(target)) return run
-  if (target === run.humanId) {
-    return {
-      ...run,
-      revision: run.revision + 1,
-      private: { ...run.private, humanRecruitmentOffered: true },
+  const available = availableRecruitment(run)
+  if (!available) return run
+  const { kind, actors, targets } = available
+  const human = actors.includes(run.humanId)
+  if (kind === 'invitation' && human !== invite) return run
+  const recruiterId = human ? run.humanId : actors[0]
+  const targetId = human ? humanTargetId : chooseRecruit(run, recruiterId, targets)
+  if (!targetId || !targets.includes(targetId)) return run
+  const state = run.private.recruitment ?? { invitedIds: [] }
+  if (
+    kind === 'invitation' &&
+    actors.some((id) => id !== run.humanId && !supportsInvitation(run, id, targetId))
+  ) {
+    return human
+      ? {
+          ...run,
+          revision: run.revision + 1,
+          private: { ...run.private, recruitment: { ...state, rejectedProposalDay: run.day } },
+        }
+      : run
+  }
+
+  const offer: RecruitmentOffer = { kind, recruiterId, targetId }
+  const committed = {
+    ...state,
+    ...(kind === 'invitation'
+      ? { invitationUsed: true as const }
+      : { ultimatumUsed: true as const }),
+    invitedIds: [...state.invitedIds, targetId],
+  }
+  if (kind === 'ultimatum') {
+    const angel = darkAngelBlocks(run, recruiterId, targetId)
+    if (
+      angel ||
+      run.private.nightShieldIds.includes(targetId) ||
+      hasPaidNightShield(run, targetId) ||
+      activeDoctorWard(run, targetId)
+    ) {
+      const warded = angel
+        ? recordCastleRoleUse(run, angel, {
+            roleId: 'dark-angel',
+            day: run.day,
+            targetId: recruiterId,
+          })
+        : run
+      return {
+        ...warded,
+        phase: 'night-resolved',
+        revision: run.revision + 1,
+        private: {
+          ...warded.private,
+          recruitment: committed,
+          pendingNight: { targetId: null, blocked: true, recruitmentOutcome: 'blocked' },
+        },
+      }
     }
   }
-  return completeRecruitment(run, recruiterId, target)
+  const prepared = { ...run, private: { ...run.private, recruitment: committed } }
+  if (targetId !== run.humanId)
+    return completeRecruitment(prepared, offer, acceptsOffer(run, offer))
+  return {
+    ...prepared,
+    revision: run.revision + 1,
+    private: { ...prepared.private, recruitment: { ...committed, pending: offer } },
+  }
 }
 
 export function answerRecruitment(run: Run, token: CommandToken, accept: boolean): Run {
   if (
     !isCurrentCommand(run, token) ||
-    run.presentation?.length ||
-    recruitmentFor(run, run.humanId)?.kind !== 'offer' ||
+    run.phase !== 'night' ||
+    (run.presentation &&
+      !(run.presentation.length === 1 && run.presentation[0] === 'recruitment-offer')) ||
     pendingPaidNightShieldPurchase(run)
   )
     return run
-  const recruiterId = requiredRecruiterId(run)
+  const view = recruitmentFor(run, run.humanId)
+  if (view?.kind !== 'offer') return run
+  const offer = run.private.recruitment?.pending
+  if (offer) return completeRecruitment(run, offer, accept)
+
+  // A saved human offer from the previous rules retains its original terms.
+  const recruiterId = legacyRecruiterId(run)
   if (!recruiterId) return run
-  if (accept) return completeRecruitment(run, recruiterId, run.humanId)
-  const backup = chooseRecruit(
-    run,
-    recruiterId,
-    eligibleLoyals(run).filter((id) => id !== run.humanId),
-    true
-  )
-  return backup ? completeRecruitment(run, recruiterId, backup, true) : run
+  const targetId = accept
+    ? run.humanId
+    : chooseRecruit(
+        run,
+        recruiterId,
+        livingLoyals(run).filter((id) => id !== run.humanId),
+        15331
+      )
+  if (!targetId) return run
+  const completed = completeRecruitment(run, { kind: 'invitation', recruiterId, targetId }, true)
+  if (accept) return completed
+  return {
+    ...completed,
+    private: {
+      ...completed.private,
+      pendingNight: {
+        targetId: run.humanId,
+        blocked: view.shielded,
+        recruitedId: targetId,
+      },
+    },
+  }
 }

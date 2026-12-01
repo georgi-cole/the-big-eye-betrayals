@@ -303,6 +303,12 @@ function hasRoleUseAvailable(card: CastleRoleCard, day: number): boolean {
   )
 }
 
+export function activeDoctorWard(run: Run, targetId: string) {
+  return run.private.castleRoles?.some(
+    ({ used }) => used?.roleId === 'doctor' && used.day === run.day && used.targetId === targetId
+  )
+}
+
 export function eligibleCastleRole(run: Run, actorId: string, roleId: CastleRoleId): boolean {
   const card = castleRoleFor(run, actorId)
   return (
@@ -415,7 +421,8 @@ function canChooseCastleRole(run: Run, card: CastleRoleCard): boolean {
       card.roleId === 'columbus') &&
     run.phase === 'night' &&
     (card.roleId === 'illusionist' || !run.private.conclaveVote) &&
-    !run.private.humanRecruitmentOffered
+    !run.private.humanRecruitmentOffered &&
+    !run.private.recruitment?.pending
   )
 }
 

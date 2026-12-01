@@ -1,11 +1,8 @@
 import { Capacitor } from '@capacitor/core'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import CinematicSkipButton from '../components/CinematicSkipButton/CinematicSkipButton'
+import { loadBetrayalsOutro, outroClips, outroSource } from './betrayalsOutroMedia'
 import './BetrayalsSeasonOutro.css'
-
-const clips = {
-  credits: { file: 'betrayals-credits.mp4', label: 'Season credits' },
-  promo: { file: 'kolequant-promo.mp4', label: 'Kolequant Games promo' },
-} as const
 
 const startupGraceMs = 8000
 type PlaybackProblem = 'blocked' | 'failed'
@@ -15,7 +12,7 @@ export function BetrayalsSeasonOutro({
   volume,
   onComplete,
 }: {
-  clip: keyof typeof clips
+  clip: keyof typeof outroClips
   volume: number
   onComplete: () => void
 }) {
@@ -25,8 +22,8 @@ export function BetrayalsSeasonOutro({
   const [attempt, setAttempt] = useState(0)
   const [problem, setProblem] = useState<PlaybackProblem>()
   const [blockedSound, setBlockedSound] = useState(false)
-  const { file, label } = clips[clip]
-  const source = import.meta.env.BASE_URL + 'assets/betrayals/outro/' + file
+  const { file, label } = outroClips[clip]
+  const source = outroSource(file)
   const ios = Capacitor.getPlatform() === 'ios'
 
   function clearStall() {
@@ -103,11 +100,12 @@ export function BetrayalsSeasonOutro({
     loadStarted()
     void (async () => {
       try {
-        const response = await fetch(source, { signal: request.signal })
-        if (!response.ok) throw new Error('Outro clip unavailable')
-        const bytes = await response.blob()
+        const bytes = await loadBetrayalsOutro(
+          source,
+          request.signal,
+          clip === 'credits' && attempt === 0
+        )
         if (request.signal.aborted || completed.current) return
-        if (!bytes.size) throw new Error('Outro clip is empty')
         objectURL = URL.createObjectURL(bytes.slice(0, bytes.size, 'video/mp4'))
         video.src = objectURL
         void start(video)
@@ -124,7 +122,7 @@ export function BetrayalsSeasonOutro({
         URL.revokeObjectURL(objectURL)
       }
     }
-  }, [attempt, ios, source])
+  }, [attempt, clip, ios, source])
 
   return (
     <main className="betrayals-outro" aria-label={label}>
@@ -161,8 +159,8 @@ export function BetrayalsSeasonOutro({
           </button>
         </div>
       )}
-      <div className="betrayals-outro__actions">
-        {blockedSound && volume > 0 && (
+      {blockedSound && volume > 0 && (
+        <div className="betrayals-outro__actions">
           <button
             type="button"
             onClick={() => {
@@ -173,11 +171,9 @@ export function BetrayalsSeasonOutro({
           >
             Enable sound
           </button>
-        )}
-        <button type="button" onClick={finish} aria-label={'Skip ' + label.toLowerCase()}>
-          Skip
-        </button>
-      </div>
+        </div>
+      )}
+      <CinematicSkipButton ariaLabel={'Skip ' + label.toLowerCase()} onClick={finish} />
     </main>
   )
 }
