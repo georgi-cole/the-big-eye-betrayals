@@ -59,24 +59,34 @@ describe('Round Table broadcast', () => {
     expect(
       document.querySelector('.betrayals-gallery__subject .betrayals-painting__frame')
     ).toHaveAttribute('src', expect.stringContaining('dressing-room/antique-gold-frame.webp'))
-    const change = screen.getByRole('button', { name: 'Choose another guest' })
-    expect(change).toHaveFocus()
-    fireEvent.click(change)
+    const focusedPainting = screen.getByRole('button', { name: candidate.name, pressed: true })
+    expect(focusedPainting).toHaveFocus()
+    fireEvent.click(focusedPainting)
+    expect(screen.queryByRole('button', { name: 'Clear portrait selection' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: candidate.name }))
+    fireEvent.click(screen.getByRole('button', { name: 'Clear portrait selection' }))
+    expect(screen.queryByRole('button', { name: 'Ask for a reason' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: candidate.name }))
+    expect(screen.queryByRole('button', { name: 'Defend' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Ask for a reason' }))
     expect(onSway).toHaveBeenLastCalledWith({
       targetId: candidate.id,
       tone: 'careful',
       stance: 'question',
     })
+    fireEvent.click(screen.getByRole('button', { name: 'Next action' }))
     fireEvent.click(screen.getByRole('button', { name: 'Defend' }))
     expect(onSway).toHaveBeenLastCalledWith({
       targetId: candidate.id,
       tone: 'careful',
       stance: 'defend',
     })
+    fireEvent.click(screen.getByRole('button', { name: 'Next action' }))
+    expect(screen.queryByRole('button', { name: 'Defend' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Make a case' }))
     expect(onSway).toHaveBeenCalledWith({ targetId: candidate.id, tone: 'careful' })
+    fireEvent.click(screen.getByRole('button', { name: 'Voting' }))
+    expect(onSway).toHaveBeenLastCalledWith(null)
   })
 
   it('holds the revote until the count is shown and summarizes a large tie', () => {

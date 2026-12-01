@@ -92,7 +92,10 @@ function questionClause(question: PercentageQuestion): string {
 }
 
 /** Find another published result to make the reveal feel like a tiny poll story. */
-export function percentagePollDetail(question: PercentageQuestion): PercentagePollDetail {
+export function percentagePollDetail(
+  question: PercentageQuestion,
+  describe?: (source: PercentageQuestion) => string
+): PercentagePollDetail {
   const otherQuestions = PERCENTAGE_PANIC_QUESTIONS.filter((item) => item.id !== question.id)
   const samePoll = otherQuestions.filter(
     (item) =>
@@ -105,7 +108,9 @@ export function percentagePollDetail(question: PercentageQuestion): PercentagePo
   const candidates = sourcePeers.length ? sourcePeers : relatedPolls
   if (!candidates.length) {
     return {
-      text: `A ${question.referenceYear} ${question.sourceName} snapshot of ${question.regionOrCountry}; the result reflects what this group reported.`,
+      text:
+        describe?.(question) ??
+        `A ${question.referenceYear} ${question.sourceName} snapshot of ${question.regionOrCountry}; the result reflects what this group reported.`,
       sourceName: question.sourceName,
       referenceYear: question.referenceYear,
       sourceUrl: question.sourceUrl,
@@ -116,9 +121,11 @@ export function percentagePollDetail(question: PercentageQuestion): PercentagePo
   const candidate = candidates[stableHash(`${question.id}:poll-detail`) % candidates.length]
   const samePollFact = sourcePeers.length > 0
   return {
-    text: samePollFact
-      ? `${candidate.answerPercent}% of ${candidate.regionOrCountry} ${questionClause(candidate)}.`
-      : `A separate ${candidate.referenceYear} poll found ${candidate.answerPercent}% of ${candidate.regionOrCountry} ${questionClause(candidate)}.`,
+    text:
+      describe?.(candidate) ??
+      (samePollFact
+        ? `${candidate.answerPercent}% of ${candidate.regionOrCountry} ${questionClause(candidate)}.`
+        : `A separate ${candidate.referenceYear} poll found ${candidate.answerPercent}% of ${candidate.regionOrCountry} ${questionClause(candidate)}.`),
     sourceName: candidate.sourceName,
     referenceYear: candidate.referenceYear,
     sourceUrl: candidate.sourceUrl,

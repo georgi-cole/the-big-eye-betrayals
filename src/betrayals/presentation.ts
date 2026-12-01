@@ -127,7 +127,8 @@ export function cinematicFor(
   run: Run,
   cue: Exclude<PresentationCue, 'safety-results' | 'sunrise' | 'credits' | 'promo'>,
   actorId: string | null,
-  castleExterior: string
+  castleExterior: string,
+  translate?: (source: string) => string
 ): CinematicSceneData {
   const scene = { kind: cue, id: [run.id, run.day, run.revision, cue].join(':') }
   const seat = (id?: string | null) => run.seats.find((contestant) => contestant.id === id)
@@ -168,7 +169,8 @@ export function cinematicFor(
         ...scene,
         cast: conclaveGuests(run, actorId),
         subtitle:
-          describeConclaveVerdict(run, actorId) ?? 'The decision stays behind closed doors.',
+          describeConclaveVerdict(run, actorId, translate) ??
+          'The decision stays behind closed doors.',
       }
     }
     case 'sunset':

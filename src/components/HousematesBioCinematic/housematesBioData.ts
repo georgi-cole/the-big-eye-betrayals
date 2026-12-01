@@ -429,6 +429,39 @@ export const HOUSEMATES_BIO_CARDS: HousematesBioCard[] = HOUSEGUESTS.map<Housema
   .filter((card): card is HousematesBioCard => card != null)
   .sort((a, b) => a.name.localeCompare(b.name))
 
+const CASTLE_GALLERY_RESERVE_IDS = new Set(['noa', 'pax'])
+
+export const BETRAYALS_BIO_CARDS: HousematesBioCard[] = [
+  ...HOUSEMATES_BIO_CARDS,
+  ...MYSTERY_WILDCARD_BIOS.filter(({ id }) => CASTLE_GALLERY_RESERVE_IDS.has(id)).map(
+    ({
+      id,
+      name,
+      fullName,
+      age,
+      location,
+      profession,
+      introduction,
+      prizePlan,
+      accent,
+      backdrop,
+      portraitPath,
+    }) => ({
+      id,
+      name,
+      fullName,
+      age,
+      location,
+      profession,
+      introduction: introduction.replace('a Hub built for conflict', 'a castle built for secrets'),
+      prizePlan,
+      accent,
+      backdrop,
+      portraitFile: portraitPath.slice('/assets/Informal_attires/'.length),
+    })
+  ),
+].sort((a, b) => a.name.localeCompare(b.name))
+
 export const HOUSEMATES_BIO_BACKDROPS = Array.from(
   new Set(HOUSEMATES_BIO_CARDS.map((card) => card.backdrop))
 )

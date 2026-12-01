@@ -692,7 +692,8 @@ function resolveSealedVote(
 export function getConclaveView(
   run: Run,
   actorId: string | null,
-  selectedId?: string
+  selectedId?: string,
+  translate: (source: string) => string = (source) => source
 ): ConclaveView | null {
   if (
     run.phase !== 'night' ||
@@ -729,7 +730,9 @@ export function getConclaveView(
       runoff: ballotLine(run, vote.nominations),
       ...(ward && { nominationBlocked: true }),
       ownArgument:
-        selectedId === unchanged(actorId)?.targetId ? 'You are keeping your vote.' : undefined,
+        selectedId === unchanged(actorId)?.targetId
+          ? translate('You are keeping your vote.')
+          : undefined,
     }
   }
   const guests = conclaveGuests(run, actorId)
@@ -744,16 +747,18 @@ export function getConclaveView(
     return [
       {
         speakerId: speakerIdFor(voterId),
-        speakerName: speaker?.name ?? 'Hooded voice',
+        speakerName: speaker?.name ?? translate('Hooded voice'),
         portrait: speaker?.portrait,
         nomineeId: targetId,
         nomineeName: nominee.name,
-        argument: caseFor(run, voterId, targetId),
+        argument: translate(caseFor(run, voterId, targetId)),
       },
     ]
   })
   const ownArgument =
-    selectedId && targetIds.includes(selectedId) ? caseFor(run, actorId, selectedId) : undefined
+    selectedId && targetIds.includes(selectedId)
+      ? translate(caseFor(run, actorId, selectedId))
+      : undefined
   const shieldBriefing = briefing.flatMap(({ speakerId, subjectId, read }) => {
     if (speakerId === actorId) return []
     const speaker = known.has(speakerId) ? seats.get(speakerId) : undefined
@@ -773,14 +778,14 @@ export function getConclaveView(
     return [
       {
         speakerId: speakerIdFor(speakerId),
-        speakerName: speaker?.name ?? 'Hooded voice',
+        speakerName: speaker?.name ?? translate('Hooded voice'),
         portrait: speaker?.portrait,
         aboutId: subjectId,
-        argument,
+        argument: translate(argument),
       },
     ]
   })
-  const discussion = composeConclaveConversation(proposals, shieldBriefing)
+  const discussion = composeConclaveConversation(proposals, shieldBriefing, translate)
   return {
     targetIds,
     proposals,
@@ -808,7 +813,11 @@ export function getConclaveVerdict(run: Run, actorId: string | null) {
     : null
 }
 
-export function describeConclaveVerdict(run: Run, actorId: string | null) {
+export function describeConclaveVerdict(
+  run: Run,
+  actorId: string | null,
+  translate: (source: string) => string = (source) => source
+) {
   const verdict = getConclaveVerdict(run, actorId)
   if (!verdict) return
   const recruitedId = run.private.pendingNight?.recruitedId
@@ -816,24 +825,27 @@ export function describeConclaveVerdict(run: Run, actorId: string | null) {
     const [teammateId] = knownTeammateIds(run, actorId)
     const teammate = run.seats.find(({ id }) => id === teammateId)
     return teammate
-      ? `You joined the Betrayers. ${teammate.name} is your teammate.`
-      : 'You joined the Betrayers.'
+      ? translate(`You joined the Betrayers. ${teammate.name} is your teammate.`)
+      : translate('You joined the Betrayers.')
   }
   if (recruitedId) {
     const recruit = run.seats.find(({ id }) => id === recruitedId)
-    return `${recruit?.name ?? 'A guest'} accepted your invitation to join the Betrayers.`
+    return translate(
+      `${recruit?.name ?? translate('A guest')} accepted your invitation to join the Betrayers.`
+    )
   }
-  if (!verdict.targetId) return 'The Conclave chose no one.'
-  const name = run.seats.find(({ id }) => id === verdict.targetId)?.name ?? 'A guest'
+  if (!verdict.targetId) return translate('The Conclave chose no one.')
+  const name = run.seats.find(({ id }) => id === verdict.targetId)?.name ?? translate('A guest')
   const sealedBallot = run.private.pendingNight?.sealedBallot
   if (sealedBallot)
     return sealedBallot.voterId === actorId
-      ? `You chose ${name} from the sealed shortlist.`
-      : `${name} was chosen.`
+      ? translate(`You chose ${name} from the sealed shortlist.`)
+      : translate(`${name} was chosen.`)
   const vote = run.private.conclaveVote
   const finalBallots = vote?.runoff ?? vote?.nominations
   const tally =
-    finalBallots && `${vote?.runoff ? 'Runoff' : 'Ballot'}: ${ballotLine(run, finalBallots)}.`
+    finalBallots &&
+    translate(`${vote?.runoff ? 'Runoff' : 'Ballot'}: ${ballotLine(run, finalBallots)}.`)
   const changes = vote?.runoff?.filter(
     ({ voterId, targetId }) =>
       vote.nominations.find((ballot) => ballot.voterId === voterId)?.targetId !== targetId
@@ -857,7 +869,7 @@ export function describeConclaveVerdict(run: Run, actorId: string | null) {
     : majority === verdict.targetId
       ? `${name} was chosen by majority vote.`
       : `${name} was chosen with the most votes.`
-  return [tally, changeLine, decision].filter(Boolean).join(' ')
+  return [tally, changeLine && translate(changeLine), translate(decision)].filter(Boolean).join(' ')
 }
 
 export function resolveConclave(

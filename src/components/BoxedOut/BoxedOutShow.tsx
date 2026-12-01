@@ -1,3 +1,4 @@
+import { useBetrayalsLanguage } from '../../betrayals/localization/useBetrayalsLanguage'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { motion } from 'framer-motion'
 import type { BoxedOutPlayer, BoxId } from '../../features/boxedOut/rules'
@@ -67,6 +68,7 @@ export function BoxedOutBox({
   names: string[]
   onSelect: () => void
 }) {
+  const { t } = useBetrayalsLanguage()
   const crowd = reveal && crowdVisible(beat, box)
   const broken = exploded && reached(beat, 'impact')
   const safe = reveal && !exploded && reached(beat, 'consequence')
@@ -138,11 +140,11 @@ export function BoxedOutBox({
         </span>
         <span className="boxed-out-box__reward">{value.toLocaleString('en-US')}</span>
       </span>
-      <span className="boxed-out-box__points">POINTS</span>
+      <span className="boxed-out-box__points">{t('POINTS')}</span>
       <span
         className={`bo-box__crowd${reveal ? '' : ' bo-box__crowd--concealed'}`}
         aria-hidden={!reveal}
-        aria-label={crowd ? names.join(', ') || 'No players' : 'Choices concealed'}
+        aria-label={crowd ? names.join(', ') || t('No players') : t('Choices concealed')}
       >
         {crowd ? (
           <>
@@ -161,11 +163,13 @@ export function BoxedOutBox({
       </span>
       {reveal && reached(beat, 'consequence') && (
         <span className={`boxed-out-box__count ${broken ? 'bo-box__count--lost' : ''}`}>
-          {broken ? 'COLLAPSED' : 'SAFE'}
+          {broken ? t('COLLAPSED') : t('SAFE')}
         </span>
       )}
       {selected && (
-        <span className="boxed-out-box__selected-tag">{locked ? 'YOUR PICK' : 'SELECTED'}</span>
+        <span className="boxed-out-box__selected-tag">
+          {locked ? t('YOUR PICK') : t('SELECTED')}
+        </span>
       )}
     </motion.button>
   )
@@ -178,16 +182,17 @@ export function BoxedOutReadiness({
   players: BoxedOutPlayer[]
   readyIds: Set<string>
 }) {
+  const { t } = useBetrayalsLanguage()
   const count = players.filter((player) => readyIds.has(player.id)).length
   return (
     <motion.section
       className={`bo-ready${players.length > 4 ? ' bo-ready--many' : ''}`}
-      aria-label="Contestant choices"
+      aria-label={t('Contestant choices')}
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
     >
       <div className="bo-ready__heading">
-        <span>CHOICES SEALED</span>
+        <span>{t('CHOICES SEALED')}</span>
         <strong>
           {count}
           <small> / {players.length}</small>
@@ -196,7 +201,7 @@ export function BoxedOutReadiness({
       <div
         className="bo-ready__progress"
         role="progressbar"
-        aria-label="Choices sealed"
+        aria-label={t('Choices sealed')}
         aria-valuemin={0}
         aria-valuenow={count}
         aria-valuemax={players.length}
@@ -216,8 +221,8 @@ export function BoxedOutReadiness({
                 {player.name.slice(0, 1)}
               </span>
               <span className="bo-ready__name">
-                <b>{player.isHuman ? 'You' : player.name}</b>
-                <small>{ready ? 'Sealed' : 'Choosing…'}</small>
+                <b>{player.isHuman ? t('You') : player.name}</b>
+                <small>{ready ? t('Sealed') : t('Choosing…')}</small>
               </span>
               <span className="bo-ready__seal" aria-hidden="true">
                 {ready ? (
@@ -254,6 +259,7 @@ export function RoundEvent({
   eliminatedNames: string[]
   split: boolean
 }) {
+  const { t } = useBetrayalsLanguage()
   if (beat === 'consequence')
     return (
       <div className={`bo-event bo-event--${hit ? 'life' : 'payout'}`} role="status">
@@ -261,17 +267,21 @@ export function RoundEvent({
           <EyeGlyph />
         </div>
         <span className="bo-event__kicker">
-          {hit ? 'THE EYE TAKES ITS PRICE' : split ? 'THE CROWD SPLITS' : 'YOU ESCAPED THE CROWD'}
+          {hit
+            ? t('THE EYE TAKES ITS PRICE')
+            : split
+              ? t('THE CROWD SPLITS')
+              : t('YOU ESCAPED THE CROWD')}
         </span>
         <strong>
           {hit ? (
-            'LIFE LOST'
+            t('LIFE LOST')
           ) : gain > 0 ? (
             <>
               +<ScoreCounter value={gain} from={0} />
             </>
           ) : (
-            'SAFE'
+            t('SAFE')
           )}
         </strong>
         {hit && (
@@ -289,11 +299,14 @@ export function RoundEvent({
         <p>
           {hit
             ? eliminated
-              ? 'Your final light goes out.'
-              : `${lives} ${lives === 1 ? 'life remains' : 'lives remain'}. Points protected.`
+              ? t('Your final light goes out.')
+              : t('{p1} {p2}. Points protected.', {
+                  p1: lives,
+                  p2: lives === 1 ? 'life remains' : 'lives remain',
+                })
             : gain > 0
-              ? 'POINTS SECURED'
-              : 'The remaining contestants survive.'}
+              ? t('POINTS SECURED')
+              : t('The remaining contestants survive.')}
         </p>
       </div>
     )
@@ -303,9 +316,9 @@ export function RoundEvent({
         <span className="bo-event__shutter bo-event__shutter--left" aria-hidden="true" />
         <span className="bo-event__shutter bo-event__shutter--right" aria-hidden="true" />
         <EyeGlyph />
-        <span className="bo-event__kicker">NO LIVES LEFT</span>
-        <strong>BOXPOCALYPSE</strong>
-        <p>{eliminated ? 'You are eliminated' : eliminatedNames.join(' · ')}</p>
+        <span className="bo-event__kicker">{t('NO LIVES LEFT')}</span>
+        <strong>{t('BOXPOCALYPSE')}</strong>
+        <p>{eliminated ? t('You are eliminated') : eliminatedNames.join(' · ')}</p>
       </div>
     )
   return null

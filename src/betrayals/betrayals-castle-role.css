@@ -11,3 +11,29 @@
 .betrayals-castle-role p {
   margin: 0;
 }
+
+.betrayals-phase-strip__tools .betrayals-role-shortcut[data-role-shortcut='loyal'] {
+  color: #ffe2a0;
+}
+
+.betrayals-phase-strip__tools .betrayals-role-shortcut[data-role-shortcut='betrayer'] {
+  color: #f7a2a9;
+}
+
+.betrayals-role-shortcut:is([data-role-shortcut='loyal'], [data-role-shortcut='betrayer']) svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2.8;
+}
+
+.betrayals-role-shortcut .cast-sigil__fill {
+  fill: currentColor;
+  fill-opacity: 0.16;
+}
+
+.betrayals-castle-role__allegiance {
+  margin: 0 0 0.5rem;
+  color: #f5d7ad;
+  font-size: 0.9em;
+  font-weight: 650;
+}

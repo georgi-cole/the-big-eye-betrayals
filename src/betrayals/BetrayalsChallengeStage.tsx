@@ -7,6 +7,7 @@ import MinigameUtilityDock from '../components/MinigameUtilityDock/MinigameUtili
 import type { GameRegistryEntry } from '../minigames/registryBase'
 import { BetrayalsChallengeAccessContext } from './challengeAccessContext'
 import { betrayalsChallengeRules } from './challengeExperience'
+import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import './challengeTheme.css'
 
 type Props = {
@@ -26,6 +27,7 @@ export function BetrayalsChallengeStage({
   onForfeit,
   children,
 }: Props) {
+  const { t } = useBetrayalsLanguage()
   const [phase, setPhase] = useState<'rules' | 'countdown' | 'playing'>('rules')
   const [committedAccess, setCommittedAccess] = useState<boolean | null>(null)
   const [utilityView, setUtilityView] = useState<'menu' | 'rules' | 'forfeit' | null>(null)
@@ -61,11 +63,12 @@ export function BetrayalsChallengeStage({
       data-minigame-theme="betrayals"
     >
       <header className="betrayals-challenge-header">
-        <h1>{title}</h1>
+        <h1>{t(title)}</h1>
       </header>
       {phase === 'rules' && !overlayOpen && (
         <MinigameRules
           game={rulesGame}
+          localize={t}
           onConfirm={() => {
             setCommittedAccess(premiumGames)
             setPhase('countdown')
@@ -75,7 +78,7 @@ export function BetrayalsChallengeStage({
       {phase === 'countdown' && (
         <div className="betrayals-challenge-ready" inert={utilityView !== null}>
           <MinigameReadyCountdown
-            title={game.title}
+            title={t(game.title)}
             paused={utilityView !== null}
             onComplete={() => setPhase('playing')}
           />
@@ -99,7 +102,7 @@ export function BetrayalsChallengeStage({
           onCloseMenu={() => setUtilityView(null)}
           onOpenRules={() => setUtilityView('rules')}
           onRequestExit={() => setUtilityView('forfeit')}
-          exitLabel="Forfeit challenge"
+          exitLabel={t('Forfeit challenge')}
         />
       )}
       {overlayOpen &&
@@ -108,8 +111,9 @@ export function BetrayalsChallengeStage({
             {utilityView === 'rules' ? (
               <MinigameRules
                 game={rulesGame}
+                localize={t}
                 mode="reference"
-                confirmLabel={phase === 'countdown' ? 'Return to countdown' : 'Return to game'}
+                confirmLabel={t(phase === 'countdown' ? 'Return to countdown' : 'Return to game')}
                 onConfirm={() => setUtilityView(null)}
               />
             ) : (
@@ -121,11 +125,12 @@ export function BetrayalsChallengeStage({
               >
                 <div className="minigame-exit-confirm">
                   <h2 id="betrayals-forfeit-title" className="minigame-exit-confirm__title">
-                    Forfeit {game.title}?
+                    {t('Forfeit {game}?', { game: t(game.title) })}
                   </h2>
                   <p className="minigame-exit-confirm__copy">
-                    Your score will be recorded as zero. The rest of the cast will complete the
-                    challenge.
+                    {t(
+                      'Your score will be recorded as zero. The rest of the cast will complete the challenge.'
+                    )}
                   </p>
                   <div className="minigame-exit-confirm__actions">
                     <button

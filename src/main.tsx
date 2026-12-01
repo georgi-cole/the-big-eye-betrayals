@@ -28,6 +28,8 @@ import {
 } from './services/ads/adsService'
 import { installAdMobBridge, invalidateAdMobRequests } from './services/ads/admobBridge'
 import { getBetrayalsCommerceSnapshot } from './betrayals/commerce/purchaseService'
+import { applyBetrayalsAccessibility } from './betrayals/betrayalsPreferences'
+import './betrayals/betrayalsAccessibility.css'
 import { installE2EStateProbe } from './testSupport/e2eStateProbe'
 import { isPlayerSignInConfigured, PLAYER_ACCOUNT_PATH } from './services/backend/config'
 import { router } from './routes'
@@ -72,6 +74,7 @@ if (!import.meta.env.DEV) {
 // early as possible so CSS selectors in _ios-standalone-fixes.css and
 // _introhub-buttons.css are active before the first paint.
 applyDisplayModeClasses()
+if (import.meta.env.VITE_BETRAYALS_EDITION === 'true') applyBetrayalsAccessibility()
 
 // The premium gameplay chrome is the shipped default. Apply its class before
 // React mounts so a lazy route can never paint the legacy five-label action

@@ -9,7 +9,11 @@ import { advanceDayBeat } from '../src/betrayals/daySocial.ts'
 import { getIncomingInteractions, respondToIncomingInteraction } from '../src/betrayals/incoming.ts'
 import { applyInvestigationAction } from '../src/betrayals/investigation.ts'
 import { compareReportAccounts } from '../src/betrayals/investigationEvidence.ts'
-import { investigationFor } from '../src/betrayals/investigationRecords.ts'
+import {
+  formatInvestigationMessage,
+  investigationFor,
+} from '../src/betrayals/investigationRecords.ts'
+import { castleLifeBg } from '../src/betrayals/localization/castleLifeBg.ts'
 import { resolveNight, revealDawn } from '../src/betrayals/night.ts'
 import { restoreRun, saveRun } from '../src/betrayals/persistence.ts'
 import { awardPublicShield } from '../src/betrayals/publicShield.ts'
@@ -140,6 +144,37 @@ function vote(run, target) {
   }
   return restore(revealTable(pending, commandToken(pending)))
 }
+
+test('every castle scene is translated without changing guest details or delivery choices', () => {
+  function slots(text) {
+    return [...text.matchAll(/\{\w+\}/g)].map(([slot]) => slot).sort()
+  }
+  for (const scene of Object.values(CASTLE_SCENES)) {
+    const sources = [
+      scene.glance,
+      scene.opening,
+      ...scene.choices.flatMap(({ label, remembered }) => [label, remembered]),
+    ]
+    for (const source of sources) {
+      assert.ok(castleLifeBg[source], source)
+      assert.deepEqual(slots(castleLifeBg[source]), slots(source), source)
+    }
+  }
+  const t = (source, params) => formatInvestigationMessage(castleLifeBg[source] ?? source, params)
+  const run = seed()
+  const english = getIncomingInteractions(run)[0]
+  const bulgarian = getIncomingInteractions(run, t)[0]
+  assert.equal(bulgarian.title, 'На закуска')
+  assert.equal(bulgarian.id, english.id)
+  assert.equal(bulgarian.required, english.required)
+  assert.deepEqual(bulgarian.speaker, english.speaker)
+  assert.notEqual(bulgarian.text, english.text)
+  assert.match(castleGlance(run, t), /noa/)
+  assert.deepEqual(
+    bulgarian.castleMoment.options.map(({ action, cost }) => ({ action, cost })),
+    english.castleMoment.options.map(({ action, cost }) => ({ action, cost }))
+  )
+})
 
 test('breakfast, lunch and the castle afternoon each resolve in the new daily schedule', () => {
   const breakfast = seed()

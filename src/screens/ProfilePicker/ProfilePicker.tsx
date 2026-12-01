@@ -1,3 +1,4 @@
+import { useBetrayalsProfileText } from '../../betrayals/localization/profileBg'
 import { useState, useEffect, useLayoutEffect, useRef, useCallback, type ChangeEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { useAppSelector, useAppDispatch } from '../../store/hooks'
@@ -79,6 +80,7 @@ function isSafePreviewFile(file: File | Blob) {
  * another profile during the transition.
  */
 export default function ProfilePicker() {
+  const t = useBetrayalsProfileText()
   const navigate = useNavigate()
   const location = useLocation()
   const dispatch = useAppDispatch()
@@ -579,22 +581,24 @@ export default function ProfilePicker() {
             disabled={savingProfile}
             label={
               manageOnly
-                ? 'Back to account'
+                ? t('Back to account')
                 : returnTo === '/profile'
-                  ? 'Back to profile'
+                  ? t('Back to profile')
                   : returnTo === '/game'
-                    ? 'Back to game'
+                    ? t('Back to game')
                     : returnTo === '/wallet'
-                      ? 'Back to wallet'
+                      ? t('Back to wallet')
                       : returnTo.startsWith('/store')
-                        ? 'Back to store'
-                        : 'Back to home'
+                        ? t('Back to store')
+                        : t('Back to home')
             }
           />
         </div>
-        <h1 className="profile-picker__title">{manageOnly ? 'Manage profiles' : 'Profiles'}</h1>
+        <h1 className="profile-picker__title">
+          {manageOnly ? t('Manage profiles') : t('Profiles')}
+        </h1>
         <p className="profile-picker__subtitle">
-          {manageOnly ? 'Keep up to three profiles.' : 'Select a profile to play as'}
+          {manageOnly ? t('Keep up to three profiles.') : t('Select a profile to play as')}
         </p>
         {!manageOnly && !showCreateForm && isPlayerSignInConfigured() && (
           <button
@@ -602,7 +606,7 @@ export default function ProfilePicker() {
             className="game-button game-button--secondary"
             onClick={() => navigate('/profile/account', { state: { pickerFrom: returnTo } })}
           >
-            {playerAccount ? 'Account' : 'Account sign-in'}
+            {playerAccount ? t('Account') : t('Account sign-in')}
           </button>
         )}
 
@@ -623,7 +627,7 @@ export default function ProfilePicker() {
                         {new Date(p.createdAt).toLocaleDateString()}
                       </div>
                     </div>
-                    {isActive && <span className="profile-picker__badge">Active</span>}
+                    {isActive && <span className="profile-picker__badge">{t('Active')}</span>}
                     <div className="profile-picker__actions">
                       {!manageOnly && !isActive && (
                         <button
@@ -631,7 +635,7 @@ export default function ProfilePicker() {
                           className="profile-picker__btn profile-picker__btn--select"
                           onClick={() => handleSelectProfile(p.id)}
                         >
-                          Select
+                          {t('Select')}
                         </button>
                       )}
                       {!manageOnly && isActive && (
@@ -641,7 +645,7 @@ export default function ProfilePicker() {
                           onClick={() =>
                             navigate('/profile-edit', { state: { from: '/profile-picker' } })
                           }
-                          aria-label={`Edit profile ${p.name}`}
+                          aria-label={t('Edit profile {name}', { name: p.name })}
                           title={`Edit profile ${p.name}`}
                         >
                           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -654,7 +658,7 @@ export default function ProfilePicker() {
                         type="button"
                         className="profile-picker__btn profile-picker__btn--delete"
                         onClick={() => handleDeleteRequest(p.id)}
-                        aria-label={`Delete profile ${p.name}`}
+                        aria-label={t('Delete profile {name}', { name: p.name })}
                       >
                         🗑
                       </button>
@@ -670,14 +674,20 @@ export default function ProfilePicker() {
         {atLimit && !showCreateForm && (
           <div className="profile-picker__limit-notice">
             <span>⚠️</span>
-            <div>{`You can keep up to ${MAX_PROFILES} profiles. Delete one to make room.`}</div>
+            <div>
+              {t('You can keep up to {count} profiles. Delete one to make room.', {
+                count: MAX_PROFILES,
+              })}
+            </div>
           </div>
         )}
 
-        {playerAccount && accountSyncStatus === 'syncing' && <p role="status">Syncing profiles…</p>}
+        {playerAccount && accountSyncStatus === 'syncing' && (
+          <p role="status">{t('Syncing profiles…')}</p>
+        )}
 
         {playerAccount && accountSyncStatus === 'error' && (
-          <p role="status">Could not sync profiles. Open Account to retry.</p>
+          <p role="status">{t('Could not sync profiles. Open Account to retry.')}</p>
         )}
 
         {!atLimit && !waitingForAccountSync && accountKnown && (
@@ -685,7 +695,7 @@ export default function ProfilePicker() {
             {profiles.length > 0 && (
               <div className="profile-picker__divider">
                 <span className="profile-picker__divider-line" />
-                <span className="profile-picker__divider-label">or</span>
+                <span className="profile-picker__divider-label">{t('or')}</span>
                 <span className="profile-picker__divider-line" />
               </div>
             )}
@@ -723,7 +733,7 @@ export default function ProfilePicker() {
                     })
                   }}
                 >
-                  ➕ Create New Profile
+                  ➕ {t('Create New Profile')}
                 </button>
               </>
             ) : (
@@ -744,7 +754,7 @@ export default function ProfilePicker() {
                 )}
                 {createStep === 'look' ? (
                   <div className="profile-picker__look-step">
-                    <h2>Choose your look</h2>
+                    <h2>{t('Choose your look')}</h2>
                     <p>Your name. Your story. Your style.</p>
                     <AppearanceCarousel
                       selectedId={newLookId}
@@ -755,7 +765,7 @@ export default function ProfilePicker() {
                       }}
                       confirmLabel={
                         hasAppearanceLookAccess(newLookId, null, isVip)
-                          ? 'Choose this look'
+                          ? t('Choose this look')
                           : 'VIP look'
                       }
                       accessText={
@@ -769,7 +779,7 @@ export default function ProfilePicker() {
                       className="profile-picker__btn--cancel"
                       onClick={cancelCreate}
                     >
-                      Cancel
+                      {t('Cancel')}
                     </button>
                   </div>
                 ) : (
@@ -805,19 +815,21 @@ export default function ProfilePicker() {
                         />
                       </div>
                       <div className="profile-picker__create-photo-copy">
-                        <span className="profile-picker__create-photo-label">Profile Photo</span>
+                        <span className="profile-picker__create-photo-label">
+                          {t('Profile Photo')}
+                        </span>
                         <span className="profile-picker__create-photo-hint">
                           Upload from your gallery
                         </span>
                         {processingPhoto && (
                           <span className="profile-picker__create-photo-processing">
-                            Processing image...
+                            {t('Processing image...')}
                           </span>
                         )}
                       </div>
                     </div>
                     <label className="profile-picker__create-label" htmlFor="profile-create-name">
-                      Display name <span aria-hidden="true">*</span>
+                      {t('Display name')} <span aria-hidden="true">*</span>
                     </label>
                     <input
                       id="profile-create-name"
@@ -831,7 +843,7 @@ export default function ProfilePicker() {
                       required
                     />
                     <label className="profile-picker__create-label" htmlFor="profile-create-age">
-                      Age <span aria-hidden="true">*</span>
+                      {t('Age')} <span aria-hidden="true">*</span>
                     </label>
                     <input
                       id="profile-create-age"
@@ -846,7 +858,7 @@ export default function ProfilePicker() {
                       required
                     />
                     <label className="profile-picker__create-label" htmlFor="profile-create-sex">
-                      Sex (Reality storylines) <span aria-hidden="true">*</span>
+                      {t('Sex (Reality storylines)')} <span aria-hidden="true">*</span>
                     </label>
                     <select
                       id="profile-create-sex"
@@ -856,12 +868,12 @@ export default function ProfilePicker() {
                       required
                     >
                       <option value="" disabled>
-                        Select your sex
+                        {t('Select your sex')}
                       </option>
-                      <option value="Male">Male</option>
-                      <option value="Female">Female</option>
-                      <option value="Other">Other</option>
-                      <option value="Prefer not to say">Prefer not to say</option>
+                      <option value="Male">{t('Male')}</option>
+                      <option value="Female">{t('Female')}</option>
+                      <option value="Other">{t('Other')}</option>
+                      <option value="Prefer not to say">{t('Prefer not to say')}</option>
                     </select>
                     <ProfileEmailFields
                       form={emailForm}
@@ -872,7 +884,7 @@ export default function ProfilePicker() {
                     <div className="profile-picker__create-actions">
                       <GameBackButton
                         className="profile-picker__create-back"
-                        label="Back to looks"
+                        label={t('Back to looks')}
                         showLabel
                         disabled={savingProfile}
                         onClick={() => {
@@ -885,7 +897,7 @@ export default function ProfilePicker() {
                         disabled={!canCreateProfile || processingPhoto || savingProfile}
                         onClick={() => void handleCreate()}
                       >
-                        {savingProfile ? 'Saving…' : 'Create Profile'}
+                        {savingProfile ? t('Saving…') : t('Create Profile')}
                       </button>
                     </div>
                   </>
@@ -919,10 +931,13 @@ export default function ProfilePicker() {
       </div>
       <ConfirmExitModal
         open={Boolean(pendingSwitchId)}
-        title="Switch Profile?"
-        description={`Switching to "${switchTarget?.name ?? ''}" will leave the current screen. Your saved season and Surveyeval progress stay attached to this profile.`}
-        confirmLabel="Switch"
-        cancelLabel="Keep Playing"
+        title={t('Switch Profile?')}
+        description={t(
+          'Switching to "{name}" will leave the current screen. Your saved season and Surveyeval progress stay attached to this profile.',
+          { name: switchTarget?.name ?? '' }
+        )}
+        confirmLabel={t('Switch')}
+        cancelLabel={t('Keep Playing')}
         onConfirm={() => {
           if (pendingSwitchId) commitSwitch(pendingSwitchId)
           setPendingSwitchId(null)
@@ -936,10 +951,12 @@ export default function ProfilePicker() {
 
       <ConfirmExitModal
         open={Boolean(pendingResumeId)}
-        title="Resume saved game?"
-        description="This profile already has saved progress. Resume it now, or switch profiles without loading the saved game yet."
-        confirmLabel="Resume"
-        cancelLabel="Not Now"
+        title={t('Resume saved game?')}
+        description={t(
+          'This profile already has saved progress. Resume it now, or switch profiles without loading the saved game yet.'
+        )}
+        confirmLabel={t('Resume')}
+        cancelLabel={t('Not Now')}
         onConfirm={() => {
           if (pendingResumeId) commitResume(pendingResumeId)
           setPendingResumeId(null)
@@ -955,7 +972,7 @@ export default function ProfilePicker() {
         title="Enter Guest Mode?"
         description="Switching to guest mode will leave the current season. Stats and archives will not be saved."
         confirmLabel="Guest Mode"
-        cancelLabel="Keep Playing"
+        cancelLabel={t('Keep Playing')}
         onConfirm={() => {
           setPendingGuest(false)
           commitGuest()
@@ -965,24 +982,31 @@ export default function ProfilePicker() {
 
       <ConfirmExitModal
         open={pendingHome}
-        title="Leave for Home?"
-        description="Returning home now will leave the current game in memory. Your latest autosave remains available from Play."
-        confirmLabel="Go Home"
-        cancelLabel="Stay Here"
+        title={t('Leave for Home?')}
+        description={t(
+          'Returning home now will leave the current game in memory. Your latest autosave remains available from Play.'
+        )}
+        confirmLabel={t('Go Home')}
+        cancelLabel={t('Stay Here')}
         onConfirm={commitHome}
         onCancel={() => setPendingHome(false)}
       />
 
       <ConfirmExitModal
         open={Boolean(pendingDeleteId)}
-        title="Delete Profile?"
+        title={t('Delete Profile?')}
         description={
           deleteTarget?.playerAccountId
-            ? `"${deleteTarget.name}" and its data on this device will be permanently removed. Its synced account copy will also be deleted when you next connect with that account.`
-            : `"${deleteTarget?.name ?? ''}" and all associated data on this device will be permanently removed.`
+            ? t(
+                '"{name}" and its data on this device will be permanently removed. Its synced account copy will also be deleted when you next connect with that account.',
+                { name: deleteTarget.name }
+              )
+            : t('"{name}" and all associated data on this device will be permanently removed.', {
+                name: deleteTarget?.name ?? '',
+              })
         }
-        confirmLabel="Delete"
-        cancelLabel="Cancel"
+        confirmLabel={t('Delete')}
+        cancelLabel={t('Cancel')}
         onConfirm={() => {
           if (pendingDeleteId) void commitDelete(pendingDeleteId)
         }}

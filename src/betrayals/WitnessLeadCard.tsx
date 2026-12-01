@@ -1,4 +1,5 @@
 import type { leadForPlayer } from './intel'
+import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 
 type Props = {
   lead: NonNullable<ReturnType<typeof leadForPlayer>>
@@ -6,20 +7,31 @@ type Props = {
 }
 
 export function WitnessLeadCard({ lead, onAsk }: Props) {
+  const { t } = useBetrayalsLanguage()
   return (
-    <section className="betrayals-witness-lead" aria-label="Voting intel">
+    <section className="betrayals-witness-lead" aria-label={t('Voting intel')}>
       <strong>
-        {lead.suspect} floated a vote against {lead.pitch}
+        {t('{suspect} floated a vote against {pitch}', {
+          suspect: lead.suspect,
+          pitch: lead.pitch,
+        })}
       </strong>
       <p>
-        {lead.source} heard the pitch firsthand and asked you to keep it private. {lead.relay} got
-        the story from {lead.source}. {lead.witness} was there too.
+        {t('{source} heard the pitch firsthand and asked you to keep it private.', {
+          source: lead.source,
+        })}{' '}
+        {t('{relay} got the story from {source}.', { relay: lead.relay, source: lead.source })}{' '}
+        {t('{witness} was there too.', { witness: lead.witness })}
       </p>
       {lead.promised ? (
-        <p role="status">{lead.witness} will confirm the pitch if you call on them at the table.</p>
+        <p role="status">
+          {t('{witness} will confirm the pitch if you call on them at the table.', {
+            witness: lead.witness,
+          })}
+        </p>
       ) : (
         <button type="button" disabled={!lead.canAsk} onClick={onAsk}>
-          Ask {lead.witness} privately <span>· 1 energy</span>
+          {t('Ask {witness} privately', { witness: lead.witness })} <span>{t('· 1 energy')}</span>
         </button>
       )}
     </section>

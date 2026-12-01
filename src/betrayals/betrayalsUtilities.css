@@ -216,7 +216,8 @@
   font-size: 1.3rem;
 }
 
-.betrayals-utility-dialog button.betrayals-preference-switch {
+.betrayals-utility-dialog button.betrayals-preference-switch,
+.betrayals-utility-dialog button.betrayals-preference-mode {
   display: flex;
   width: 100%;
   min-height: 2.75rem;
@@ -231,6 +232,35 @@
   font-size: 0.95rem;
   font-weight: 650;
   text-align: start;
+}
+
+.betrayals-preference-mode > span {
+  display: inline-flex;
+  min-height: 1.75rem;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0 0.5rem;
+  border: 1px solid #c9a1698c;
+  border-radius: 999px;
+  background: #6544263b;
+  color: #f8d391;
+  font-size: 0.65rem;
+  letter-spacing: 0.06em;
+}
+
+.betrayals-preference-mode .store-product-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.betrayals-preference-mode .store-product-icon__core {
+  fill: currentColor;
+}
+
+.betrayals-preference-mode:is(:hover, :focus-visible) > span {
+  border-color: #f8d391;
 }
 
 .betrayals-preference-switch > span {

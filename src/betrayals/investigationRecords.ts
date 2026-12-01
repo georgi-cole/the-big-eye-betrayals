@@ -197,34 +197,53 @@ export function guestName(seats: readonly Seat[], id: string) {
   return seats.find((seat) => seat.id === id)?.name ?? 'a guest'
 }
 
-export function describeClaim(claim: SocialClaim, guest: string, name: (id: string) => string) {
-  const contact = claim.contactId ? name(claim.contactId) : 'another guest'
-  const topic = claim.topicId ? name(claim.topicId) : 'another name'
-  const where = claim.room ? ` in the ${claim.room}` : ''
+export function describeClaim(
+  claim: SocialClaim,
+  guest: string,
+  name: (id: string) => string,
+  t = formatInvestigationMessage
+) {
+  const contact = claim.contactId ? name(claim.contactId) : t('another guest')
+  const topic = claim.topicId ? name(claim.topicId) : t('another name')
+  const where = claim.room ? t(' in the {room}', { room: t(claim.room) }) : ''
+  const params = { guest, contact, topic, where }
   if (claim.denies && claim.behavior === 'lobbied')
-    return `${guest} says they did not ask for a vote against ${topic} that day.`
+    return t('{guest} says they did not ask for a vote against {topic} that day.', params)
   if (claim.denies && claim.behavior === 'defended')
-    return `${guest} says they did not make a case to keep ${topic} that day.`
+    return t('{guest} says they did not make a case to keep {topic} that day.', params)
   switch (claim.behavior) {
     case 'lobbied':
-      return claim.topicId
-        ? `${guest} asked ${contact} to consider voting for ${topic}${where}.`
-        : `${guest} talked about where the vote might go${where}.`
+      return t(
+        claim.topicId
+          ? '{guest} asked {contact} to consider voting for {topic}{where}.'
+          : '{guest} talked about where the vote might go{where}.',
+        params
+      )
     case 'defended':
-      return claim.topicId
-        ? `${guest} made a case to ${contact} for keeping ${topic}${where}.`
-        : `${guest} urged caution about a name being discussed${where}.`
+      return t(
+        claim.topicId
+          ? '{guest} made a case to {contact} for keeping {topic}{where}.'
+          : '{guest} urged caution about a name being discussed{where}.',
+        params
+      )
     case 'avoided':
-      return `${guest} cut the conversation short when ${contact} approached${where}.`
+      return t('{guest} cut the conversation short when {contact} approached{where}.', params)
     case 'met':
-      return `${guest} spoke with ${contact}${where}.`
+      return t('{guest} spoke with {contact}{where}.', params)
     case 'checked-in':
-      return `${guest} checked in with ${contact}${where}.`
+      return t('{guest} checked in with {contact}{where}.', params)
     case 'alone':
-      return `${guest} spent some time on their own${where}.`
+      return t('{guest} spent some time on their own{where}.', params)
     default:
       return claim.mood
-        ? `${guest} seemed ${claim.mood}${where}.`
-        : `${guest} passed through${where}.`
+        ? t('{guest} seemed {mood}{where}.', { ...params, mood: t(claim.mood) })
+        : t('{guest} passed through{where}.', params)
   }
+}
+
+export function formatInvestigationMessage(
+  source: string,
+  params?: Readonly<Record<string, string | number>>
+) {
+  return source.replace(/\{(\w+)\}/g, (match, key: string) => String(params?.[key] ?? match))
 }

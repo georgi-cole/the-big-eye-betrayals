@@ -91,8 +91,7 @@
 
 .round-table-room__topline,
 .round-table-room__status,
-.round-table-room__navigation,
-.round-table-room__stances {
+.round-table-room__navigation {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -131,6 +130,17 @@
 
 .round-table-room__status {
   padding-block: 8px;
+}
+
+.round-table-room .round-table-room__status button {
+  min-height: 36px;
+  margin-block: -5px;
+  padding-inline: 0.6rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
 }
 
 .round-table-room__status span + span {
@@ -213,7 +223,8 @@
     serif;
 }
 
-.round-table-room button {
+.round-table-room
+  button:not(:where(.betrayals-ceremony-action--primary, .betrayals-ceremony-action--secondary)) {
   min-height: 44px;
   padding: 5px 10px;
   border: 1px solid #b5846659;
@@ -312,27 +323,57 @@
   filter: brightness(1.12);
 }
 
-.round-table-room__footer p {
-  margin: 0;
-  color: #e8cbb7;
-  font-size: 0.81rem;
-  line-height: 1.35;
+.round-table-room__navigation {
+  justify-content: center;
 }
 
-.round-table-room__stances button {
-  flex: 1;
+.round-table-room__stances {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  justify-self: center;
+  align-items: center;
+  gap: 0.25rem;
+  width: min(100%, 24rem);
 }
 
-.round-table-room__stances button[data-premium-locked] {
-  border-color: #d7b477;
-  color: #efca94;
+.round-table-room__stance {
+  padding-inline: 1.4rem;
 }
 
-.round-table-room .round-table-room__vote {
-  margin-inline-start: auto;
-  border-color: #f1c086;
-  background: linear-gradient(158deg, #e9bc84, #b97b54);
-  color: #241218;
+.round-table-room__stance[data-premium-locked] {
+  color: var(--room-gold);
+}
+
+.round-table-room button.round-table-room__action-arrow {
+  display: grid;
+  grid-template: 1fr / 1fr;
+  place-items: center;
+  width: 44px;
+  padding: 0;
+  border: 0;
+  background: radial-gradient(closest-side, #5c3e27a8, transparent 92%);
+  color: var(--room-gold);
+}
+
+.round-table-room__action-arrow span {
+  width: 10px;
+  height: 10px;
+  border: solid currentColor;
+  border-width: 0 0 2px 2px;
+  transform: rotate(45deg);
+}
+
+.round-table-room__action-arrow:last-child span {
+  transform: rotate(225deg);
+}
+
+.round-table-room button.round-table-room__action-arrow:is(:hover, :focus-visible) {
+  color: #ffeacf;
+}
+
+.round-table-room__vote {
+  justify-self: center;
+  width: min(100%, 23rem);
 }
 
 .betrayals-layout[data-round-table-view='return'] .betrayals-cast {

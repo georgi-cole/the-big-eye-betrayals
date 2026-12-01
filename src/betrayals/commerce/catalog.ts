@@ -79,7 +79,7 @@ export const BETRAYALS_PRODUCTS: readonly BetrayalsProduct[] = [
     description: 'Start a season with secret Castle Roles and decide whom to trust with yours.',
     kind: 'permanent',
     nominalPriceCents: 499,
-    benefits: ['Three Castle Roles per enabled season', 'Private role reveals in Social'],
+    benefits: ['Secret roles and powers from the active pool', 'Private role reveals in Social'],
   },
   {
     key: 'noAds',

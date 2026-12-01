@@ -1,3 +1,4 @@
+import { useBetrayalsGameplayText } from '../../betrayals/localization/challengeGameplayBg'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   SEASON_BOX_TIMES,
@@ -24,6 +25,7 @@ export default function QuickTapSeasons({
   onFinish,
   quickTapAiTuning,
 }: GenericMinigameProps = {}) {
+  const bt = useBetrayalsGameplayText()
   const [seed, setSeed] = useState(competitionSeed ?? 20260802)
   const [phase, setPhase] = useState<Phase>('ready')
   const [season, setSeason] = useState<TapSeason>('spring')
@@ -207,28 +209,29 @@ export default function QuickTapSeasons({
       </div>
       <section className="qts__card">
         {/* i18n-ignore: The minigame title is a fixed product name. */}
-        <h1>Quick Tap Race 2: Seasons</h1>
+        <h1>{bt('Quick Tap Race 2: Seasons')}</h1>
         {phase === 'ready' && (
           <>
             {/* i18n-ignore: This experimental minigame UI remains English until the minigame host exposes localized game copy. */}
             <p className="qts__intro">
               {/* i18n-ignore: This experimental minigame UI remains English until the minigame host exposes localized game copy. */}
-              Tap through a shifting year of seasonal surprises. Each season changes the value and
-              feel of your taps, and mystery boxes can transform the conditions without warning.
+              {bt(
+                'Tap through a shifting year of seasonal surprises. Each season changes the value and feel of your taps, and mystery boxes can transform the conditions without warning.'
+              )}
             </p>
             <div className="qts__rules">
               {Object.entries(SEASONS).map(([key, item]) => (
                 <div key={key}>
                   <span>{item.emoji}</span>
-                  <strong>{item.label}</strong>
-                  <small>{item.effect}</small>
+                  <strong>{bt(item.label)}</strong>
+                  <small>{bt(item.effect)}</small>
                 </div>
               ))}
             </div>
             {/* i18n-ignore: This experimental minigame UI remains English until the minigame host exposes localized game copy. */}
             <label className="qts__seed">
               {/* i18n-ignore: This experimental minigame UI remains English until the minigame host exposes localized game copy. */}
-              Seed
+              {bt('Seed')}
               <input
                 type="number"
                 value={seed}
@@ -237,11 +240,13 @@ export default function QuickTapSeasons({
             </label>
             <div className="qts__actions">
               {/* i18n-ignore: This experimental minigame UI remains English until the minigame host exposes localized game copy. */}
-              <button onClick={() => setSeed(Math.floor(Math.random() * 2e9))}>New seed</button>
+              <button onClick={() => setSeed(Math.floor(Math.random() * 2e9))}>
+                {bt('New seed')}
+              </button>
               {/* i18n-ignore: This experimental minigame UI remains English until the minigame host exposes localized game copy. */}
               <button className="qts__primary" onClick={start}>
                 {/* i18n-ignore: This experimental minigame UI remains English until the minigame host exposes localized game copy. */}
-                Start 40s race
+                {bt('Start 40s race')}
               </button>
             </div>
           </>
@@ -251,17 +256,17 @@ export default function QuickTapSeasons({
             <div className="qts__hud">
               <div>
                 {/* i18n-ignore: Compact arcade HUD label remains English with the current minigame host. */}
-                <small>Score</small>
+                <small>{bt('Score')}</small>
                 <strong>{scoreText(score)}</strong>
               </div>
               <div>
                 <span>{details.emoji}</span>
-                <strong>{details.label}</strong>
-                <small>{details.effect}</small>
+                <strong>{bt(details.label)}</strong>
+                <small>{bt(details.effect)}</small>
               </div>
               <div>
                 {/* i18n-ignore: Compact arcade HUD label remains English with the current minigame host. */}
-                <small>Time</small>
+                <small>{bt('Time')}</small>
                 {/* i18n-ignore: Seconds is a language-neutral abbreviated unit in this arcade HUD. */}
                 <strong>{timeLeft.toFixed(1)}s</strong>
               </div>
@@ -279,21 +284,29 @@ export default function QuickTapSeasons({
                 /* i18n-ignore: This experimental minigame UI remains English until the minigame host exposes localized game copy. */
                 <button className="qts__mystery" onClick={useBox}>
                   {/* i18n-ignore: This experimental minigame UI remains English until the minigame host exposes localized game copy. */}
-                  🎁 Change season
+                  {bt('🎁 Change season')}
                 </button>
               )}
               <button className="qts__tap" onPointerDown={tap}>
-                <span>{details.emoji}</span>TAP<small>{details.multiplier}×</small>
+                <span>{details.emoji}</span>
+                {bt('TAP')}
+                <small>{details.multiplier}×</small>
               </button>
             </div>
             {/* i18n-ignore: This experimental minigame UI remains English until the minigame host exposes localized game copy. */}
-            <p className="qts__raw">{rawTaps} raw taps</p>
+            <p className="qts__raw">
+              {rawTaps} {bt('raw taps')}
+            </p>
           </>
         )}
         {phase === 'results' && (
           <>
             {/* i18n-ignore: This experimental minigame UI remains English until the minigame host exposes localized game copy. */}
-            <h2>{standings[0]?.human ? 'You won the seasons' : `${standings[0]?.name} won`}</h2>
+            <h2>
+              {standings[0]?.human
+                ? bt('You won the seasons')
+                : bt('{p0} won', { p0: String(standings[0]?.name) })}
+            </h2>
             <ol className="qts__standings">
               {standings.map((entry, index) => (
                 <li key={entry.id} className={entry.human ? 'qts__human' : ''}>
@@ -301,19 +314,23 @@ export default function QuickTapSeasons({
                     {index + 1}. {entry.name}
                   </span>
                   {/* i18n-ignore: Compact result units remain English with the current minigame host. */}
-                  <strong>{scoreText(entry.score)} pts</strong>
+                  <strong>
+                    {scoreText(entry.score)} {bt('pts')}
+                  </strong>
                   {/* i18n-ignore: Compact result units remain English with the current minigame host. */}
-                  <small>{entry.rawTaps} raw taps</small>
+                  <small>
+                    {entry.rawTaps} {bt('raw taps')}
+                  </small>
                 </li>
               ))}
             </ol>
             <div className="qts__actions">
               {/* i18n-ignore: This experimental minigame UI remains English until the minigame host exposes localized game copy. */}
-              <button onClick={() => setPhase('ready')}>Configure</button>
+              <button onClick={() => setPhase('ready')}>{bt('Configure')}</button>
               {/* i18n-ignore: This experimental minigame UI remains English until the minigame host exposes localized game copy. */}
               <button className="qts__primary" onClick={start}>
                 {/* i18n-ignore: This experimental minigame UI remains English until the minigame host exposes localized game copy. */}
-                Replay seed
+                {bt('Replay seed')}
               </button>
             </div>
           </>

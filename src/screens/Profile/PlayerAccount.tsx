@@ -1,3 +1,4 @@
+import { useBetrayalsProfileText } from '../../betrayals/localization/profileBg'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import ConfirmExitModal from '../../components/ConfirmExitModal/ConfirmExitModal'
@@ -33,6 +34,7 @@ import googleButton from './sign-in-assets/sign-in-with-google.png'
 import './PlayerAccount.css'
 
 export default function PlayerAccount() {
+  const t = useBetrayalsProfileText()
   const navigate = useNavigate()
   const location = useLocation()
   const routeState = location.state as {
@@ -151,7 +153,11 @@ export default function PlayerAccount() {
   function chooseProvider(provider: PlayerSignInProvider) {
     if (preview) {
       const label = provider === 'apple' ? 'Apple' : 'Google'
-      setMessage(`This is a local preview. Live ${label} sign-in needs to be configured.`)
+      setMessage(
+        t('This is a local preview. Live {provider} sign-in needs to be configured.', {
+          provider: label,
+        })
+      )
       return
     }
     void run(() => startPlayerOAuth(provider), 'Could not open sign-in. Please try again.')
@@ -217,16 +223,18 @@ export default function PlayerAccount() {
               <circle cx="12" cy="12" r="2.75" />
             </svg>
           </span>
-          <p className="player-account__eyebrow">{preview ? 'LOCAL PREVIEW' : 'PLAYER ACCOUNT'}</p>
-          <h1 id="player-account-title">{account ? 'Your account' : 'Account sign-in'}</h1>
+          <p className="player-account__eyebrow">
+            {preview ? t('LOCAL PREVIEW') : t('PLAYER ACCOUNT')}
+          </p>
+          <h1 id="player-account-title">{account ? t('Your account') : t('Account sign-in')}</h1>
         </header>
-        {signInError && <p role="alert">{signInError}</p>}
-        {message && <p role="status">{message}</p>}
+        {signInError && <p role="alert">{t(signInError)}</p>}
+        {message && <p role="status">{t(message)}</p>}
         {manualAppleRevocation && (
           <p>
-            To remove The Big Eye from your Apple sign-in list, open{' '}
+            {t('To remove The Big Eye from your Apple sign-in list, open')}{' '}
             <a href="https://support.apple.com/102571" target="_blank" rel="noreferrer">
-              Apple’s sign-in settings guide
+              {t('Apple’s sign-in settings guide')}
             </a>
             .
           </p>
@@ -234,18 +242,20 @@ export default function PlayerAccount() {
         {!configured || !eligible ? (
           <p>
             {IS_BETRAYALS_EDITION
-              ? 'Account sign-in is unavailable. You can play with a local profile.'
+              ? t('Account sign-in is unavailable. You can play with a local profile.')
               : 'Account sign-in is unavailable. You can play with a local profile or as a guest.'}
           </p>
         ) : account === undefined && !preview ? (
-          <p role="status">Checking sign-in…</p>
+          <p role="status">{t('Checking sign-in…')}</p>
         ) : account ? (
           <>
-            <p className="player-account__email">Signed in as {account.email}</p>
+            <p className="player-account__email">
+              {t('Signed in as {email}', { email: account.email ?? '' })}
+            </p>
             {profileSyncStatus === 'synced' && profiles.length === 0 && (
               <>
-                <h2>Finish your game profile</h2>
-                <p>Choose your character to get started.</p>
+                <h2>{t('Finish your game profile')}</h2>
+                <p>{t('Choose your character to get started.')}</p>
               </>
             )}
             {profiles.length < MAX_PROFILES && (
@@ -255,7 +265,7 @@ export default function PlayerAccount() {
                 disabled={busy || profileSyncStatus !== 'synced'}
                 onClick={createGameProfile}
               >
-                {profiles.length === 0 ? 'Create Profile' : 'Create another profile'}
+                {profiles.length === 0 ? t('Create Profile') : t('Create another profile')}
               </button>
             )}
             {profiles.length > 0 && (
@@ -268,30 +278,36 @@ export default function PlayerAccount() {
                   })
                 }
               >
-                Manage profiles
+                {t('Manage profiles')}
               </button>
             )}
-            {profileSyncStatus === 'syncing' && <p role="status">Syncing profiles…</p>}
-            {profileSyncStatus === 'synced' && <p role="status">Profiles synced.</p>}
+            {profileSyncStatus === 'syncing' && <p role="status">{t('Syncing profiles…')}</p>}
+            {profileSyncStatus === 'synced' && <p role="status">{t('Profiles synced.')}</p>}
             {profileSyncStatus === 'limit' && (
               <p role="status">
-                You can sync up to {MAX_PROFILES} profiles. Open Manage profiles to make room.
+                {t('You can sync up to {count} profiles. Open Manage profiles to make room.', {
+                  count: MAX_PROFILES,
+                })}
               </p>
             )}
             {profileSyncStatus === 'error' && (
               <>
-                <p role="alert">Couldn’t sync profiles. Check your connection and try again.</p>
+                <p role="alert">
+                  {t('Couldn’t sync profiles. Check your connection and try again.')}
+                </p>
                 <button
                   type="button"
                   className="game-button game-button--secondary"
                   onClick={retryAccountProfileSync}
                 >
-                  Retry sync
+                  {t('Retry sync')}
                 </button>
               </>
             )}
             <p className="player-account__detail">
-              Profile details sync across devices. Photos and saved games stay on this device.
+              {t(
+                'Profile details sync across devices. Photos and saved games stay on this device.'
+              )}
             </p>
             <button
               type="button"
@@ -305,7 +321,7 @@ export default function PlayerAccount() {
                 }, 'Could not finish signing out. Please try again.')
               }
             >
-              Sign out
+              {t('Sign out')}
             </button>
             <button
               type="button"
@@ -313,15 +329,17 @@ export default function PlayerAccount() {
               disabled={busy}
               onClick={() => setConfirmDelete(true)}
             >
-              Delete sign-in account
+              {t('Delete sign-in account')}
             </button>
           </>
         ) : emailOpen ? (
           <form onSubmit={submitEmail}>
             {sentTo ? (
               <>
-                <p className="player-account__email">Enter the six-digit code sent to {sentTo}.</p>
-                <label htmlFor="player-account-code">Sign-in code</label>
+                <p className="player-account__email">
+                  {t('Enter the six-digit code sent to {email}.', { email: sentTo })}
+                </p>
+                <label htmlFor="player-account-code">{t('Sign-in code')}</label>
                 <input
                   id="player-account-code"
                   type="text"
@@ -336,7 +354,7 @@ export default function PlayerAccount() {
               </>
             ) : (
               <>
-                <label htmlFor="player-account-email">Sign-in email</label>
+                <label htmlFor="player-account-email">{t('Sign-in email')}</label>
                 <input
                   id="player-account-email"
                   type="email"
@@ -349,11 +367,11 @@ export default function PlayerAccount() {
               </>
             )}
             <button type="submit" className="game-button player-account__gold" disabled={busy}>
-              {sentTo ? 'Verify and sign in' : 'Send sign-in code'}
+              {sentTo ? t('Verify and sign in') : t('Send sign-in code')}
             </button>
             <GameBackButton
               className="player-account__email-back"
-              label="Back to sign-in options"
+              label={t('Back to sign-in options')}
               showLabel
               disabled={busy}
               onClick={() => {
@@ -364,14 +382,39 @@ export default function PlayerAccount() {
           </form>
         ) : (
           <>
-            <p>Sign in to sync up to three profiles across your devices.</p>
+            <p>{t('Sign in to sync up to three profiles across your devices.')}</p>
             <div className="player-account__providers">
-              <button type="button" disabled={busy} onClick={() => chooseProvider('apple')}>
-                <img src={appleButton} alt="Sign in with Apple" width={195} height={44} />
-              </button>
-              <button type="button" disabled={busy} onClick={() => chooseProvider('google')}>
-                <img src={googleButton} alt="Sign in with Google" width={195} height={44} />
-              </button>
+              {(
+                [
+                  ['apple', 'Sign in with Apple', appleButton],
+                  ['google', 'Sign in with Google', googleButton],
+                ] as const
+              ).map(([provider, label, image]) => {
+                const localizedLabel = t(label)
+                const useLocalizedButton = localizedLabel !== label
+                return (
+                  <button
+                    key={provider}
+                    type="button"
+                    className={
+                      useLocalizedButton ? 'player-account__localized-provider' : undefined
+                    }
+                    disabled={busy}
+                    onClick={() => chooseProvider(provider)}
+                  >
+                    {useLocalizedButton ? (
+                      <>
+                        <span className="player-account__provider-logo" aria-hidden="true">
+                          <img src={image} alt="" width={195} height={44} />
+                        </span>
+                        {localizedLabel}
+                      </>
+                    ) : (
+                      <img src={image} alt={label} width={195} height={44} />
+                    )}
+                  </button>
+                )
+              })}
             </div>
             <button
               type="button"
@@ -382,7 +425,7 @@ export default function PlayerAccount() {
                 setEmailOpen(true)
               }}
             >
-              Continue with email
+              {t('Continue with email')}
             </button>
           </>
         )}
@@ -392,7 +435,7 @@ export default function PlayerAccount() {
             className="game-button game-button--secondary"
             onClick={playWithoutSigningIn}
           >
-            Play without signing in
+            {t('Play without signing in')}
           </button>
         )}
         <div className="player-account__footer">
@@ -400,12 +443,12 @@ export default function PlayerAccount() {
             className="player-account__back"
             label={
               routeState?.pickerFrom
-                ? 'Back to profiles'
+                ? t('Back to profiles')
                 : returnDirectly
                   ? entryReturnTo === '/game'
-                    ? 'Back to game'
-                    : 'Back to home'
-                  : 'Back to profile'
+                    ? t('Back to game')
+                    : t('Back to home')
+                  : t('Back to profile')
             }
             disabled={busy}
             onClick={() =>
@@ -427,16 +470,18 @@ export default function PlayerAccount() {
             target="_blank"
             rel="noreferrer"
           >
-            Privacy policy
+            {t('Privacy policy')}
           </a>
         </div>
       </section>
       <ConfirmExitModal
         open={confirmDelete && Boolean(account)}
-        title="Delete sign-in account?"
-        description="This removes your online sign-in account and its synced profile copies. Your on-device profiles and saved games remain on this device."
-        confirmLabel="Delete account"
-        cancelLabel="Keep account"
+        title={t('Delete sign-in account?')}
+        description={t(
+          'This removes your online sign-in account and its synced profile copies. Your on-device profiles and saved games remain on this device.'
+        )}
+        confirmLabel={t('Delete account')}
+        cancelLabel={t('Keep account')}
         onConfirm={deleteAccount}
         onCancel={() => setConfirmDelete(false)}
       />

@@ -1,3 +1,4 @@
+import { useBetrayalsLanguage } from '../betrayals/localization/useBetrayalsLanguage'
 import { useSeasonAiCapability } from '../ai/competition/SeasonAiContext'
 /**
  * ClosestWithoutGoingOverComp – "Don't Go Over" competition screen.
@@ -10,11 +11,11 @@ import { useSeasonAiCapability } from '../ai/competition/SeasonAiContext'
  *   duel_reveal → animated reveal of duel result
  *   complete    → champion announced
  */
-import { Fragment, useState, useEffect, useRef } from 'react';
+import { Fragment, useState, useEffect, useRef } from 'react'
 import { useCompetitionResultCheckpoint } from '../minigames/competitionResultContext'
-import { motion, AnimatePresence } from 'framer-motion';
-import { useAppDispatch, useAppSelector } from '../store/hooks';
-import type { RootState } from '../store/store';
+import { motion, AnimatePresence } from 'framer-motion'
+import { useAppDispatch, useAppSelector } from '../store/hooks'
+import type { RootState } from '../store/store'
 import {
   startCwgoCompetition,
   setGuesses,
@@ -26,40 +27,40 @@ import {
   revealDuelResults,
   confirmDuelElimination,
   resetCwgo,
-} from '../features/cwgo/cwgoCompetitionSlice';
-import { resolveCompetitionOutcome } from '../features/cwgo/thunks';
-import { CWGO_QUESTIONS } from '../features/cwgo/cwgoQuestions';
+} from '../features/cwgo/cwgoCompetitionSlice'
+import { resolveCompetitionOutcome } from '../features/cwgo/thunks'
+import { CWGO_QUESTIONS } from '../features/cwgo/cwgoQuestions'
 import {
   cwgoInputPlaceholder,
   cwgoInputUnit,
   formatCwgoValue,
   parseCwgoGuess,
-} from '../features/cwgo/cwgoDisplay';
-import { mulberry32 } from '../store/rng';
-import type { CwgoPrizeType, CwgoState } from '../features/cwgo/cwgoCompetitionSlice';
-import type { CwgoResult } from '../features/cwgo/cwgoHelpers';
-import { difficultyLabel } from '../features/cwgo/cwgoHelpers';
-import { resolveAvatar, getDicebear } from '../utils/avatar';
-import type { ReactMinigameCompletion } from './MinigameHost/MinigameHost';
-import NumericKeypad from './NumericKeypad/NumericKeypad';
-import './ClosestWithoutGoingOverComp.css';
+} from '../features/cwgo/cwgoDisplay'
+import { mulberry32 } from '../store/rng'
+import type { CwgoPrizeType, CwgoState } from '../features/cwgo/cwgoCompetitionSlice'
+import type { CwgoResult } from '../features/cwgo/cwgoHelpers'
+import { difficultyLabel } from '../features/cwgo/cwgoHelpers'
+import { resolveAvatar, getDicebear } from '../utils/avatar'
+import type { ReactMinigameCompletion } from './MinigameHost/MinigameHost'
+import NumericKeypad from './NumericKeypad/NumericKeypad'
+import './ClosestWithoutGoingOverComp.css'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 interface Props {
-  participantIds: string[];
-  prizeType: CwgoPrizeType;
-  competitionTitle?: string;
-  seed: number;
-  onComplete?: (completion?: ReactMinigameCompletion) => void;
+  participantIds: string[]
+  prizeType: CwgoPrizeType
+  competitionTitle?: string
+  seed: number
+  onComplete?: (completion?: ReactMinigameCompletion) => void
 }
 
 /** Minimal player info carried in game state. */
 interface GamePlayer {
-  id: string;
-  name: string;
-  avatar: string;
-  isUser?: boolean;
+  id: string
+  name: string
+  avatar: string
+  isUser?: boolean
 }
 
 // ─── Animation variants ───────────────────────────────────────────────────────
@@ -67,18 +68,18 @@ interface GamePlayer {
 const rowVariants = {
   hidden: { opacity: 0, x: -18 },
   visible: { opacity: 1, x: 0 },
-};
+}
 
 const containerVariants = {
   hidden: {},
   visible: { transition: { staggerChildren: 0.1 } },
-};
+}
 
 /** Swap a broken avatar <img> to the Dicebear fallback. Module-level so sub-components can use it. */
 function handleAvatarError(e: React.SyntheticEvent<HTMLImageElement>, name: string) {
-  const img = e.currentTarget;
-  const fallback = getDicebear(name);
-  if (img.src !== fallback) img.src = fallback;
+  const img = e.currentTarget
+  const fallback = getDicebear(name)
+  if (img.src !== fallback) img.src = fallback
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -90,309 +91,320 @@ export default function ClosestWithoutGoingOverComp({
   seed,
   onComplete,
 }: Props) {
+  const { t: localize } = useBetrayalsLanguage()
+
   const aiCapability = useSeasonAiCapability()
-  const dispatch = useAppDispatch();
-  const cwgo = useAppSelector((s: RootState) => (s as RootState & { cwgo: CwgoState }).cwgo);
+  const dispatch = useAppDispatch()
+  const cwgo = useAppSelector((s: RootState) => (s as RootState & { cwgo: CwgoState }).cwgo)
   const players = useAppSelector(
     (s: RootState) =>
       (
         s as RootState & {
-          game: { players: GamePlayer[] };
+          game: { players: GamePlayer[] }
         }
-      ).game?.players ?? [],
-  );
+      ).game?.players ?? []
+  )
 
-  const [humanGuess, setHumanGuess] = useState('');
-  const [inputError, setInputError] = useState('');
+  const [humanGuess, setHumanGuess] = useState('')
+  const [inputError, setInputError] = useState('')
   const editGuess = (key: string) => {
-    setInputError('');
+    setInputError('')
     setHumanGuess((value) => {
-      if (key === 'delete') return value.slice(0, -1);
-      if (key === 'clear') return '';
-      if (key === '.' && value.includes('.')) return value;
-      return (value + key).slice(0, 16);
-    });
-  };
+      if (key === 'delete') return value.slice(0, -1)
+      if (key === 'clear') return ''
+      if (key === '.' && value.includes('.')) return value
+      return (value + key).slice(0, 16)
+    })
+  }
   const handleGuessKey = (event: React.KeyboardEvent<HTMLInputElement>, submit: () => void) => {
     if (/^[0-9]$/.test(event.key) || (event.key === '.' && question?.scale)) {
-      event.preventDefault();
-      editGuess(event.key);
+      event.preventDefault()
+      editGuess(event.key)
     } else if (event.key === 'Backspace' || event.key === 'Delete') {
-      event.preventDefault();
-      editGuess('delete');
+      event.preventDefault()
+      editGuess('delete')
     } else if (event.key === 'Enter') {
-      event.preventDefault();
-      submit();
+      event.preventDefault()
+      submit()
     }
-  };
+  }
 
-  const [duelSelection, setDuelSelection] = useState<string[]>([]);
+  const [duelSelection, setDuelSelection] = useState<string[]>([])
   // Sequential reveal stages for the duel: guesses → answer → outcome
-  const [duelRevealStage, setDuelRevealStage] = useState<'guesses' | 'answer' | 'outcome'>('guesses');
-  const [spectatorMode, setSpectatorMode] = useState<'playing' | 'pending' | 'watching' | 'skipping'>('playing');
-  const questionShownAtRef = useRef(0);
-  const exitCompletedRef = useRef(false);
+  const [duelRevealStage, setDuelRevealStage] = useState<'guesses' | 'answer' | 'outcome'>(
+    'guesses'
+  )
+  const [spectatorMode, setSpectatorMode] = useState<
+    'playing' | 'pending' | 'watching' | 'skipping'
+  >('playing')
+  const questionShownAtRef = useRef(0)
+  const exitCompletedRef = useRef(false)
 
   // Derive helper data
-  const humanPlayer = players.find((p) => p.isUser);
-  const humanId: string | null = humanPlayer?.id ?? null;
+  const humanPlayer = players.find((p) => p.isUser)
+  const humanId: string | null = humanPlayer?.id ?? null
 
   // ── Avatar helpers ─────────────────────────────────────────────────────────
 
   function getPlayer(id: string): GamePlayer | undefined {
-    return players.find((p) => p.id === id);
+    return players.find((p) => p.id === id)
   }
 
   function avatarSrc(id: string): string {
-    const p = getPlayer(id);
-    if (p) return resolveAvatar({ id: p.id, name: p.name, avatar: p.avatar });
-    return getDicebear(id);
+    const p = getPlayer(id)
+    if (p) return resolveAvatar({ id: p.id, name: p.name, avatar: p.avatar })
+    return getDicebear(id)
   }
 
   function playerName(id: string): string {
-    return getPlayer(id)?.name ?? id;
+    return getPlayer(id)?.name ?? id
   }
 
   // Start competition on mount
   useEffect(() => {
-    dispatch(
-      startCwgoCompetition({ aiCapability,
-        participantIds,
-        prizeType,
-        seed,
-      }),
-    );
+    dispatch(startCwgoCompetition({ aiCapability, participantIds, prizeType, seed }))
     return () => {
-      dispatch(resetCwgo());
-    };
+      dispatch(resetCwgo())
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [])
 
   // Begin timing only after React has committed the fully visible input screen.
   useEffect(() => {
-    if (cwgo?.status !== 'mass_input' && cwgo?.status !== 'duel_input') return;
-    questionShownAtRef.current = performance.now();
-  }, [cwgo?.questionIdx, cwgo?.status]);
+    if (cwgo?.status !== 'mass_input' && cwgo?.status !== 'duel_input') return
+    questionShownAtRef.current = performance.now()
+  }, [cwgo?.questionIdx, cwgo?.status])
 
   useEffect(() => {
-    if (cwgo?.status === 'choose_duel') setDuelSelection([]);
-  }, [cwgo?.round, cwgo?.status]);
+    if (cwgo?.status === 'choose_duel') setDuelSelection([])
+  }, [cwgo?.round, cwgo?.status])
 
   function humanResponseTimeMs(): number {
-    return Math.max(0, Math.round(performance.now() - questionShownAtRef.current));
+    return Math.max(0, Math.round(performance.now() - questionShownAtRef.current))
   }
 
   // ── Duel reveal: advance through suspense stages automatically ────────────────
   // guesses (t=0) → answer revealed (t+1.5s) → outcome shown (t+3.2s)
   // Note: clearTimeout on an already-fired timer ID is a safe no-op in JS.
   useEffect(() => {
-    if (cwgo?.status !== 'duel_reveal') return;
-    setDuelRevealStage('guesses');
-    const t1 = setTimeout(() => setDuelRevealStage('answer'), 1500);
-    const t2 = setTimeout(() => setDuelRevealStage('outcome'), 3200);
-    return () => { clearTimeout(t1); clearTimeout(t2); };
-  }, [cwgo?.status]);
+    if (cwgo?.status !== 'duel_reveal') return
+    setDuelRevealStage('guesses')
+    const t1 = setTimeout(() => setDuelRevealStage('answer'), 1500)
+    const t2 = setTimeout(() => setDuelRevealStage('outcome'), 3200)
+    return () => {
+      clearTimeout(t1)
+      clearTimeout(t2)
+    }
+  }, [cwgo?.status])
 
   // ── Auto-advance: AI leader in choose_duel ─────────────────────────────────
   // Automatically pick the duel pair after a short delay so old persisted
   // 3-player finals can still resolve cleanly.
   useEffect(() => {
-    if (cwgo?.status !== 'choose_duel') return;
-    const alive = cwgo.aliveIds;
-    const leaderId = cwgo.leaderId ?? alive[0];
-    if (humanId === leaderId) return; // Human is leader — no auto-advance
+    if (cwgo?.status !== 'choose_duel') return
+    const alive = cwgo.aliveIds
+    const leaderId = cwgo.leaderId ?? alive[0]
+    if (humanId === leaderId) return // Human is leader — no auto-advance
 
     const t = setTimeout(() => {
       if (alive.length === 2) {
-        dispatch(chooseDuelPair([alive[0], alive[1]]));
-        return;
+        dispatch(chooseDuelPair([alive[0], alive[1]]))
+        return
       }
-      const others = alive.filter((id) => id !== leaderId);
+      const others = alive.filter((id) => id !== leaderId)
       if (others.length < 2) {
-        const fallback = alive.slice(0, 2);
-        if (fallback.length === 2) dispatch(chooseDuelPair([fallback[0], fallback[1]]));
-        return;
+        const fallback = alive.slice(0, 2)
+        if (fallback.length === 2) dispatch(chooseDuelPair([fallback[0], fallback[1]]))
+        return
       }
-      const rng = mulberry32((cwgo.seed ^ (cwgo.round * 0xf1ea5eed)) >>> 0);
-      const shuffled = [...others];
+      const rng = mulberry32((cwgo.seed ^ (cwgo.round * 0xf1ea5eed)) >>> 0)
+      const shuffled = [...others]
       for (let i = shuffled.length - 1; i > 0; i--) {
-        const j = Math.floor(rng() * (i + 1));
-        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+        const j = Math.floor(rng() * (i + 1))
+        ;[shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
       }
-      dispatch(chooseDuelPair([shuffled[0], shuffled[1]]));
-    }, 1600);
-    return () => clearTimeout(t);
+      dispatch(chooseDuelPair([shuffled[0], shuffled[1]]))
+    }, 1600)
+    return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cwgo?.status]);
+  }, [cwgo?.status])
 
   // ── Auto-advance: AI-only duel input ───────────────────────────────────────
   // When neither duel participant is the human, fill AI guesses and reveal
   // automatically so the user just watches.
   useEffect(() => {
-    if (cwgo?.status !== 'duel_input' || !cwgo.duelPair) return;
-    if (humanId && cwgo.duelPair.includes(humanId)) return;
+    if (cwgo?.status !== 'duel_input' || !cwgo.duelPair) return
+    if (humanId && cwgo.duelPair.includes(humanId)) return
     const t = setTimeout(() => {
-      dispatch(autoFillAIGuesses({ humanIds: humanId ? [humanId] : [] }));
-      dispatch(revealDuelResults());
-    }, 1800);
-    return () => clearTimeout(t);
+      dispatch(autoFillAIGuesses({ humanIds: humanId ? [humanId] : [] }))
+      dispatch(revealDuelResults())
+    }, 1800)
+    return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cwgo?.status, cwgo?.duelPair]);
+  }, [cwgo?.status, cwgo?.duelPair])
 
   // ── Auto-advance: mass_input when human is not competing ───────────────────
   useEffect(() => {
-    if (cwgo?.status !== 'mass_input') return;
-    if (humanId && cwgo.aliveIds.includes(humanId)) return;
+    if (cwgo?.status !== 'mass_input') return
+    if (humanId && cwgo.aliveIds.includes(humanId)) return
     const t = setTimeout(() => {
-      dispatch(autoFillAIGuesses({ humanIds: humanId ? [humanId] : [] }));
-      dispatch(revealMassResults());
-    }, 1200);
-    return () => clearTimeout(t);
+      dispatch(autoFillAIGuesses({ humanIds: humanId ? [humanId] : [] }))
+      dispatch(revealMassResults())
+    }, 1200)
+    return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cwgo?.status]);
+  }, [cwgo?.status])
 
   useEffect(() => {
-    if (!cwgo || spectatorMode !== 'skipping') return undefined;
+    if (!cwgo || spectatorMode !== 'skipping') return undefined
     if (cwgo.status === 'complete') {
       if (!exitCompletedRef.current) {
-        exitCompletedRef.current = true;
+        exitCompletedRef.current = true
         if (onComplete) {
           onComplete({
             authoritativeWinnerId: cwgo.aliveIds[0] ?? null,
             authoritativeLastPlaceId: cwgo.eliminationOrder[0] ?? null,
-          });
+          })
         } else {
-          dispatch(resolveCompetitionOutcome());
+          dispatch(resolveCompetitionOutcome())
         }
       }
-      return undefined;
+      return undefined
     }
 
     const timer = window.setTimeout(() => {
       if (cwgo.status === 'mass_input') {
-        dispatch(autoFillAIGuesses({ humanIds: humanId ? [humanId] : [] }));
-        dispatch(revealMassResults());
-        return;
+        dispatch(autoFillAIGuesses({ humanIds: humanId ? [humanId] : [] }))
+        dispatch(revealMassResults())
+        return
       }
       if (cwgo.status === 'mass_reveal') {
-        dispatch(confirmMassElimination());
-        return;
+        dispatch(confirmMassElimination())
+        return
       }
       if (cwgo.status === 'choose_duel') {
-        const leaderId = cwgo.leaderId ?? cwgo.aliveIds[0];
-        const candidates = cwgo.aliveIds.filter((id) => id !== leaderId);
-        const pair = candidates.length >= 2 ? candidates.slice(0, 2) : cwgo.aliveIds.slice(0, 2);
-        if (pair.length === 2) dispatch(chooseDuelPair([pair[0], pair[1]]));
-        return;
+        const leaderId = cwgo.leaderId ?? cwgo.aliveIds[0]
+        const candidates = cwgo.aliveIds.filter((id) => id !== leaderId)
+        const pair = candidates.length >= 2 ? candidates.slice(0, 2) : cwgo.aliveIds.slice(0, 2)
+        if (pair.length === 2) dispatch(chooseDuelPair([pair[0], pair[1]]))
+        return
       }
       if (cwgo.status === 'duel_input') {
-        dispatch(autoFillAIGuesses({ humanIds: humanId ? [humanId] : [] }));
-        dispatch(revealDuelResults());
-        return;
+        dispatch(autoFillAIGuesses({ humanIds: humanId ? [humanId] : [] }))
+        dispatch(revealDuelResults())
+        return
       }
-      if (cwgo.status === 'duel_reveal') dispatch(confirmDuelElimination());
-    }, 40);
-    return () => window.clearTimeout(timer);
-  }, [cwgo, dispatch, humanId, onComplete, spectatorMode]);
+      if (cwgo.status === 'duel_reveal') dispatch(confirmDuelElimination())
+    }, 40)
+    return () => window.clearTimeout(timer)
+  }, [cwgo, dispatch, humanId, onComplete, spectatorMode])
 
-  useCompetitionResultCheckpoint(cwgo?.status === 'complete' ? {
-    rawValue: 1, partial: false, completion: {
-      authoritativeWinnerId: cwgo.aliveIds[0] ?? null,
-      authoritativeLastPlaceId: cwgo.eliminationOrder[0] ?? null,
-      lastPlaceType: 'survival',
-      authoritativeRankedIds: [...cwgo.aliveIds, ...cwgo.eliminationOrder.slice().reverse()],
-    },
-  } : null);
+  useCompetitionResultCheckpoint(
+    cwgo?.status === 'complete'
+      ? {
+          rawValue: 1,
+          partial: false,
+          completion: {
+            authoritativeWinnerId: cwgo.aliveIds[0] ?? null,
+            authoritativeLastPlaceId: cwgo.eliminationOrder[0] ?? null,
+            lastPlaceType: 'survival',
+            authoritativeRankedIds: [...cwgo.aliveIds, ...cwgo.eliminationOrder.slice().reverse()],
+          },
+        }
+      : null
+  )
 
   if (!cwgo || cwgo.status === 'idle') {
-    return <div className="cwgo-loading">Loading competition…</div>;
+    return <div className="cwgo-loading">{localize('Loading competition…')}</div>
   }
 
-  const question = CWGO_QUESTIONS[cwgo.questionIdx];
-  const questionInputUnit = cwgoInputUnit(question);
+  const question = CWGO_QUESTIONS[cwgo.questionIdx]
+  const questionInputUnit = cwgoInputUnit(question, localize)
 
   // ── Mass Input ──────────────────────────────────────────────────────────────
 
   function handleMassSubmit() {
     if (!humanId || !cwgo.aliveIds.includes(humanId)) {
       // Human not participating; just fill AI and reveal
-      dispatch(autoFillAIGuesses({ humanIds: humanId ? [humanId] : [] }));
-      dispatch(revealMassResults());
-      return;
+      dispatch(autoFillAIGuesses({ humanIds: humanId ? [humanId] : [] }))
+      dispatch(revealMassResults())
+      return
     }
 
-    const val = parseCwgoGuess(humanGuess, question);
+    const val = parseCwgoGuess(humanGuess, question)
     if (val === null) {
-      setInputError('Please enter a valid number.');
-      return;
+      setInputError('Please enter a valid number.')
+      return
     }
-    setInputError('');
-    dispatch(setGuesses({ [humanId]: val }));
-    dispatch(setResponseTimes({ [humanId]: humanResponseTimeMs() }));
-    dispatch(autoFillAIGuesses({ humanIds: humanId ? [humanId] : [] }));
-    setHumanGuess('');
-    dispatch(revealMassResults());
+    setInputError('')
+    dispatch(setGuesses({ [humanId]: val }))
+    dispatch(setResponseTimes({ [humanId]: humanResponseTimeMs() }))
+    dispatch(autoFillAIGuesses({ humanIds: humanId ? [humanId] : [] }))
+    setHumanGuess('')
+    dispatch(revealMassResults())
   }
 
   // ── Duel Input ──────────────────────────────────────────────────────────────
 
   function handleDuelSubmit() {
-    if (!cwgo.duelPair) return;
-    const isHumanInDuel = humanId && cwgo.duelPair.includes(humanId);
+    if (!cwgo.duelPair) return
+    const isHumanInDuel = humanId && cwgo.duelPair.includes(humanId)
 
     if (isHumanInDuel) {
-      const val = parseCwgoGuess(humanGuess, question);
+      const val = parseCwgoGuess(humanGuess, question)
       if (val === null) {
-        setInputError('Please enter a valid number.');
-        return;
+        setInputError('Please enter a valid number.')
+        return
       }
-      setInputError('');
-      dispatch(setGuesses({ [humanId]: val }));
-      dispatch(setResponseTimes({ [humanId]: humanResponseTimeMs() }));
+      setInputError('')
+      dispatch(setGuesses({ [humanId]: val }))
+      dispatch(setResponseTimes({ [humanId]: humanResponseTimeMs() }))
     }
 
     // Fill AI guesses for non-human duel participant
-    dispatch(autoFillAIGuesses({ humanIds: humanId ? [humanId] : [] }));
-    setHumanGuess('');
-    dispatch(revealDuelResults());
+    dispatch(autoFillAIGuesses({ humanIds: humanId ? [humanId] : [] }))
+    setHumanGuess('')
+    dispatch(revealDuelResults())
   }
 
   // ─── Render ─────────────────────────────────────────────────────────────────
 
-  const prizeLabel = competitionTitle ?? (prizeType === 'LOH' ? '🏆 Leader of the Hub' : '🔑 Power of Safety');
+  const prizeLabel =
+    competitionTitle ?? (prizeType === 'LOH' ? '🏆 Leader of the Hub' : '🔑 Power of Safety')
 
   // Hide the question card during choose_duel — the question belongs to the
   // upcoming duel, not the leader-pick phase.
   function handleMassContinue() {
-    const humanWasEliminated = humanId !== null && cwgo.lastEliminated.includes(humanId);
-    dispatch(confirmMassElimination());
-    if (humanWasEliminated) setSpectatorMode('pending');
+    const humanWasEliminated = humanId !== null && cwgo.lastEliminated.includes(humanId)
+    dispatch(confirmMassElimination())
+    if (humanWasEliminated) setSpectatorMode('pending')
   }
 
   function handleDuelContinue() {
-    const humanLosesLastLife = humanId !== null
-      && cwgo.duelPair?.includes(humanId)
-      && cwgo.duelWinnerId !== null
-      && cwgo.duelWinnerId !== humanId
-      && (cwgo.playerScores[humanId] ?? 3) <= 1;
-    dispatch(confirmDuelElimination());
-    if (humanLosesLastLife) setSpectatorMode('pending');
+    const humanLosesLastLife =
+      humanId !== null &&
+      cwgo.duelPair?.includes(humanId) &&
+      cwgo.duelWinnerId !== null &&
+      cwgo.duelWinnerId !== humanId &&
+      (cwgo.playerScores[humanId] ?? 3) <= 1
+    dispatch(confirmDuelElimination())
+    if (humanLosesLastLife) setSpectatorMode('pending')
   }
 
   function handleChooseDuel() {
-    if (!humanId || leaderId !== humanId) return;
+    if (!humanId || leaderId !== humanId) return
     if (cwgo.aliveIds.length === 2) {
-      dispatch(chooseDuelPair([cwgo.aliveIds[0], cwgo.aliveIds[1]]));
-      return;
+      dispatch(chooseDuelPair([cwgo.aliveIds[0], cwgo.aliveIds[1]]))
+      return
     }
     if (duelSelection.length === 2) {
-      dispatch(chooseDuelPair([duelSelection[0], duelSelection[1]]));
+      dispatch(chooseDuelPair([duelSelection[0], duelSelection[1]]))
     }
   }
 
-  const isSpectatorChoice = spectatorMode === 'pending';
-  const showQuestion = cwgo.status !== 'choose_duel' && !isSpectatorChoice;
-  const displayRound = cwgo.round + 1;
+  const isSpectatorChoice = spectatorMode === 'pending'
+  const showQuestion = cwgo.status !== 'choose_duel' && !isSpectatorChoice
+  const displayRound = cwgo.round + 1
   const stageLabel = isSpectatorChoice
     ? 'Spectator choice'
     : cwgo.status === 'complete'
@@ -403,31 +415,31 @@ export default function ClosestWithoutGoingOverComp({
           ? `Final duel · Round ${displayRound}`
           : cwgo.status === 'mass_reveal'
             ? `Round ${displayRound} results`
-            : `${cwgo.stage === 'final' ? 'Final' : 'Qualifier'} · Round ${displayRound}`;
-  const leaderId = cwgo.leaderId ?? cwgo.aliveIds[0];
-  const isHumanLeader = humanId === leaderId;
+            : `${cwgo.stage === 'final' ? 'Final' : 'Qualifier'} · Round ${displayRound}`
+  const leaderId = cwgo.leaderId ?? cwgo.aliveIds[0]
+  const isHumanLeader = humanId === leaderId
 
   return (
     <div className={`cwgo cwgo--${cwgo.status}`} data-testid="cwgo-stage">
-      <section className="cwgo__panel" aria-label="Don't Go Over competition">
+      <section className="cwgo__panel" aria-label={localize("Don't Go Over competition")}>
         <header className="cwgo__header">
           <div className="cwgo__title-row">
             <div className="cwgo__title-copy">
               <p className="cwgo__eyebrow">{prizeLabel}</p>
-              <h2 className="cwgo__title">Don&apos;t Go Over</h2>
+              <h2 className="cwgo__title">{localize("Don't Go Over")}</h2>
             </div>
             <span className="cwgo__stage-pill">{stageLabel}</span>
           </div>
           <div className="cwgo__statusline">
             {cwgo.stage === 'final' && !isSpectatorChoice ? (
-              <div className="cwgo-lives" aria-label="Finalist lives">
+              <div className="cwgo-lives" aria-label={localize('Finalist lives')}>
                 {cwgo.aliveIds.map((id) => (
                   <span key={id} className="cwgo-lives__player">
                     <strong>
                       {playerName(id)}
-                      {id === humanId ? ' (You)' : ''}
+                      {id === humanId ? localize(' (You)') : ''}
                     </strong>
-                    <span aria-label={`${cwgo.playerScores[id] ?? 0} lives`}>
+                    <span aria-label={localize(`${cwgo.playerScores[id] ?? 0} lives`)}>
                       {'❤️'.repeat(Math.max(0, cwgo.playerScores[id] ?? 0))}
                     </span>
                   </span>
@@ -437,11 +449,11 @@ export default function ClosestWithoutGoingOverComp({
               <>
                 <span>
                   {isSpectatorChoice
-                    ? 'Your run has ended'
-                    : `${cwgo.aliveIds.length} players remain`}
+                    ? localize('Your run has ended')
+                    : localize(`${cwgo.aliveIds.length} players remain`)}
                 </span>
                 {spectatorMode === 'watching' && (
-                  <span className="cwgo__spectator-tag">Spectating</span>
+                  <span className="cwgo__spectator-tag">{localize('Spectating')}</span>
                 )}
               </>
             )}
@@ -450,14 +462,14 @@ export default function ClosestWithoutGoingOverComp({
 
         <section
           className={`cwgo__question${showQuestion ? '' : ' cwgo__question--context'}`}
-          aria-label="Current round"
+          aria-label={localize('Current round')}
         >
           <p className="cwgo__question-label">
             {showQuestion
-              ? 'Current question'
+              ? localize('Current question')
               : isSpectatorChoice
-                ? 'Competition continues'
-                : 'Final round'}
+                ? localize('Competition continues')
+                : localize('Final round')}
             {showQuestion && question && (
               <span
                 className={`cwgo__difficulty cwgo__difficulty--${difficultyLabel(
@@ -466,23 +478,23 @@ export default function ClosestWithoutGoingOverComp({
                   .toLowerCase()
                   .replace(/\s+/g, '-')}`}
               >
-                {difficultyLabel(question.difficulty)}
+                {localize(difficultyLabel(question.difficulty))}
               </span>
             )}
           </p>
           <p className="cwgo__question-text">
             {showQuestion && question
-              ? question.prompt
+              ? localize(question.prompt)
               : isSpectatorChoice
-                ? 'Choose whether to watch the remaining players.'
-                : 'The leader is selecting the final duel.'}
+                ? localize('Choose whether to watch the remaining players.')
+                : localize('The leader is selecting the final duel.')}
           </p>
           <p className="cwgo__question-unit">
             {showQuestion && questionInputUnit
-              ? `Answer in: ${questionInputUnit}`
+              ? localize(`Answer in: ${questionInputUnit}`)
               : isSpectatorChoice
-                ? 'The game will continue either way.'
-                : 'The winner claims the prize.'}
+                ? localize('The game will continue either way.')
+                : localize('The winner claims the prize.')}
           </p>
         </section>
 
@@ -499,8 +511,12 @@ export default function ClosestWithoutGoingOverComp({
                 <span className="cwgo-spectator-choice__icon" aria-hidden="true">
                   👁
                 </span>
-                <h3>How would you like to continue?</h3>
-                <p>Watch the remaining players at normal speed, or skip ahead to the winner.</p>
+                <h3>{localize('How would you like to continue?')}</h3>
+                <p>
+                  {localize(
+                    'Watch the remaining players at normal speed, or skip ahead to the winner.'
+                  )}
+                </p>
               </motion.div>
             ) : spectatorMode === 'skipping' && cwgo.status !== 'complete' ? (
               <div
@@ -509,7 +525,7 @@ export default function ClosestWithoutGoingOverComp({
                 role="status"
                 aria-live="polite"
               >
-                Fast-forwarding to the winner…
+                {localize('Fast-forwarding to the winner…') + ' '}
               </div>
             ) : (
               <>
@@ -536,7 +552,7 @@ export default function ClosestWithoutGoingOverComp({
                     </div>
 
                     <p className="cwgo-mass-input__subtitle">
-                      Enter your best guess without going over!
+                      {localize('Enter your best guess without going over!') + ' '}
                     </p>
 
                     {humanId && cwgo.aliveIds.includes(humanId) ? (
@@ -550,18 +566,18 @@ export default function ClosestWithoutGoingOverComp({
                               onError={(e) => handleAvatarError(e, playerName(humanId))}
                             />
                           </div>
-                          <span>Your guess</span>
+                          <span>{localize('Your guess')}</span>
                         </div>
                         <div className="cwgo-mass-input__input-row">
                           <input
                             type="text"
                             inputMode="none"
                             readOnly
-                            aria-label="Your guess"
+                            aria-label={localize('Your guess')}
                             className="cwgo-mass-input__input"
                             value={humanGuess}
                             onChange={(e) => setHumanGuess(e.target.value)}
-                            placeholder={cwgoInputPlaceholder(question)}
+                            placeholder={cwgoInputPlaceholder(question, localize)}
                             onKeyDown={(e) => handleGuessKey(e, handleMassSubmit)}
                           />
                         </div>
@@ -572,8 +588,11 @@ export default function ClosestWithoutGoingOverComp({
                       </div>
                     ) : (
                       <div className="cwgo-mass-input__auto-status">
-                        <p>Players are entering their guesses…</p>
-                        <div className="cwgo-auto-dots" aria-label="AI players guessing">
+                        <p>{localize('Players are entering their guesses…')}</p>
+                        <div
+                          className="cwgo-auto-dots"
+                          aria-label={localize('Other contestants guessing')}
+                        >
                           <span className="cwgo-auto-dots__dot" />
                           <span className="cwgo-auto-dots__dot" />
                           <span className="cwgo-auto-dots__dot" />
@@ -594,12 +613,15 @@ export default function ClosestWithoutGoingOverComp({
                   >
                     <p className="cwgo-reveal__heading">
                       {cwgo.revealResults.every((result) => result.wentOver) ? (
-                        'Everyone went over — no elimination. New question.'
+                        localize('Everyone went over — no elimination. New question.')
                       ) : (
                         <>
-                          Results — Answer:{' '}
+                          {localize('Results — Answer:')}{' '}
                           <strong>
-                            {formatCwgoValue(question.answer, question, { includeUnit: true })}
+                            {formatCwgoValue(question.answer, question, {
+                              includeUnit: true,
+                              translate: localize,
+                            })}
                           </strong>
                         </>
                       )}
@@ -607,7 +629,7 @@ export default function ClosestWithoutGoingOverComp({
                     <div className="cwgo-results-wrap">
                       <div className="cwgo-reveal">
                         {cwgo.revealResults.map((r: CwgoResult, i: number) => {
-                          const isLastElim = cwgo.lastEliminated.includes(r.playerId);
+                          const isLastElim = cwgo.lastEliminated.includes(r.playerId)
                           return (
                             <motion.div
                               key={r.playerId}
@@ -634,12 +656,16 @@ export default function ClosestWithoutGoingOverComp({
                               </div>
                               <div className="cwgo-result-row__guess-wrap">
                                 <span className="cwgo-result-row__guess">
-                                  {formatCwgoValue(r.guess, question)}
+                                  {formatCwgoValue(r.guess, question, { translate: localize })}
                                 </span>
                                 <span className="cwgo-result-row__diff">
                                   {r.wentOver
-                                    ? `over by ${formatCwgoValue(Math.abs(r.diff), question)}`
-                                    : `diff: ${formatCwgoValue(r.diff, question)}`}
+                                    ? localize(
+                                        `over by ${formatCwgoValue(Math.abs(r.diff), question, { translate: localize })}`
+                                      )
+                                    : localize(
+                                        `diff: ${formatCwgoValue(r.diff, question, { translate: localize })}`
+                                      )}
                                 </span>
                                 {r.responseTimeMs !== undefined && (
                                   <span className="cwgo-result-row__diff">
@@ -654,11 +680,13 @@ export default function ClosestWithoutGoingOverComp({
                                   animate={{ opacity: 1, scale: 1 }}
                                   transition={{ delay: i * 0.09 + 0.5, duration: 0.25 }}
                                 >
-                                  <span className="cwgo-elim-stamp__text">Eliminated</span>
+                                  <span className="cwgo-elim-stamp__text">
+                                    {localize('Eliminated')}
+                                  </span>
                                 </motion.div>
                               )}
                             </motion.div>
-                          );
+                          )
                         })}
                       </div>
                     </div>
@@ -689,7 +717,7 @@ export default function ClosestWithoutGoingOverComp({
                                 />
                               </div>
                               <div>
-                                <p className="cwgo-choose__leader-label">👑 Leader</p>
+                                <p className="cwgo-choose__leader-label">{localize('👑 Leader')}</p>
                                 <p className="cwgo-choose__leader-name">{playerName(leaderId)}</p>
                               </div>
                             </div>
@@ -698,7 +726,8 @@ export default function ClosestWithoutGoingOverComp({
                               cwgo.aliveIds.length === 2 ? (
                                 <>
                                   <p className="cwgo-choose__instruction">
-                                    Only two players remain. Start the deciding duel.
+                                    {localize('Only two players remain. Start the deciding duel.') +
+                                      ' '}
                                   </p>
                                 </>
                               ) : (
@@ -713,11 +742,12 @@ export default function ClosestWithoutGoingOverComp({
                             ) : (
                               <>
                                 <p className="cwgo-choose__instruction">
-                                  {playerName(leaderId)} is choosing who duels…
+                                  {playerName(leaderId)}
+                                  {' ' + localize('is choosing who duels…') + ' '}
                                 </p>
                                 <div
                                   className="cwgo-auto-dots"
-                                  aria-label="Auto-selecting duel pair"
+                                  aria-label={localize('Auto-selecting duel pair')}
                                 >
                                   <span className="cwgo-auto-dots__dot" />
                                   <span className="cwgo-auto-dots__dot" />
@@ -726,7 +756,7 @@ export default function ClosestWithoutGoingOverComp({
                               </>
                             )}
                           </>
-                        );
+                        )
                       })()}
                     </div>
                   </motion.div>
@@ -758,18 +788,18 @@ export default function ClosestWithoutGoingOverComp({
                               onError={(e) => handleAvatarError(e, playerName(humanId))}
                             />
                           </div>
-                          <span>Your duel guess</span>
+                          <span>{localize('Your duel guess')}</span>
                         </div>
                         <div className="cwgo-mass-input__input-row">
                           <input
                             type="text"
                             inputMode="none"
                             readOnly
-                            aria-label="Your guess"
+                            aria-label={localize('Your guess')}
                             className="cwgo-mass-input__input"
                             value={humanGuess}
                             onChange={(e) => setHumanGuess(e.target.value)}
-                            placeholder={cwgoInputPlaceholder(question)}
+                            placeholder={cwgoInputPlaceholder(question, localize)}
                             onKeyDown={(e) => handleGuessKey(e, handleDuelSubmit)}
                           />
                         </div>
@@ -780,8 +810,8 @@ export default function ClosestWithoutGoingOverComp({
                       </div>
                     ) : (
                       <div className="cwgo-duel__auto-start">
-                        <p className="cwgo-duel__auto-label">⚔️ Duel starting…</p>
-                        <div className="cwgo-auto-dots" aria-label="Duel starting">
+                        <p className="cwgo-duel__auto-label">{localize('⚔️ Duel starting…')}</p>
+                        <div className="cwgo-auto-dots" aria-label={localize('Duel starting')}>
                           <span className="cwgo-auto-dots__dot" />
                           <span className="cwgo-auto-dots__dot" />
                           <span className="cwgo-auto-dots__dot" />
@@ -817,7 +847,7 @@ export default function ClosestWithoutGoingOverComp({
                               animate={{ opacity: 1, y: 0 }}
                               exit={{ opacity: 0, y: 6 }}
                             >
-                              Guesses locked in 🔒
+                              {localize('Guesses locked in 🔒') + ' '}
                             </motion.p>
                           )}
                           {duelRevealStage !== 'guesses' && (
@@ -828,9 +858,12 @@ export default function ClosestWithoutGoingOverComp({
                               animate={{ scale: 1, opacity: 1 }}
                               transition={{ type: 'spring', stiffness: 380, damping: 18 }}
                             >
-                              Answer:{' '}
+                              {localize('Answer:')}{' '}
                               <strong>
-                                {formatCwgoValue(question.answer, question, { includeUnit: true })}
+                                {formatCwgoValue(question.answer, question, {
+                                  includeUnit: true,
+                                  translate: localize,
+                                })}
                               </strong>
                             </motion.p>
                           )}
@@ -841,8 +874,8 @@ export default function ClosestWithoutGoingOverComp({
                         {(() => {
                           // Whether the outcome (winner/loser styling) is visible.
                           // Hoisted outside map to avoid recomputing on every iteration.
-                          const showOutcome = duelRevealStage === 'outcome';
-                          const isRedraw = showOutcome && !cwgo.duelWinnerId;
+                          const showOutcome = duelRevealStage === 'outcome'
+                          const isRedraw = showOutcome && !cwgo.duelWinnerId
 
                           return cwgo.revealResults.map((r: CwgoResult, i: number) => {
                             // Build side CSS class once per side rather than inside JSX.
@@ -858,7 +891,7 @@ export default function ClosestWithoutGoingOverComp({
                               !showOutcome ? 'cwgo-duel__side--pending' : '',
                             ]
                               .filter(Boolean)
-                              .join(' ');
+                              .join(' ')
 
                             return (
                               <Fragment key={r.playerId}>
@@ -887,8 +920,8 @@ export default function ClosestWithoutGoingOverComp({
                                       >
                                         <span className="cwgo-duel__elim-text">
                                           {(cwgo.playerScores[r.playerId] ?? 3) <= 1
-                                            ? 'Out'
-                                            : '−1 life'}
+                                            ? localize('Out')
+                                            : localize('−1 life')}
                                         </span>
                                       </motion.div>
                                     )}
@@ -905,7 +938,7 @@ export default function ClosestWithoutGoingOverComp({
                                   )}
                                   <p className="cwgo-duel__player-name">{playerName(r.playerId)}</p>
                                   <p className="cwgo-duel__score">
-                                    {formatCwgoValue(r.guess, question)}
+                                    {formatCwgoValue(r.guess, question, { translate: localize })}
                                   </p>
                                   {r.responseTimeMs !== undefined && (
                                     <p className="cwgo-duel__diff">
@@ -920,25 +953,29 @@ export default function ClosestWithoutGoingOverComp({
                                       transition={{ duration: 0.3 }}
                                     >
                                       {r.wentOver
-                                        ? `over by ${formatCwgoValue(Math.abs(r.diff), question)}`
-                                        : `diff: ${formatCwgoValue(r.diff, question)}`}
+                                        ? localize(
+                                            `over by ${formatCwgoValue(Math.abs(r.diff), question, { translate: localize })}`
+                                          )
+                                        : localize(
+                                            `diff: ${formatCwgoValue(r.diff, question, { translate: localize })}`
+                                          )}
                                     </motion.p>
                                   )}
                                 </motion.div>
                                 {i === 0 && (
                                   <div className="cwgo-duel__vs-sep">
-                                    <span className="cwgo-duel__vs-label">VS</span>
+                                    <span className="cwgo-duel__vs-label">{localize('VS')}</span>
                                   </div>
                                 )}
                               </Fragment>
-                            );
-                          });
+                            )
+                          })
                         })()}
                       </div>
 
                       <p className="cwgo-duel-reveal__outcome-slot">
                         {duelRevealStage === 'outcome' && !cwgo.duelWinnerId
-                          ? 'Both players went over — new question.'
+                          ? localize('Both players went over — new question.')
                           : ' '}
                       </p>
                     </motion.div>
@@ -958,7 +995,7 @@ export default function ClosestWithoutGoingOverComp({
                         cwgo.aliveIds[0],
                         '| prizeType =',
                         prizeType
-                      );
+                      )
                     }}
                   >
                     <motion.div
@@ -981,9 +1018,12 @@ export default function ClosestWithoutGoingOverComp({
                         onError={(e) => handleAvatarError(e, playerName(cwgo.aliveIds[0]))}
                       />
                     </motion.div>
-                    <p className="cwgo-complete__title">{playerName(cwgo.aliveIds[0])} wins!</p>
+                    <p className="cwgo-complete__title">
+                      {playerName(cwgo.aliveIds[0])}
+                      {' ' + localize('wins!')}
+                    </p>
                     <p className="cwgo-complete__prize">{prizeLabel}</p>
-                    <p className="cwgo-complete__sub">Closest without going over!</p>
+                    <p className="cwgo-complete__sub">{localize('Closest without going over!')}</p>
                   </motion.div>
                 )}
               </>
@@ -999,19 +1039,19 @@ export default function ClosestWithoutGoingOverComp({
                 type="button"
                 onClick={() => setSpectatorMode('watching')}
               >
-                Watch game
+                {localize('Watch game') + ' '}
               </button>
               <button
                 className="cwgo-btn cwgo-btn--secondary cwgo-btn--lg"
                 type="button"
                 onClick={() => setSpectatorMode('skipping')}
               >
-                Skip to winner
+                {localize('Skip to winner') + ' '}
               </button>
             </div>
           ) : spectatorMode === 'skipping' && cwgo.status !== 'complete' ? (
             <button className="cwgo-btn cwgo-btn--purple cwgo-btn--lg" type="button" disabled>
-              Fast-forwarding…
+              {localize('Fast-forwarding…') + ' '}
             </button>
           ) : cwgo.status === 'mass_input' ? (
             humanId && cwgo.aliveIds.includes(humanId) ? (
@@ -1020,11 +1060,11 @@ export default function ClosestWithoutGoingOverComp({
                 type="button"
                 onClick={handleMassSubmit}
               >
-                Lock in guess
+                {localize('Lock in guess') + ' '}
               </button>
             ) : (
               <button className="cwgo-btn cwgo-btn--purple cwgo-btn--lg" type="button" disabled>
-                Waiting for guesses…
+                {localize('Waiting for guesses…') + ' '}
               </button>
             )
           ) : cwgo.status === 'mass_reveal' ? (
@@ -1033,7 +1073,7 @@ export default function ClosestWithoutGoingOverComp({
               type="button"
               onClick={handleMassContinue}
             >
-              Continue
+              {localize('Continue') + ' '}
             </button>
           ) : cwgo.status === 'choose_duel' ? (
             isHumanLeader ? (
@@ -1043,11 +1083,11 @@ export default function ClosestWithoutGoingOverComp({
                 disabled={cwgo.aliveIds.length > 2 && duelSelection.length < 2}
                 onClick={handleChooseDuel}
               >
-                {cwgo.aliveIds.length === 2 ? 'Start duel' : 'Send to duel'}
+                {cwgo.aliveIds.length === 2 ? localize('Start duel') : localize('Send to duel')}
               </button>
             ) : (
               <button className="cwgo-btn cwgo-btn--purple cwgo-btn--lg" type="button" disabled>
-                Leader is choosing…
+                {localize('Leader is choosing…') + ' '}
               </button>
             )
           ) : cwgo.status === 'duel_input' ? (
@@ -1057,11 +1097,11 @@ export default function ClosestWithoutGoingOverComp({
                 type="button"
                 onClick={handleDuelSubmit}
               >
-                Lock in duel guess
+                {localize('Lock in duel guess') + ' '}
               </button>
             ) : (
               <button className="cwgo-btn cwgo-btn--purple cwgo-btn--lg" type="button" disabled>
-                Duel starting…
+                {localize('Duel starting…') + ' '}
               </button>
             )
           ) : cwgo.status === 'duel_reveal' ? (
@@ -1071,11 +1111,11 @@ export default function ClosestWithoutGoingOverComp({
                 type="button"
                 onClick={handleDuelContinue}
               >
-                {cwgo.duelWinnerId ? 'Continue' : 'New question'}
+                {cwgo.duelWinnerId ? localize('Continue') : localize('New question')}
               </button>
             ) : (
               <button className="cwgo-btn cwgo-btn--purple cwgo-btn--lg" type="button" disabled>
-                Revealing result…
+                {localize('Revealing result…') + ' '}
               </button>
             )
           ) : cwgo.status === 'complete' && cwgo.aliveIds.length > 0 ? (
@@ -1087,13 +1127,13 @@ export default function ClosestWithoutGoingOverComp({
                   onComplete({
                     authoritativeWinnerId: cwgo.aliveIds[0] ?? null,
                     authoritativeLastPlaceId: cwgo.eliminationOrder[0] ?? null,
-                  });
+                  })
                 } else {
-                  dispatch(resolveCompetitionOutcome());
+                  dispatch(resolveCompetitionOutcome())
                 }
               }}
             >
-              Claim prize
+              {localize('Claim prize') + ' '}
             </button>
           ) : (
             <span className="cwgo__action-placeholder" aria-hidden="true" />
@@ -1101,7 +1141,7 @@ export default function ClosestWithoutGoingOverComp({
         </footer>
       </section>
     </div>
-  );
+  )
 }
 
 // ─── CwgoAvatar — small participant chip ──────────────────────────────────────
@@ -1113,13 +1153,15 @@ function CwgoAvatar({
   isUser,
   ringClass,
 }: {
-  id: string;
-  name: string;
-  src: string;
-  isUser?: boolean;
-  ringClass?: string;
+  id: string
+  name: string
+  src: string
+  isUser?: boolean
+  ringClass?: string
 }) {
-  const [imgSrc, setImgSrc] = useState(src);
+  const { t: localize } = useBetrayalsLanguage()
+
+  const [imgSrc, setImgSrc] = useState(src)
   return (
     <div className="cwgo-avatar">
       <div className={`cwgo-avatar__ring${ringClass ? ' ' + ringClass : ''}`}>
@@ -1131,10 +1173,10 @@ function CwgoAvatar({
           onError={() => setImgSrc(getDicebear(name))}
         />
       </div>
-      {isUser && <span className="cwgo-avatar__you">YOU</span>}
+      {isUser && <span className="cwgo-avatar__you">{localize('YOU')}</span>}
       <span className="cwgo-avatar__name">{name}</span>
     </div>
-  );
+  )
 }
 
 // ─── DuelVsCard — pre-reveal face-off display ─────────────────────────────────
@@ -1144,10 +1186,12 @@ function DuelVsCard({
   playerName,
   avatarSrc,
 }: {
-  pair: [string, string];
-  playerName: (id: string) => string;
-  avatarSrc: (id: string) => string;
+  pair: [string, string]
+  playerName: (id: string) => string
+  avatarSrc: (id: string) => string
 }) {
+  const { t: localize } = useBetrayalsLanguage()
+
   return (
     <div className="cwgo-duel__vs-card">
       <div key={pair[0]} className="cwgo-duel__side">
@@ -1162,7 +1206,7 @@ function DuelVsCard({
         <p className="cwgo-duel__player-name">{playerName(pair[0])}</p>
       </div>
       <div className="cwgo-duel__vs-sep">
-        <span className="cwgo-duel__vs-label">VS</span>
+        <span className="cwgo-duel__vs-label">{localize('VS')}</span>
       </div>
       <div key={pair[1]} className="cwgo-duel__side">
         <div className="cwgo-duel__avatar-ring">
@@ -1176,7 +1220,7 @@ function DuelVsCard({
         <p className="cwgo-duel__player-name">{playerName(pair[1])}</p>
       </div>
     </div>
-  );
+  )
 }
 
 // ─── LeaderDuelPicker (Human leader) ─────────────────────────────────────────
@@ -1188,31 +1232,33 @@ function LeaderDuelPicker({
   avatarSrc,
   onSelectionChange,
 }: {
-  aliveIds: string[];
-  leaderId?: string;
-  playerName: (id: string) => string;
-  avatarSrc: (id: string) => string;
-  onSelectionChange: (selected: string[]) => void;
+  aliveIds: string[]
+  leaderId?: string
+  playerName: (id: string) => string
+  avatarSrc: (id: string) => string
+  onSelectionChange: (selected: string[]) => void
 }) {
-  const [selected, setSelected] = useState<string[]>([]);
+  const { t: localize } = useBetrayalsLanguage()
+
+  const [selected, setSelected] = useState<string[]>([])
 
   const toggle = (id: string) => {
     const nextSelection = selected.includes(id)
       ? selected.filter((candidate) => candidate !== id)
       : selected.length < 2
         ? [...selected, id]
-        : selected;
-    setSelected(nextSelection);
-    onSelectionChange(nextSelection);
-  };
+        : selected
+    setSelected(nextSelection)
+    onSelectionChange(nextSelection)
+  }
 
-  const leader = leaderId ?? aliveIds[0];
-  const candidates = aliveIds.filter((id) => id !== leader);
+  const leader = leaderId ?? aliveIds[0]
+  const candidates = aliveIds.filter((id) => id !== leader)
 
   return (
     <div className="cwgo-choose cwgo-choose--picker">
       <div className="cwgo-choose__scroll-body">
-        <p className="cwgo-choose__instruction">Pick 2 players to send to a duel:</p>
+        <p className="cwgo-choose__instruction">{localize('Pick 2 players to send to a duel:')}</p>
         <div className="cwgo-choose__grid">
           {candidates.map((id) => (
             <button
@@ -1254,7 +1300,7 @@ function LeaderDuelPicker({
                 </div>
                 <span className="cwgo-choose__preview-name">{playerName(selected[0])}</span>
               </div>
-              <span className="cwgo-choose__vs">⚔️ VS ⚔️</span>
+              <span className="cwgo-choose__vs">{localize('⚔️ VS ⚔️')}</span>
               <div className="cwgo-choose__preview-side">
                 <div className="cwgo-choose__preview-avatar">
                   <img
@@ -1271,5 +1317,5 @@ function LeaderDuelPicker({
         </AnimatePresence>
       </div>
     </div>
-  );
+  )
 }

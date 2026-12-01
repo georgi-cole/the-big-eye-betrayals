@@ -12,9 +12,10 @@ import {
 import type { BetrayalsMilestones } from './BetrayalsAchievements'
 import { ObservatoryWindow } from './ObservatoryWindow'
 import { useObservatorySky } from './observatoryWeather'
-import type { BetrayalsProductKey } from './commerce/catalog'
+import type { BetrayalsStoreFocus } from './betrayalsNavigation'
 import { CASTLE_ROLE_CATALOG, CASTLE_ROLE_PLAYTEST, type CastleRolePreview } from './castleRoles'
 import { IS_BETRAYALS_QA_BUILD } from './qaBuild'
+import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import './betrayalsHome.css'
 import './ceremonyActions.css'
 
@@ -50,7 +51,7 @@ type HomeProps = {
   profiles?: BetrayalsProfileControls
   market?: import('./BetrayalsStore').BetrayalsStoreProps
   onOpenStore?: () => void
-  onUpgrade?: (product: BetrayalsProductKey) => void
+  onUpgrade?: (product: BetrayalsStoreFocus) => void
   milestones?: BetrayalsMilestones
   name: string
   onNameChange: (name: string) => void
@@ -76,6 +77,7 @@ export function BetrayalsHome({
   onReturnToSeason,
   onResumeLegacy,
 }: HomeProps) {
+  const { t } = useBetrayalsLanguage()
   const westLantern = useRef<HTMLSpanElement>(null)
   const eastLantern = useRef<HTMLSpanElement>(null)
   const [backdropReady, setBackdropReady] = useState(false)
@@ -123,8 +125,8 @@ export function BetrayalsHome({
 
   async function shareGame() {
     const data = {
-      title: 'The Big Eye: Betrayals',
-      text: 'Enter the castle. Decide whom to trust.',
+      title: t('The Big Eye: Betrayals'),
+      text: t('Enter the castle. Decide whom to trust.'),
       url: window.location.href,
     }
     try {
@@ -150,7 +152,7 @@ export function BetrayalsHome({
           duration={3400}
           ready={backdropReady}
           progress={backdropReady ? 100 : 0}
-          status="Lighting the castle lanterns…"
+          status={t('Lighting the castle lanterns…')}
           lanternTargets={[westLantern, eastLantern]}
           onFinish={finishOpening}
         />
@@ -197,8 +199,8 @@ export function BetrayalsHome({
           <button
             type="button"
             className="betrayals-home__compass"
-            aria-label="Profile"
-            title="Profile"
+            aria-label={t('Profile')}
+            title={t('Profile')}
             onClick={profiles.openProfile}
           >
             <span className="betrayals-home__compass-dial" aria-hidden="true">
@@ -216,13 +218,13 @@ export function BetrayalsHome({
               <span className="betrayals-eye" aria-hidden="true" />
               <p>The Big Eye</p>
             </div>
-            <h1>Betrayals</h1>
+            <h1>{t('Betrayals')}</h1>
             {IS_BETRAYALS_QA_BUILD && <p className="betrayals-home__qa-label">QA build</p>}
           </div>
           <form className="betrayals-home__controls" onSubmit={selectPrimaryAction}>
             {!profiles && !continuing && (
               <label className="betrayals-home__guest">
-                Your name
+                {t('Your name')}
                 <input
                   value={name}
                   maxLength={24}
@@ -252,7 +254,7 @@ export function BetrayalsHome({
               </label>
             )}
             <button type="submit" className="betrayals-ceremony-action--primary">
-              {actionLabel}
+              {t(actionLabel)}
             </button>
             <div className="betrayals-home__secondary">
               {(['rules', 'store'] as const).map((panel) => (
@@ -268,24 +270,24 @@ export function BetrayalsHome({
                   }}
                 >
                   <UtilityIcon kind={panel} />
-                  {panel === 'rules' ? 'Rules' : 'Store'}
+                  {t(panel === 'rules' ? 'Rules' : 'Store')}
                 </button>
               ))}
             </div>
             {setup ? (
               <button type="button" className="betrayals-home__link" onClick={setup.openAccount}>
-                Account sign-in
+                {t('Account sign-in')}
               </button>
             ) : (
               <>
                 {onResumeLegacy && (
                   <button type="button" className="betrayals-home__link" onClick={onResumeLegacy}>
-                    Resume previous season
+                    {t('Resume previous season')}
                   </button>
                 )}
                 {seasonState === 'settled' && (
                   <button type="button" className="betrayals-home__link" onClick={onReturnToSeason}>
-                    View season result
+                    {t('View season result')}
                   </button>
                 )}
               </>
@@ -299,7 +301,7 @@ export function BetrayalsHome({
                 onShare={() => void shareGame()}
               />
               <span className="betrayals-home__share-status" role="status" aria-live="polite">
-                {shareNotice}
+                {t(shareNotice)}
               </span>
             </div>
           </form>

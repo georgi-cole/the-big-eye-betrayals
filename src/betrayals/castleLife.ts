@@ -41,6 +41,7 @@ import {
   type SocialResources,
 } from './socialResources.ts'
 import { chooseTarget, resolutionPerspective } from './strategy.ts'
+import type { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 
 const momentPhase = {
   breakfast: 'dawn',
@@ -383,21 +384,31 @@ export function closeCastleMoment(run: Run): Run {
   return remember(next, moment, { result: 'passed' })
 }
 
-function copyFor(run: Run, moment: CastleMoment, copy: string) {
+type CastleMomentTranslate = ReturnType<typeof useBetrayalsLanguage>['t']
+
+function copyFor(run: Run, moment: CastleMoment, copy: string, t?: CastleMomentTranslate) {
   const room = investigationFor(run).incidents.find(({ id }) => id === moment.incidentId)?.fact.room
-  return copy.replace(/\{(guest|subject|room)\}/g, (_, token: string) => {
-    if (token === 'room') return room ?? 'hall'
-    const id = token === 'guest' ? moment.contactId : moment.subjectId
-    return id ? guestName(run.seats, id) : 'another guest'
-  })
+  const guest = guestName(run.seats, moment.contactId)
+  const subject = moment.subjectId
+    ? guestName(run.seats, moment.subjectId)
+    : (t?.('another guest') ?? 'another guest')
+  const place = room ?? 'hall'
+  const values = { guest, subject, room: t?.(place) ?? place }
+  return (
+    t?.(copy, values) ??
+    copy.replace(
+      /\{(guest|subject|room)\}/g,
+      (match, token: keyof typeof values) => values[token] ?? match
+    )
+  )
 }
 
-export function castleGlance(run: Run) {
+export function castleGlance(run: Run, t?: CastleMomentTranslate) {
   const moment = visibleMoment(run)
-  return moment && copyFor(run, moment, CASTLE_SCENES[moment.scene].glance)
+  return moment && copyFor(run, moment, CASTLE_SCENES[moment.scene].glance, t)
 }
 
-export function castleSocialMoment(run: Run) {
+export function castleSocialMoment(run: Run, t?: CastleMomentTranslate) {
   const moment = visibleMoment(run)
   if (!moment || !isActiveGuest(run, run.humanId) || !isActiveGuest(run, moment.contactId)) return
   const scene = CASTLE_SCENES[moment.scene]
@@ -428,9 +439,9 @@ export function castleSocialMoment(run: Run) {
     id: `${moment.day}:castle:${moment.scene}`,
     required: scene.context === 'meeting' && run.dayFlow?.breakfast?.guestId !== moment.contactId,
     guestId: moment.contactId,
-    title: momentLabels[scene.period],
-    opening: copyFor(run, moment, opening),
-    callback: prior && priorChoice ? copyFor(run, prior, priorChoice.remembered) : undefined,
+    title: t?.(momentLabels[scene.period]) ?? momentLabels[scene.period],
+    opening: copyFor(run, moment, opening, t),
+    callback: prior && priorChoice ? copyFor(run, prior, priorChoice.remembered, t) : undefined,
     callbackGuestId: callbackReport ? callbackReport.guestId : undefined,
     options: response
       ? []
@@ -439,12 +450,12 @@ export function castleSocialMoment(run: Run) {
             const block = choiceBlock(run, moment, action)
             return {
               action,
-              label: copyFor(run, moment, label),
+              label: copyFor(run, moment, label, t),
               cost:
                 action === 'ask' || action === 'observe'
                   ? { energy: INVESTIGATION_ENERGY_COST, influence: 0, info: 0 }
                   : socialMoveCost(action, run.options.realityMode),
-              reason: typeof block === 'string' ? block : undefined,
+              reason: typeof block === 'string' ? (t?.(block) ?? block) : undefined,
               shortfall: typeof block === 'object' ? block.resource : undefined,
             }
           })
@@ -452,8 +463,11 @@ export function castleSocialMoment(run: Run) {
     response: response?.result,
     reportGuestId: report?.guestId,
     reportText: report?.claim
-      ? describeClaim(report.claim, guestName(run.seats, report.guestId), (id) =>
-          guestName(run.seats, id)
+      ? describeClaim(
+          report.claim,
+          guestName(run.seats, report.guestId),
+          (id) => guestName(run.seats, id),
+          t
         )
       : undefined,
   }

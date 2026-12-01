@@ -1,3 +1,4 @@
+import { useBetrayalsLanguage } from '../../../betrayals/localization/useBetrayalsLanguage'
 import { useReducedMotion } from 'framer-motion'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { GenericMinigameProps } from '../../reactComponents'
@@ -122,8 +123,13 @@ function startMatch(players: readonly ChallengePlayer[], autoStart?: boolean): M
 }
 
 function Flames({ remaining }: { remaining: number }) {
+  const { t } = useBetrayalsLanguage()
   return (
-    <span className="last-light__flames" role="img" aria-label={`${remaining} flames remaining`}>
+    <span
+      className="last-light__flames"
+      role="img"
+      aria-label={t('{p1} flames remaining', { p1: remaining })}
+    >
       {Array.from({ length: STARTING_FLAMES }, (_, index) => (
         <span
           key={index}
@@ -194,7 +200,12 @@ function Die({
   )
 }
 
-function connectionCue(props: GenericMinigameProps, from: string, to: string): string {
+function connectionCue(
+  props: GenericMinigameProps,
+  from: string,
+  to: string,
+  translate: (source: string) => string
+): string {
   const tags = props.relationships?.[from]?.[to]?.tags ?? []
   const ally =
     tags.includes('alliance') ||
@@ -217,11 +228,12 @@ function connectionCue(props: GenericMinigameProps, from: string, to: string): s
     ally ? 'Alliance' : undefined,
     bond,
     tags.includes('rivalry') ? 'Rivalry' : feeling < -0.26 ? 'Suspicion' : undefined,
-  ].filter(Boolean)
-  return connection.join(' · ') || (feeling > 0.25 ? 'Friendly' : 'Neutral')
+  ].filter((label): label is string => Boolean(label))
+  return connection.map(translate).join(' · ') || translate(feeling > 0.25 ? 'Friendly' : 'Neutral')
 }
 
 export default function LastLight(props: GenericMinigameProps) {
+  const { t } = useBetrayalsLanguage()
   const [players] = useState(() => getChallengePlayers(props))
   const [humanId] = useState(() => players.find((player) => player.isHuman)?.id)
   const [match, setMatch] = useState(() => startMatch(players, props.autoStart))
@@ -559,7 +571,7 @@ export default function LastLight(props: GenericMinigameProps) {
   const justEliminated = phase === 'consequence' && humanId && ballot?.eliminated.includes(humanId)
   const skipButton = eligibleToSkip && !fastForward && (
     <button type="button" className="last-light__skip" onClick={() => setFastForward(true)}>
-      {copy.skip}
+      {t(copy.skip)}
     </button>
   )
 
@@ -608,31 +620,39 @@ export default function LastLight(props: GenericMinigameProps) {
       <>
         <div className="last-light__round">
           <span>
-            Ballot {round} / {BALLOT_LIMIT}
+            {t('Ballot') + ' '} {round} / {BALLOT_LIMIT}
           </span>
           {waitingForHuman && (
-            <span role="timer" aria-label="Seconds remaining">
-              {remainingSeconds}s
+            <span role="timer" aria-label={t('Seconds remaining')}>
+              {remainingSeconds}
+              {t('s')}
             </span>
           )}
         </div>
         {Object.entries(match.gifts ?? {}).map(([donor, recipient]) => (
           <p className="last-light__donated" role="status" key={donor}>
-            {donor === humanId ? 'You' : playerById(donor)?.name} gave{' '}
-            {recipient === humanId ? 'you' : playerById(recipient)?.name} one flame.
+            {t('{donor} gave {recipient} one flame.', {
+              donor: donor === humanId ? t('You') : (playerById(donor)?.name ?? t('A contestant')),
+              recipient:
+                recipient === humanId
+                  ? t('you')
+                  : (playerById(recipient)?.name ?? t('A contestant')),
+            })}
           </p>
         ))}
         {match.rejectedGift && (
           <p className="last-light__donated" role="status">
-            {playerById(match.rejectedGift)?.name} received another gift. You kept your flame.
+            {t('{name} received another gift. You kept your flame.', {
+              name: playerById(match.rejectedGift)?.name ?? t('A contestant'),
+            })}
           </p>
         )}
         <p className="social-challenge__caption" role="status">
           {humanCanVote
             ? eligibleTargets.length
-              ? copy.pick
-              : 'There is no eligible pick this ballot.'
-            : copy.spectating}
+              ? t(copy.pick)
+              : t('There is no eligible pick this ballot.')
+            : t(copy.spectating)}
         </p>
         {humanCanVote && humanId ? (
           <>
@@ -647,28 +667,32 @@ export default function LastLight(props: GenericMinigameProps) {
             {selected && (
               <section
                 className="last-light__dossier"
-                aria-label="Selected portrait"
+                aria-label={t('Selected portrait')}
                 aria-live="polite"
               >
                 <h3>{selected.name}</h3>
                 <dl>
                   <div>
-                    <dt>Connection</dt>
-                    <dd>{connectionCue(props, humanId, selected.id)}</dd>
+                    <dt>{t('Connection')}</dt>
+                    <dd>{connectionCue(props, humanId, selected.id, t)}</dd>
                   </div>
                   <div>
-                    <dt>Last ballot</dt>
-                    <dd>{voteStatus}</dd>
+                    <dt>{t('Last ballot')}</dt>
+                    <dd>{t(voteStatus)}</dd>
                   </div>
                   <div>
-                    <dt>Flames left</dt>
+                    <dt>{t('Flames left')}</dt>
                     <dd>
-                      {match.flames[selected.id]} of {STARTING_FLAMES}
+                      {match.flames[selected.id]} {' ' + t('of') + ' '} {STARTING_FLAMES}
                     </dd>
                   </div>
                 </dl>
                 {!validTarget && (
-                  <p>You protected {selected.name} last ballot. Choose someone else.</p>
+                  <p>
+                    {t('You protected {name} last ballot. Choose someone else.', {
+                      name: selected.name,
+                    })}
+                  </p>
                 )}
               </section>
             )}
@@ -678,7 +702,7 @@ export default function LastLight(props: GenericMinigameProps) {
               disabled={!validTarget || remainingSeconds === 0}
               onClick={confirmTarget}
             >
-              {copy.lock}
+              {t(copy.lock)}
             </button>
           </>
         ) : (
@@ -695,25 +719,28 @@ export default function LastLight(props: GenericMinigameProps) {
       <>
         <div className="last-light__round">
           <span>
-            Before ballot {round} / {BALLOT_LIMIT}
+            {t('Before ballot') + ' '} {round} / {BALLOT_LIMIT}
           </span>
-          <span role="timer" aria-label="Seconds remaining">
-            {remainingSeconds}s
+          <span role="timer" aria-label={t('Seconds remaining')}>
+            {remainingSeconds}
+            {t('s')}
           </span>
         </div>
         <section
           className="social-challenge__panel last-light__donation"
-          aria-label="Donate a flame"
+          aria-label={t('Donate a flame')}
         >
           {artwork && (
             <div className="last-light__donation-candle">
               <LastLightCandle state="guarded" artwork={artwork} />
             </div>
           )}
-          <h3>Donate a flame</h3>
-          <p>Give one of your flames to a contestant who has one left.</p>
-          <p>If several contestants offer, one gift is drawn. Only that donor spends a flame.</p>
-          <p>You have {humanId ? match.flames[humanId] : 0} flames.</p>
+          <h3>{t('Donate a flame')}</h3>
+          <p>{t('Give one of your flames to a contestant who has one left.')}</p>
+          <p>
+            {t('If several contestants offer, one gift is drawn. Only that donor spends a flame.')}
+          </p>
+          <p>{t('You have {count} flames.', { count: humanId ? match.flames[humanId] : 0 })}</p>
           <LastLightPortraitWall
             players={players.filter(({ id }) => donationTargets.includes(id))}
             selected={target}
@@ -728,10 +755,12 @@ export default function LastLight(props: GenericMinigameProps) {
               disabled={!selected || remainingSeconds === 0}
               onClick={() => startBallot(selected?.id)}
             >
-              {selected ? 'Give one flame to ' + selected.name : 'Give one flame'}
+              {selected
+                ? t('Give one flame to {name}', { name: selected.name })
+                : t('Give one flame')}
             </button>
             <button type="button" className="last-light__skip" onClick={() => startBallot()}>
-              Begin ballot
+              {t('Begin ballot')}
             </button>
           </div>
         </section>
@@ -742,13 +771,13 @@ export default function LastLight(props: GenericMinigameProps) {
   function renderBallotRecord(current: LastLightBallot, showRoster = false) {
     return (
       <details className="last-light__record">
-        <summary>{showRoster ? 'Ballot record' : 'Previous ballot'}</summary>
+        <summary>{showRoster ? t('Ballot record') : t('Previous ballot')}</summary>
         {showRoster && renderRoster()}
-        <ul className="last-light__votes" aria-label="Protection votes">
+        <ul className="last-light__votes" aria-label={t('Protection votes')}>
           {Object.entries(current.votes).map(([voter, protectedId]) => (
             <li key={voter}>
               <span title={playerById(voter)?.name}>{playerById(voter)?.name}</span>
-              <span aria-label="protected">→</span>
+              <span aria-label={t('protected')}>→</span>
               <strong title={playerById(protectedId)?.name}>{playerById(protectedId)?.name}</strong>
             </li>
           ))}
@@ -768,7 +797,7 @@ export default function LastLight(props: GenericMinigameProps) {
     return (
       <>
         <div className="last-light__round">
-          Ballot {round} / {BALLOT_LIMIT}
+          {t('Ballot') + ' '} {round} / {BALLOT_LIMIT}
         </div>
         <div className="last-light__reading-shot" data-protected={lit}>
           <div className="last-light__reading-beam" aria-hidden="true" />
@@ -786,14 +815,14 @@ export default function LastLight(props: GenericMinigameProps) {
           <p className="last-light__scene-line" role="status">
             {lit
               ? focus.isHuman
-                ? 'You were protected'
-                : focus.name + ' was protected'
+                ? t('You were protected')
+                : t('{name} was protected', { name: focus.name })
               : focus.isHuman
-                ? 'No one protected you'
-                : 'No one protected ' + focus.name}
+                ? t('No one protected you')
+                : t('No one protected {name}', { name: focus.name })}
           </p>
           {lit && (
-            <div className="last-light__protectors" aria-label="Protected by">
+            <div className="last-light__protectors" aria-label={t('Protected by')}>
               {protectors.slice(0, 3).map((player) => (
                 <ChallengePortrait player={player} key={player.id} />
               ))}
@@ -808,16 +837,16 @@ export default function LastLight(props: GenericMinigameProps) {
   function renderConsequence() {
     if (!ballot) return null
     const flameOutcome = ballot.preventedWipe
-      ? copy.wipe
+      ? t(copy.wipe)
       : ballot.savedEveryone
-        ? copy.everyone
+        ? t(copy.everyone)
         : (losses.length === 1 ? 'One flame goes' : losses.length + ' flames go') + ' out.'
     const eliminated = losses.filter(({ flames }) => flames === 0).map(({ player }) => player.name)
     const outcome =
       eliminated.length === 1
-        ? eliminated[0] + ' loses their last flame.'
+        ? t('{name} loses their last flame.', { name: eliminated[0] })
         : eliminated.length > 1
-          ? eliminated.join(', ') + ' lose their last flame.'
+          ? t('{names} lose their last flame.', { names: eliminated.join(', ') })
           : flameOutcome
     const controls = (
       <>
@@ -826,7 +855,7 @@ export default function LastLight(props: GenericMinigameProps) {
           className="social-challenge__action last-light__continue"
           onClick={() => advance()}
         >
-          {copy.next}
+          {t(copy.next)}
         </button>
         {renderBallotRecord(ballot, true)}
         {justEliminated && skipButton}
@@ -847,7 +876,7 @@ export default function LastLight(props: GenericMinigameProps) {
     return (
       <>
         <div className="last-light__round">
-          Ballot {round} / {BALLOT_LIMIT}
+          {t('Ballot') + ' '} {round} / {BALLOT_LIMIT}
         </div>
         <LastLightCeremony
           key={round}
@@ -872,7 +901,7 @@ export default function LastLight(props: GenericMinigameProps) {
     const landedWinner = die.winnerId ? playerById(die.winnerId)?.name : undefined
     return (
       <div className="last-light__finale" data-dice-scene={phase}>
-        <h2>{copy.dice}</h2>
+        <h2>{t(copy.dice)}</h2>
         <div className="last-light__roster last-light__roster--finalists">
           {die.finalists.map((id) => {
             const player = playerById(id)!
@@ -904,16 +933,21 @@ export default function LastLight(props: GenericMinigameProps) {
         </div>
         <p className="social-challenge__caption" role="status">
           {choosing
-            ? copy.pickFace
+            ? t(copy.pickFace)
             : rolling
-              ? copy.rolling
+              ? t(copy.rolling)
               : approaching
-                ? 'The tied finalists step to the altar.'
-                : `${die.lastFace} rolled. ${landedWinner ? `${landedWinner} wins.` : copy.unclaimed}`}
+                ? t('The tied finalists step to the altar.')
+                : t('{face} rolled. {outcome}', {
+                    face: die.lastFace ?? '—',
+                    outcome: landedWinner
+                      ? t('{name} wins.', { name: landedWinner })
+                      : t(copy.unclaimed),
+                  })}
         </p>
         {choosing && humanCanRoll && (
           <>
-            <div className="last-light__faces" aria-label="Dice numbers">
+            <div className="last-light__faces" aria-label={t('Dice numbers')}>
               {Array.from({ length: sides }, (_, index) => index + 1).map((number) => (
                 <button
                   key={number}
@@ -926,8 +960,9 @@ export default function LastLight(props: GenericMinigameProps) {
               ))}
             </div>
             <div className="social-challenge__actions">
-              <span role="timer" aria-label="Seconds remaining">
-                {remainingSeconds}s
+              <span role="timer" aria-label={t('Seconds remaining')}>
+                {remainingSeconds}
+                {t('s')}
               </span>
               <button
                 type="button"
@@ -935,7 +970,7 @@ export default function LastLight(props: GenericMinigameProps) {
                 disabled={face === undefined || remainingSeconds === 0}
                 onClick={confirmFace}
               >
-                {copy.lockFace}
+                {t(copy.lockFace)}
               </button>
             </div>
           </>
@@ -956,10 +991,10 @@ export default function LastLight(props: GenericMinigameProps) {
   return (
     <ChallengeStage
       game="last-light"
-      title={copy.title}
+      title={t(copy.title)}
       background={artwork?.background}
       cinematic={Boolean(artwork)}
-      subtitle={phase === 'ballot' ? copy.subtitle : undefined}
+      subtitle={phase === 'ballot' ? t(copy.subtitle) : undefined}
       scenery={
         artwork && (
           <div className="last-light__reel" data-shot={shot} data-phase={phase} aria-hidden="true">
@@ -987,19 +1022,20 @@ export default function LastLight(props: GenericMinigameProps) {
         }
       >
         {players.length < 2 ? (
-          <p className="social-challenge__caption">{copy.unavailable}</p>
+          <p className="social-challenge__caption">{t(copy.unavailable)}</p>
         ) : phase === 'intro' ? (
           <div className="last-light__intro social-challenge__panel">
             <Flames remaining={STARTING_FLAMES} />
-            <p>{copy.opening}</p>
-            <p>You cannot protect the same contestant two ballots in a row.</p>
+            <p>{t(copy.opening)}</p>
+            <p>{t('You cannot protect the same contestant two ballots in a row.')}</p>
             <p>
-              Before a ballot, you can give one flame to someone on their last if you have at least
-              two.
+              {t(
+                'Before a ballot, you can give one flame to someone on their last if you have at least two.'
+              )}
             </p>
-            <p>{copy.ending}</p>
+            <p>{t(copy.ending)}</p>
             <button type="button" className="social-challenge__action" onClick={() => advance()}>
-              {copy.enter}
+              {t(copy.enter)}
             </button>
           </div>
         ) : phase === 'end' && winner ? (
@@ -1010,9 +1046,11 @@ export default function LastLight(props: GenericMinigameProps) {
               </ChallengePortrait>
             </div>
             <h3 className="last-light__winner">
-              {winner.isHuman ? 'You hold the last light' : `${winner.name} holds the last light`}
+              {winner.isHuman
+                ? t('You hold the last light')
+                : t('{p1} holds the last light', { p1: winner.name })}
             </h3>
-            <ol className="last-light__standings" aria-label="Final standings">
+            <ol className="last-light__standings" aria-label={t('Final standings')}>
               {rankings.map((group, index) => (
                 <li key={group[0]}>
                   <span>
@@ -1023,7 +1061,7 @@ export default function LastLight(props: GenericMinigameProps) {
               ))}
             </ol>
             <button type="button" className="social-challenge__action" onClick={finish}>
-              {copy.exit}
+              {t(copy.exit)}
             </button>
           </div>
         ) : phase === 'donation' ? (
@@ -1036,7 +1074,7 @@ export default function LastLight(props: GenericMinigameProps) {
             <div className="last-light__seal" aria-hidden="true">
               <span />
             </div>
-            <p role="status">{copy.sealed}</p>
+            <p role="status">{t(copy.sealed)}</p>
           </div>
         ) : phase === 'reveal' ? (
           renderReveal()

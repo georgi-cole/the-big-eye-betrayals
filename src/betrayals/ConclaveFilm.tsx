@@ -6,6 +6,7 @@ import type { ConclaveFrame } from './conclaveDirection'
 import { conclaveMedia } from './conclaveMedia'
 import { getCamera, stageLayers, tableRadius, travelCamera } from './conclaveSet'
 import type { StageAssets, StageGuest, StageLayer } from './conclaveSet'
+import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import './ConclaveFilm.css'
 
 const directory = 'assets/betrayals/conclave/'
@@ -186,6 +187,7 @@ export function ConclaveFilm({
   reducedMotion = false,
   onSurfaceReady,
 }: Props) {
+  const { t } = useBetrayalsLanguage()
   const root = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const requestPaint = useRef<() => void>(null)
@@ -398,7 +400,7 @@ export function ConclaveFilm({
         role={canLook ? 'group' : undefined}
         aria-label={
           canLook
-            ? 'Conclave camera. Drag or use the arrow keys to pan across the table.'
+            ? t('Conclave camera. Drag or use the arrow keys to pan across the table.')
             : undefined
         }
         tabIndex={canLook ? 0 : undefined}

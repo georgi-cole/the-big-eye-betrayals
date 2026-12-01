@@ -1,11 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import type { ReactNode } from 'react'
 import type { QaAdvance } from './castleQa'
 import { IS_BETRAYALS_QA_BUILD } from './qaBuild'
 import { useBetrayalsCommerce } from './commerce/useBetrayalsCommerce'
-import type { BetrayalsProductKey } from './commerce/catalog'
 import type { BetrayalsStoreProps, BetrayalsStoreSection } from './BetrayalsStore'
-import { betrayalsStoreSectionForProduct } from './betrayalsNavigation'
+import { betrayalsStoreSectionForProduct, type BetrayalsStoreFocus } from './betrayalsNavigation'
 import {
   canUseBetrayalsAction,
   canUseBetrayalsTableSway,
@@ -47,7 +47,12 @@ import { useRewardedAd } from '../services/ads/useRewardedAd'
 import { BetrayalsBroadcast } from './BetrayalsBroadcast'
 import BetrayalsSeasonOpening from './BetrayalsSeasonOpening'
 import { BetrayalsSeasonOutro } from './BetrayalsSeasonOutro'
-import { CastleRoleCard, CastleRoleDialog, CastleRoleResult } from './BetrayalsCastleRole'
+import {
+  CastleRoleCard,
+  CastleRoleDialog,
+  CastleRoleResult,
+  CastleRoleShortcut,
+} from './BetrayalsCastleRole'
 import {
   dayCastleRole,
   politicianOrder,
@@ -257,6 +262,7 @@ function restoreInboxReads(key: string): InboxReads | undefined {
 }
 
 export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProfileControls }) {
+  const { t } = useBetrayalsLanguage()
   const player = profiles?.player
   const saveId = player ? 'profile-' + player.id : legacySave
   const [run, setRun] = useState<Run | null>(() => restore(saveId))
@@ -294,7 +300,7 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
   const [conclaveProgress, setConclaveProgress] = useState<{ key: string; step: number }>()
   const [seenSealedIntro, setSeenSealedIntro] = useState<string>()
   const [saveIssue, setSaveIssue] = useState(false)
-  const [storeFocus, setStoreFocus] = useState<BetrayalsProductKey>()
+  const [storeFocus, setStoreFocus] = useState<BetrayalsStoreFocus>()
   const [storeSection, setStoreSection] = useState<BetrayalsStoreSection>('home')
   const [shieldIssue, setShieldIssue] = useState<string>()
   const financialBusy = useRef(false)
@@ -413,7 +419,7 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
     setSocialOpen(true)
   }
 
-  function openStore(section: BetrayalsStoreSection = 'home', product?: BetrayalsProductKey) {
+  function openStore(section: BetrayalsStoreSection = 'home', product?: BetrayalsStoreFocus) {
     setStoreFocus(product)
     setStoreSection(section)
     setSocialOpen(false)
@@ -423,7 +429,7 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
     utilities.openPanel('store')
   }
 
-  function openUpgrade(product: BetrayalsProductKey) {
+  function openUpgrade(product: BetrayalsStoreFocus) {
     openStore(betrayalsStoreSectionForProduct(product), product)
   }
 
@@ -903,10 +909,12 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
   const label = (id: string) => labels.get(id) ?? 'Contestant'
   const stage = run.phase
   const cue = firstCue
+  const humanRole = human && (run.private.betrayers.includes(human.id) ? 'betrayer' : 'loyal')
   const castleRole = castleRoleFor(run, viewerId ?? run.private.departurePower?.guestId ?? null)
-  const roleCard = castleRole && {
-    role: castleRole,
-    eligible: eligibleCastleRole(run, castleRole.guestId, castleRole.roleId),
+  const ownCastleRole = castleRoleFor(run, human?.id ?? null)
+  const roleCard = ownCastleRole && {
+    role: ownCastleRole,
+    eligible: eligibleCastleRole(run, ownCastleRole.guestId, ownCastleRole.roleId),
     label,
     day: run.day,
   }
@@ -920,7 +928,7 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
   const columbusIds = columbusPick?.key === columbusKey ? columbusPick.ids : []
   const mayorChoice = !cue && viewerId ? mayorChoiceFor(run, viewerId) : false
   const castleDay = run.dayFlow?.castleDay
-  const glance = castleGlance(run)
+  const glance = castleGlance(run, t)
   const stageTitle = titleFor(run)
   const stageGroup = (castleDay && castlePhaseLabels[stage]?.[0]) || phaseGroupLabel[stage]
   const votePhase = stage === 'round-table' || stage === 'final-banishment'
@@ -951,7 +959,7 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
   const roleActionKey = `${run.id}:${run.day}:${stage}:${dayPower?.roleId ?? tablePower}`
   const actionArmed = armedNightPower === roleActionKey
   const voterId = directedVoter?.key === roleActionKey ? directedVoter.voterId : undefined
-  const conclave = getConclaveView(run, viewerId, selected)
+  const conclave = getConclaveView(run, viewerId, selected, t)
   const recruitment = recruitmentFor(run, viewerId)
   const recruitmentTargets = recruitment?.kind === 'choose' ? recruitment.targetIds : undefined
   const recruitmentOffer = recruitment?.kind === 'offer' ? recruitment : undefined
@@ -1037,7 +1045,7 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
       : ordinaryMoves
   const canSocialize = participating && !quietDay && moveKinds.length > 0
   const socialResources = socialWalletFor(run, run.humanId)
-  const incoming = getIncomingInteractions(run)
+  const incoming = getIncomingInteractions(run, t)
   const inboxCanRecharge =
     participating &&
     incoming.some(
@@ -1083,7 +1091,7 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
         : 'return'
       : undefined
   const conclaveVerdict =
-    cue === 'conclave-seal' ? describeConclaveVerdict(run, viewerId) : undefined
+    cue === 'conclave-seal' ? describeConclaveVerdict(run, viewerId, t) : undefined
   const showConclaveDialog =
     !qaOpen &&
     !departure &&
@@ -1102,7 +1110,7 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
     !omitNightFilm &&
     shownCue !== 'safety-results' &&
     shownCue !== 'sunrise'
-      ? cinematicFor(run, shownCue, viewerId, castleExterior)
+      ? cinematicFor(run, shownCue, viewerId, castleExterior, t)
       : undefined
   const compactExit =
     cinematic &&
@@ -1358,7 +1366,13 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
           motion={motion}
           onForfeit={() => finishChallenge()}
         >
-          <Suspense fallback={<p role="status">Loading {challengeName}…</p>}>
+          <Suspense
+            fallback={
+              <p role="status">
+                {t('Loading')} {challengeName}…
+              </p>
+            }
+          >
             <ChallengeGame
               run={run}
               game={game}
@@ -1380,10 +1394,9 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
     ? view.seats.find(({ id }) => id === outcome.banishedId)?.exit
     : undefined
   const banishment = outcome
-    ? label(outcome.banishedId) +
-      ' was banished.' +
+    ? t('{name} was banished.', { name: label(outcome.banishedId) }) +
       (tableExit?.revealedRole
-        ? ' ' + (tableExit.revealedRole === 'betrayer' ? 'A Betrayer.' : 'A Loyal.')
+        ? ' ' + t(tableExit.revealedRole === 'betrayer' ? 'A Betrayer.' : 'A Loyal.')
         : '')
     : undefined
   const enteredFinaleByBanishment = stage === 'final-challenge' && tableExit?.day === run.day
@@ -1488,13 +1501,30 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
       message = enteredFinaleByBanishment ? banishment : challengeName
       detail =
         stage === 'safety'
-          ? `${run.immunityId ? label(run.immunityId) + ' is immune. ' : ''}The top ${NIGHT_SHIELD_COUNT} earn Night Shields.`
+          ? [
+              run.immunityId && t('{name} is immune.', { name: label(run.immunityId) }),
+              t('The top {count} earn Night Shields.', { count: NIGHT_SHIELD_COUNT }),
+            ]
+              .filter(Boolean)
+              .join(' ')
           : stage === 'final-challenge'
-            ? (enteredFinaleByBanishment ? challengeName : 'This challenge') +
-              ' adds to the pot. In the finale, banished roles stay sealed until the season ends.'
+            ? enteredFinaleByBanishment
+              ? t(
+                  '{game} adds to the pot. In the finale, banished roles stay sealed until the season ends.',
+                  {
+                    game: t(challengeName),
+                  }
+                )
+              : t(
+                  'This challenge adds to the pot. In the finale, banished roles stay sealed until the season ends.'
+                )
             : 'The winner is safe at the Round Table and at Night.'
       play = canPlay
-        ? { label: 'Play ' + challengeName, actionText: 'Play', onClick: () => setPlaying(true) }
+        ? {
+            label: t('Play {game}', { game: t(challengeName) }),
+            actionText: 'Play',
+            onClick: () => setPlaying(true),
+          }
         : {
             label: 'See results',
             actionText: 'Results',
@@ -1574,7 +1604,7 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
       message = banishment
       detail = (
         <>
-          {glance ?? 'The guests gather for a drink after the vote.'}
+          {t(glance ?? 'The guests gather for a drink after the vote.')}
           {!cue && <RoundTableFeed run={run} actionsTarget={voteActionsTarget} />}
         </>
       )
@@ -1656,7 +1686,7 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
           : ((!playNightFilm ||
               pendingNight?.recruitedId ||
               pendingNight?.sealedBallot?.voterId === viewerId) &&
-              describeConclaveVerdict(run, viewerId)) ||
+              describeConclaveVerdict(run, viewerId, t)) ||
             nightBroadcast(run)
       play = {
         label: 'Open Dawn',
@@ -1665,13 +1695,16 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
       }
       break
     case 'end-vote':
-      message = banishment ? banishment + ' Their role stays sealed.' : 'Will you end the season?'
+      message = banishment
+        ? banishment + ' ' + t('Their role stays sealed.')
+        : 'Will you end the season?'
       detail = (
         <div className="betrayals-finale-detail">
           <p>
-            Ending takes a unanimous vote. One Banish Again vote starts another ballot. At{' '}
-            {FINAL_SURVIVOR_COUNT} guests, the season ends automatically. Any surviving Betrayer
-            wins the pot for their side.
+            {t(
+              'Ending takes a unanimous vote. One Banish Again vote starts another ballot. At {count} guests, the season ends automatically. Any surviving Betrayer wins the pot for their side.',
+              { count: FINAL_SURVIVOR_COUNT }
+            )}
           </p>
         </div>
       )
@@ -1686,11 +1719,13 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
       message = run.result?.winningRole === 'loyal' ? 'The Loyals win.' : 'The Betrayers win.'
       detail = run.result && (
         <div className="betrayals-finale-detail">
-          <p>{finaleEnding[run.result.reason]}</p>
+          <p>{t(finaleEnding[run.result.reason])}</p>
           <p>
-            {run.result.winningRole === 'loyal'
-              ? 'Only Loyals remained, so they split the pot.'
-              : 'A Betrayer was still in the game. The surviving Betrayers take the pot.'}
+            {t(
+              run.result.winningRole === 'loyal'
+                ? 'Only Loyals remained, so they split the pot.'
+                : 'A Betrayer was still in the game. The surviving Betrayers take the pot.'
+            )}
           </p>
           <p>
             {Object.entries(run.result.payouts)
@@ -1731,7 +1766,9 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
     detail = (
       <>
         {detail}
-        <p>Night Shield winners are marked. They may have passed their shields on in secret.</p>
+        <p>
+          {t('Night Shield winners are marked. They may have passed their shields on in secret.')}
+        </p>
       </>
     )
   }
@@ -1746,7 +1783,7 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
     isTarget &&
     selectedSeat
   const finaleActions = finaleDiscussion && (
-    <div className="betrayals-on-air__actions" role="group" aria-label="Finale statements">
+    <div className="betrayals-on-air__actions" role="group" aria-label={t('Finale statements')}>
       <button
         type="button"
         className="betrayals-inline-action"
@@ -1754,7 +1791,7 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
           apply((active) => recordFinalePosition(active, token, selectedSeat.id, 'trust'))
         }
       >
-        Back {selectedSeat.name}
+        {t('Back {name}', { name: selectedSeat.name })}
       </button>
       <button
         type="button"
@@ -1763,7 +1800,7 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
           apply((active) => recordFinalePosition(active, token, selectedSeat.id, 'doubt'))
         }
       >
-        Question {selectedSeat.name}
+        {t('Question {name}', { name: selectedSeat.name })}
       </button>
     </div>
   )
@@ -1794,7 +1831,21 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
     (stage === 'dawn' || stage === 'cocktail' || (stage === 'night' && !conclaveChoice))
   ) {
     if (publicRoleResult.roleId === 'last-will') {
-      detail = `Last Will revealed ${label(publicRoleResult.targetId)} as ${publicRoleResult.allegiance === 'betrayer' ? 'a Betrayer' : 'a Loyal'}${publicRoleResult.revealedRole ? ` with the ${CASTLE_ROLE_CATALOG[publicRoleResult.revealedRole].title} role` : ''}.`
+      const target = label(publicRoleResult.targetId)
+      const betrayer = publicRoleResult.allegiance === 'betrayer'
+      detail = publicRoleResult.revealedRole
+        ? t(
+            betrayer
+              ? 'Last Will revealed {target} as a Betrayer with the {role} role.'
+              : 'Last Will revealed {target} as a Loyal with the {role} role.',
+            { target, role: t(CASTLE_ROLE_CATALOG[publicRoleResult.revealedRole].title) }
+          )
+        : t(
+            betrayer
+              ? 'Last Will revealed {target} as a Betrayer.'
+              : 'Last Will revealed {target} as a Loyal.',
+            { target }
+          )
     } else if (publicRoleResult.roleId === 'kamikaze') {
       detail = publicRoleResult.blocked
         ? `${label(publicRoleResult.targetId)} was protected from the Kamikaze.`
@@ -1836,7 +1887,7 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
           setDirectedVoter(undefined)
         }}
       >
-        {text}
+        {t(text)}
       </button>
     )
   }
@@ -1846,13 +1897,15 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
     detail = (
       <>
         <p>
-          {nightPowerArmed
-            ? witch
-              ? 'Press Play to stop the Conclave.'
-              : 'Press Play to send the letter to a random guest.'
-            : witch
-              ? 'Stop the Conclave before it can choose a victim. One use per season.'
-              : 'Send the letter to a random different guest. Shields still apply. One use per season.'}
+          {t(
+            nightPowerArmed
+              ? witch
+                ? 'Press Play to stop the Conclave.'
+                : 'Press Play to send the letter to another guest.'
+              : witch
+                ? 'Stop the Conclave before it can choose a victim. One use per season.'
+                : 'Send the letter to a different guest chosen by the castle. Shields still apply. One use per season.'
+          )}
         </p>
         <button
           type="button"
@@ -1861,7 +1914,7 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
           disabled={requiredReply || Boolean(pendingPaidNightShieldPurchase(run))}
           onClick={() => setArmedNightPower(nightPowerArmed ? undefined : nightPowerKey)}
         >
-          {witch ? 'Arm the spell' : 'Ready the decoy'}
+          {t(witch ? 'Arm the spell' : 'Ready the decoy')}
         </button>
       </>
     )
@@ -1876,7 +1929,13 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
     }
   } else if (columbusChoice) {
     message = CASTLE_ROLE_CATALOG.columbus.title
-    detail = `Choose ${COLUMBUS_GROUP_SIZE} guests to learn if at least one is a Betrayer. ${columbusIds.length}/${COLUMBUS_GROUP_SIZE} selected.`
+    detail = t(
+      'Choose {size} guests to learn if at least one is a Betrayer. {selected}/{size} selected.',
+      {
+        size: COLUMBUS_GROUP_SIZE,
+        selected: columbusIds.length,
+      }
+    )
     play = {
       label: columbusIds.length ? 'Check the Columbus group' : 'Skip Columbus and advance',
       actionText: columbusIds.length ? 'Check group' : 'Skip',
@@ -1885,12 +1944,20 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
     }
   } else if (nightRole) {
     message = CASTLE_ROLE_CATALOG[nightRole.roleId].title
-    const action = doctorChoice ? 'protect' : 'check'
     detail = (
       <p>
         {isTarget && selected
-          ? `Press Play to ${action} ${label(selected)} tonight.`
-          : `Select a guest to ${action}${doctorChoice ? '' : ' for a Castle Role'}, or press Play to skip.`}
+          ? t(
+              doctorChoice
+                ? 'Press Play to protect {target} tonight.'
+                : 'Press Play to check {target} tonight.',
+              { target: label(selected) }
+            )
+          : t(
+              doctorChoice
+                ? 'Select a guest to protect, or press Play to skip.'
+                : 'Select a guest to check for a Castle Role, or press Play to skip.'
+            )}
       </p>
     )
     play = {
@@ -1981,10 +2048,10 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
       <>
         {actionArmed && needsTarget
           ? roleId === 'medium'
-            ? 'Select a murdered guest to bring back.'
-            : 'Select a guest to ask for a truthful answer.'
+            ? t('Select a murdered guest to bring back.')
+            : t('Select a guest to ask for a truthful answer.')
           : actionArmed
-            ? 'Press Play to accept. Your former allegiance changes permanently.'
+            ? t('Press Play to accept. Your former allegiance changes permanently.')
             : detail}
         {armRole(
           roleId === 'medium'
@@ -1999,15 +2066,16 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
     detail = (
       <>
         <p>
-          You must sit out one challenge today. Play Immunity or save your energy for the Shield
-          Trial.
+          {t(
+            'You must sit out one challenge today. Play Immunity or save your energy for the Shield Trial.'
+          )}
         </p>
         <button
           type="button"
           className="betrayals-ceremony-action--compact betrayals-broadcast__role-action"
           onClick={saveEnergyForSafety}
         >
-          Save energy for shields
+          {t('Save energy for shields')}
         </button>
       </>
     )
@@ -2026,8 +2094,10 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
     detail = (
       <p>
         {isTarget && selected
-          ? `Press Play to cast a double vote for ${label(selected)}. Tap their portrait again to clear.`
-          : 'Select a guest for a double vote, or press Play to open the regular ballot.'}
+          ? t('Press Play to cast a double vote for {target}. Tap their portrait again to clear.', {
+              target: label(selected),
+            })
+          : t('Select a guest for a double vote, or press Play to open the regular ballot.')}
       </p>
     )
     play = {
@@ -2054,8 +2124,8 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
         {detail}
         <p>
           {cursedArrival.guestId === viewerId
-            ? 'You joined the Betrayers at dawn.'
-            : `${label(cursedArrival.guestId)} joined your side at dawn.`}
+            ? t('You joined the Betrayers at dawn.')
+            : t('{guest} joined your side at dawn.', { guest: label(cursedArrival.guestId) })}
         </p>
       </>
     )
@@ -2089,7 +2159,7 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
     detail = (
       <>
         {detail}
-        <p>Your first ballot counts twice.</p>
+        <p>{t('Your first ballot counts twice.')}</p>
       </>
     )
   }
@@ -2106,7 +2176,7 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
       aria-pressed={alphaArmed}
       onClick={() => setArmedNightPower(alphaArmed ? undefined : conclaveKey)}
     >
-      Double this nomination
+      {t('Double this nomination')}
     </button>
   )
   if (alphaControl && !showConclaveDialog) {
@@ -2186,44 +2256,38 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
               <div className="betrayals-wordmark">
                 <span className="betrayals-eye" aria-hidden="true" />
                 <div className="betrayals-wordmark__copy">
-                  <span className="betrayals-wordmark__signature">Betrayals</span>
-                  <sup className="betrayals-wordmark__season">Season {run.seasonNumber ?? 1}</sup>
+                  <span className="betrayals-wordmark__signature">{t('Betrayals')}</span>
+                  <sup className="betrayals-wordmark__season">
+                    {t('Season')} {run.seasonNumber ?? 1}
+                  </sup>
                 </div>
               </div>
             </div>
             <div className="betrayals-phase-strip">
               <div className="betrayals-phase-strip__copy" aria-live="polite">
-                <span className="betrayals-phase-strip__group">{stageGroup}</span>
-                <span className="betrayals-phase-strip__subphase">{subphase}</span>
+                <span className="betrayals-phase-strip__group">{t(stageGroup)}</span>
+                <span className="betrayals-phase-strip__subphase">{t(subphase)}</span>
               </div>
               <div
                 className="betrayals-phase-strip__tools"
                 role="group"
-                aria-label="Season shortcuts"
+                aria-label={t('Season shortcuts')}
               >
-                {roleCard && stage !== 'role-reveal' && (
-                  <button
-                    className="betrayals-phase-strip__log"
-                    type="button"
-                    aria-label="View your Castle Role"
-                    aria-haspopup="dialog"
-                    aria-expanded={castleRoleOpen}
-                    title="Your Castle Role"
-                    onClick={() => setCastleRoleOpen(true)}
-                  >
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <rect x="5" y="3" width="14" height="18" rx="2" />
-                      <path d="m12 7 3.5 5-3.5 5-3.5-5z" />
-                    </svg>
-                  </button>
+                {humanRole && stage !== 'role-reveal' && (
+                  <CastleRoleShortcut
+                    allegiance={humanRole}
+                    specialRole={ownCastleRole?.roleId}
+                    open={castleRoleOpen}
+                    onOpen={() => setCastleRoleOpen(true)}
+                  />
                 )}
                 <button
                   className="betrayals-phase-strip__log"
                   type="button"
-                  aria-label="Open My Pulse"
+                  aria-label={t('Open My Pulse')}
                   aria-haspopup="dialog"
                   aria-expanded={Boolean(pulse)}
-                  title="My Pulse"
+                  title={t('My Pulse')}
                   onClick={() => investigation.openPulse()}
                 >
                   <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -2234,9 +2298,9 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
                 <button
                   className="betrayals-phase-strip__store"
                   type="button"
-                  aria-label="Open Store"
+                  aria-label={t('Open Store')}
                   aria-haspopup="dialog"
-                  title="Store"
+                  title={t('Store')}
                   onClick={() => openStore('home')}
                 >
                   <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -2287,13 +2351,13 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
             }
           />
 
-          <div className="betrayals-status" role="group" aria-label="Season status">
+          <div className="betrayals-status" role="group" aria-label={t('Season status')}>
             <span className="betrayals-status__day">
               <svg viewBox="0 0 20 20" aria-hidden="true">
                 <circle cx="10" cy="10" r="3" />
                 <path d="M10 2v2m0 12v2M2 10h2m12 0h2M4.4 4.4l1.4 1.4m8.4 8.4 1.4 1.4m0-11.2-1.4 1.4m-8.4 8.4-1.4 1.4" />
               </svg>
-              Day <strong>{String(run.day).padStart(2, '0')}</strong>
+              {t('Day')} <strong>{String(run.day).padStart(2, '0')}</strong>
             </span>
             <span className="betrayals-status__cast">
               <svg viewBox="0 0 20 20" aria-hidden="true">
@@ -2301,18 +2365,18 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
                 <path d="M5 16v-1a5 5 0 0 1 10 0v1M5 6a2 2 0 0 0 0 4m10-4a2 2 0 0 1 0 4M3.5 12a3 3 0 0 0-2 3m15-3a3 3 0 0 1 2 3" />
               </svg>
               <span>
-                <strong>{activeCast.length}</strong>/{view.seats.length} left
+                <strong>{activeCast.length}</strong>/{view.seats.length} {t('left')}
               </span>
             </span>
             <span className="betrayals-status__pot">
               <svg viewBox="0 0 20 20" aria-hidden="true">
                 <path d="M5 6h10l3 4-8 7-8-7zm0 0 2.5 4L10 17m5-11-2.5 4-2.5 7M2 10h16M10 2v1" />
               </svg>
-              <strong>{run.pot.toLocaleString()}</strong> pot
+              <strong>{run.pot.toLocaleString()}</strong> {t('pot')}
             </span>
           </div>
 
-          <section ref={rosterSection} className="betrayals-cast" aria-label="Cast seats">
+          <section ref={rosterSection} className="betrayals-cast" aria-label={t('Cast seats')}>
             <Roster
               view={view}
               selectedId={selected}
@@ -2344,26 +2408,26 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
               }}
             />
             {!participating && stage !== 'settled' && (
-              <div className="betrayals-cast__caption">Spectator</div>
+              <div className="betrayals-cast__caption">{t('Spectator')}</div>
             )}
           </section>
         </div>
 
         {saveIssue && (
           <p className="betrayals-save-issue" role="status">
-            This device could not save your progress.
+            {t('This device could not save your progress.')}
           </p>
         )}
         {pendingPaidNightShieldPurchase(run) && (
           <p className="betrayals-save-issue" role="status">
-            {shieldIssue ?? 'Finishing your Night Shield purchase…'}{' '}
+            {t(shieldIssue ?? 'Finishing your Night Shield purchase…')}{' '}
             <button
               type="button"
               onClick={() => {
                 void reconcileWallet()
               }}
             >
-              Retry purchase
+              {t('Retry purchase')}
             </button>
           </p>
         )}
@@ -2422,7 +2486,7 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
                     className="betrayals-inline-action"
                     onClick={() => end(true)}
                   >
-                    Banish Again
+                    {t('Banish Again')}
                   </button>
                 )}
                 {showRevealReward && (
@@ -2581,8 +2645,12 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
             }}
           />
         )}
-        {roleCard && castleRoleOpen && (
-          <CastleRoleDialog {...roleCard} onClose={() => setCastleRoleOpen(false)} />
+        {humanRole && stage !== 'role-reveal' && castleRoleOpen && (
+          <CastleRoleDialog
+            allegiance={humanRole}
+            card={roleCard}
+            onClose={() => setCastleRoleOpen(false)}
+          />
         )}
         <BetrayalsUtilityPanel
           utilities={utilities}

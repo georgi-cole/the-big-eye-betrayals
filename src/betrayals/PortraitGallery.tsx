@@ -2,6 +2,7 @@ import { useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { appearanceFromAssetUrl, getAppearanceAsset } from '../appearance/catalog'
 import { ANTIQUE_PORTRAIT_FRAME_URL } from '../appearance/portraitFraming'
 import type { Seat } from './run'
+import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import './PortraitGallery.css'
 
 type GalleryGuest = Pick<Seat, 'id' | 'name' | 'portrait'>
@@ -55,6 +56,7 @@ export function PortraitGallery({
   onSelect: (id: string) => void
   variant?: 'conclave'
 }) {
+  const { t } = useBetrayalsLanguage()
   const swipeOnly = variant === 'conclave'
   const focus = swipeOnly ? undefined : target
   const gallery = useRef<HTMLDivElement>(null)
@@ -80,7 +82,7 @@ export function PortraitGallery({
     onSelect(guest.id)
   }
 
-  function moveWall(event: PointerEvent<HTMLUListElement>) {
+  function movePortraits(event: PointerEvent<HTMLUListElement>) {
     const start = drag.current
     if (!start) return
     if (event.buttons !== 1) {
@@ -109,8 +111,9 @@ export function PortraitGallery({
     >
       <ul
         className="betrayals-gallery__track"
-        aria-label="Eligible contestants"
+        aria-label={t('Eligible contestants')}
         inert={Boolean(focus)}
+        aria-hidden={Boolean(focus) || undefined}
         onPointerDown={(event) => {
           if (event.pointerType === 'mouse' && event.button === 0) {
             drag.current = {
@@ -120,7 +123,7 @@ export function PortraitGallery({
             }
           }
         }}
-        onPointerMove={moveWall}
+        onPointerMove={movePortraits}
         onPointerUp={() => {
           if (drag.current?.moved) window.setTimeout(() => (drag.current = null), 0)
           else drag.current = null
@@ -145,16 +148,25 @@ export function PortraitGallery({
       </ul>
       {focus ? (
         <div className="betrayals-gallery__focus">
-          <div key={focus.id} className="betrayals-gallery__subject" style={origin}>
-            <Painting guest={focus} />
-          </div>
           <button
+            key={focus.id}
             ref={(button) => button?.focus({ preventScroll: true })}
-            className="betrayals-gallery__return"
+            className="betrayals-gallery__subject"
+            style={origin}
             type="button"
+            aria-label={focus.name}
+            aria-pressed="true"
             onClick={browseAgain}
           >
-            Choose another guest
+            <Painting guest={focus} />
+          </button>
+          <button
+            className="betrayals-gallery__clear"
+            type="button"
+            aria-label={t('Clear portrait selection')}
+            onClick={browseAgain}
+          >
+            <span aria-hidden="true">×</span>
           </button>
         </div>
       ) : null}

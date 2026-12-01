@@ -15,6 +15,7 @@ import { InvestigationButton } from './BetrayalsInvestigationOptions'
 import type { InvestigationControls } from './socialInvestigation'
 import { BetrayalsPremiumButton } from './BetrayalsPremiumButton'
 import { canUseBetrayalsTableSway } from './premiumAccess'
+import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import './betrayals-pulse.css'
 import './RoundTableDiscussion.css'
 import './ceremonyActions.css'
@@ -60,11 +61,12 @@ export function RoundTableDiscussion({
   investigation,
   onSway,
 }: Props) {
+  const { t } = useBetrayalsLanguage()
   const dialogRef = useRef<HTMLDialogElement>(null)
   const transcriptRef = useRef<HTMLDivElement>(null)
   const caseHeading = useRef<HTMLHeadingElement>(null)
   const followLatest = useRef(true)
-  const speeches = useMemo(() => tableDiscussion(run), [run])
+  const speeches = useMemo(() => tableDiscussion(run, t), [run, t])
   const [caseOpen, setCaseOpen] = useState(false)
   const lead = hasRealityMode ? leadForPlayer(run) : undefined
   const [targetId, setTargetId] = useState(
@@ -77,6 +79,7 @@ export function RoundTableDiscussion({
         : undefined) ??
       ''
   )
+  const [actionIndex, setActionIndex] = useState(0)
   const [behind, setBehind] = useState(false)
   const prefersReducedMotion = usePresentationReducedMotion()
   const motionReduced = reducedMotion || prefersReducedMotion
@@ -100,7 +103,36 @@ export function RoundTableDiscussion({
         ({ report, witnessAsked }) => witnessAsked?.shield && candidates.includes(report.guestId)
       )
     : undefined
-  const name = (id: string) => seats.get(id)?.name ?? 'Guest'
+  const name = (id: string) => seats.get(id)?.name ?? t('Guest')
+  const actions: { label: string; choice: TableSway }[] = [
+    { label: t('Ask for a reason'), choice: { targetId, tone: 'careful', stance: 'question' } },
+    { label: t('Defend'), choice: { targetId, tone: 'careful', stance: 'defend' } },
+    { label: t('Make a case'), choice: { targetId, tone: 'careful' } },
+    { label: t('Press hard'), choice: { targetId, tone: 'forceful' } },
+  ]
+  if (lead && lead.suspectId === targetId) {
+    if (lead.promised) {
+      actions.push({
+        label: t('Call {name}', { name: lead.witness }),
+        choice: { targetId, tone: 'careful', evidence: 'call-witness' },
+      })
+    }
+    actions.push({
+      label: t('Name {name} as your source', { name: lead.source }),
+      choice: { targetId, tone: 'careful', evidence: 'name-source' },
+    })
+  }
+  const activeAction = actions[actionIndex % actions.length]
+  const activeActionLocked = !canUseBetrayalsTableSway(activeAction.choice, hasRealityMode)
+
+  function selectTarget(id: string) {
+    setTargetId(id)
+    setActionIndex(0)
+  }
+
+  function stepAction(direction: number) {
+    setActionIndex((index) => (index + direction + actions.length) % actions.length)
+  }
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -153,12 +185,12 @@ export function RoundTableDiscussion({
         </div>
         <header className="round-table-room__head">
           <div className="round-table-room__topline">
-            <span>Day {run.day}</span>
+            <span>{t('Day {day}', { day: run.day })}</span>
             {(import.meta.env.DEV || import.meta.env.MODE === 'betrayals-qa') && onOpenQa && (
               <button
                 className="betrayals-ceremony-action--compact round-table-room__qa"
                 type="button"
-                aria-label="Open Castle QA"
+                aria-label={t('Open Castle QA')}
                 onClick={onOpenQa}
               >
                 QA
@@ -166,21 +198,21 @@ export function RoundTableDiscussion({
             )}
             <GameBackButton
               className="round-table-room__back"
-              label="Back to castle"
+              label={t('Back to castle')}
               onClick={onBack}
             />
           </div>
-          <h2 id="round-table-room-title">Round Table</h2>
-          {shieldName && <p>{shieldName} holds the Public Shield.</p>}
+          <h2 id="round-table-room-title">{t('Round Table')}</h2>
+          {shieldName && <p>{t('{name} holds the Public Shield.', { name: shieldName })}</p>}
           {onSleepTable && (
             <div className="round-table-room__spell">
-              <p>Bad Witch · Cancel one Round Table before voting.</p>
+              <p>{t('Bad Witch · Cancel one Round Table before voting.')}</p>
               <button
                 type="button"
                 className="betrayals-ceremony-action--compact"
                 onClick={onSleepTable}
               >
-                Cast sleep spell
+                {t('Cast sleep spell')}
               </button>
             </div>
           )}
@@ -198,20 +230,22 @@ export function RoundTableDiscussion({
           </div>
         )}
 
-        <section className="round-table-room__body" aria-label="Round Table proceedings">
+        <section className="round-table-room__body" aria-label={t('Round Table proceedings')}>
           <div className="round-table-room__status">
-            <span>{caseOpen ? 'The floor is yours' : 'Discussion'}</span>
-            {!caseOpen && (
-              <span>
-                {visible} / {speeches.length} heard
-              </span>
+            <span>{t(caseOpen ? 'The floor is yours' : 'Discussion')}</span>
+            {caseOpen ? (
+              <button type="button" onClick={() => setCaseOpen(false)}>
+                {t('Discussion')}
+              </button>
+            ) : (
+              <span>{t('{visible} / {total} heard', { visible, total: speeches.length })}</span>
             )}
           </div>
           <div
             ref={transcriptRef}
             className="round-table-room__transcript"
             role="log"
-            aria-label="Round Table conversation"
+            aria-label={t('Round Table conversation')}
             aria-live={motionReduced || complete ? 'off' : 'polite'}
             tabIndex={0}
             hidden={caseOpen}
@@ -235,7 +269,7 @@ export function RoundTableDiscussion({
                       <strong>{seats.get(speakerId)?.name}</strong>
                       <span>
                         {' '}
-                        {verb ?? 'names'} {seats.get(nomination)?.name}
+                        {t(verb ?? 'names')} {seats.get(nomination)?.name}
                       </span>
                     </header>
                     <p>{argument}</p>
@@ -243,9 +277,11 @@ export function RoundTableDiscussion({
                 </article>
               ))}
             {visible < previewLength && (
-              <p className="round-table-room__waiting">A guest takes the floor…</p>
+              <p className="round-table-room__waiting">{t('A guest takes the floor…')}</p>
             )}
-            {!speeches.length && <p className="round-table-room__waiting">The room is silent.</p>}
+            {!speeches.length && (
+              <p className="round-table-room__waiting">{t('The room is silent.')}</p>
+            )}
           </div>
 
           {caseOpen && (
@@ -253,8 +289,8 @@ export function RoundTableDiscussion({
               {!hasRealityMode && (
                 <BetrayalsPremiumButton
                   variant="round-table"
-                  title="Reality Mode"
-                  detail="Bring evidence, call witnesses, and defend your allies."
+                  title={t('Reality Mode')}
+                  detail={t('Bring evidence, call witnesses, and defend your allies.')}
                   onClick={onUpgrade}
                 />
               )}
@@ -262,20 +298,20 @@ export function RoundTableDiscussion({
                 <WitnessLeadCard lead={lead} onAsk={onAskWitness} />
               )}
               <h3 ref={caseHeading} tabIndex={-1}>
-                Who do you want to discuss?
+                {t('Who do you want to discuss?')}
               </h3>
               <PortraitGallery
                 guests={run.seats.filter(({ id }) => candidates.includes(id))}
                 target={target}
                 reducedMotion={motionReduced}
-                onSelect={setTargetId}
+                onSelect={selectTarget}
               />
               {target && accounts.length > 0 && (
                 <details
                   className="round-table-accounts"
                   open={arranged?.report.guestId === targetId || undefined}
                 >
-                  <summary>Present an account ({accounts.length})</summary>
+                  <summary>{t('Present an account ({count})', { count: accounts.length })}</summary>
                   <div>
                     {accounts.map(({ report, witness, witnessAsked }) => (
                       <InvestigationAccountCard key={report.id} account={report} name={name}>
@@ -289,7 +325,7 @@ export function RoundTableDiscussion({
                             })
                           }
                         >
-                          {run.dayFlow ? 'Cite account anonymously' : 'Cite account'}
+                          {t(run.dayFlow ? 'Cite account anonymously' : 'Cite account')}
                         </button>
                         {witness &&
                           (witnessAsked?.accepted ? (
@@ -303,12 +339,12 @@ export function RoundTableDiscussion({
                                 })
                               }
                             >
-                              Call {name(witness)}
+                              {t('Call {name}', { name: name(witness) })}
                             </button>
                           ) : witnessAsked ? (
                             <>
                               <small>
-                                {name(witness)} · {witnessReply(witnessAsked)}
+                                {name(witness)} · {t(witnessReply(witnessAsked))}
                               </small>
                               {witnessAsked.shield === 'unmet' && (
                                 <button
@@ -321,7 +357,7 @@ export function RoundTableDiscussion({
                                     })
                                   }
                                 >
-                                  Name {name(witness)} as your source
+                                  {t('Name {name} as your source', { name: name(witness) })}
                                 </button>
                               )}
                             </>
@@ -330,7 +366,9 @@ export function RoundTableDiscussion({
                               <InvestigationButton
                                 investigation={investigation}
                                 action={{ kind: 'witness', reportId: report.id }}
-                              >{`Ask ${name(witness)} to testify`}</InvestigationButton>
+                              >
+                                {t('Ask {name} to testify', { name: name(witness) })}
+                              </InvestigationButton>
                             )
                           ))}
                       </InvestigationAccountCard>
@@ -344,97 +382,81 @@ export function RoundTableDiscussion({
 
         <footer className="round-table-room__footer">
           {caseOpen && target && (
-            <>
-              <p>
-                How do you want to handle <strong>{target.name}</strong>?
-              </p>
-              <div className="round-table-room__stances">
-                {lead && targetId === lead.suspectId && target && (
-                  <>
-                    {lead.promised && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          chooseSway({ targetId, tone: 'careful', evidence: 'call-witness' })
-                        }
-                      >
-                        Call {lead.witness}
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        chooseSway({ targetId, tone: 'careful', evidence: 'name-source' })
-                      }
-                    >
-                      Name {lead.source} as your source
-                    </button>
-                  </>
-                )}
-                <button
-                  type="button"
-                  onClick={() => chooseSway({ targetId, tone: 'careful', stance: 'question' })}
-                >
-                  Ask for a reason
-                </button>
-                <button
-                  type="button"
-                  data-premium-locked={!hasRealityMode || undefined}
-                  onClick={() => chooseSway({ targetId, tone: 'careful', stance: 'defend' })}
-                >
-                  Defend{!hasRealityMode && <span> · VIP</span>}
-                </button>
-                <button type="button" onClick={() => chooseSway({ targetId, tone: 'careful' })}>
-                  Make a case
-                </button>
-                <button
-                  type="button"
-                  data-premium-locked={!hasRealityMode || undefined}
-                  onClick={() => chooseSway({ targetId, tone: 'forceful' })}
-                >
-                  Press hard{!hasRealityMode && <span> · VIP</span>}
-                </button>
-              </div>
-            </>
-          )}
-          <div className="round-table-room__navigation">
-            {caseOpen ? (
-              <button type="button" onClick={() => setCaseOpen(false)}>
-                Discussion
-              </button>
-            ) : (
-              <>
-                {!complete && (
-                  <button type="button" onClick={() => setTranscriptOpen(true)}>
-                    Read all
-                  </button>
-                )}
-                {behind && (
-                  <button type="button" onClick={catchUp}>
-                    Latest
-                  </button>
-                )}
-                {Boolean(candidates.length) && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (arranged) setTargetId(arranged.report.guestId)
-                      setCaseOpen(true)
-                    }}
-                  >
-                    Take the floor
-                  </button>
-                )}
-              </>
-            )}
-            <button
-              className="round-table-room__vote"
-              type="button"
-              onClick={() => chooseSway(null)}
+            <div
+              className="round-table-room__stances"
+              role="group"
+              aria-label={t('Round Table actions')}
             >
-              Voting
-            </button>
-          </div>
+              <button
+                className="round-table-room__action-arrow"
+                type="button"
+                aria-label={t('Previous action')}
+                onClick={() => stepAction(-1)}
+              >
+                <span aria-hidden="true" />
+              </button>
+              <button
+                className="betrayals-ceremony-action--secondary round-table-room__stance"
+                type="button"
+                data-premium-locked={activeActionLocked || undefined}
+                onClick={() => chooseSway(activeAction.choice)}
+              >
+                <span aria-live="polite">
+                  {activeAction.label}
+                  {activeActionLocked && ' · VIP'}
+                </span>
+              </button>
+              <button
+                className="round-table-room__action-arrow"
+                type="button"
+                aria-label={t('Next action')}
+                onClick={() => stepAction(1)}
+              >
+                <span aria-hidden="true" />
+              </button>
+            </div>
+          )}
+          {!caseOpen && (
+            <div className="round-table-room__navigation">
+              {!complete && (
+                <button
+                  className="betrayals-ceremony-action--secondary"
+                  type="button"
+                  onClick={() => setTranscriptOpen(true)}
+                >
+                  {t('Read all')}
+                </button>
+              )}
+              {behind && (
+                <button
+                  className="betrayals-ceremony-action--secondary"
+                  type="button"
+                  onClick={catchUp}
+                >
+                  {t('Latest')}
+                </button>
+              )}
+              {Boolean(candidates.length) && (
+                <button
+                  className="betrayals-ceremony-action--secondary"
+                  type="button"
+                  onClick={() => {
+                    if (arranged) selectTarget(arranged.report.guestId)
+                    setCaseOpen(true)
+                  }}
+                >
+                  {t('Take the floor')}
+                </button>
+              )}
+            </div>
+          )}
+          <button
+            className="betrayals-ceremony-action--primary round-table-room__vote"
+            type="button"
+            onClick={() => chooseSway(null)}
+          >
+            {t('Voting')}
+          </button>
         </footer>
       </div>
     </dialog>

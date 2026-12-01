@@ -1,3 +1,4 @@
+import { useBetrayalsLanguage } from '../../betrayals/localization/useBetrayalsLanguage'
 import { useSeasonAiCapability } from '../../ai/competition/SeasonAiContext'
 /**
  * RiskWheelComp — Full-screen multi-round wheel competition component.
@@ -429,6 +430,7 @@ export default function RiskWheelComp({
   standalone = false,
   premiumPresentation = false,
 }: Props) {
+  const { t } = useBetrayalsLanguage()
   const gamePlayers = useSelector((state: RootState) => state.game.players)
   const avatarForParticipant = (id: string): string => {
     const participant = participants?.find((entry) => entry.id === id)
@@ -797,7 +799,7 @@ export default function RiskWheelComp({
         aria-live="polite"
       >
         <span className="rw-preloader-spinner" aria-hidden="true" />
-        <p>Preparing the game…</p>
+        <p>{t('Preparing the game…')}</p>
       </div>
     )
   }
@@ -817,7 +819,7 @@ export default function RiskWheelComp({
             }}
           />
         )}
-        <p>Loading…</p>
+        <p>{t('Loading…')}</p>
       </div>
     )
   }
@@ -883,12 +885,12 @@ export default function RiskWheelComp({
             }}
           />
         )}
-        <h1 className="rw-winner-title">WINNER</h1>
+        <h1 className="rw-winner-title">{t('WINNER')}</h1>
         <p className="rw-winner-name">{winnerName}</p>
         <p className="rw-winner-subtitle">won the Risk Wheel {prizeType} Competition!</p>
         {standalone && (
           <button className="rw-btn rw-btn--primary" onClick={handleStandaloneComplete}>
-            Continue
+            {t('Continue')}
           </button>
         )}
       </div>
@@ -926,10 +928,12 @@ export default function RiskWheelComp({
               VIP
             </span>
           )}
-          <span className="rw-summary-round-badge">Round {round}</span>
-          <h2 className="rw-summary-title">Results</h2>
+          <span className="rw-summary-round-badge">
+            {t('Round') + ' '} {round}
+          </span>
+          <h2 className="rw-summary-title">{t('Results')}</h2>
         </div>
-        <ul className="rw-summary-list" aria-label="Round scoreboard">
+        <ul className="rw-summary-list" aria-label={t('Round scoreboard')}>
           {sortedActive.map((id, rank) => {
             const isOut = eliminatedThisRound.includes(id)
             const isTiedForCutoff = tieBreakPending && tieBreakCandidates.has(id)
@@ -953,20 +957,23 @@ export default function RiskWheelComp({
                   {formatScore(score)}
                 </span>
                 {isOut && (
-                  <span className="rw-summary-badge rw-summary-badge--out" aria-label="Eliminated">
-                    🚪 OUT
+                  <span
+                    className="rw-summary-badge rw-summary-badge--out"
+                    aria-label={t('Eliminated')}
+                  >
+                    {t('🚪 OUT')}
                   </span>
                 )}
                 {isTiedForCutoff && (
                   <span
                     className="rw-summary-badge rw-summary-badge--tie"
-                    aria-label="Tied for elimination cutoff"
+                    aria-label={t('Tied for elimination cutoff')}
                   >
-                    ⚖ TIED
+                    {t('⚖ TIED')}
                   </span>
                 )}
                 {!isOut && rank === 0 && (
-                  <span className="rw-summary-badge rw-summary-badge--top">⭐ TOP</span>
+                  <span className="rw-summary-badge rw-summary-badge--top">{t('⭐ TOP')}</span>
                 )}
               </li>
             )
@@ -974,7 +981,7 @@ export default function RiskWheelComp({
         </ul>
         {tieBreakPending && (
           <p className="rw-summary-tiebreak-msg" role="status">
-            ⚖ Score tie at the elimination line:{' '}
+            {t('⚖ Score tie at the elimination line:')}{' '}
             {tieBreaker.candidatePlayerIds.map((id) => getName(id, participants)).join(' and ')}{' '}
             will each spin once in a tie-break round before anyone is eliminated.
           </p>
@@ -987,27 +994,29 @@ export default function RiskWheelComp({
           ) : isHumanEliminated ? (
             <>
               <button className="rw-btn rw-btn--primary rw-btn--lg" onClick={handleNextRound}>
-                {tieBreakPending ? 'Continue to tie-break as spectator' : 'Continue as spectator'}
+                {tieBreakPending
+                  ? t('Continue to tie-break as spectator')
+                  : t('Continue as spectator')}
               </button>
               <button className="rw-btn rw-btn--secondary rw-btn--lg" onClick={handleSkipToResults}>
-                Skip to results
+                {t('Skip to results')}
               </button>
             </>
           ) : (
             <button className="rw-btn rw-btn--primary rw-btn--lg" onClick={handleNextRound}>
               {tieBreakPending
-                ? `⚖ Start tie-break round ${tieBreaker.round}`
+                ? t('⚖ Start tie-break round {p1}', { p1: tieBreaker.round })
                 : isLastRound
-                  ? '🏆 See Winner'
-                  : `▶ Start Round ${round + 1}`}
+                  ? t('🏆 See Winner')
+                  : t('▶ Start Round {p1}', { p1: round + 1 })}
             </button>
           )}
           {tieBreakerSummary && (
             <p className="rw-summary-tiebreak-msg">
-              ⚖ One-spin tie-break winner:{' '}
+              {t('⚖ One-spin tie-break winner:')}{' '}
               {tieBreakerSummary.survivorIds.map((id) => getName(id, participants)).join(', ')}{' '}
               survived after {tieBreakerSummary.rounds} round
-              {tieBreakerSummary.rounds === 1 ? '' : 's'}.
+              {tieBreakerSummary.rounds === 1 ? '' : t('s')}.
             </p>
           )}
         </div>
@@ -1052,15 +1061,17 @@ export default function RiskWheelComp({
       <header className={`rw-header${isTieBreaker ? ' rw-header--tiebreak' : ''}`}>
         <div className="rw-header-left">
           {premiumPresentation && (
-            <div className="rw-vip-brand" aria-label="VIP Risk Wheel">
+            <div className="rw-vip-brand" aria-label={t('VIP Risk Wheel')}>
               <i className="rw-vip-brand-gem" aria-hidden="true" />
-              <span>VIP SHOW</span>
+              <span>{t('VIP SHOW')}</span>
             </div>
           )}
           <span
             className="rw-round-badge"
             aria-label={
-              isTieBreaker ? `Tie-break round ${tieBreaker.round}` : `Round ${round} of ${roundCap}`
+              isTieBreaker
+                ? t('Tie-break round {p1}', { p1: tieBreaker.round })
+                : t('Round {p1} of {p2}', { p1: round, p2: roundCap })
             }
           >
             {isTieBreaker ? `TB ${tieBreaker.round}` : `R${round}/${roundCap}`}
@@ -1069,7 +1080,7 @@ export default function RiskWheelComp({
         </div>
         {isTieBreaker ? (
           <div className="rw-header-center">
-            <span className="rw-tiebreak-status">⚖ One spin each · winner survives</span>
+            <span className="rw-tiebreak-status">{t('⚖ One spin each · winner survives')}</span>
           </div>
         ) : elimCount > 0 ? (
           <div className="rw-header-center">
@@ -1077,7 +1088,7 @@ export default function RiskWheelComp({
               className="rw-elim-warn"
               aria-label={`${elimCount} target elimination${elimCount === 1 ? '' : 's'} this round`}
             >
-              ⚠ Target: {elimCount} out
+              {t('⚠ Target:') + ' '} {elimCount} {' ' + t('out')}
             </span>
           </div>
         ) : null}
@@ -1088,25 +1099,28 @@ export default function RiskWheelComp({
         className={`rw-main${isTieBreaker ? ' rw-main--tiebreaker' : ''}`}
         aria-label={
           isTieBreaker
-            ? `Tie-break round ${tieBreaker.round}, ${currentName}'s turn`
-            : `${currentName}'s turn`
+            ? t("Tie-break round {p1}, {p2}'s turn", { p1: tieBreaker.round, p2: currentName })
+            : t("{p1}'s turn", { p1: currentName })
         }
       >
         {isTieBreaker && (
           <p className="rw-tiebreak-instructions">
-            Highest score survives. If players tie for the lead, only they spin again.
+            {t('Highest score survives. If players tie for the lead, only they spin again.')}
           </p>
         )}
         {/* Current player info */}
         <div className="rw-current-player">
           <span className="rw-current-label">
-            {isHumanTurn ? '🎯 Your turn' : `${currentName}'s turn`}
+            {isHumanTurn ? t('🎯 Your turn') : t("{p1}'s turn", { p1: currentName })}
           </span>
           <ScoreDisplay score={currentScore} animating={!spinning} />
           {/* Spin counter pips */}
           <div
             className="rw-spins-row"
-            aria-label={`${displayedSpinCount} of ${isTieBreaker ? 1 : 3} spins used`}
+            aria-label={t('{p1} of {p2} spins used', {
+              p1: displayedSpinCount,
+              p2: isTieBreaker ? 1 : 3,
+            })}
           >
             {Array.from({ length: isTieBreaker ? 1 : 3 }, (_, i) => i).map((i) => (
               <span
@@ -1148,10 +1162,14 @@ export default function RiskWheelComp({
               />
             )}
             <span className="rw-result-chip-content">
-              {sector.type === 'bankrupt' && '💀 BANKRUPT — score reset!'}
-              {sector.type === 'skip' && '⏭ SKIP — turn ended'}
-              {sector.type === 'zero' && '○ Zero — no change'}
-              {sector.type === 'points' && <>{formatScore(sector.value ?? 0)} pts</>}
+              {sector.type === 'bankrupt' && t('💀 BANKRUPT — score reset!')}
+              {sector.type === 'skip' && t('⏭ SKIP — turn ended')}
+              {sector.type === 'zero' && t('○ Zero — no change')}
+              {sector.type === 'points' && (
+                <>
+                  {formatScore(sector.value ?? 0)} {' ' + t('pts')}
+                </>
+              )}
               {sector.type === 'devil' && (
                 <>
                   😈 666 —{' '}
@@ -1169,7 +1187,7 @@ export default function RiskWheelComp({
         {/* AI status */}
         {!isHumanTurn && (
           <p className="rw-ai-status" aria-live="polite">
-            ⚡ Resolving AI turns…
+            {t('⚡ The other contestants are finishing their turns…')}
           </p>
         )}
 
@@ -1180,9 +1198,9 @@ export default function RiskWheelComp({
               className="rw-btn rw-btn--spin"
               onClick={handleHumanSpin}
               disabled={spinning}
-              aria-label={isTieBreaker ? 'Take your tie-break spin' : 'Spin the wheel'}
+              aria-label={isTieBreaker ? t('Take your tie-break spin') : t('Spin the wheel')}
             >
-              {isTieBreaker ? '⚖ Tie-break Spin' : '🎡 Spin'}
+              {isTieBreaker ? t('⚖ Tie-break Spin') : t('🎡 Spin')}
             </button>
           )}
 
@@ -1192,16 +1210,16 @@ export default function RiskWheelComp({
                 className="rw-btn rw-btn--spin"
                 onClick={handleSpinAgain}
                 disabled={spinning}
-                aria-label="Spin again"
+                aria-label={t('Spin again')}
               >
-                🎡 Spin Again
+                {t('🎡 Spin Again')}
               </button>
               <button
                 className="rw-btn rw-btn--bank"
                 onClick={handleStopAndBank}
-                aria-label={`Stop and bank ${currentScore} points`}
+                aria-label={t('Stop and bank {p1} points', { p1: currentScore })}
               >
-                🏦 Stop &amp; Bank{' '}
+                {t('🏦 Stop & Bank')}{' '}
                 <span className="rw-bank-score">{formatScore(currentScore)}</span>
               </button>
             </>
@@ -1211,7 +1229,7 @@ export default function RiskWheelComp({
             <button
               className="rw-btn rw-btn--primary"
               onClick={handleTurnContinue}
-              aria-label="Continue to next player"
+              aria-label={t('Continue to next player')}
             >
               Continue ▶
             </button>
@@ -1220,7 +1238,7 @@ export default function RiskWheelComp({
 
         {/* Mini scoreboard */}
         {otherPlayers.length > 0 && (
-          <div className="rw-mini-scores" aria-label="Other players' scores">
+          <div className="rw-mini-scores" aria-label={t("Other players' scores")}>
             {otherPlayers.map((id) => {
               const isElim = eliminatedPlayerIds.includes(id)
               const sc = roundScores[id] ?? 0

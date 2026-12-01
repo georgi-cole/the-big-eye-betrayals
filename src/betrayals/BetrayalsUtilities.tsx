@@ -1,18 +1,13 @@
-import { useEffect, useRef } from 'react'
-import { REALITY_MODE_PRESETS } from '../modes/realityMode'
-import {
-  BETRAYALS_PORTRAITS,
-  getBetrayalsPortrait,
-  isSeasonRealityMode,
-} from './betrayalsPreferences'
+import { useEffect, useRef, useState } from 'react'
+import { BETRAYALS_PORTRAITS, getBetrayalsPortrait } from './betrayalsPreferences'
 import type { BetrayalsUtilities } from './betrayalsPreferences'
 import { FREE_BETRAYALS_LOOK_IDS, type BetrayalsLookId } from './betrayalsAppearance'
 import BetrayalsStore, { type BetrayalsStoreProps } from './BetrayalsStore'
-import { BetrayalsPremiumButton } from './BetrayalsPremiumButton'
+import BetrayalsSettings from './BetrayalsSettings'
 import { BetrayalsRules } from './BetrayalsRules'
 import { BetrayalsAchievements, type BetrayalsMilestones } from './BetrayalsAchievements'
-import { useBetrayalsCommerce } from './commerce/useBetrayalsCommerce'
-import type { BetrayalsProductKey } from './commerce/catalog'
+import type { BetrayalsStoreFocus } from './betrayalsNavigation'
+import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import type { BetrayalsWallet } from './profileWallet'
 import './betrayalsUtilities.css'
 
@@ -69,13 +64,14 @@ export function BetrayalsUtilityChips({
   onShare?: () => void
 }) {
   const { preferences, openPanel, playEffect, toggleMusic } = utilities
+  const { t } = useBetrayalsLanguage()
   return (
-    <nav className="betrayals-utility-chips" aria-label="Game controls">
+    <nav className="betrayals-utility-chips" aria-label={t('Game controls')}>
       <button
         type="button"
         aria-pressed={preferences.musicOn}
-        aria-label="Music"
-        title="Music"
+        aria-label={t('Music')}
+        title={t('Music')}
         className="betrayals-utility-chip"
         onClick={toggleMusic}
       >
@@ -85,9 +81,9 @@ export function BetrayalsUtilityChips({
       {showAchievements && (
         <button
           type="button"
-          aria-label="Achievements"
+          aria-label={t('Achievements')}
           aria-haspopup="dialog"
-          title="Achievements"
+          title={t('Achievements')}
           className="betrayals-utility-chip"
           onClick={() => {
             playEffect('ui:navigate', 0.45)
@@ -100,8 +96,8 @@ export function BetrayalsUtilityChips({
       {showSettings && (
         <button
           type="button"
-          aria-label="Settings"
-          title="Settings"
+          aria-label={t('Settings')}
+          title={t('Settings')}
           aria-haspopup="dialog"
           className="betrayals-utility-chip"
           onClick={() => {
@@ -115,8 +111,8 @@ export function BetrayalsUtilityChips({
       {onOpenPlayers && (
         <button
           type="button"
-          aria-label="Players"
-          title="Players"
+          aria-label={t('Players')}
+          title={t('Players')}
           className="betrayals-utility-chip"
           onClick={onOpenPlayers}
         >
@@ -125,8 +121,8 @@ export function BetrayalsUtilityChips({
       )}
       <a
         className="betrayals-utility-chip"
-        aria-label="Report a bug"
-        title="Report a bug"
+        aria-label={t('Report a bug')}
+        title={t('Report a bug')}
         href="mailto:kolequant@gmail.com?subject=The%20Big%20Eye%3A%20Report%20a%20bug"
       >
         <UtilityIcon kind="bug" />
@@ -134,8 +130,8 @@ export function BetrayalsUtilityChips({
       {onShare && (
         <button
           type="button"
-          aria-label="Share The Big Eye"
-          title="Share The Big Eye"
+          aria-label={t('Share The Big Eye')}
+          title={t('Share The Big Eye')}
           className="betrayals-utility-chip"
           onClick={onShare}
         >
@@ -145,8 +141,8 @@ export function BetrayalsUtilityChips({
       {showStore && (
         <button
           type="button"
-          aria-label="Store"
-          title="Store"
+          aria-label={t('Store')}
+          title={t('Store')}
           aria-haspopup="dialog"
           className="betrayals-utility-chip"
           onClick={() => {
@@ -161,157 +157,6 @@ export function BetrayalsUtilityChips({
   )
 }
 
-function PreferenceSwitch({
-  name,
-  checked,
-  onToggle,
-}: {
-  name: string
-  checked: boolean
-  onToggle: () => void
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      className="betrayals-preference-switch"
-      onClick={onToggle}
-    >
-      {name}
-      <span aria-hidden="true" />
-    </button>
-  )
-}
-
-function VolumeControl({
-  name,
-  value,
-  disabled,
-  onChange,
-}: {
-  name: string
-  value: number
-  disabled: boolean
-  onChange: (volume: number) => void
-}) {
-  const percent = Math.round(value * 100)
-  return (
-    <label className="betrayals-preference-volume">
-      <span>{name}</span>
-      <input
-        type="range"
-        min={0}
-        max={100}
-        value={percent}
-        disabled={disabled}
-        onChange={(event) => onChange(event.currentTarget.valueAsNumber / 100)}
-      />
-      <span aria-hidden="true">{percent}%</span>
-    </label>
-  )
-}
-
-function Settings({
-  utilities,
-  openAdvertisingPrivacy,
-  onUpgrade,
-}: {
-  utilities: BetrayalsUtilities
-  openAdvertisingPrivacy?: () => void
-  onUpgrade?: (product: BetrayalsProductKey) => void
-}) {
-  const { preferences, seasonOptions, toggleMusic, updatePreferences } = utilities
-  const commerce = useBetrayalsCommerce()
-  return (
-    <div className="betrayals-preferences">
-      <div className="betrayals-preference-group">
-        <PreferenceSwitch name="Music" checked={preferences.musicOn} onToggle={toggleMusic} />
-        <VolumeControl
-          name="Music volume"
-          value={preferences.musicVolume}
-          disabled={!preferences.musicOn}
-          onChange={(musicVolume) => updatePreferences({ musicVolume })}
-        />
-      </div>
-      <div className="betrayals-preference-group">
-        <PreferenceSwitch
-          name="Sound effects"
-          checked={preferences.soundOn}
-          onToggle={() => updatePreferences({ soundOn: !preferences.soundOn })}
-        />
-        <VolumeControl
-          name="Effects volume"
-          value={preferences.soundVolume}
-          disabled={!preferences.soundOn}
-          onChange={(soundVolume) => updatePreferences({ soundVolume })}
-        />
-      </div>
-      <div className="betrayals-preference-group">
-        <PreferenceSwitch
-          name="Animations"
-          checked={!preferences.reducedMotion}
-          onToggle={() => updatePreferences({ reducedMotion: !preferences.reducedMotion })}
-        />
-        <small>Switch off for quick results and roster eliminations.</small>
-      </div>
-      <section className="betrayals-preference-group betrayals-preference-season">
-        <h3>Next season</h3>
-        <PreferenceSwitch
-          name="Public Mode"
-          checked={seasonOptions.publicMode}
-          onToggle={() => updatePreferences({ seasonPublicMode: !seasonOptions.publicMode })}
-        />
-        {commerce.dramaMode && (
-          <PreferenceSwitch
-            name="Drama Mode"
-            checked={seasonOptions.castleRoles === true}
-            onToggle={() => updatePreferences({ seasonDramaMode: !seasonOptions.castleRoles })}
-          />
-        )}
-        <label className="betrayals-preference-select">
-          <span>Reality Mode</span>
-          <select
-            value={commerce.realityMode ? seasonOptions.realityMode : 'off'}
-            disabled={!commerce.realityMode}
-            onChange={({ currentTarget: { value } }) => {
-              if (commerce.realityMode && isSeasonRealityMode(value))
-                updatePreferences({ seasonRealityMode: value })
-            }}
-          >
-            <option value="off">Off</option>
-            {REALITY_MODE_PRESETS.filter(({ minimumAge }) => minimumAge === undefined).map(
-              ({ value, label }) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              )
-            )}
-          </select>
-        </label>
-        {!commerce.realityMode && (
-          <BetrayalsPremiumButton
-            title="Unlock Reality Mode"
-            detail="Full profiles, advanced actions and more intense social seasons."
-            onClick={() => (onUpgrade ? onUpgrade('realityMode') : utilities.openPanel('store'))}
-          />
-        )}
-      </section>
-      {openAdvertisingPrivacy && (
-        <div className="betrayals-preference-group">
-          <button
-            type="button"
-            className="betrayals-preference-privacy"
-            onClick={openAdvertisingPrivacy}
-          >
-            Advertising privacy <span aria-hidden="true">{'\u203a'}</span>
-          </button>
-        </div>
-      )}
-    </div>
-  )
-}
-
 function Store({
   utilities,
   profiles,
@@ -320,10 +165,11 @@ function Store({
   profiles?: BetrayalsProfileControls
 }) {
   const { preferences, updatePreferences, playEffect } = utilities
+  const { t } = useBetrayalsLanguage()
   return (
     <div className="betrayals-store">
-      <p>Choose a free portrait for your next season.</p>
-      <div className="betrayals-store__portraits" role="group" aria-label="Season portraits">
+      <p>{t('Choose a free portrait for your next season.')}</p>
+      <div className="betrayals-store__portraits" role="group" aria-label={t('Season portraits')}>
         {BETRAYALS_PORTRAITS.filter(({ id }) => FREE_BETRAYALS_LOOK_IDS.includes(id)).map(
           ({ id, name }) => {
             const portrait = getBetrayalsPortrait(id)
@@ -347,7 +193,7 @@ function Store({
               >
                 <img src={portrait} alt="" width="256" height="256" />
                 <strong>{name}</strong>
-                <span>{equipped ? 'Equipped' : profiles ? 'Preview' : 'Equip'}</span>
+                <span>{equipped ? t('Equipped') : profiles ? t('Preview') : t('Equip')}</span>
               </button>
             )
           }
@@ -357,11 +203,11 @@ function Store({
         <button
           type="button"
           className="betrayals-store__default"
-          aria-label="Default portrait"
+          aria-label={t('Default portrait')}
           aria-pressed={preferences.lookId === null}
           onClick={() => updatePreferences({ lookId: null })}
         >
-          {preferences.lookId === null ? 'Default equipped' : 'Use default portrait'}
+          {preferences.lookId === null ? t('Default equipped') : t('Use default portrait')}
         </button>
       )}
     </div>
@@ -386,12 +232,23 @@ function UtilityDialog({
   profiles?: BetrayalsProfileControls
   milestones?: BetrayalsMilestones
   market?: BetrayalsStoreProps
-  onUpgrade?: (product: BetrayalsProductKey) => void
+  onUpgrade?: (product: BetrayalsStoreFocus) => void
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
+  const [previewFocus, setPreviewFocus] = useState<BetrayalsStoreFocus>()
   const { panel, preferences, closePanel } = utilities
+  const { t } = useBetrayalsLanguage()
   const title =
     panel === 'store' && market?.section === 'wallet' ? 'Wallet' : panelTitles[panel ?? 'settings']
+
+  function openFeature(product: BetrayalsStoreFocus) {
+    if (onUpgrade) {
+      onUpgrade(product)
+      return
+    }
+    setPreviewFocus(product)
+    utilities.openPanel('store')
+  }
 
   useEffect(() => {
     const node = dialogRef.current
@@ -409,7 +266,7 @@ function UtilityDialog({
       className="betrayals-utility-dialog"
       data-betrayals-panel={panel}
       data-betrayals-motion={preferences.reducedMotion ? 'reduced' : undefined}
-      aria-label={title}
+      aria-label={t(title)}
       onCancel={(event) => {
         event.preventDefault()
         closePanel()
@@ -422,29 +279,31 @@ function UtilityDialog({
         <header className="betrayals-utility-dialog__header">
           <h2>
             {panel === 'rules'
-              ? 'The Castle Handbook'
+              ? t('The Castle Handbook')
               : panel === 'achievements'
-                ? 'Hall of Fame'
-                : title}
+                ? t('Hall of Fame')
+                : t(title)}
           </h2>
           <button
             type="button"
             className="betrayals-utility-dialog__close"
-            aria-label={`Close ${title.toLowerCase()}`}
+            aria-label={t(`Close ${title.toLowerCase()}`)}
             onClick={closePanel}
           >
             ×
           </button>
         </header>
         {panel === 'settings' ? (
-          <Settings
+          <BetrayalsSettings
             utilities={utilities}
             openAdvertisingPrivacy={profiles?.openAdvertisingPrivacy}
-            onUpgrade={onUpgrade}
+            onUpgrade={openFeature}
           />
         ) : panel === 'store' ? (
           market ? (
             <BetrayalsStore {...market} />
+          ) : previewFocus ? (
+            <BetrayalsStore focusProduct={previewFocus} />
           ) : (
             <Store utilities={utilities} profiles={profiles} />
           )
@@ -473,7 +332,7 @@ export function BetrayalsUtilityPanel({
   profiles?: BetrayalsProfileControls
   milestones?: BetrayalsMilestones
   market?: BetrayalsStoreProps
-  onUpgrade?: (product: BetrayalsProductKey) => void
+  onUpgrade?: (product: BetrayalsStoreFocus) => void
 }) {
   return utilities.panel ? (
     <UtilityDialog

@@ -1,9 +1,11 @@
 import type { BetrayalsProductKey } from './commerce/catalog'
 
+export type BetrayalsStoreFocus = BetrayalsProductKey
+
 export type BetrayalsStoreSection = 'home' | 'vip' | 'features' | 'items' | 'wallet'
 
 export function betrayalsStoreSectionForProduct(
-  product?: BetrayalsProductKey
+  product?: BetrayalsStoreFocus
 ): BetrayalsStoreSection {
   if (product === 'vip') return 'vip'
   if (product?.startsWith('eyeros')) return 'wallet'

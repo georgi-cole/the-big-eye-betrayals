@@ -13,7 +13,7 @@ async function openMajorityRules(page: Page, players: number, animated = false) 
   return shell
 }
 
-test('VIP trap doors open and eliminated portraits fall while the names remain', async ({
+test('VIP eliminated contestants keep their portraits visible after the reveal', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 740 })
@@ -22,19 +22,16 @@ test('VIP trap doors open and eliminated portraits fall while the names remain',
   await shell.locator('.majority-rules-option').first().click()
   await shell.getByRole('button', { name: 'Lock in answer', exact: true }).click()
   await expect(shell).toHaveAttribute('data-phase', 'reveal')
-  const traps = shell.getByRole('region', { name: 'Eliminated players' })
-  await expect(traps).toHaveAttribute('data-animated', 'true')
-  const avatar = traps.locator('.majority-rules-trapdoor__avatar').first()
+  const eliminated = shell.getByRole('region', { name: 'Eliminated players' })
+  await expect(eliminated).toHaveAttribute('data-animated', 'true')
+  const portrait = eliminated.locator('.majority-rules-portrait').first()
+  await expect(portrait).toBeVisible()
   await expect
-    .poll(() => avatar.evaluate((node) => getComputedStyle(node).opacity), { timeout: 3000 })
-    .toBe('0')
-  await expect(traps.locator('figcaption').first()).toBeVisible()
-  expect(
-    await traps
-      .locator('.majority-rules-trapdoor__leaf.is-left')
-      .first()
-      .evaluate((node) => getComputedStyle(node).transform)
-  ).not.toBe('none')
+    .poll(() => portrait.evaluate((node) => getComputedStyle(node.closest('figure')!).opacity), {
+      timeout: 3000,
+    })
+    .toBe('1')
+  await expect(eliminated.locator('figcaption').first()).toBeVisible()
 })
 
 async function assertPhaseFits(page: Page, actionName: string, requireNoScroll: boolean) {

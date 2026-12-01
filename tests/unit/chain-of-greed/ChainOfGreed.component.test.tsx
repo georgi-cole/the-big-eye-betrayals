@@ -82,7 +82,9 @@ describe('ChainOfGreed component', () => {
     expect(within(header).getByTestId('chain-prize-pool')).toHaveTextContent('0 prize pool')
     expect(within(header).queryByTestId('chain-header-status')).not.toBeInTheDocument()
     expect(within(header).queryByTestId('chain-header-timer')).not.toBeInTheDocument()
-    expect(within(header).getByRole('button', { name: 'Speed up AI playback' })).toBeInTheDocument()
+    expect(
+      within(header).getByRole('button', { name: 'Speed up contestant turns' })
+    ).toBeInTheDocument()
     expect(screen.queryByText(/Choose your move/i)).not.toBeInTheDocument()
     expect(
       screen.queryByText(/Bank is safe, but the first correct guess starts the value/i)
@@ -247,14 +249,16 @@ describe('ChainOfGreed component', () => {
   it('offers a compact playback speed button and can pause the live AI turn', async () => {
     const aiFirstParticipants = [participants[1], participants[0], ...participants.slice(2)]
     renderSharedGame(aiFirstParticipants)
-    expect(screen.queryByRole('button', { name: 'Speed up AI playback' })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Speed up contestant turns' })
+    ).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Start round' }))
 
-    const speedButton = await screen.findByRole('button', { name: 'Speed up AI playback' })
+    const speedButton = await screen.findByRole('button', { name: 'Speed up contestant turns' })
 
     expect(speedButton).toBeInTheDocument()
     fireEvent.click(speedButton)
-    expect(screen.getByRole('button', { name: 'Slow down AI playback' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Slow down contestant turns' })).toHaveAttribute(
       'aria-pressed',
       'true'
     )

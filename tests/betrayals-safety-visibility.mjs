@@ -8,7 +8,7 @@ import {
 import { restoreRun, saveRun } from '../src/betrayals/persistence.ts'
 import { commandToken, startRun, viewFor } from '../src/betrayals/run.ts'
 
-test('safety standings show rank and score while hiding contestant identities', () => {
+test('safety standings show rank and score while hiding private identities and shields', () => {
   const started = startRun(
     { id: 'human', name: 'Player' },
     Array.from({ length: 24 }, (_, i) => ({ id: 'bot-' + i, name: 'Bot ' + i })),

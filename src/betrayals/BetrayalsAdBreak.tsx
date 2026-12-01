@@ -1,8 +1,10 @@
 import { useEffect, useRef } from 'react'
+import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import './BetrayalsAdBreak.css'
 
 /** Native ads own their close control; a missing callback is handled by the hook. */
 export function BetrayalsAdBreak({ active }: { active: boolean }) {
+  const { t } = useBetrayalsLanguage()
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const element = dialog.current
@@ -23,10 +25,10 @@ export function BetrayalsAdBreak({ active }: { active: boolean }) {
       onCancel={(event) => event.preventDefault()}
     >
       <div className="betrayals-ad-break__card" role="status" aria-live="polite">
-        <span className="betrayals-ad-break__eyebrow">The Big Eye: Betrayals</span>
+        <span className="betrayals-ad-break__eyebrow">{t('The Big Eye: Betrayals')}</span>
         <span className="betrayals-ad-break__seal" aria-hidden="true" />
-        <h2 id="betrayals-ad-break-title">A short break</h2>
-        <p id="betrayals-ad-break-description">Your season will continue automatically.</p>
+        <h2 id="betrayals-ad-break-title">{t('A short break')}</h2>
+        <p id="betrayals-ad-break-description">{t('Your season will continue automatically.')}</p>
       </div>
     </dialog>
   )

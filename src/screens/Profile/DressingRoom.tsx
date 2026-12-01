@@ -1,3 +1,4 @@
+import { useBetrayalsProfileText } from '../../betrayals/localization/profileBg'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import AppearanceCarousel from '../../appearance/AppearanceCarousel'
@@ -28,6 +29,7 @@ const looks = IS_BETRAYALS_EDITION ? BETRAYALS_LOOKS : SELECTABLE_LOOKS
 const figureRole = IS_BETRAYALS_EDITION ? 'formal' : 'casual'
 
 export default function DressingRoom() {
+  const t = useBetrayalsProfileText()
   const navigate = useNavigate()
   const location = useLocation()
   const routeState = location.state as {
@@ -156,8 +158,8 @@ export default function DressingRoom() {
     }
     setLockIn({
       lookId: look.id,
-      label: look.label,
-      displayName: creatingProfile ? look.label : (profile?.name ?? look.label),
+      label: t(look.label),
+      displayName: creatingProfile ? t(look.label) : (profile?.name ?? t(look.label)),
       casualUrl: joinPublicAssetPath(casualAsset),
       portraitUrl: joinPublicAssetPath(portraitAsset),
       headTopPercent: look.headTopPercent,
@@ -165,7 +167,7 @@ export default function DressingRoom() {
         ? { left: source.left, top: source.top, width: source.width, height: source.height }
         : null,
       ...(creatingProfile
-        ? { readyEyebrow: 'Look chosen', completionCopy: 'Now make it yours.' }
+        ? { readyEyebrow: t('Look chosen'), completionCopy: t('Now make it yours.') }
         : appliesToCurrentSeason
           ? { completionCopy: 'Your first character is ready for this season.' }
           : {}),
@@ -230,7 +232,7 @@ export default function DressingRoom() {
                 state: creatingProfile ? undefined : { from: returnTo },
               })
             }
-            label={backLabel}
+            label={t(backLabel)}
           />
           <span>
             {IS_BETRAYALS_EDITION && (
@@ -239,13 +241,13 @@ export default function DressingRoom() {
                 <path d="m11 27 2.5 14h21L37 27" />
               </svg>
             )}
-            Changing room
+            {t('Changing room')}
           </span>
         </div>
-        <h1>Choose your look</h1>
+        <h1>{t('Choose your look')}</h1>
         <p className="dressing-room__subtitle">
           {IS_BETRAYALS_EDITION
-            ? 'Choose how you’ll appear at the castle.'
+            ? t('Choose how you’ll appear at the castle.')
             : 'Your name. Your story. Your style.'}
         </p>
         <AppearanceCarousel
@@ -258,7 +260,7 @@ export default function DressingRoom() {
             setMarketOption(null)
           }}
           onConfirm={isAvailable ? confirmSelection : undefined}
-          confirmLabel={creatingProfile ? 'Choose this look' : 'Use this look'}
+          confirmLabel={creatingProfile ? t('Choose this look') : t('Use this look')}
           accessContent={
             <LookAccessBadges
               isFree={isFreeAppearanceLook(selectedId)}
@@ -275,7 +277,7 @@ export default function DressingRoom() {
         {!creatingProfile && (
           <p className="dressing-room__season-note">
             {IS_BETRAYALS_EDITION
-              ? 'Your look applies when you start your next season.'
+              ? t('Your look applies when you start your next season.')
               : 'Your first character replaces the guest silhouette now. Changing an existing character takes effect next season.'}
           </p>
         )}
