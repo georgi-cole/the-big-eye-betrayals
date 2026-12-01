@@ -6,6 +6,7 @@ import { castleLifeBg } from './castleLifeBg'
 import { castleChallengeGameplayBg } from './castleChallengeGameplayBg'
 import { gridOfLuckEventsBg } from './gridOfLuckEventsBg'
 import { betrayalsHandbookBg } from './handbookBg'
+import { betrayalsTutorialBg } from './tutorialBg'
 import { percentagePromptsA } from './percentagePromptsA'
 import { percentagePromptsB } from './percentagePromptsB'
 import { percentagePromptsC } from './percentagePromptsC'
@@ -23,6 +24,7 @@ export const betrayalsBg: Readonly<Record<string, string>> = {
   ...betrayalsSeasonBg,
   ...castleLifeBg,
   ...betrayalsHandbookBg,
+  ...betrayalsTutorialBg,
   ...betrayalsNarrativeBg,
   ...castleChallengeGameplayBg,
   ...betrayalsRoundAndGamesBg,

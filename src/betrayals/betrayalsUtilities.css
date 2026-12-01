@@ -116,6 +116,22 @@
   backdrop-filter: blur(5px);
 }
 
+.betrayals-how-to-play {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.betrayals-how-to-play p {
+  margin: 0 0 0.3rem;
+  color: #decdb6;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.betrayals-how-to-play .betrayals-ceremony-action--primary {
+  padding-inline: 0.8rem;
+}
+
 .betrayals-utility-dialog__inner {
   padding: clamp(0.9rem, 4vw, 1.5rem);
 }

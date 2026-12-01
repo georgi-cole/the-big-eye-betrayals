@@ -16,6 +16,7 @@ type Props = {
   premiumGames?: boolean
   motion?: 'reduced'
   onForfeit: () => void
+  tutorial?: ReactNode
   children: ReactNode
 }
 
@@ -25,6 +26,7 @@ export function BetrayalsChallengeStage({
   premiumGames = false,
   motion,
   onForfeit,
+  tutorial,
   children,
 }: Props) {
   const { t } = useBetrayalsLanguage()
@@ -75,6 +77,7 @@ export function BetrayalsChallengeStage({
           }}
         />
       )}
+      {phase === 'rules' && !utilityView && tutorial}
       {phase === 'countdown' && (
         <div className="betrayals-challenge-ready" inert={utilityView !== null}>
           <MinigameReadyCountdown

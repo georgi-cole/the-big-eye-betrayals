@@ -219,6 +219,7 @@ const panelTitles = {
   store: 'Store',
   achievements: 'Achievements',
   rules: 'Rules',
+  'how-to-play': 'How to play',
 }
 
 function UtilityDialog({
@@ -227,12 +228,14 @@ function UtilityDialog({
   milestones,
   market,
   onUpgrade,
+  onReplayTutorial,
 }: {
   utilities: BetrayalsUtilities
   profiles?: BetrayalsProfileControls
   milestones?: BetrayalsMilestones
   market?: BetrayalsStoreProps
   onUpgrade?: (product: BetrayalsStoreFocus) => void
+  onReplayTutorial?: () => void
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [previewFocus, setPreviewFocus] = useState<BetrayalsStoreFocus>()
@@ -309,6 +312,27 @@ function UtilityDialog({
           )
         ) : panel === 'rules' ? (
           <BetrayalsRules />
+        ) : panel === 'how-to-play' ? (
+          <div className="betrayals-how-to-play">
+            <p>{t('The guide highlights the controls as you play a season.')}</p>
+            {onReplayTutorial && (
+              <button
+                type="button"
+                className="betrayals-ceremony-action--primary"
+                onClick={onReplayTutorial}
+              >
+                {t('Replay season tutorial')}
+              </button>
+            )}
+            <button
+              type="button"
+              className="betrayals-ceremony-action--secondary"
+              onClick={() => utilities.openPanel('rules')}
+            >
+              <UtilityIcon kind="rules" />
+              {t('Read the rules')}
+            </button>
+          </div>
         ) : (
           <BetrayalsAchievements
             milestones={milestones}
@@ -327,12 +351,14 @@ export function BetrayalsUtilityPanel({
   milestones,
   market,
   onUpgrade,
+  onReplayTutorial,
 }: {
   utilities: BetrayalsUtilities
   profiles?: BetrayalsProfileControls
   milestones?: BetrayalsMilestones
   market?: BetrayalsStoreProps
   onUpgrade?: (product: BetrayalsStoreFocus) => void
+  onReplayTutorial?: () => void
 }) {
   return utilities.panel ? (
     <UtilityDialog
@@ -341,6 +367,7 @@ export function BetrayalsUtilityPanel({
       milestones={milestones}
       market={market}
       onUpgrade={onUpgrade}
+      onReplayTutorial={onReplayTutorial}
     />
   ) : null
 }
