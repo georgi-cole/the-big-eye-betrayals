@@ -52,6 +52,10 @@ store listings or change configured prices.
 
 ## Review log
 
+- 2026-12-01. The Betrayals season tutorial highlights the start control on
+  the existing challenge rules screen. Standard and premium versions use
+  the same tutorial and continue to follow the current entitlement catalog.
+
 - 2026-11-28. Reviewed Bulgarian store and challenge copy, the feature detail
   dialogs, and mode links from Betrayals Settings. The standalone Reality and
   Drama Mode purchases retain their product IDs and prices. The shared

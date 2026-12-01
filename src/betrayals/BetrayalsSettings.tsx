@@ -185,6 +185,14 @@ export default function BetrayalsSettings({
           />
         )}
       </section>
+      <div className="betrayals-preference-group">
+        <PreferenceSwitch
+          name={t('Season tutorial')}
+          checked={preferences.tutorialOn}
+          onToggle={() => updatePreferences({ tutorialOn: !preferences.tutorialOn })}
+        />
+        <small>{t('Show spotlights the first time you reach each part of the season.')}</small>
+      </div>
       <section className="betrayals-preference-group betrayals-preference-season">
         <h3>{t('Accessibility')}</h3>
         <PreferenceSwitch

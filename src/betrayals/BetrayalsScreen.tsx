@@ -75,6 +75,9 @@ import { BetrayalsChallengeStage } from './BetrayalsChallengeStage'
 import { BetrayalsConclave, ConclaveDiscussion } from './BetrayalsConclave'
 import { BetrayalsDock, type BetrayalsDockProps } from './BetrayalsDock'
 import { BetrayalsHome, type CastleRolesPreview } from './BetrayalsHome'
+import { BetrayalsTutorial } from './BetrayalsTutorial'
+import type { BetrayalsTutorialLesson } from './betrayalsTutorialLessons'
+import { useBetrayalsTutorialProgress } from './betrayalsTutorialProgress'
 import { BetrayalsLeaveDialog } from './BetrayalsLeaveDialog'
 import { BetrayalsRewardActions, type SeasonReward } from './BetrayalsRewardActions'
 import { BetrayalsPulse, type PulseLocation } from './BetrayalsPulse'
@@ -292,6 +295,7 @@ export default function BetrayalsScreen({
   const { t } = useBetrayalsLanguage()
   const player = profiles?.player
   const saveId = playtestRun?.id ?? (player ? 'profile-' + player.id : legacySave)
+  const tutorialProgress = useBetrayalsTutorialProgress(saveId)
   const [run, setRun] = useState<Run | null>(() => restore(saveId) ?? playtestRun ?? null)
   const current = useRef(run)
   const [name, setName] = useState('')
@@ -911,6 +915,11 @@ export default function BetrayalsScreen({
             : undefined
         }
         seasonState={run ? (run.phase === 'settled' ? 'settled' : 'active') : undefined}
+        onReplayTutorial={() => {
+          tutorialProgress.replay()
+          utilities.updatePreferences({ tutorialOn: true })
+          utilities.closePanel()
+        }}
         onPlaySeason={() =>
           startSeason(
             player?.name ?? name,
@@ -1477,6 +1486,35 @@ export default function BetrayalsScreen({
     })
   }
 
+  const tutorialAvailable =
+    utilities.preferences.tutorialOn &&
+    participating &&
+    !playtestRun &&
+    !utilities.panel &&
+    !pulse &&
+    !leaveOpen &&
+    !castleRoleOpen &&
+    !qaOpen &&
+    !rewindTarget &&
+    !adBreak.active &&
+    !run.pendingAdBreak &&
+    !pendingPaidNightShieldPurchase(run)
+
+  function tutorialAt(...lessons: (BetrayalsTutorialLesson | undefined)[]) {
+    if (!tutorialAvailable) return null
+    const lesson = lessons.find((id) => id && !tutorialProgress.seen.has(id))
+    if (!lesson) return null
+
+    return (
+      <BetrayalsTutorial
+        key={lesson}
+        lesson={lesson}
+        onDismiss={() => tutorialProgress.acknowledge(lesson)}
+        onSkip={() => utilities.updatePreferences({ tutorialOn: false })}
+      />
+    )
+  }
+
   if (playing && (canPlay || stage === 'final-challenge') && game) {
     return (
       <>
@@ -1486,6 +1524,7 @@ export default function BetrayalsScreen({
           game={game}
           premiumGames={commerce.premiumGames}
           motion={motion}
+          tutorial={tutorialAt('challenge-rules')}
           onForfeit={() => finishChallenge()}
         >
           <Suspense
@@ -2395,6 +2434,81 @@ export default function BetrayalsScreen({
   const scene = council || stage === 'cocktail' ? 'council' : afterDark ? 'night' : 'observatory'
   const beat =
     run.runoffIds?.join('|') ?? (audiencePending ? 'audience' : discussion ? 'discussion' : '')
+  function conclaveTutorial() {
+    if (recruitmentTargets) {
+      return tutorialAt(isTarget ? 'recruitment-confirm' : 'recruitment-target')
+    }
+    if (conclaveLine) return tutorialAt('conclave-discussion')
+    if (targets.length) return tutorialAt(isTarget ? 'conclave-confirm' : 'conclave-target')
+    return null
+  }
+
+  function seasonTutorial({ day, runoffIds }: Run) {
+    if (!tutorialAvailable) return null
+    if (cue === 'recruitment-offer') return tutorialAt('recruitment-offer')
+    if (votingOnCastleTV && canChooseFire) return tutorialAt('forest-decision')
+    if (forestOverlay) {
+      if (forestState?.kind !== 'ready') return null
+      if (forestRequest?.kind === 'decision' && canChooseFire) return tutorialAt('forest-decision')
+      return forestBallot && targets.length && !counting ? tutorialAt('forest-ballot') : null
+    }
+    if (cue || cinematic) return null
+    if (showConclaveDialog) {
+      return !openingConclave && !sealedVerdict && !conclaveVerdict ? conclaveTutorial() : null
+    }
+    if (discussionVisible) return tutorialAt('table-discussion')
+    if (incomingOpen) return tutorialAt('inbox-reply')
+    if (socialOpen) return canSocialize ? tutorialAt('social-actions') : null
+    if (requiredReply) return tutorialAt('inbox-required')
+    if (recruitmentOffer) return tutorialAt('recruitment-offer')
+    if (nightRole || dayPower || tablePower || mayorChoice || departure) {
+      return tutorialAt('castle-role')
+    }
+
+    const inboxTip = unreadIncoming.length ? 'inbox' : undefined
+    const socialTip = canSocialize ? 'social' : undefined
+    switch (stage) {
+      case 'role-reveal':
+        return tutorialAt(view.role ?? undefined)
+      case 'dawn':
+        return tutorialAt(inboxTip, day === 1 ? 'breakfast' : 'dawn')
+      case 'immunity':
+        return canPlay ? tutorialAt('immunity') : null
+      case 'after-immunity':
+        return audiencePending
+          ? tutorialAt('audience-shield')
+          : tutorialAt('lunch', inboxTip, socialTip, 'afternoon-next')
+      case 'social':
+        return tutorialAt(socialTip, inboxTip, 'afternoon-next')
+      case 'safety':
+        return tutorialAt(canPlay ? 'safety' : 'safety-results')
+      case 'shield-deals':
+        return tutorialAt('shield-deals', inboxTip)
+      case 'round-table':
+        if (audiencePending) return tutorialAt('audience-shield')
+        if (discussion) return tutorialAt('table-open')
+        if (counting) return tutorialAt('open-runoff')
+        if (!targets.length) return null
+        return tutorialAt(isTarget ? 'table-confirm' : runoffIds ? 'runoff-target' : 'table-target')
+      case 'table-reveal':
+        return tutorialAt('table-result')
+      case 'cocktail':
+        return tutorialAt('cocktails', inboxTip)
+      case 'night':
+        return conclaveChoice ? conclaveTutorial() : tutorialAt('loyal-night')
+      case 'night-resolved':
+        return tutorialAt('open-dawn')
+      case 'final-challenge':
+        return tutorialAt('final-challenge')
+      case 'end-vote':
+        return tutorialAt('enter-forest')
+      case 'final-banishment':
+        return targets.length && !counting ? tutorialAt('forest-ballot') : null
+      default:
+        return null
+    }
+  }
+
   const broadcastMode =
     stage === 'immunity' || stage === 'after-immunity'
       ? 'immunity'
@@ -3089,6 +3203,7 @@ export default function BetrayalsScreen({
           />
         </Suspense>
       )}
+      {seasonTutorial(run)}
       <PortraitOrientationGuard />
     </>
   )

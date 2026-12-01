@@ -57,6 +57,7 @@ type HomeProps = {
   onNameChange: (name: string) => void
   castleRolesPreview?: { value: CastleRolesPreview; onChange: (value: CastleRolesPreview) => void }
   seasonState?: 'active' | 'settled'
+  onReplayTutorial: () => void
   onPlaySeason: () => void
   onReturnToSeason: () => void
   onResumeLegacy?: () => void
@@ -73,6 +74,7 @@ export function BetrayalsHome({
   onNameChange,
   castleRolesPreview,
   seasonState,
+  onReplayTutorial,
   onPlaySeason,
   onReturnToSeason,
   onResumeLegacy,
@@ -266,11 +268,11 @@ export function BetrayalsHome({
                   onClick={() => {
                     utilities.playEffect('ui:navigate', 0.45)
                     if (panel === 'store' && onOpenStore) onOpenStore()
-                    else utilities.openPanel(panel)
+                    else utilities.openPanel(panel === 'rules' ? 'how-to-play' : panel)
                   }}
                 >
                   <UtilityIcon kind={panel} />
-                  {t(panel === 'rules' ? 'Rules' : 'Store')}
+                  {t(panel === 'rules' ? 'How to play' : 'Store')}
                 </button>
               ))}
             </div>
@@ -312,6 +314,7 @@ export function BetrayalsHome({
           milestones={milestones}
           market={market}
           onUpgrade={onUpgrade}
+          onReplayTutorial={onReplayTutorial}
         />
       </main>
     </>

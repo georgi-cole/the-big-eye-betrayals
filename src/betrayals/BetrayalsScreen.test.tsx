@@ -925,7 +925,10 @@ describe('Betrayals season review', () => {
     )
     fireEvent.click(achievements.getByRole('button', { name: 'Close achievements' }))
 
-    fireEvent.click(screen.getByRole('button', { name: 'Rules' }))
+    fireEvent.click(screen.getByRole('button', { name: 'How to play' }))
+    const help = within(screen.getByRole('dialog', { name: 'How to play' }))
+    expect(help.getByRole('button', { name: 'Replay season tutorial' })).toBeVisible()
+    fireEvent.click(help.getByRole('button', { name: 'Read the rules' }))
     const rules = within(screen.getByRole('dialog', { name: 'Rules' }))
     expect(rules.getByRole('heading', { name: 'The Castle Handbook' })).toBeVisible()
     const bookmarks = within(rules.getByRole('navigation', { name: 'Handbook chapters' }))
@@ -960,6 +963,106 @@ describe('Betrayals season review', () => {
     expect(store.getByRole('button', { name: 'Feature unlocks' })).toBeVisible()
     fireEvent.click(store.getByRole('button', { name: /The changing room/ }))
     expect(openDressingRoom).toHaveBeenCalledWith()
+  })
+
+  it('moves tutorial spotlights with the real opening and can replay them without resetting the season', async () => {
+    localStorage.setItem('betrayals.preferences.v1', JSON.stringify({ reducedMotion: true }))
+    const run = openDayFlow(
+      startRun(
+        { id: 'human', name: 'Georgi' },
+        BETRAYALS_AI_POOL,
+        { publicMode: false, realityMode: 'off' },
+        { id: 'tutorial-season', roleSeed: 32, publicSeed: 12 }
+      )
+    )
+    saveRun(localStorage, 'edition-local', run)
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement
+    ) {
+      return this.matches(
+        '.betrayals-dock__play, .minigame-rules-btn-start, [data-target="incoming"]'
+      )
+        ? new DOMRect(140, 540, 80, 48)
+        : new DOMRect()
+    })
+    render(<BetrayalsScreen />)
+
+    const spot = (title: string | RegExp) => screen.findByRole('heading', { name: title })
+    await spot(/^Your (Loyal|Betrayer) role$/)
+    await clickAndSave(screen.getByRole('button', { name: 'Play: open Day 1' }))
+    expect(restoreRun(localStorage, 'edition-local')).toMatchObject({
+      status: 'ready',
+      run: { id: run.id, phase: 'dawn' },
+    })
+
+    expect(await screen.findByRole('complementary', { name: 'Season tutorial' })).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Skip tutorial' }))
+    expect(screen.queryByRole('complementary', { name: 'Season tutorial' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Home' }))
+    await clickAndSave(screen.getByRole('button', { name: 'Save for later' }))
+    const savedBreakfast = restoreRun(localStorage, 'edition-local')
+    fireEvent.click(screen.getByRole('button', { name: 'How to play' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Replay season tutorial' }))
+    expect(restoreRun(localStorage, 'edition-local')).toEqual(savedBreakfast)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Continue season' }))
+    expect(await screen.findByRole('complementary', { name: 'Season tutorial' })).toBeVisible()
+    await clickAndSave(screen.getByRole('button', { name: 'Go to Immunity Challenge' }))
+    await spot('Play for Full Immunity')
+    const immunityTip = screen.getByRole('complementary', { name: 'Season tutorial' })
+    expect(immunityTip).toHaveTextContent('The winner is safe at the Round Table and at night.')
+    fireEvent.click(screen.getByRole('button', { name: 'Play Hold the Wall' }))
+    await spot('Read the challenge rules')
+    expect(restoreRun(localStorage, 'edition-local')).toMatchObject({
+      status: 'ready',
+      run: { id: run.id, phase: 'immunity' },
+    })
+  })
+
+  it('spots the voting control inside the Round Table dialog and the roster after it closes', async () => {
+    localStorage.setItem('betrayals.preferences.v1', JSON.stringify({ reducedMotion: true }))
+    const run = startRun(
+      { id: 'human', name: 'Georgi' },
+      BETRAYALS_AI_POOL,
+      { publicMode: false, realityMode: 'off' },
+      { id: 'tutorial-round-table', roleSeed: 32, publicSeed: 12 }
+    )
+    saveRun(localStorage, 'edition-local', {
+      ...run,
+      phase: 'round-table',
+      dayFlow: { day: 1, castleDay: true },
+    })
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement
+    ) {
+      return this.matches('.round-table-room__vote, .betrayals-cast, .betrayals-dock__play')
+        ? new DOMRect(40, 440, 104, 60)
+        : new DOMRect()
+    })
+    render(<BetrayalsScreen />)
+
+    const table = within(await screen.findByRole('dialog', { name: 'Round Table' }))
+    expect(await table.findByRole('heading', { name: 'Hear the cases' })).toBeVisible()
+    await clickAndSave(table.getByRole('button', { name: 'Voting' }))
+    expect(await screen.findByRole('heading', { name: 'Choose someone to banish' })).toBeVisible()
+
+    const ballotTip = screen.getByRole('complementary', { name: 'Season tutorial' })
+    expect(ballotTip).toHaveTextContent(
+      'Full Immunity and a Public Shield keep guests off the Round Table ballot.'
+    )
+
+    const roster = within(screen.getByRole('list', { name: 'Contestant roster' }))
+    const eligible = roster
+      .getAllByRole('button')
+      .find((button) => !button.hasAttribute('aria-disabled'))!
+    fireEvent.click(eligible)
+    expect(await screen.findByRole('heading', { name: 'Cast your Round Table vote' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Lock vote' })).toBeEnabled()
+    expect(restoreRun(localStorage, 'edition-local')).toMatchObject({
+      status: 'ready',
+      run: { phase: 'round-table' },
+    })
   })
 
   it('opens the profile Wallet through the Store with real activity and a profile destination', () => {

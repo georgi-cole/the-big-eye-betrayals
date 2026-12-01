@@ -1,0 +1,90 @@
+.betrayals-tutorial {
+  position: fixed;
+  inset: 0;
+  z-index: 1190;
+  pointer-events: none;
+  overflow: hidden;
+  color: #fae9cf;
+}
+
+.betrayals-tutorial__spotlight {
+  position: absolute;
+  border-radius: 0.6rem;
+  outline: 2px solid #edc48b;
+  box-shadow:
+    0 0 0.9rem #ffc77b7a,
+    0 0 0 110vmax #08060b64;
+}
+
+.betrayals-tutorial__card {
+  box-sizing: border-box;
+  position: absolute;
+  padding: 0.65rem 0.75rem 0.5rem;
+  border: 1px solid #b68b53;
+  border-radius: 0.55rem;
+  background: linear-gradient(155deg, #302118, #171219 76%);
+  box-shadow: 0 0.55rem 1.65rem #0009;
+  color: #faead2;
+  overflow: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+  text-align: left;
+}
+
+.betrayals-tutorial__card h2 {
+  margin: 0 0 0.3rem;
+  font:
+    700 1rem/1.18 Georgia,
+    serif;
+  color: #ffe1aa;
+}
+
+.betrayals-tutorial__card p {
+  margin: 0;
+  color: #faead2;
+  font:
+    500 0.81rem/1.39 system-ui,
+    sans-serif;
+}
+
+.betrayals-tutorial__actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.4rem;
+  margin-block-start: 0.3rem;
+}
+
+.betrayals-tutorial__actions button {
+  appearance: none;
+  min-height: 36px;
+  padding: 0.2rem 0.65rem;
+  border: 1px solid transparent;
+  border-radius: 0.3rem;
+  background: transparent;
+  font:
+    700 0.74rem/1.24 system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+
+.betrayals-tutorial__actions button:focus-visible {
+  outline: 2px solid #fff0cf;
+  outline-offset: 2px;
+}
+
+.betrayals-tutorial__actions .betrayals-tutorial__skip {
+  padding-inline-start: 0;
+  color: #e7cda9;
+}
+
+.betrayals-tutorial__actions .betrayals-tutorial__dismiss {
+  border-color: #e6be83;
+  color: #2a1a0e;
+  background: #e6be83;
+}
+
+.betrayals-high-contrast .betrayals-tutorial__card {
+  background: #130f15;
+  border-color: #ffe1aa;
+}

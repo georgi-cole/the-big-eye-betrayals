@@ -8,7 +8,7 @@ import type { Phase, RealityPreset, RunOptions } from './run'
 const STORAGE_KEY = 'betrayals.preferences.v1'
 
 export { BETRAYALS_PORTRAITS, getBetrayalsPortrait } from './betrayalsAppearance'
-type UtilityPanel = 'settings' | 'store' | 'achievements' | 'rules'
+type UtilityPanel = 'settings' | 'store' | 'achievements' | 'rules' | 'how-to-play'
 
 type Preferences = {
   musicOn: boolean
@@ -17,6 +17,7 @@ type Preferences = {
   soundVolume: number
   reducedMotion: boolean
   highContrast: boolean
+  tutorialOn: boolean
   lookId: BetrayalsLookId | null
   seasonPublicMode?: boolean
   seasonDramaMode?: boolean
@@ -30,6 +31,7 @@ const DEFAULT_PREFERENCES: Preferences = {
   soundVolume: 0.55,
   reducedMotion: false,
   highContrast: false,
+  tutorialOn: true,
   lookId: null,
 }
 
@@ -74,6 +76,7 @@ function readPreferences(): Preferences {
       soundVolume: validVolume(saved.soundVolume, DEFAULT_PREFERENCES.soundVolume),
       reducedMotion: saved.reducedMotion === true,
       highContrast: saved.highContrast === true,
+      tutorialOn: saved.tutorialOn !== false,
       lookId: saved.lookId && isBetrayalsLook(saved.lookId) ? saved.lookId : null,
       seasonPublicMode:
         typeof saved.seasonPublicMode === 'boolean' ? saved.seasonPublicMode : undefined,
