@@ -209,6 +209,7 @@
 }
 
 .betrayals-home__identity h1 {
+  position: relative;
   margin: 0.32rem 0 0;
   color: #f8ebda;
   font-size: clamp(2.75rem, min(15.4vw, 11vh), 5.05rem);
