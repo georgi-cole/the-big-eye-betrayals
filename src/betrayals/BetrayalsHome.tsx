@@ -11,6 +11,8 @@ import {
 } from './BetrayalsUtilities'
 import type { BetrayalsMilestones } from './BetrayalsAchievements'
 import { ObservatoryWindow } from './ObservatoryWindow'
+import { BetrayalsChristmasCandle, BetrayalsChristmasHat } from './BetrayalsChristmas'
+import { christmasCandleExitMs, useBetrayalsChristmas } from './useBetrayalsChristmas'
 import { useObservatorySky } from './observatoryWeather'
 import type { BetrayalsStoreFocus } from './betrayalsNavigation'
 import { CASTLE_ROLE_CATALOG, CASTLE_ROLE_PLAYTEST, type CastleRolePreview } from './castleRoles'
@@ -86,6 +88,9 @@ export function BetrayalsHome({
   const [playersOpen, setPlayersOpen] = useState(false)
   const [shareNotice, setShareNotice] = useState('')
   const [opening, setOpening] = useState(() => !!profiles && !hasSeenOpening())
+  const [candle, setCandle] = useState<'lit' | 'extinguishing' | 'out'>('lit')
+  const seasonEntryTimer = useRef<number | null>(null)
+  const christmas = useBetrayalsChristmas()
   const systemReducedMotion = usePresentationReducedMotion()
   const reducedMotion = utilities.preferences.reducedMotion || systemReducedMotion
   const { current: windowSky, previous: previousSky } = useObservatorySky()
@@ -107,6 +112,12 @@ export function BetrayalsHome({
     return () => window.clearTimeout(timeout)
   }, [opening, reducedMotion])
 
+  useEffect(() => {
+    return () => {
+      if (seasonEntryTimer.current !== null) window.clearTimeout(seasonEntryTimer.current)
+    }
+  }, [])
+
   const player = profiles?.player
   const setup = profiles && !player?.portrait ? profiles : undefined
   const continuing = seasonState === 'active'
@@ -120,9 +131,24 @@ export function BetrayalsHome({
 
   function selectPrimaryAction(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (setup) setup.openDressingRoom()
-    else if (continuing) onReturnToSeason()
-    else onPlaySeason()
+    if (seasonEntryTimer.current !== null) return
+    if (setup) {
+      setup.openDressingRoom()
+      return
+    }
+
+    const enterSeason = continuing ? onReturnToSeason : onPlaySeason
+    if (!christmas || reducedMotion || candle === 'out') {
+      enterSeason()
+      return
+    }
+
+    setCandle('extinguishing')
+    seasonEntryTimer.current = window.setTimeout(() => {
+      seasonEntryTimer.current = null
+      setCandle('out')
+      enterSeason()
+    }, christmasCandleExitMs)
   }
 
   async function shareGame() {
@@ -183,6 +209,7 @@ export function BetrayalsHome({
               previous={previousSky}
               reducedMotion={reducedMotion}
             />
+            {christmas && <BetrayalsChristmasCandle extinguishing={candle !== 'lit'} />}
             <span
               ref={westLantern}
               className="betrayals-home__lantern betrayals-home__lantern--west"
@@ -220,7 +247,10 @@ export function BetrayalsHome({
               <span className="betrayals-eye" aria-hidden="true" />
               <p>The Big Eye</p>
             </div>
-            <h1>{t('Betrayals')}</h1>
+            <h1>
+              {t('Betrayals')}
+              {christmas && <BetrayalsChristmasHat />}
+            </h1>
             {IS_BETRAYALS_QA_BUILD && <p className="betrayals-home__qa-label">QA build</p>}
           </div>
           <form className="betrayals-home__controls" onSubmit={selectPrimaryAction}>
@@ -255,7 +285,11 @@ export function BetrayalsHome({
                 </select>
               </label>
             )}
-            <button type="submit" className="betrayals-ceremony-action--primary">
+            <button
+              type="submit"
+              className="betrayals-ceremony-action--primary"
+              disabled={candle === 'extinguishing'}
+            >
               {t(actionLabel)}
             </button>
             <div className="betrayals-home__secondary">
