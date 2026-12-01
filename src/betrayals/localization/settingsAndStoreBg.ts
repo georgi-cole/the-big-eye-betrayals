@@ -163,7 +163,6 @@ export const settingsAndStoreBg: Readonly<Record<string, string>> = {
   'Choose a profile': 'Избери профил',
   'Open Profile to choose your player, then return here.':
     'Отвори менюто с профили, избери участник и се върни тук.',
-  'Simulate top-up': 'Симулирай зареждане',
   'Back to store': 'Назад към магазина',
   'Back to wallet': 'Назад към портфейла',
   'Your castle currency': 'Валутата на замъка',
@@ -243,7 +242,6 @@ export const settingsAndStoreBg: Readonly<Record<string, string>> = {
     'Плащането ти се обработва. Достъпът ще се отключи, след като магазинът го потвърди.',
   '{title} is now unlocked.': 'Вече имаш достъп до {title}.',
   '{title} added to your profile.': '{title} са добавени към профила ти.',
-  'QA Eyeros top-up: {title} added.': 'Тестово зареждане. Добавени са {title}.',
   'Betrayals save was unavailable.': 'Запазеният сезон е недостъпен.',
   'Could not save this purchase. Please retry.': 'Покупката не можа да се запази. Опитай отново.',
   'Your Night Shield purchase is waiting for a saved wallet. Please retry.':

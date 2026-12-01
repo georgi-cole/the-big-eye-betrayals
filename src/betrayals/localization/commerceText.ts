@@ -1,3 +1,4 @@
+import { IS_BETRAYALS_QA_BUILD } from '../qaBuild'
 import type { useBetrayalsLanguage } from './useBetrayalsLanguage'
 
 type Translate = ReturnType<typeof useBetrayalsLanguage>['t']
@@ -12,10 +13,12 @@ export function translateBetrayalsCommerceFeedback(text: string, t: Translate): 
     return t('{title} added to your profile.', { title })
   }
 
-  const simulated = text.match(/^QA Eyeros top-up: ([\d,]+) Eyeros added\.$/)
-  if (simulated) {
-    const title = t('{balance} Eyeros', { balance: simulated[1] })
-    return t('QA Eyeros top-up: {title} added.', { title })
+  if (IS_BETRAYALS_QA_BUILD) {
+    const simulated = text.match(/^QA Eyeros top-up: ([\d,]+) Eyeros added\.$/)
+    if (simulated) {
+      const title = t('{balance} Eyeros', { balance: simulated[1] })
+      return t('QA Eyeros top-up: {title} added.', { title })
+    }
   }
 
   return t(text)

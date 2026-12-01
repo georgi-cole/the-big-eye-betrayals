@@ -36,7 +36,6 @@ export const betrayalsRoundAndGamesBg: Readonly<Record<string, string>> = {
   Latest: 'Последни реплики',
   'Take the floor': 'Вземи думата',
   Voting: 'Гласуване',
-  'Open Castle QA': 'Отвори тестовото меню на замъка',
   'Majority Rules': 'Мнозинството решава',
   'The minority is the answer with the fewest votes. Answers with zero votes do not count.':
     'Гледа се отговорът с най-малко гласове. Отговорите без нито един глас не участват в сравнението.',

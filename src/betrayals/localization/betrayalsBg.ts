@@ -1,3 +1,4 @@
+import { IS_BETRAYALS_QA_BUILD } from '../qaBuild'
 import { numberGuessQuestionsBg } from './numberGuessQuestionsBg'
 import { numberTriviaQuestionsBg } from './numberTriviaQuestionsBg'
 import { betrayalsStrategyChallengesBg } from './strategyChallengesBg'
@@ -32,6 +33,13 @@ export const betrayalsBg: Readonly<Record<string, string>> = {
   ...betrayalsSocialBg,
   ...settingsAndStoreBg,
   ...gridOfLuckEventsBg,
+  ...((import.meta.env.DEV || IS_BETRAYALS_QA_BUILD) && {
+    'Open Castle QA': 'Отвори тестовото меню на замъка',
+  }),
+  ...(IS_BETRAYALS_QA_BUILD && {
+    'Simulate top-up': 'Симулирай зареждане',
+    'QA Eyeros top-up: {title} added.': 'Тестово зареждане. Добавени са {title}.',
+  }),
   'The Big Eye: Betrayals': 'The Big Eye: Предателства',
   Betrayals: 'Предателства',
   'Guest {alias}': 'Гост {alias}',
