@@ -16,6 +16,7 @@ type Preferences = {
   soundOn: boolean
   soundVolume: number
   reducedMotion: boolean
+  highContrast: boolean
   lookId: BetrayalsLookId | null
   seasonPublicMode?: boolean
   seasonDramaMode?: boolean
@@ -28,6 +29,7 @@ const DEFAULT_PREFERENCES: Preferences = {
   soundOn: true,
   soundVolume: 0.55,
   reducedMotion: false,
+  highContrast: false,
   lookId: null,
 }
 
@@ -71,6 +73,7 @@ function readPreferences(): Preferences {
       soundOn: saved.soundOn !== false,
       soundVolume: validVolume(saved.soundVolume, DEFAULT_PREFERENCES.soundVolume),
       reducedMotion: saved.reducedMotion === true,
+      highContrast: saved.highContrast === true,
       lookId: saved.lookId && isBetrayalsLook(saved.lookId) ? saved.lookId : null,
       seasonPublicMode:
         typeof saved.seasonPublicMode === 'boolean' ? saved.seasonPublicMode : undefined,
@@ -84,11 +87,18 @@ function readPreferences(): Preferences {
   }
 }
 
+export function applyBetrayalsAccessibility(
+  preferences: Pick<Preferences, 'reducedMotion' | 'highContrast'> = readPreferences()
+) {
+  document.body.classList.toggle('reduce-motion', preferences.reducedMotion)
+  document.body.classList.toggle('betrayals-high-contrast', preferences.highContrast)
+}
+
 export function useBetrayalsUtilities(phase?: Phase, suspended = false, lastSeason?: RunOptions) {
   const [preferences, setPreferences] = useState(readPreferences)
   const [panel, setPanel] = useState<UtilityPanel | null>(null)
   const track = phase ? PHASE_MUSIC[phase] : 'nominations'
-  const { musicOn, musicVolume, soundOn, soundVolume } = preferences
+  const { musicOn, musicVolume, soundOn, soundVolume, reducedMotion, highContrast } = preferences
   const seasonOptions: RunOptions = {
     publicMode: preferences.seasonPublicMode ?? lastSeason?.publicMode ?? false,
     castleRoles: preferences.seasonDramaMode === true,
@@ -125,6 +135,10 @@ export function useBetrayalsUtilities(phase?: Phase, suspended = false, lastSeas
       // Use the current session's preferences when browser storage is unavailable.
     }
   }, [preferences])
+
+  useEffect(() => {
+    applyBetrayalsAccessibility({ reducedMotion, highContrast })
+  }, [reducedMotion, highContrast])
 
   useEffect(() => {
     SoundManager.setMusicVolume(musicVolume)

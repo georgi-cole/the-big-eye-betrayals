@@ -939,10 +939,12 @@ export function createClip() {
       }
       if (id === 'nominations') removeNominationOrdinalLabels(root)
       if (betrayalsExit) {
+        const brandText = details.betrayalsExitCopy?.brand ?? 'THE BIG EYE BETRAYALS'
         const brand = root.querySelector('.exit-brand-title')
-        if (brand) brand.textContent = 'THE BIG EYE BETRAYALS'
-        root.querySelector('.exit-caption p').textContent = 'BANISHED FROM THE CASTLE'
-        root.querySelector('.cine-sequence').firstChild.textContent = 'THE BIG EYE BETRAYALS '
+        if (brand) brand.textContent = brandText
+        root.querySelector('.exit-caption p').textContent =
+          details.betrayalsExitCopy?.caption ?? 'BANISHED FROM THE CASTLE'
+        root.querySelector('.cine-sequence').firstChild.textContent = brandText + ' '
       }
       if (sceneId === 'nominations' && !coOutcome)
         stagePublicNomination(root, cast, details.publicNomination)

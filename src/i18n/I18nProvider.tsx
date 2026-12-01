@@ -15,9 +15,16 @@ function readSystemLanguageTags(): readonly string[] {
   return [...getSystemLanguageTags()]
 }
 
-export function I18nProvider({ children }: { children: ReactNode }) {
+export function I18nProvider({
+  children,
+  betrayals = false,
+}: {
+  children: ReactNode
+  betrayals?: boolean
+}) {
   const storedPreference = useAppSelector(selectLanguagePreference)
-  const preference: LanguagePreference = FEATURE_LOCALIZATION_SETTINGS ? storedPreference : 'en-US'
+  const preference: LanguagePreference =
+    FEATURE_LOCALIZATION_SETTINGS || betrayals ? storedPreference : 'en-US'
   const [systemLanguageTags, setSystemLanguageTags] =
     useState<readonly string[]>(readSystemLanguageTags)
 
@@ -33,10 +40,10 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     () => resolveSystemLanguage(systemLanguageTags),
     [systemLanguageTags]
   )
-  const language = useMemo(
-    () => resolveLanguagePreference(preference, systemLanguageTags),
-    [preference, systemLanguageTags]
-  )
+  const language = useMemo(() => {
+    const resolvedLanguage = resolveLanguagePreference(preference, systemLanguageTags)
+    return betrayals && resolvedLanguage !== 'bg-BG' ? 'en-US' : resolvedLanguage
+  }, [betrayals, preference, systemLanguageTags])
 
   useEffect(() => {
     if (typeof document === 'undefined') return
@@ -44,7 +51,10 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     document.documentElement.dir = 'ltr'
     document.documentElement.dataset.language = language
     document.documentElement.dataset.languagePreference = preference
-  }, [language, preference])
+    if (betrayals) {
+      document.title = language === 'bg-BG' ? 'The Big Eye: Предателства' : 'The Big Eye: Betrayals'
+    }
+  }, [betrayals, language, preference])
 
   const t = useCallback(
     (key: TranslationKey, params?: TranslationParams) => translate(language, key, params),

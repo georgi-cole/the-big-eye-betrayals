@@ -140,6 +140,22 @@ describe('Majority Rules', () => {
     expect(tiedBottom.eliminatedIds).toEqual([])
   })
 
+  it('keeps everyone in when the smallest camp has five of 23 votes', () => {
+    const activeIds = Array.from({ length: 23 }, (_, i) => `p${i + 1}`)
+    const answers = Object.fromEntries(
+      activeIds.map((id, i) => [id, i < 5 ? 'a' : i < 13 ? 'b' : 'c'])
+    )
+    const result = resolveMajorityRulesBallot({
+      activeIds,
+      answers,
+      question: QUESTION,
+      eliminationCount: 1,
+    })
+    expect(result.distribution).toEqual({ a: 5, b: 8, c: 10 })
+    expect(result.kind).toBe('split')
+    expect(result.eliminatedIds).toEqual([])
+  })
+
   it('applies hint-aware simulation without breaking the human vote', () => {
     const activeIds = ['human', 'ai-1', 'ai-2', 'ai-3']
     const blockedAnswers = { 'ai-2': 'c' }

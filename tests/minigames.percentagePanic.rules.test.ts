@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { translateBetrayals } from '../src/betrayals/localization/useBetrayalsLanguage'
 import { getGame } from '../src/minigames/registry'
 import {
   advancePercentageRound,
@@ -67,6 +68,20 @@ describe('Percentage Panic rules', () => {
       expect(q.answerPercent).toBeGreaterThanOrEqual(0)
       expect(q.answerPercent).toBeLessThanOrEqual(100)
     }
+  })
+
+  it('localizes every survey question and topic in Bulgarian without changing source attribution', () => {
+    for (const question of PERCENTAGE_PANIC_QUESTIONS) {
+      expect(translateBetrayals('bg', question.prompt)).toMatch(/\p{Script=Cyrillic}/u)
+      expect(translateBetrayals('bg', question.category)).toMatch(/\p{Script=Cyrillic}/u)
+    }
+    const question = PERCENTAGE_PANIC_QUESTIONS[0]!
+    const original = percentagePollDetail(question)
+    const localized = percentagePollDetail(question, (source) =>
+      translateBetrayals('bg', source.prompt)
+    )
+    expect(localized.text).toMatch(/\p{Script=Cyrillic}/u)
+    expect({ ...localized, text: original.text }).toEqual(original)
   })
 
   it('mixes topics and studies instead of repeating variations of one survey', () => {

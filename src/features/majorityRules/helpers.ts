@@ -1,3 +1,4 @@
+import { majorityRulesMinorityLimit } from './majorityRulesRules'
 import { mulberry32 } from '../../store/rng'
 import type { AiGameIdentity } from '../../ai/aiGameIdentity'
 import { MAJORITY_RULES_QUESTION_BANK } from './majorityRulesQuestions'
@@ -881,11 +882,7 @@ export function resolveMajorityRulesBallot(params: {
 
   const minorityOptionId = tiedOptionIds[0]
   const eliminatedIds = activeIds.filter((playerId) => answers[playerId] === minorityOptionId)
-  // With nine or more players, three votes can still form a distinct minority
-  // without making a close four-person group an automatic mass elimination.
-  // Narrow the cap as the cast gets smaller.
-  const maxClearMinoritySize = activeIds.length >= 9 ? 3 : activeIds.length >= 6 ? 2 : 1
-  if (eliminatedIds.length > maxClearMinoritySize) {
+  if (eliminatedIds.length > majorityRulesMinorityLimit(activeIds.length)) {
     return {
       kind: 'split',
       distribution,

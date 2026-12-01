@@ -286,18 +286,17 @@ function shieldInteractions(run: Run): IncomingInteraction[] {
     ]
   }
 
+  const id = `${run.day}:shield-question`
+  const response = run.incomingResponses?.[id]
+  if (run.immunityId === run.humanId && !response) return messages
+
   const random = mulberry32(run.publicSeed ^ Math.imul(run.day, 6733))
   const earlier = run.social.filter(({ day }) => day < run.day)
   const contact = run.seats
     .filter(({ id, exit }) => !exit && id !== run.humanId)
     .map((seat) => ({ seat, initiative: random() + rapport(earlier, seat.id, run.humanId) * 0.55 }))
     .sort((a, b) => b.initiative - a.initiative)[0]?.seat
-  if (!contact) return messages
-  const id = `${run.day}:shield-question`
-  if (
-    !run.incomingResponses?.[id] &&
-    gaveNightShieldToday(run.social, run.humanId, contact.id, run.day)
-  )
+  if (!contact || (!response && gaveNightShieldToday(run.social, run.humanId, contact.id, run.day)))
     return messages
   const question = publicNightShieldWinners(run).includes(run.humanId)
     ? 'public-shield-question'
@@ -316,7 +315,7 @@ function shieldInteractions(run: Run): IncomingInteraction[] {
       kind: 'shield-question',
       speaker: { id: contact.id, name: contact.name, portrait: contact.portrait },
       text,
-      response: run.incomingResponses?.[id],
+      response,
     },
   ]
 }
@@ -444,9 +443,12 @@ function ordinaryIncomingInteractions(run: Run): IncomingInteraction[] {
   return [...messages, ...ordinary]
 }
 
-export function getIncomingInteractions(run: Run): IncomingInteraction[] {
+export function getIncomingInteractions(
+  run: Run,
+  t?: Parameters<typeof castleSocialMoment>[1]
+): IncomingInteraction[] {
   const ordinary = ordinaryIncomingInteractions(run)
-  const castleMoment = castleSocialMoment(run)
+  const castleMoment = castleSocialMoment(run, t)
   const speaker = castleMoment && run.seats.find(({ id }) => id === castleMoment.guestId)
   if (!castleMoment || !speaker) return ordinary
   const moment: IncomingInteraction = {

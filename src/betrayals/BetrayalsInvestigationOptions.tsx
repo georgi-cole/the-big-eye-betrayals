@@ -11,6 +11,7 @@ import type {
   InvestigationInput,
   InvestigationMove,
 } from './socialInvestigation'
+import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 
 export function InvestigationButton({
   investigation,
@@ -65,6 +66,7 @@ export function BetrayalsInvestigationOptions({
   onChange: (input: InvestigationInput) => void
   name: (id: string) => string
 }) {
+  const { t } = useBetrayalsLanguage()
   const needsSpeaker = move === 'ask' || move === 'watch' || move === 'share'
   const specific = move === 'share' && isVoteClaim(account?.claim) && !account.claim.denies
   const speakers =
@@ -72,8 +74,14 @@ export function BetrayalsInvestigationOptions({
   return (
     <>
       {move === 'observe' && (
-        <div className="sp2-consult-alliance-picker" role="group" aria-label="Observation focus">
-          <span>What to watch · {remaining} left today</span>
+        <div
+          className="sp2-consult-alliance-picker betrayals-action-picker"
+          role="group"
+          aria-label={t('Observation focus')}
+        >
+          <span className="betrayals-action-picker__label">
+            {t('What to watch · {remaining} left today', { remaining })}
+          </span>
           <div className="sp2-consult-alliance-picker__chips">
             {focusChoices.map(([focus, label]) => (
               <button
@@ -83,15 +91,21 @@ export function BetrayalsInvestigationOptions({
                 aria-pressed={(input.focus ?? 'actions') === focus}
                 onClick={() => onChange({ ...input, focus })}
               >
-                {label}
+                {t(label)}
               </button>
             ))}
           </div>
         </div>
       )}
       {choices.length > 0 && (
-        <div className="sp2-consult-alliance-picker" role="group" aria-label="Account to use">
-          <span>{move === 'ask' ? 'What to ask about' : 'Choose an account'}</span>
+        <div
+          className="sp2-consult-alliance-picker betrayals-action-picker"
+          role="group"
+          aria-label={t('Account to use')}
+        >
+          <span className="betrayals-action-picker__label">
+            {t(move === 'ask' ? 'What to ask about' : 'Choose an account')}
+          </span>
           <div className="sp2-consult-alliance-picker__chips">
             {move === 'ask' && (
               <button
@@ -100,7 +114,7 @@ export function BetrayalsInvestigationOptions({
                 aria-pressed={!account}
                 onClick={() => onChange({ ...input, referenceId: undefined })}
               >
-                General impression
+                {t('General impression')}
               </button>
             )}
             {choices.map((report) => (
@@ -117,16 +131,22 @@ export function BetrayalsInvestigationOptions({
                   })
                 }
               >
-                Day {report.claim?.day ?? report.day} ·{' '}
-                {report.speakerId ? name(report.speakerId) : accountLabel(report)}
+                {t('Day {day} · {name}', {
+                  day: report.claim?.day ?? report.day,
+                  name: report.speakerId ? name(report.speakerId) : t(accountLabel(report)),
+                })}
               </button>
             ))}
           </div>
         </div>
       )}
       {needsSpeaker && (move !== 'share' || account) && (
-        <div className="sp2-consult-alliance-picker" role="group" aria-label="Speak to a guest">
-          <span>Speak to</span>
+        <div
+          className="sp2-consult-alliance-picker betrayals-action-picker"
+          role="group"
+          aria-label={t('Speak to a guest')}
+        >
+          <span className="betrayals-action-picker__label">{t('Speak to')}</span>
           <div className="sp2-consult-alliance-picker__chips">
             {speakers.map((guest) => (
               <HubmateChoiceChip
@@ -140,7 +160,11 @@ export function BetrayalsInvestigationOptions({
         </div>
       )}
       {move === 'share' && account && input.speakerId && (
-        <div className="sp2-consult-alliance-picker" role="group" aria-label="How to share">
+        <div
+          className="sp2-consult-alliance-picker betrayals-action-picker"
+          role="group"
+          aria-label={t('How to share')}
+        >
           <div className="sp2-consult-alliance-picker__chips">
             {shareModes
               .filter(([mode]) => mode !== 'challenge' || specific)
@@ -152,7 +176,7 @@ export function BetrayalsInvestigationOptions({
                   aria-pressed={input.mode === mode}
                   onClick={() => onChange({ ...input, mode })}
                 >
-                  {label}
+                  {t(label)}
                 </button>
               ))}
           </div>
@@ -182,6 +206,7 @@ export function BetrayalsInvestigationResult({
   name: (id: string) => string
   day: number
 }) {
+  const { t } = useBetrayalsLanguage()
   const watch = profile.watches.at(-1)
   const witness = profile.witnessRequests.find(({ reportId }) => reportId === account?.id)
   const sharing = profile.shares.filter((share) => share.day === day).at(-1)
@@ -192,18 +217,29 @@ export function BetrayalsInvestigationResult({
       <div aria-live="polite">
         {account && (
           <p>
-            <strong>{accountLabel(account)}</strong> · {accountText(account, name)}
+            <strong>{t(accountLabel(account))}</strong> · {accountText(account, name, t)}
           </p>
         )}
-        {account?.nearbyId && <small>{name(account.nearbyId)} was nearby.</small>}
-        {account?.sourceId && <small>Source · {name(account.sourceId)}</small>}
+        {account?.nearbyId && (
+          <small>{t('{name} was nearby.', { name: name(account.nearbyId) })}</small>
+        )}
+        {account?.sourceId && (
+          <small>{t('Source · {name}', { name: name(account.sourceId) })}</small>
+        )}
         {watch && (
           <small>
-            {name(watch.watcherId)} {watchLabels[watch.status]}.
+            {t('{name} {status}.', {
+              name: name(watch.watcherId),
+              status: t(watchLabels[watch.status]),
+            })}
           </small>
         )}
         {account && witness && <small>{witnessReply(witness)}</small>}
-        {sharing && <small>You discussed an account with {name(sharing.listenerId)}.</small>}
+        {sharing && (
+          <small>
+            {t('You discussed an account with {name}.', { name: name(sharing.listenerId) })}
+          </small>
+        )}
       </div>
       {account && (
         <div className="betrayals-investigation-result__actions">
@@ -213,14 +249,14 @@ export function BetrayalsInvestigationResult({
             aria-pressed={saved}
             onClick={() => investigation.act({ kind: 'save', reportId: account.id })}
           >
-            {saved ? 'Saved to Intel' : 'Save to Intel'}
+            {t(saved ? 'Saved to Intel' : 'Save to Intel')}
           </button>
           <button
             type="button"
             className="hubmate-choice-chip"
             onClick={() => investigation.openPulse(profile.guestId)}
           >
-            Open Intel
+            {t('Open Intel')}
           </button>
         </div>
       )}

@@ -7,21 +7,30 @@ import './IncomingInteractionsInbox.css'
 
 type InboxHeaderProps = {
   summary: string
+  heading?: string
+  closeLabel?: string
   mode?: string
   reputation?: ReactNode
   onClose: () => void
 }
 
-export function IncomingInboxHeader({ summary, mode, reputation, onClose }: InboxHeaderProps) {
+export function IncomingInboxHeader({
+  summary,
+  heading = 'Incoming Interactions',
+  closeLabel = 'Close inbox',
+  mode,
+  reputation,
+  onClose,
+}: InboxHeaderProps) {
   return (
     <header className="inbox-header">
       <div className="inbox-header__top">
         <div className="inbox-header__title">
           <IncomingInteractionIcon name="inbox" className="inbox-header__title-icon" />
-          <span className="inbox-header__title-text">Incoming Interactions</span>
+          <span className="inbox-header__title-text">{heading}</span>
           {mode && <span className="inbox-header__mode">{mode}</span>}
         </div>
-        <GameBackButton className="inbox-header__close" label="Close inbox" onClick={onClose} />
+        <GameBackButton className="inbox-header__close" label={closeLabel} onClick={onClose} />
       </div>
       <div className="inbox-header__meta">
         {reputation}

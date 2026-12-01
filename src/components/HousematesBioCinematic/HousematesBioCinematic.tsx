@@ -7,7 +7,13 @@ import {
   createCinematicAudio,
   type CinematicAudioController,
 } from '../../services/sound/cinematicAudio'
-import { HOUSEMATES_BIO_CARDS, type HousematesBioCard } from './housematesBioData'
+import {
+  BETRAYALS_BIO_CARDS,
+  HOUSEMATES_BIO_CARDS,
+  type HousematesBioCard,
+} from './housematesBioData'
+import { BULGARIAN_BIOGRAPHIES } from './bulgarianBiographies'
+import { useBetrayalsLanguage } from '../../betrayals/localization/useBetrayalsLanguage'
 import GameBackButton from '../ui/GameBackButton/GameBackButton'
 import './HousematesBioCinematic.css'
 import './HousematesBioCinematic.betrayals.css'
@@ -44,7 +50,20 @@ const CASTLE_BACKDROPS = ['observatory.jpg', 'portrait-wall.webp', 'council.jpg'
   asset('/assets/betrayals/' + file)
 )
 
-function Intro({ castle, onExplore }: { castle: boolean; onExplore: () => void }) {
+const BULGARIAN_CARDS = BETRAYALS_BIO_CARDS.map((card) => ({
+  ...card,
+  ...BULGARIAN_BIOGRAPHIES[card.id],
+}))
+
+function Intro({
+  castle,
+  bulgarian,
+  onExplore,
+}: {
+  castle: boolean
+  bulgarian: boolean
+  onExplore: () => void
+}) {
   return (
     <motion.section
       className="hbc-intro"
@@ -61,16 +80,26 @@ function Intro({ castle, onExplore }: { castle: boolean; onExplore: () => void }
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.15 }}
         >
-          {castle ? 'The Big Eye: Betrayals' : 'The Big Eye presents'}
+          {bulgarian
+            ? 'The Big Eye: Предателства'
+            : castle
+              ? 'The Big Eye: Betrayals'
+              : 'The Big Eye presents'}
         </motion.p>
         <motion.h1
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.32, duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
         >
-          Meet the
-          <br />
-          Players
+          {bulgarian ? (
+            'Запознай се с играчите'
+          ) : (
+            <>
+              Meet the
+              <br />
+              Players
+            </>
+          )}
         </motion.h1>
         <motion.p
           className="hbc-intro__sub"
@@ -78,9 +107,11 @@ function Intro({ castle, onExplore }: { castle: boolean; onExplore: () => void }
           animate={{ opacity: 1 }}
           transition={{ delay: 0.7 }}
         >
-          {castle
-            ? 'Open the portrait gallery to meet the castle guests.'
-            : '22 lives. One hub. Follow the stories you want to know.'}
+          {bulgarian
+            ? 'Влез в портретната галерия, за да се запознаеш с гостите на замъка.'
+            : castle
+              ? 'Open the portrait gallery to meet the castle guests.'
+              : '22 lives. One hub. Follow the stories you want to know.'}
         </motion.p>
         <motion.button
           className="hbc-primary-action"
@@ -90,7 +121,8 @@ function Intro({ castle, onExplore }: { castle: boolean; onExplore: () => void }
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 1.02 }}
         >
-          {castle ? 'Enter the gallery' : 'Enter the hub'} <span aria-hidden="true">→</span>
+          {bulgarian ? 'Влез в галерията' : castle ? 'Enter the gallery' : 'Enter the hub'}{' '}
+          <span aria-hidden="true">→</span>
         </motion.button>
       </div>
     </motion.section>
@@ -99,18 +131,20 @@ function Intro({ castle, onExplore }: { castle: boolean; onExplore: () => void }
 
 function HousemateCarousel({
   castle,
+  bulgarian,
+  cards,
   onSelect,
 }: {
   castle: boolean
+  bulgarian: boolean
+  cards: readonly HousematesBioCard[]
   onSelect: (index: number) => void
 }) {
   const [activeIndex, setActiveIndex] = useState(0)
-  const activeCard = HOUSEMATES_BIO_CARDS[activeIndex]
+  const activeCard = cards[activeIndex]
 
   const move = (direction: -1 | 1) => {
-    setActiveIndex(
-      (current) => (current + direction + HOUSEMATES_BIO_CARDS.length) % HOUSEMATES_BIO_CARDS.length
-    )
+    setActiveIndex((current) => (current + direction + cards.length) % cards.length)
   }
 
   return (
@@ -124,11 +158,24 @@ function HousemateCarousel({
       <div className="hbc-carousel__aurora" aria-hidden="true" />
       <header className="hbc-carousel__heading">
         {!castle && <p className="hbc-kicker">Meet the players</p>}
-        <h1>{castle ? 'The Portrait Gallery' : 'One story at a time.'}</h1>
-        <p>Browse the cast, then tap a card to open their full story.</p>
+        <h1>
+          {bulgarian
+            ? 'Портретна галерия'
+            : castle
+              ? 'The Portrait Gallery'
+              : 'One story at a time.'}
+        </h1>
+        <p>
+          {bulgarian
+            ? 'Разгледай гостите и докосни портрет, за да прочетеш историята им.'
+            : 'Browse the cast, then tap a card to open their full story.'}
+        </p>
       </header>
 
-      <div className="hbc-carousel__viewport" aria-label="Player carousel">
+      <div
+        className="hbc-carousel__viewport"
+        aria-label={bulgarian ? 'Портрети на играчите' : 'Player carousel'}
+      >
         <motion.div
           className="hbc-carousel__track"
           animate={{ x: `-${activeIndex * 80}vw` }}
@@ -141,7 +188,7 @@ function HousemateCarousel({
             if (info.offset.x >= 42) move(-1)
           }}
         >
-          {HOUSEMATES_BIO_CARDS.map((card, index) => {
+          {cards.map((card, index) => {
             const isActive = index === activeIndex
             return (
               <button
@@ -151,7 +198,15 @@ function HousemateCarousel({
                 onClick={() => (isActive ? onSelect(index) : setActiveIndex(index))}
                 data-active={isActive ? 'true' : 'false'}
                 aria-current={isActive ? 'true' : undefined}
-                aria-label={isActive ? `Open ${card.name}'s full story` : `Show ${card.name}`}
+                aria-label={
+                  bulgarian
+                    ? isActive
+                      ? `Прочети историята на ${card.name}`
+                      : `Покажи ${card.name}`
+                    : isActive
+                      ? `Open ${card.name}'s full story`
+                      : `Show ${card.name}`
+                }
                 style={
                   {
                     '--hbc-accent': `var(--hbc-theme-accent, ${card.accent})`,
@@ -161,7 +216,7 @@ function HousemateCarousel({
               >
                 <div className="hbc-carousel__card-background" aria-hidden="true" />
                 <span className="hbc-carousel__card-number">
-                  {String(index + 1).padStart(2, '0')} / {HOUSEMATES_BIO_CARDS.length}
+                  {String(index + 1).padStart(2, '0')} / {cards.length}
                 </span>
                 <img src={portraitSrc(card)} alt="" aria-hidden="true" draggable={false} />
                 <span className="hbc-carousel__card-copy">
@@ -169,7 +224,15 @@ function HousemateCarousel({
                   <small>
                     {card.age} · {card.profession}
                   </small>
-                  <em>{isActive ? 'Read full story →' : 'Tap to preview'}</em>
+                  <em>
+                    {bulgarian
+                      ? isActive
+                        ? 'Прочети историята →'
+                        : 'Докосни за преглед'
+                      : isActive
+                        ? 'Read full story →'
+                        : 'Tap to preview'}
+                  </em>
                 </span>
               </button>
             )
@@ -178,17 +241,24 @@ function HousemateCarousel({
       </div>
 
       <div className="hbc-carousel__controls">
-        <button type="button" onClick={() => move(-1)} aria-label="Previous player">
+        <button
+          type="button"
+          onClick={() => move(-1)}
+          aria-label={bulgarian ? 'Предишен играч' : 'Previous player'}
+        >
           <span aria-hidden="true">←</span>
         </button>
         <div className="hbc-carousel__current" aria-live="polite">
           <strong>{activeCard.name}</strong>
           <span>
-            {String(activeIndex + 1).padStart(2, '0')} /{' '}
-            {String(HOUSEMATES_BIO_CARDS.length).padStart(2, '0')}
+            {String(activeIndex + 1).padStart(2, '0')} / {String(cards.length).padStart(2, '0')}
           </span>
         </div>
-        <button type="button" onClick={() => move(1)} aria-label="Next player">
+        <button
+          type="button"
+          onClick={() => move(1)}
+          aria-label={bulgarian ? 'Следващ играч' : 'Next player'}
+        >
           <span aria-hidden="true">→</span>
         </button>
       </div>
@@ -199,20 +269,24 @@ function HousemateCarousel({
 function HousemateProfile({
   card,
   index,
+  count,
   castle,
+  bulgarian,
   onBack,
   onPrevious,
   onNext,
 }: {
   card: HousematesBioCard
   index: number
+  count: number
   castle: boolean
+  bulgarian: boolean
   onBack: () => void
   onPrevious: () => void
   onNext: () => void
 }) {
   const hasPrevious = index > 0
-  const hasNext = index < HOUSEMATES_BIO_CARDS.length - 1
+  const hasNext = index < count - 1
 
   return (
     <motion.section
@@ -232,7 +306,7 @@ function HousemateProfile({
       {castle ? (
         <GameBackButton
           className="hbc-back-button"
-          label="Back to the portrait gallery"
+          label={bulgarian ? 'Назад към портретната галерия' : 'Back to the portrait gallery'}
           onClick={onBack}
         />
       ) : (
@@ -264,30 +338,33 @@ function HousemateProfile({
           transition={{ duration: 0.56, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
         >
           <p className="hbc-profile__counter">
-            {castle ? 'Guest' : 'Hubmate'} {String(index + 1).padStart(2, '0')} <span>/</span>{' '}
-            {HOUSEMATES_BIO_CARDS.length}
+            {bulgarian ? 'Гост' : castle ? 'Guest' : 'Hubmate'} {String(index + 1).padStart(2, '0')}{' '}
+            <span>/</span> {count}
           </p>
           <h1>{card.name}</h1>
           <p className="hbc-profile__facts">
             {card.age} · {card.location} · {card.profession}
           </p>
           <div className="hbc-profile__story">
-            <span>{castle ? 'Their story' : 'In the Hub'}</span>
+            <span>{bulgarian ? 'История' : castle ? 'Their story' : 'In the Hub'}</span>
             <p>{card.introduction}</p>
           </div>
           <div className="hbc-profile__why">
-            <span>Their why</span>
+            <span>{bulgarian ? 'За какво играе' : 'Their why'}</span>
             <p>{card.prizePlan}</p>
           </div>
         </motion.article>
       </div>
 
-      <nav className="hbc-profile__nav" aria-label="Hubmate navigation">
+      <nav
+        className="hbc-profile__nav"
+        aria-label={bulgarian ? 'Разгледай още играчи' : 'Hubmate navigation'}
+      >
         <button type="button" onClick={onPrevious} disabled={!hasPrevious}>
-          Previous
+          {bulgarian ? 'Предишен' : 'Previous'}
         </button>
         <button type="button" onClick={onNext} disabled={!hasNext}>
-          Next <span aria-hidden="true">→</span>
+          {bulgarian ? 'Следващ' : 'Next'} <span aria-hidden="true">→</span>
         </button>
       </nav>
     </motion.section>
@@ -304,6 +381,9 @@ export default function HousematesBioCinematic({
   variant,
 }: HousematesBioCinematicProps) {
   const castle = variant === 'betrayals'
+  const { language } = useBetrayalsLanguage()
+  const bulgarian = castle && language === 'bg'
+  const cards = bulgarian ? BULGARIAN_CARDS : castle ? BETRAYALS_BIO_CARDS : HOUSEMATES_BIO_CARDS
   const reducedMotion = useReducedMotion() ?? false
   const [view, setView] = useState<HousematesView>('intro')
   const [selectedIndex, setSelectedIndex] = useState(0)
@@ -311,7 +391,7 @@ export default function HousematesBioCinematic({
   const audioRef = useRef<CinematicAudioController | null>(null)
   const completeRef = useRef(false)
 
-  const selectedCard = HOUSEMATES_BIO_CARDS[selectedIndex]
+  const selectedCard = cards[selectedIndex]
 
   useEffect(() => {
     const warmHousemateBackdrops = () => {
@@ -341,13 +421,18 @@ export default function HousematesBioCinematic({
   useEffect(() => {
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    SoundManager.panicStopAllMusic()
-
-    const audio = createCinematicAudio(asset('/assets/sounds/cinematic/HousematesBio.mp4'), 0.78, {
-      loop: true,
-    })
-    audioRef.current = audio
-    if ((window as IntroHubAudioWindow)._introhubMusicOn !== false) audio.play()
+    if (!castle) {
+      SoundManager.panicStopAllMusic()
+      const audio = createCinematicAudio(
+        asset('/assets/sounds/cinematic/HousematesBio.mp4'),
+        0.78,
+        {
+          loop: true,
+        }
+      )
+      audioRef.current = audio
+      if ((window as IntroHubAudioWindow)._introhubMusicOn !== false) audio.play()
+    }
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') finish()
@@ -357,11 +442,11 @@ export default function HousematesBioCinematic({
     return () => {
       window.removeEventListener('keydown', onKeyDown)
       document.body.style.overflow = previousOverflow
-      audio.dispose()
+      audioRef.current?.dispose()
       audioRef.current = null
-      void SoundManager.syncMusic()
+      if (!castle) void SoundManager.syncMusic()
     }
-  }, [finish])
+  }, [castle, finish])
 
   useEffect(() => {
     if (view !== 'intro') return undefined
@@ -374,11 +459,12 @@ export default function HousematesBioCinematic({
     setView('profile')
   }, [])
 
-  const changeProfile = useCallback((direction: -1 | 1) => {
-    setSelectedIndex((current) =>
-      Math.min(HOUSEMATES_BIO_CARDS.length - 1, Math.max(0, current + direction))
-    )
-  }, [])
+  const changeProfile = useCallback(
+    (direction: -1 | 1) => {
+      setSelectedIndex((current) => Math.min(cards.length - 1, Math.max(0, current + direction)))
+    },
+    [cards.length]
+  )
 
   return (
     <div
@@ -386,38 +472,50 @@ export default function HousematesBioCinematic({
       data-edition={variant}
       role="dialog"
       aria-modal="true"
-      aria-label={castle ? 'Players' : 'Meet the Hubmates'}
+      aria-label={bulgarian ? 'Играчи' : castle ? 'Players' : 'Meet the Hubmates'}
     >
       <button
         className="hbc__exit"
         type="button"
         onClick={finish}
-        aria-label={castle ? 'Close Players' : 'Exit Hubmates'}
+        aria-label={bulgarian ? 'Затвори галерията' : castle ? 'Close Players' : 'Exit Hubmates'}
       >
         {!castle && 'Exit '}
         <span aria-hidden="true">×</span>
       </button>
-      <div
-        className="hbc__sound"
-        aria-label={castle ? 'Players soundtrack' : 'Hubmates music is playing'}
-      >
-        ♫
-      </div>
+      {!castle && (
+        <div className="hbc__sound" aria-label="Hubmates music is playing">
+          ♫
+        </div>
+      )}
 
       <main className="hbc__stage" aria-live="polite">
         <AnimatePresence mode="wait" initial={false}>
           {view === 'intro' && (
-            <Intro key="intro" castle={castle} onExplore={() => setView('map')} />
+            <Intro
+              key="intro"
+              castle={castle}
+              bulgarian={bulgarian}
+              onExplore={() => setView('map')}
+            />
           )}
           {view === 'map' && (
-            <HousemateCarousel key="carousel" castle={castle} onSelect={openProfile} />
+            <HousemateCarousel
+              key="carousel"
+              castle={castle}
+              bulgarian={bulgarian}
+              cards={cards}
+              onSelect={openProfile}
+            />
           )}
           {view === 'profile' && selectedCard && (
             <HousemateProfile
               key={selectedCard.id}
               card={selectedCard}
               index={selectedIndex}
+              count={cards.length}
               castle={castle}
+              bulgarian={bulgarian}
               onBack={() => setView('map')}
               onPrevious={() => changeProfile(-1)}
               onNext={() => changeProfile(1)}

@@ -4,6 +4,36 @@ test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
 })
 
+test('Betrayals loads its own icon and matches the observatory roof to the window', async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 1, 23))
+  await page.goto('./#/betrayals')
+
+  const icon = page.locator('link[rel="icon"]')
+  await expect(icon).toHaveAttribute('href', /\/assets\/betrayals\/app-icon-192\.png$/)
+  const iconUrl = await icon.evaluate((element: HTMLLinkElement) => element.href)
+  const iconResponse = await page.request.get(iconUrl)
+  expect(iconResponse.ok()).toBe(true)
+  expect(iconResponse.headers()['content-type']).toContain('image/png')
+
+  const roof = page.locator('[data-observatory-aperture="roof"]')
+  const window = page.locator('[data-observatory-aperture="window"]')
+  await expect(roof).toHaveAttribute('data-window-time', 'night')
+  await expect(window).toHaveAttribute('data-window-time', 'night')
+  await expect(roof).toHaveAttribute(
+    'data-window-weather',
+    (await window.getAttribute('data-window-weather'))!
+  )
+  // The roof samples the top of the night plate, above the moon visible in the window.
+  await expect(roof.locator('[data-period="night"]')).toHaveCSS('background-size', /338% 550%$/)
+  const maskUrl = await roof.evaluate((element) => getComputedStyle(element).maskImage)
+  expect(maskUrl).toContain('observatory-roof-mask.png')
+  const mask = await page.request.get(maskUrl.slice(5, -2))
+  expect(mask.ok()).toBe(true)
+  expect(mask.headers()['content-type']).toContain('image/png')
+})
+
 async function startSeason(page: Page) {
   await page.goto('./#/betrayals')
   await page.getByRole('button', { name: 'Create profile', exact: true }).click()
@@ -61,6 +91,23 @@ for (const { width, height, topInset, bottomInset } of [
     expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(height)
   })
 }
+
+test('Betrayals saves Bulgarian and fits the translated title on a narrow phone', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto('./#/betrayals')
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.getByRole('combobox', { name: 'Language', exact: true }).selectOption('bg')
+  await expect(page).toHaveTitle('The Big Eye: Предателства')
+
+  await page.reload()
+  const title = page.getByRole('heading', { name: 'Предателства', exact: true })
+  await expect(title).toBeVisible()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'bg-BG')
+  await expect(title).toBeInViewport({ ratio: 1 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+})
 
 test('Betrayals keeps the season controls reachable on a short phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })

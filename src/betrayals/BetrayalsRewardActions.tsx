@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import { getPlayerSafety } from '../safety/playerSafety'
 import { getAdAvailabilityMessage } from '../services/ads/adAvailability'
 import { hasAdMobPrivacyOptions } from '../services/ads/admobBridge'
@@ -23,6 +24,7 @@ export function BetrayalsRewardActions({
   | RewindAction
   | { rewindTarget?: never; onLeave?: never; motion?: never }
 )) {
+  const { t } = useBetrayalsLanguage()
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const ad = useRewardedAd()
@@ -93,7 +95,7 @@ export function BetrayalsRewardActions({
         <div className="betrayals-utility-dialog__inner">
           <header className="betrayals-utility-dialog__header">
             <h2 ref={heading} id="betrayals-rewind-title" tabIndex={-1}>
-              {showPrivacy ? 'Advertising privacy' : 'A second chance'}
+              {t(showPrivacy ? 'Advertising privacy' : 'A second chance')}
             </h2>
           </header>
           {showPrivacy ? (
@@ -108,16 +110,19 @@ export function BetrayalsRewardActions({
                   setShowPrivacy(false)
                 }}
               >
-                Back to rewind
+                {t('Back to rewind')}
               </button>
             </div>
           ) : (
             <>
               <p id="betrayals-rewind-description">
-                Watch an ad to return to {atTable ? 'the Round Table' : 'dawn'}. Leaving ends your
-                stay in the castle.
+                {t(
+                  atTable
+                    ? 'Watch an ad to return to the Round Table. Leaving ends your stay in the castle.'
+                    : 'Watch an ad to return to dawn. Leaving ends your stay in the castle.'
+                )}
               </p>
-              {notice && <p role="alert">{notice}</p>}
+              {notice && <p role="alert">{t(notice)}</p>}
               {offerPrivacy && (
                 <button
                   type="button"
@@ -125,7 +130,7 @@ export function BetrayalsRewardActions({
                   onClick={() => setShowPrivacy(true)}
                   disabled={busy}
                 >
-                  Advertising privacy
+                  {t('Advertising privacy')}
                 </button>
               )}
               <div
@@ -138,7 +143,7 @@ export function BetrayalsRewardActions({
                   disabled={busy}
                   onClick={() => void redeem('rewind')}
                 >
-                  {active ? 'Opening ad…' : atTable ? 'Rewind to Round Table' : 'Rewind to dawn'}
+                  {t(active ? 'Opening ad…' : atTable ? 'Rewind to Round Table' : 'Rewind to dawn')}
                 </button>
                 <button
                   type="button"
@@ -150,7 +155,7 @@ export function BetrayalsRewardActions({
                     setLeaving(false)
                   }}
                 >
-                  Leave the castle
+                  {t('Leave the castle')}
                 </button>
               </div>
             </>
@@ -167,10 +172,10 @@ export function BetrayalsRewardActions({
           <path d="M3 12s4-6 9-6 9 6 9 6-4 6-9 6-9-6-9-6Z" />
           <circle cx="12" cy="12" r="2.5" />
         </svg>
-        <span>{active === 'roles' ? 'Opening ad…' : 'Reveal the Betrayers'}</span>
-        <small>Watch ad</small>
+        <span>{t(active === 'roles' ? 'Opening ad…' : 'Reveal the Betrayers')}</span>
+        <small>{t('Watch ad')}</small>
       </button>
-      {notice && <p role="status">{notice}</p>}
+      {notice && <p role="status">{t(notice)}</p>}
     </div>
   )
 }

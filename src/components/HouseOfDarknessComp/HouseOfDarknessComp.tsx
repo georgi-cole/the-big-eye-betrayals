@@ -1,3 +1,4 @@
+import { useBetrayalsLanguage } from '../../betrayals/localization/useBetrayalsLanguage'
 import { useSeasonAiCapability } from '../../ai/competition/SeasonAiContext'
 import {
   useCallback,
@@ -248,6 +249,8 @@ export default function HouseOfDarknessComp({
   alliances,
   onFinish,
 }: Props) {
+  const { t: localize } = useBetrayalsLanguage()
+
   const aiCapability = useSeasonAiCapability()
   const resolvedIds = useMemo(() => {
     if (participantIds.length > 0) return participantIds
@@ -330,6 +333,9 @@ export default function HouseOfDarknessComp({
   const pairCount = getHouseOfDarknessPairCount(round)
   const aliveAtChoice = Object.values(contestants).filter((state) => state.alive)
   const omen = getHouseOfDarknessOmen(round, sessionSeed)
+  const selectedCharmName = HOUSE_OF_DARKNESS_CHARMS.find(
+    (charm) => charm.id === selectedCharm
+  )?.name
   const playableCards = pairCount * 2
   const boardStyle: BoardStyle = { '--hod-columns': HOUSE_OF_DARKNESS_COLUMNS }
   const humanState = contestants[humanId]
@@ -1120,22 +1126,25 @@ export default function HouseOfDarknessComp({
           <span />
         </div>
         <header className="hod-heading">
-          <span>Memory survival</span>
-          <strong>Deck of Darkness</strong>
-          <small>A darker, dangerous spin on Deck of Cards.</small>
+          <span>{localize('Memory survival')}</span>
+          <strong>{localize('Deck of Darkness')}</strong>
+          <small>{localize('A darker, dangerous spin on Deck of Cards.')}</small>
         </header>
         <section className="hod-setup" aria-labelledby="hod-mode-title">
-          <p className="hod-setup-kicker">Choose your run</p>
-          <h2 id="hod-mode-title">How deep will you go?</h2>
+          <p className="hod-setup-kicker">{localize('Choose your run')}</p>
+          <h2 id="hod-mode-title">{localize('How deep will you go?')}</h2>
           <button type="button" className="hod-setup-choice" onClick={() => chooseMode('depth')}>
             <span className="hod-mode-symbol" aria-hidden="true">
               ◎
             </span>
             <strong>
-              Depth Run <span>6 rounds</span>
+              {localize('Depth Run') + ' '}
+              <span>{localize('6 rounds')}</span>
             </strong>
             <small>
-              Everyone gets the same six escalating boards. The player with the most lifespan wins.
+              {localize(
+                'Everyone gets the same six escalating boards. The player with the most lifespan wins.'
+              ) + ' '}
             </small>
           </button>
           <button type="button" className="hod-setup-choice" onClick={() => chooseMode('endless')}>
@@ -1143,11 +1152,13 @@ export default function HouseOfDarknessComp({
               ∞
             </span>
             <strong>
-              Endless <span>One survivor</span>
+              {localize('Endless') + ' '}
+              <span>{localize('One survivor')}</span>
             </strong>
             <small>
-              Keep descending until one contestant remains. Damage rises each round while boards cap
-              at 8 pairs.
+              {localize(
+                'Keep descending until one contestant remains. Damage rises each round while boards cap at 8 pairs.'
+              ) + ' '}
             </small>
           </button>
         </section>
@@ -1171,10 +1182,15 @@ export default function HouseOfDarknessComp({
           <span />
         </div>
         <header className="hod-heading">
-          <span>{gameMode === 'endless' ? 'Endless descent' : 'Survival memory'}</span>
-          <strong>Deck of Darkness</strong>
+          <span>
+            {gameMode === 'endless' ? localize('Endless descent') : localize('Survival memory')}
+          </span>
+          <strong>{localize('Deck of Darkness')}</strong>
           <small>
-            Round {round} · {pairCount} pairs · lifespan {formatHouseOfDarknessHealth(humanHealth)}%
+            {localize('Round') + ' '}
+            {round} · {pairCount}
+            {' ' + localize('pairs · lifespan') + ' '}
+            {formatHouseOfDarknessHealth(humanHealth)}%
           </small>
         </header>
         <section
@@ -1182,24 +1198,30 @@ export default function HouseOfDarknessComp({
           aria-labelledby="hod-charm-title"
         >
           <p className="hod-setup-kicker">
-            {omen.name} · Round {round}
+            {localize(omen.name)}
+            {' ' + localize('· Round') + ' '}
+            {round}
           </p>
-          <h2 id="hod-charm-title">Choose a charm</h2>
+          <h2 id="hod-charm-title">{localize('Choose a charm')}</h2>
           <p className="hod-setup-omen">
-            {omen.description} Mistakes now deal {3 + round - 1}–{5 + round - 1} base damage.
+            {localize(omen.description)}
+            {' ' + localize('Mistakes now deal') + ' '}
+            {3 + round - 1}–{5 + round - 1}
+            {' ' + localize('base damage.') + ' '}
           </p>
           {charmOffers.some((charm) => charm.id === 'curse') && (
             <label className="hod-target-select">
-              <span>Curse target</span>
+              <span>{localize('Curse target')}</span>
               <select
                 value={selectedCurseTarget ?? ''}
                 onChange={(event) => setSelectedCurseTarget(event.currentTarget.value || null)}
               >
-                <option value="">Choose a rival</option>
+                <option value="">{localize('Choose a rival')}</option>
                 {curseTargets.map((state) => (
                   <option key={state.id} value={state.id}>
                     {nameFor(state.id)} · {formatHouseOfDarknessHealth(state.health)}% ·{' '}
-                    {state.curseCharges}/4 Curse charges
+                    {state.curseCharges}
+                    {localize('/4 Curse charges') + ' '}
                   </option>
                 ))}
               </select>
@@ -1232,10 +1254,11 @@ export default function HouseOfDarknessComp({
                   <>
                     <span className="hod-charm-choice__copy">
                       <span className="hod-charm-choice__eyebrow">
-                        CHARM · {charm.id.replace('-', ' ')}
+                        {localize('CHARM ·') + ' '}
+                        {charm.id.replace('-', ' ')}
                       </span>
-                      <strong>{charm.name}</strong>
-                      <small>{charm.description}</small>
+                      <strong>{localize(charm.name)}</strong>
+                      <small>{localize(charm.description)}</small>
                     </span>
                     <span className="hod-charm-choice__arrow" aria-hidden="true">
                       ↗
@@ -1244,8 +1267,8 @@ export default function HouseOfDarknessComp({
                 ) : (
                   <>
                     <span className="hod-charm-choice__copy">
-                      <strong>{charm.name}</strong>
-                      <small>{charm.description}</small>
+                      <strong>{localize(charm.name)}</strong>
+                      <small>{localize(charm.description)}</small>
                     </span>
                     <span className="hod-charm-choice__arrow" aria-hidden="true">
                       ↗
@@ -1256,8 +1279,9 @@ export default function HouseOfDarknessComp({
             ))}
           </div>
           <p className="hod-setup-note">
-            Everyone gets these same offers. Curse charges cap at four; Last Chance can save one
-            lethal mistake on this board, with no recovery afterward.
+            {localize(
+              'Everyone gets these same offers. Curse charges cap at four; Last Chance can save one lethal mistake on this board, with no recovery afterward.'
+            ) + ' '}
           </p>
         </section>
       </div>
@@ -1277,12 +1301,12 @@ export default function HouseOfDarknessComp({
       <MinigameCompleteWrapper
         className={`hod-complete hod-round-results hod-complete--${premiumPresentation ? 'premium' : 'standard'}`}
         onContinue={continueRound}
-        continueLabel="Descend deeper"
+        continueLabel={localize('Descend deeper')}
         continueButtonClassName="hod-continue"
         placementsNode={
           <ol
             className="hod-results-list"
-            aria-label={`Deck of Darkness round ${roundSummary.round} survival results`}
+            aria-label={localize(`Deck of Darkness round ${roundSummary.round} survival results`)}
           >
             {rankedRoundResults.map((result) => (
               <li
@@ -1292,22 +1316,31 @@ export default function HouseOfDarknessComp({
                 <div className="hod-result-main">
                   <strong>
                     {nameFor(result.id)}
-                    {result.id === humanId ? ' (You)' : ''}
+                    {result.id === humanId ? localize(' (You)') : ''}
                   </strong>
                   <span>
-                    {result.mistakes} mistakes · {result.damage} damage · {result.blockedDamage}{' '}
-                    blocked · {result.recovered}% restored ·{' '}
-                    {HOUSE_OF_DARKNESS_CHARMS.find((charm) => charm.id === result.charm)?.name ??
-                      'Charm'}
+                    {result.mistakes}
+                    {' ' + localize('mistakes ·') + ' '}
+                    {result.damage}
+                    {' ' + localize('damage ·') + ' '}
+                    {result.blockedDamage} {localize('blocked ·') + ' '}
+                    {result.recovered}
+                    {localize('% restored ·')}{' '}
+                    {localize(
+                      HOUSE_OF_DARKNESS_CHARMS.find((charm) => charm.id === result.charm)?.name ??
+                        'Charm'
+                    )}
                     {result.curseTargetId
-                      ? ` → ${nameFor(result.curseTargetId)} (Curse +${result.curseChargesAdded ?? 0})`
+                      ? localize(
+                          ` → ${nameFor(result.curseTargetId)} (Curse +${result.curseChargesAdded ?? 0})`
+                        )
                       : ''}
-                    {result.lastChanceUsed ? ' · Last Chance used' : ''}
+                    {result.lastChanceUsed ? localize(' · Last Chance used') : ''}
                   </span>
                 </div>
                 <strong>
                   {result.died
-                    ? 'CONSUMED'
+                    ? localize('CONSUMED')
                     : `${formatHouseOfDarknessHealth(result.endingHealth)}%`}
                 </strong>
               </li>
@@ -1315,14 +1348,24 @@ export default function HouseOfDarknessComp({
           </ol>
         }
       >
-        <p className="hod-complete-kicker">{roundSummary.omenId.replace('-', ' ')}</p>
-        <h2 className="hod-complete-title">Round {roundSummary.round} survived</h2>
+        <p className="hod-complete-kicker">{localize(roundSummary.omenId.replace('-', ' '))}</p>
+        <h2 className="hod-complete-title">
+          {localize('Round') + ' '}
+          {roundSummary.round}
+          {' ' + localize('survived')}
+        </h2>
         <p className="hod-complete-copy">
-          You chose{' '}
-          {HOUSE_OF_DARKNESS_CHARMS.find((charm) => charm.id === roundSummary.humanCharm)?.name}.{' '}
+          {localize('You chose')}{' '}
+          {localize(
+            HOUSE_OF_DARKNESS_CHARMS.find((charm) => charm.id === roundSummary.humanCharm)?.name ??
+              'Charm'
+          )}
+          .{' '}
           {roundSummary.curseTargetId
-            ? `${nameFor(roundSummary.curseTargetId)} receives ${roundSummary.results.find((result) => result.id === humanId)?.curseChargesAdded ?? 0} Curse charges for future mistakes.`
-            : 'Choose your next charm before descending.'}
+            ? localize(
+                `${nameFor(roundSummary.curseTargetId)} receives ${roundSummary.results.find((result) => result.id === humanId)?.curseChargesAdded ?? 0} Curse charges for future mistakes.`
+              )
+            : localize('Choose your next charm before descending.')}
         </p>
       </MinigameCompleteWrapper>
     )
@@ -1343,10 +1386,13 @@ export default function HouseOfDarknessComp({
           },
         }}
         onContinue={finish}
-        continueLabel="Leave the deck"
+        continueLabel={localize('Leave the deck')}
         continueButtonClassName="hod-continue"
         placementsNode={
-          <ol className="hod-results-list" aria-label="Deck of Darkness final standings">
+          <ol
+            className="hod-results-list"
+            aria-label={localize('Deck of Darkness final standings')}
+          >
             {standings.map((state, index) => (
               <li
                 key={state.id}
@@ -1356,17 +1402,20 @@ export default function HouseOfDarknessComp({
                 <div className="hod-result-main">
                   <strong>
                     {nameFor(state.id)}
-                    {state.id === humanId ? ' (You)' : ''}
+                    {state.id === humanId ? localize(' (You)') : ''}
                   </strong>
                   <span>
-                    {state.completedRounds} boards · {state.totalMistakes} mistakes ·{' '}
-                    {state.totalDamage} damage taken
+                    {state.completedRounds}
+                    {' ' + localize('boards ·') + ' '}
+                    {state.totalMistakes}
+                    {' ' + localize('mistakes ·')} {state.totalDamage}
+                    {' ' + localize('damage taken') + ' '}
                   </span>
                 </div>
                 <strong>
                   {state.alive
                     ? `${formatHouseOfDarknessHealth(state.health)}%`
-                    : `Fell R${state.eliminatedRound ?? '?'}`}
+                    : localize(`Fell R${state.eliminatedRound ?? '?'}`)}
                 </strong>
               </li>
             ))}
@@ -1385,24 +1434,26 @@ export default function HouseOfDarknessComp({
         )}
         <p className="hod-complete-kicker">
           {!winner.alive
-            ? 'Last to fall'
+            ? localize('Last to fall')
             : gameMode === 'endless'
-              ? 'One soul remains'
-              : 'Depth run complete'}
+              ? localize('One soul remains')
+              : localize('Depth run complete')}
         </p>
         <h2 className="hod-complete-title">
           {!winner.alive
-            ? `${nameFor(winner.id)} lasts longest`
+            ? localize(`${nameFor(winner.id)} lasts longest`)
             : gameMode === 'endless'
-              ? `${nameFor(winner.id)} escapes the darkness`
-              : `${nameFor(winner.id)} survives the descent`}
+              ? localize(`${nameFor(winner.id)} escapes the darkness`)
+              : localize(`${nameFor(winner.id)} survives the descent`)}
         </h2>
         <p className="hod-complete-copy">
           {!winner.alive
-            ? 'Every contestant fell. Survival progress and time alive decided the final order.'
+            ? localize(
+                'Every contestant fell. Survival progress and time alive decided the final order.'
+              )
             : gameMode === 'endless'
-              ? 'The deck remembers everyone else.'
-              : 'Six rounds decide who guarded their lifespan best.'}
+              ? localize('The deck remembers everyone else.')
+              : localize('Six rounds decide who guarded their lifespan best.')}
         </p>
       </MinigameCompleteWrapper>
     )
@@ -1423,17 +1474,21 @@ export default function HouseOfDarknessComp({
         <span />
       </div>
       <header className="hod-heading">
-        <span>{gameMode === 'endless' ? 'Endless survival' : 'Six-round survival'}</span>
-        <strong>Deck of Darkness</strong>
-        <small>Every mistake feeds the darkness.</small>
+        <span>
+          {gameMode === 'endless' ? localize('Endless survival') : localize('Six-round survival')}
+        </span>
+        <strong>{localize('Deck of Darkness')}</strong>
+        <small>{localize('Every mistake feeds the darkness.')}</small>
       </header>
 
       <section
         className="hod-life-panel"
-        aria-label={`Your lifespan is ${formatHouseOfDarknessHealth(humanHealth)} percent`}
+        aria-label={localize(
+          `Your lifespan is ${formatHouseOfDarknessHealth(humanHealth)} percent`
+        )}
       >
         <div className="hod-life-copy">
-          <span>LIFESPAN</span>
+          <span>{localize('LIFESPAN')}</span>
           <strong>{formatHouseOfDarknessHealth(humanHealth)}%</strong>
         </div>
         <div className="hod-life-track">
@@ -1441,8 +1496,12 @@ export default function HouseOfDarknessComp({
         </div>
         <small>
           {roundDamage > 0
-            ? `${roundDamage} damage · ${roundBlockedDamage} blocked · ${selectedCharm ? HOUSE_OF_DARKNESS_CHARMS.find((charm) => charm.id === selectedCharm)?.name : 'No charm'}`
-            : `${selectedCharm ? `${HOUSE_OF_DARKNESS_CHARMS.find((charm) => charm.id === selectedCharm)?.name} · ` : ''}${omen.name}: ${omen.description}`}
+            ? localize('{damage} damage · {blocked} blocked · {charm}', {
+                damage: roundDamage,
+                blocked: roundBlockedDamage,
+                charm: localize(selectedCharmName ?? 'No charm'),
+              })
+            : `${selectedCharmName ? `${localize(selectedCharmName)} · ` : ''}${localize(omen.name)}: ${localize(omen.description)}`}
         </small>
       </section>
 
@@ -1450,41 +1509,46 @@ export default function HouseOfDarknessComp({
         <div className="hod-peek-control">
           <span>
             {peekArmed
-              ? 'Choose one hidden card to reveal privately.'
-              : 'Peek is ready to use once this board.'}
+              ? localize('Choose one hidden card to reveal privately.')
+              : localize('Peek is ready to use once this board.')}
           </span>
           <button
             type="button"
             aria-pressed={peekArmed}
             onClick={() => setPeekArmed((armed) => !armed)}
           >
-            {peekArmed ? 'Cancel Peek' : 'Use Peek'}
+            {peekArmed ? localize('Cancel Peek') : localize('Use Peek')}
           </button>
         </div>
       )}
 
       <div className="hod-hud">
         <div>
-          <strong>{gameMode === 'endless' ? `Depth ${round}` : `Round ${round}/6`}</strong>
-          <span>{pairCount} pairs · danger rises</span>
+          <strong>
+            {gameMode === 'endless' ? localize(`Depth ${round}`) : localize(`Round ${round}/6`)}
+          </strong>
+          <span>
+            {pairCount}
+            {' ' + localize('pairs · danger rises')}
+          </span>
         </div>
         <div>
           <strong>
             {matchedPairs}/{pairCount}
           </strong>
-          <span>bound</span>
+          <span>{localize('bound')}</span>
         </div>
         <div>
           <strong>{roundMistakes}</strong>
-          <span>mistakes</span>
+          <span>{localize('mistakes')}</span>
         </div>
         <div>
           <strong>{playableCards}</strong>
-          <span>live cards</span>
+          <span>{localize('live cards')}</span>
         </div>
       </div>
 
-      <div className="hod-survivors" aria-label="Contestant lifespan">
+      <div className="hod-survivors" aria-label={localize('Contestant lifespan')}>
         {resolvedIds.map((id) => {
           const state = contestants[id]
           if (!state) return null
@@ -1495,10 +1559,10 @@ export default function HouseOfDarknessComp({
             >
               <span>
                 {nameFor(id)}
-                {state.curseCharges > 0 ? ` · ${state.curseCharges} Curse` : ''}
+                {state.curseCharges > 0 ? localize(` · ${state.curseCharges} Curse`) : ''}
               </span>
               <strong>
-                {state.alive ? `${formatHouseOfDarknessHealth(state.health)}%` : 'VOID'}
+                {state.alive ? `${formatHouseOfDarknessHealth(state.health)}%` : localize('VOID')}
               </strong>
             </div>
           )
@@ -1510,7 +1574,7 @@ export default function HouseOfDarknessComp({
           className="hod-board"
           style={boardStyle}
           role="grid"
-          aria-label={`Deck of Darkness round ${round} memory board`}
+          aria-label={localize(`Deck of Darkness round ${round} memory board`)}
         >
           {board.map((card) => (
             <button
@@ -1525,15 +1589,15 @@ export default function HouseOfDarknessComp({
               onClick={() => handleCardClick(card.index)}
               aria-label={
                 card.isPlaceholder
-                  ? 'Sealed void slot'
+                  ? localize('Sealed void slot')
                   : card.isFlipped || card.isMatched || peekedIndex === card.index
                     ? (card.portraitName ?? card.symbol)
-                    : 'Hidden haunted card'
+                    : localize('Hidden haunted card')
               }
             >
               {card.isPlaceholder ? (
                 <span className="hod-placeholder-mark" aria-hidden="true">
-                  VOID
+                  {localize('VOID') + ' '}
                 </span>
               ) : (
                 <span className="hod-card-inner">
@@ -1656,7 +1720,9 @@ export default function HouseOfDarknessComp({
             )}
           </div>
           <strong>
-            {roundTransition === 'bats' ? 'The deck changes shape' : 'The web tightens'}
+            {roundTransition === 'bats'
+              ? localize('The deck changes shape')
+              : localize('The web tightens')}
           </strong>
         </div>
       )}
@@ -1664,7 +1730,7 @@ export default function HouseOfDarknessComp({
       {damageFlash !== null && phase === 'playing' && (
         <div className="hod-damage-flash" aria-live="assertive">
           <strong>−{damageFlash}%</strong>
-          <span>The darkness took its share</span>
+          <span>{localize('The darkness took its share')}</span>
         </div>
       )}
 
@@ -1680,8 +1746,8 @@ export default function HouseOfDarknessComp({
           </div>
           <div className="hod-void" aria-hidden="true" />
           <div className="hod-death-message">
-            <span>YOUR LIGHT IS GONE</span>
-            <strong>DARKNESS HAS YOU</strong>
+            <span>{localize('YOUR LIGHT IS GONE')}</span>
+            <strong>{localize('DARKNESS HAS YOU')}</strong>
           </div>
         </div>
       )}

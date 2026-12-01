@@ -515,13 +515,11 @@
     radial-gradient(ellipse at 0 0, #8d2f421d, transparent 55%),
     linear-gradient(145deg, #21111a, #130c14);
 }
-.betrayals-market__unlock h4,
 .betrayals-market__shield h4 {
   font-size: 0.94rem;
   font-weight: 650;
   margin-bottom: 0.35rem;
 }
-.betrayals-market__unlock p,
 .betrayals-market__shield p {
   color: #d3c1c6;
   font-size: 0.76rem;
@@ -539,6 +537,131 @@
 .betrayals-market__shield > .betrayals-market__buy {
   grid-column: 1 / -1;
 }
+.betrayals-market__feature-preview {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: 2.65rem minmax(0, 1fr) auto;
+  gap: 0.65rem;
+  align-items: start;
+  padding: 0;
+  border: 0;
+  border-radius: 0.25rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.betrayals-market__feature-copy {
+  display: grid;
+  gap: 0.34rem;
+  min-width: 0;
+}
+
+.betrayals-market__feature-copy strong {
+  font-size: 0.96rem;
+  line-height: 1.25;
+}
+
+.betrayals-market__feature-copy > span {
+  color: #d3c1c6;
+  font-size: 0.76rem;
+  line-height: 1.5;
+}
+
+.betrayals-market__feature-copy small {
+  margin: 0;
+}
+
+.betrayals-market__feature-arrow {
+  color: var(--market-gold);
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.betrayals-market__feature-preview:is(:hover, :focus-visible) strong {
+  color: var(--market-gold);
+}
+
+.betrayals-market__feature-dialog {
+  position: fixed;
+  inset: var(--app-safe-area-top, 0px) 0 var(--safe-bottom, 0px);
+  width: min(26rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem - var(--app-safe-area-top, 0px) - var(--safe-bottom, 0px));
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #d3a96c;
+  border-radius: 0.9rem;
+  background: radial-gradient(ellipse at 20% 0%, #562333, #170f19 66%);
+  color: #fff0dc;
+  box-shadow: 0 1.25rem 4rem #000c;
+}
+
+.betrayals-market__feature-dialog::backdrop {
+  background: #0d080dcb;
+  backdrop-filter: blur(4px);
+}
+
+.betrayals-market__feature-dialog-content {
+  position: relative;
+  display: grid;
+  gap: 0.8rem;
+  padding: clamp(1rem, 5vw, 1.5rem);
+}
+
+.betrayals-market__feature-dialog h3 {
+  color: #ffe4af;
+  font:
+    600 clamp(1.7rem, 7vw, 2.25rem)/1 'Cormorant Garamond',
+    Georgia,
+    serif;
+}
+
+.betrayals-market__feature-dialog p,
+.betrayals-market__feature-dialog li {
+  font-size: 0.87rem;
+  line-height: 1.5;
+}
+
+.betrayals-market__feature-dialog ul {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0;
+  padding-inline-start: 1.2rem;
+}
+
+.betrayals-market__feature-dialog li::marker {
+  color: var(--market-gold);
+}
+
+.betrayals-market__feature-dialog .betrayals-market__feature-access {
+  padding: 0.65rem;
+  border-inline-start: 2px solid #e2b86a;
+  background: #edca8413;
+  color: #ffdfa3;
+}
+
+.betrayals-market__feature-close {
+  position: absolute;
+  inset: 0.7rem 0.7rem auto auto;
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  place-items: center;
+  border: 1px solid #ca9a6466;
+  border-radius: 50%;
+  background: #160d16;
+  color: #f5d59d;
+  font:
+    1.4rem/1 system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+
 .betrayals-market__unlock.is-targeted {
   border-color: #e3b968a6;
   box-shadow:

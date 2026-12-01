@@ -1,3 +1,4 @@
+import { useBetrayalsLanguage } from '../../betrayals/localization/useBetrayalsLanguage'
 import { AnimatePresence, motion } from 'framer-motion'
 import type { VariantLabels, Variants } from 'framer-motion'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -218,7 +219,7 @@ const BOX_META: Record<
     label: 'Hidden Bonus',
     symbol: '✺',
     category: 'positive',
-    description: 'The chamber grants a random boon.',
+    description: 'The chamber reveals a hidden boon.',
   },
   lose150: {
     label: '-150 LP',
@@ -370,12 +371,52 @@ function pickRandom<T>(rng: () => number, items: readonly T[]): T {
   return items[Math.floor(rng() * items.length)]
 }
 
+type GridTranslate = ReturnType<typeof useBetrayalsLanguage>['t']
+
+function translateGridEvent(message: string, t: GridTranslate): string {
+  const chained =
+    /^(.+? (?:compels? .+? to open a box|lose their turns|loses their turn)\.) (.+)$/.exec(message)
+  if (chained) return `${t(chained[1])} ${translateGridEvent(chained[2], t)}`
+
+  const copied = /^(.+?) (echo|echoes) (.+?)\. (.+)$/.exec(message)
+  if (copied) {
+    const [, name, verb, power, outcome] = copied
+    const copy = t(verb === 'echo' ? 'You echo {power}.' : '{name} echoes {power}.', {
+      name,
+      power: t(power),
+    })
+    return `${copy} ${translateGridEvent(outcome, t)}`
+  }
+
+  const reveal = /^Box (\d+) opens and reveals (.+)\.$/.exec(message)
+  if (reveal)
+    return t('Box {count} opens and reveals {power}.', { count: reveal[1], power: t(reveal[2]) })
+
+  const target = /^(.+?) must choose a target for (.+)\.$/.exec(message)
+  if (target)
+    return t('{name} must choose a target for {power}.', { name: target[1], power: t(target[2]) })
+
+  const peek = /^(.+?) (peek|peeks) at (.+)\.$/.exec(message)
+  if (peek) {
+    const [, name, verb, effects] = peek
+    return t(verb === 'peek' ? 'You peek at {effects}.' : '{name} peeks at {effects}.', {
+      name,
+      effects: effects
+        .split(' and ')
+        .map((effect) => t(effect))
+        .join(` ${t('and')} `),
+    })
+  }
+
+  return t(message)
+}
+
 function appendEvent(recentEvents: string[], message: string): string[] {
   return [message, ...recentEvents].slice(0, 7)
 }
 
-function toDeltaChipLabel(delta: RevealState['lpDeltas'][number]): string {
-  return `${delta.playerName}: ${delta.delta > 0 ? '+' : ''}${delta.delta} LP`
+function toDeltaChipLabel(delta: RevealState['lpDeltas'][number], t: GridTranslate): string {
+  return `${delta.playerName}: ${delta.delta > 0 ? '+' : ''}${delta.delta} ${t('LP')}`
 }
 
 function getLpDeltaTone(delta: number): EventCardChip['tone'] {
@@ -384,17 +425,14 @@ function getLpDeltaTone(delta: number): EventCardChip['tone'] {
   return 'neutral'
 }
 
-function toNextUpChipLabel(nextUp: string): string {
-  return `Next: ${nextUp}`
-}
-
 function getResolvedTitleForSingleDelta(
   revealMetaLabel: string,
-  lpDeltas: RevealState['lpDeltas']
+  lpDeltas: RevealState['lpDeltas'],
+  t: GridTranslate
 ): string {
-  if (lpDeltas.length !== 1) return revealMetaLabel
+  if (lpDeltas.length !== 1) return t(revealMetaLabel)
   const [delta] = lpDeltas
-  return `${delta.delta > 0 ? '+' : ''}${delta.delta} LP`
+  return `${delta.delta > 0 ? '+' : ''}${delta.delta} ${t('LP')}`
 }
 
 function withStatusEffects(player: GridPlayer): GridPlayer {
@@ -1497,6 +1535,7 @@ function GridOfLuckAvatar({ player }: { player: GridPlayer }) {
 }
 
 export default function GridOfLuck(props: GenericMinigameProps) {
+  const { language, t } = useBetrayalsLanguage()
   const resolvedParticipants = useMemo(() => resolveParticipants(props), [props])
   const [sessionSeed] = useState<number>(() =>
     props.seed !== undefined && props.seed !== 0 ? props.seed : cryptoSeed()
@@ -1588,10 +1627,12 @@ export default function GridOfLuck(props: GenericMinigameProps) {
         accent: '#f3c269',
         badge: 'Ritual complete',
         eyebrow: null,
-        title: winner ? `${winner.name} wins the chamber` : 'The ritual is complete',
+        title: winner
+          ? t('{name} wins the chamber', { name: winner.name })
+          : t('The ritual is complete'),
         message: announcement,
-        detail: winner ? `${winner.lp} LP` : null,
-        meta: boxesRemaining === 0 ? 'All boxes opened' : `${boxesRemaining} boxes left`,
+        detail: winner ? `${winner.lp} ${t('LP')}` : null,
+        meta: boxesRemaining === 0 ? 'All boxes opened' : `${boxesRemaining} ${t('boxes left')}`,
         symbol: '✦',
         chips: [],
       }
@@ -1613,7 +1654,7 @@ export default function GridOfLuck(props: GenericMinigameProps) {
             : pendingSelection.step === 'martyr-curse'
               ? 'Choose curse target'
               : 'Choose target',
-        title: pendingMeta.label,
+        title: t(pendingMeta.label),
         message: announcement,
         detail: validTargets.length > 0 ? prompt : pendingMeta.description,
         meta: actor ? `${actor.name} is resolving this power` : 'Resolve the chamber effect',
@@ -1626,19 +1667,21 @@ export default function GridOfLuck(props: GenericMinigameProps) {
       const revealMeta = BOX_META[revealState.effectType]
       const resolvedTitle =
         revealState.phase === 'resolved'
-          ? getResolvedTitleForSingleDelta(revealMeta.label, revealState.lpDeltas)
-          : revealMeta.label
+          ? getResolvedTitleForSingleDelta(revealMeta.label, revealState.lpDeltas, t)
+          : t(revealMeta.label)
       const revealChips: EventCardChip[] =
         revealState.phase === 'resolved'
           ? [
               ...revealState.lpDeltas.map((lpDelta) => ({
-                label: toDeltaChipLabel(lpDelta),
+                label: toDeltaChipLabel(lpDelta, t),
                 tone: getLpDeltaTone(lpDelta.delta),
               })),
               ...(nextPlayer
                 ? [
                     {
-                      label: toNextUpChipLabel(`${nextPlayer.name} · ${nextPlayer.lp} LP`),
+                      label: t('Next: {status}', {
+                        status: `${nextPlayer.name} · ${nextPlayer.lp} ${t('LP')}`,
+                      }),
                       tone: 'neutral' as const,
                     },
                   ]
@@ -1661,7 +1704,10 @@ export default function GridOfLuck(props: GenericMinigameProps) {
               : null,
         title:
           revealState.phase === 'selection'
-            ? `${revealState.actorName} chose box ${revealState.boxId + 1}`
+            ? t('{name} chose box {count}', {
+                name: revealState.actorName,
+                count: revealState.boxId + 1,
+              })
             : resolvedTitle,
         message: revealState.message,
         detail: revealState.phase === 'resolved' ? null : revealMeta.description,
@@ -1687,11 +1733,11 @@ export default function GridOfLuck(props: GenericMinigameProps) {
       message: announcement,
       detail:
         activePlayer.statusEffects.length > 0
-          ? activePlayer.statusEffects.join(' • ')
+          ? activePlayer.statusEffects.map((effect) => t(effect)).join(' • ')
           : activePlayer.isHuman && turnMode === 'box'
             ? 'Pick one sealed box to trigger the next chamber event.'
             : 'Watch the next reveal unfold.',
-      meta: `${activePlayer.lp} LP`,
+      meta: `${activePlayer.lp} ${t('LP')}`,
       symbol: activePlayer.isHuman && turnMode === 'box' ? '✦' : '◈',
       chips: [],
     }
@@ -1705,6 +1751,7 @@ export default function GridOfLuck(props: GenericMinigameProps) {
     revealState,
     state.players,
     state.winnerId,
+    t,
     turnMode,
     validTargets.length,
   ])
@@ -1991,10 +2038,10 @@ export default function GridOfLuck(props: GenericMinigameProps) {
           <motion.div className="grid-of-luck__header-bar" layout>
             <motion.h2 className="grid-of-luck__title">
               {state.gamePhase === 'finished'
-                ? 'Ritual Complete'
+                ? t('Ritual Complete')
                 : state.gamePhase === 'final'
-                  ? 'Final Phase'
-                  : 'Mystic Chamber'}
+                  ? t('Final Phase')
+                  : t('Mystic Chamber')}
             </motion.h2>
             <motion.div className="grid-of-luck__turn-meta">
               <label className="grid-of-luck__autoplay">
@@ -2003,11 +2050,11 @@ export default function GridOfLuck(props: GenericMinigameProps) {
                   checked={autoplay}
                   onChange={(event) => setAutoplay(event.target.checked)}
                 />
-                Autoplay
+                {t('Autoplay')}
               </label>
-              <span className="grid-of-luck__boxes-remaining">{boxesRemaining} boxes</span>
+              <span className="grid-of-luck__boxes-remaining">{`${boxesRemaining} ${t('boxes')}`}</span>
               {state.gamePhase === 'final' && (
-                <span className="grid-of-luck__phase-badge">Final</span>
+                <span className="grid-of-luck__phase-badge">{t('Final')}</span>
               )}
             </motion.div>
           </motion.div>
@@ -2032,7 +2079,15 @@ export default function GridOfLuck(props: GenericMinigameProps) {
                 className={`grid-of-luck__player-card${player.isEliminated ? ' is-eliminated' : ''}${isTargetable ? ' is-targetable' : ''}${isActive ? ' is-active' : ''}`}
                 type="button"
                 data-testid="grid-of-luck-player-card"
-                aria-label={`${player.name} ${player.lp} LP ${player.isEliminated ? 'Eliminated' : player.statusEffects.length > 0 ? player.statusEffects.join(', ') : 'No active effects'}`}
+                aria-label={t('{p1} {p2} LP {p3}', {
+                  p1: player.name,
+                  p2: player.lp,
+                  p3: player.isEliminated
+                    ? t('Eliminated')
+                    : player.statusEffects.length > 0
+                      ? player.statusEffects.map((effect) => t(effect)).join(', ')
+                      : t('No active effects'),
+                })}
                 variants={playerVariants}
                 animate={variant}
                 onClick={() => handleTargetSelection(player.id)}
@@ -2046,7 +2101,9 @@ export default function GridOfLuck(props: GenericMinigameProps) {
                 </motion.div>
                 <motion.div className="grid-of-luck__player-chip-copy">
                   <motion.div className="grid-of-luck__player-name">{player.name}</motion.div>
-                  <motion.div className="grid-of-luck__player-lp">{player.lp} LP</motion.div>
+                  <motion.div className="grid-of-luck__player-lp">
+                    {player.lp} {' ' + t('LP')}
+                  </motion.div>
                 </motion.div>
                 <motion.div className="grid-of-luck__player-effects">
                   {player.isEliminated ? (
@@ -2124,12 +2181,12 @@ export default function GridOfLuck(props: GenericMinigameProps) {
                       </motion.div>
                       <motion.div className="grid-of-luck__box-label">
                         {opened
-                          ? effectMeta.label
+                          ? t(effectMeta.label)
                           : box.isLocked
-                            ? 'Locked'
+                            ? t('Locked')
                             : box.isPeeked
-                              ? effectMeta.label
-                              : 'Sealed'}
+                              ? t(effectMeta.label)
+                              : t('Sealed')}
                       </motion.div>
                     </motion.div>
                   </motion.button>
@@ -2147,9 +2204,9 @@ export default function GridOfLuck(props: GenericMinigameProps) {
               animate={{ opacity: 1, y: 0 }}
             >
               <div className="grid-of-luck__event-topline">
-                <span className="grid-of-luck__event-badge">{eventCard.badge}</span>
+                <span className="grid-of-luck__event-badge">{t(eventCard.badge)}</span>
                 {eventCard.meta && (
-                  <span className="grid-of-luck__event-meta">{eventCard.meta}</span>
+                  <span className="grid-of-luck__event-meta">{t(eventCard.meta)}</span>
                 )}
               </div>
               <div className="grid-of-luck__event-main">
@@ -2158,12 +2215,16 @@ export default function GridOfLuck(props: GenericMinigameProps) {
                 </span>
                 <div className="grid-of-luck__event-copy">
                   {eventCard.eyebrow && (
-                    <span className="grid-of-luck__sidebar-label">{eventCard.eyebrow}</span>
+                    <span className="grid-of-luck__sidebar-label">{t(eventCard.eyebrow)}</span>
                   )}
                   <strong className="grid-of-luck__event-title">{eventCard.title}</strong>
-                  <p className="grid-of-luck__event-message">{eventCard.message}</p>
+                  <p className="grid-of-luck__event-message">
+                    {language === 'bg'
+                      ? translateGridEvent(eventCard.message, t)
+                      : eventCard.message}
+                  </p>
                   {eventCard.detail && (
-                    <p className="grid-of-luck__event-detail">{eventCard.detail}</p>
+                    <p className="grid-of-luck__event-detail">{t(eventCard.detail)}</p>
                   )}
                 </div>
               </div>
@@ -2189,9 +2250,11 @@ export default function GridOfLuck(props: GenericMinigameProps) {
                       whileHover={{ scale: 1.02 }}
                       whileTap={{ scale: 0.98 }}
                     >
-                      {isSpectatorMode || humanPlayer?.isEliminated
-                        ? CONTINUE_WATCHING_LABEL
-                        : CONTINUE_RITUAL_LABEL}
+                      {t(
+                        isSpectatorMode || humanPlayer?.isEliminated
+                          ? CONTINUE_WATCHING_LABEL
+                          : CONTINUE_RITUAL_LABEL
+                      )}
                     </motion.button>
                   )}
                   {turnMode === 'finished' && (
@@ -2202,14 +2265,14 @@ export default function GridOfLuck(props: GenericMinigameProps) {
                       whileHover={{ scale: 1.02 }}
                       whileTap={{ scale: 0.98 }}
                     >
-                      Continue
+                      {t('Continue')}
                     </motion.button>
                   )}
                 </div>
               )}
             </motion.div>
             <motion.div className="grid-of-luck__log-card" data-testid="grid-of-luck-ritual-feed">
-              <span className="grid-of-luck__sidebar-label">Ritual feed</span>
+              <span className="grid-of-luck__sidebar-label">{t('Ritual feed')}</span>
               <ul className="grid-of-luck__log-list">
                 {ritualFeedEntries.length > 0 ? (
                   ritualFeedEntries.map((entry, index) => (
@@ -2217,12 +2280,12 @@ export default function GridOfLuck(props: GenericMinigameProps) {
                       key={`${entry}-${index}`}
                       className={`grid-of-luck__log-entry${index === 0 ? ' is-latest' : ''}`}
                     >
-                      {entry}
+                      {language === 'bg' ? translateGridEvent(entry, t) : entry}
                     </li>
                   ))
                 ) : (
                   <li className="grid-of-luck__log-entry is-latest">
-                    The chamber waits in silence.
+                    {t('The chamber waits in silence.')}
                   </li>
                 )}
               </ul>
@@ -2245,17 +2308,17 @@ export default function GridOfLuck(props: GenericMinigameProps) {
               animate={{ y: 0, opacity: 1 }}
               exit={{ y: 12, opacity: 0 }}
             >
-              <span className="grid-of-luck__sidebar-label">Eliminated</span>
+              <span className="grid-of-luck__sidebar-label">{t('Eliminated')}</span>
               <strong>
-                {humanPlayer?.name ?? 'You'} can still watch the chamber or jump to the final
-                results.
+                {humanPlayer?.name ?? t('You')}{' '}
+                {' ' + t('can still watch the chamber or jump to the final results.')}
               </strong>
               <div className="grid-of-luck__spectator-actions">
                 <button type="button" onClick={handleContinueSpectating}>
-                  Stay as Spectator
+                  {t('Stay as Spectator')}
                 </button>
                 <button type="button" className="is-danger" onClick={handleSkipToResults}>
-                  Skip to Results
+                  {t('Skip to Results')}
                 </button>
               </div>
             </motion.div>

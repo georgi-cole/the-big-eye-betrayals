@@ -1,5 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { I18nContext } from '../i18n/I18nContext'
+import { translate } from '../i18n/messages'
 import { BETRAYALS_PORTRAITS, getBetrayalsPortrait } from './betrayalsAppearance'
 import { ConclaveDiscussion } from './BetrayalsConclave'
 import { BETRAYALS_AI_POOL } from './cast'
@@ -36,6 +38,30 @@ describe('Betrayals cinematic scenes', () => {
   afterEach(() => {
     vi.useRealTimers()
     vi.restoreAllMocks()
+  })
+
+  it('localizes the night verdict and controls while keeping the guest name intact', () => {
+    render(
+      <I18nContext.Provider
+        value={{
+          preference: 'bg-BG',
+          language: 'bg-BG',
+          systemLanguage: 'bg-BG',
+          t: (key, params) => translate('bg-BG', key, params),
+          formatNumber: (value) => value.toLocaleString('bg-BG'),
+          formatDate: (value) => new Date(value).toLocaleDateString('bg-BG'),
+        }}
+      >
+        <CinematicScene
+          scene={{ id: 'bg-verdict', kind: 'death-letter', subject: known }}
+          onComplete={vi.fn()}
+          reducedMotion
+        />
+      </I18nContext.Provider>
+    )
+    expect(screen.getByText('Убийство')).toBeVisible()
+    expect(screen.getByText(known.name)).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Продължи' })).toBeVisible()
   })
 
   it('reveals only known conclave participants and advances after the closing shot', () => {

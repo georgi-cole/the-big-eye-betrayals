@@ -1,0 +1,347 @@
+export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
+  'Handbook chapters': 'Раздели на наръчника',
+  'The Castle Handbook': 'Наръчник на замъка',
+  Loyals: 'Лоялни',
+  'The Loyal': 'Лоялните',
+  Betrayers: 'Предатели',
+  'The Betrayer': 'Предателите',
+  'The Season': 'Сезонът',
+  'A Day in the Castle': 'Един ден в замъка',
+  Specials: 'Специални правила',
+  'Special role': 'Специална роля',
+  'Standard Betrayer': 'Обикновен предател',
+  'Standard Loyal': 'Обикновен лоялен',
+  'Protection and investigation': 'Защита и разследване',
+  'Voting and allegiance': 'Гласуване и принадлежност',
+  'Departures and returns': 'Напускане и завръщане',
+  'Life in the castle': 'Животът в замъка',
+  'The ward lasts one night and works independently of shields.':
+    'Защитата трае една нощ и действа независимо от щитовете.',
+  'If the Conclave is recruiting, the spell does not spend its charge.':
+    'Ако Конклавът набира нов предател, запазваш правото си на заклинание.',
+  'The new recipient can be a Betrayer. Immunity, shields and the Doctor’s ward still apply.':
+    'Новият получател може да е предател. Имунитетът, щитовете и защитата на Лекаря продължават да действат.',
+  'The guest’s allegiance and role name remain private.':
+    'Страната на госта и името на ролята му остават тайна.',
+  'Public results do not spend a charge. Shields may change hands afterward.':
+    'Публичните резултати не изразходват употреба. След това щитовете могат да сменят притежателя си.',
+  'Your vote counts once during a runoff.': 'При балотаж гласът ти се брои веднъж.',
+  'The guest votes freely during a runoff.': 'При балотаж гостът сам избира за кого да гласува.',
+  'Immunity, shields and the Doctor’s ward still protect the target.':
+    'Имунитетът, щитовете и защитата на Лекаря продължават да пазят избрания гост.',
+  'Drama Mode': 'Режим „Драма“',
+  'Turn on Drama Mode in Settings before starting a season. Each new season deals three compatible Castle Roles from the active pool. Your own role is assigned afresh at the start of that season.':
+    'Включи режим „Драма“ в настройките, преди да започнеш сезон. Всеки нов сезон разпределя три съвместими роли от наличния набор. В началото на сезона получаваш ново разпределение на ролята си.',
+  'If you receive a special role, your starting allegiance follows that role. If you receive a standard role, all three Castle Roles go to other guests.':
+    'Ако получиш специална роля, тя определя на чия страна започваш. При обикновена роля и трите специални роли се разпределят между останалите гости.',
+  'Castle Roles': 'Роли в замъка',
+  'Most powers close once fewer than {cast} guests remain. Some powers last until the Final Five, when all Castle Role powers end.':
+    'Повечето способности отпадат, щом останат по-малко от {cast} гости. Останалите спират да действат, когато започне етапът „Последните петима“.',
+  'When the game offers your power, select the portraits or ready the power on screen, then confirm with Play. Tap a selected portrait again to clear it. Press Play with no selection to skip an optional power. The Castle Role icon opens your role card.':
+    'Когато можеш да използваш способността си, избери портретите или подготви хода на екрана, после потвърди с „Играй“. Докосни избран портрет отново, за да го отмаркираш. Ако ходът е по избор, натисни „Играй“ без селекция, за да го пропуснеш. Иконата на ролята отваря картата ти.',
+  'Most guests with a Loyal Castle Role can tell a guest privately using Reveal role in Social. That guest may tell others. The Clairvoyant and Diva keep their roles secret.':
+    'Повечето лоялни със специална роля могат да я разкрият насаме на друг гост чрез „Разкрий ролята си“ в „Общуване“. Той може да сподели наученото. Ясновидецът и Дивата пазят ролите си в тайна.',
+  'Reality Mode and My Pulse': 'Режим „Риалити“ и „Моят пулс“',
+  'In Reality Mode, choose a guest in Social to observe them, ask around or set a lookout. My Pulse keeps your accounts, commitments and votes together.':
+    'В режим „Риалити“ избери гост в „Общуване“, за да го наблюдаваш, да разпиташ за него или да поставиш наблюдател. В „Моят пулс“ са събрани сведенията, уговорките и гласовете ти.',
+  'Shields and immunity': 'Щитове и имунитет',
+  'A Public Shield protects you at the Round Table. A Night Shield protects you from the Conclave. Full Immunity protects you from both. The game shows which protection you hold.':
+    'Публичният щит те пази на Кръглата маса, а Нощният щит те пази от Конклава. Пълният имунитет те защитава и в двата случая. Играта показва с каква защита разполагаш.',
+  'In a private Shield Trial, you see your own result. Your Castle Role may reveal other winners. A guest who gives you a Night Shield will not ask you for one that evening.':
+    'При изпитание за щит със скрити резултати виждаш собствения си резултат. Специалната ти роля може да разкрие и други победители. Гост, който ти е дал Нощен щит, няма да ти поиска такъв същата вечер.',
+  'Social resources': 'Ресурси за общуване',
+  'Social cards show each move’s cost. Every morning restores some Energy. Check in for Influence. Hear a suspicion or explore the castle for Info. You can still vote when your reserves are empty.':
+    'Картите за общуване показват цената на всеки ход. Всяка сутрин възстановяваш част от енергията си. Разговорът за това как е някой носи влияние, а изслушването на подозрение или обиколката на замъка носи информация. Можеш да гласуваш и с изчерпани ресурси.',
+  'At zero Energy, you can watch one available ad per real day. It restores {social} Energy in Social or {inbox} Energy in the Inbox when you tap a reply you cannot afford.':
+    'При нулева енергия можеш да гледаш по една налична реклама на календарен ден. Тя възстановява {social} енергия в „Общуване“ или {inbox} енергия във „Входящи“, когато избереш отговор, за който нямаш достатъчно енергия.',
+  'Rewind, rewards and saving': 'Връщане в играта, награди и запазване',
+  'If the game offers Rewind after elimination, you can watch an ad to return to the checkpoint or leave the castle. You can open advertising privacy settings from the rewind prompt.':
+    'Ако след отпадане играта предложи връщане, можеш да гледаш реклама и да продължиш от запазената точка или да напуснеш замъка. От същия прозорец можеш да отвориш настройките за поверителност на рекламите.',
+  'Your Eyeros go to your Wallet. The surviving winners share the season pot. On Home, choose Save for later to resume this season or Abandon the castle to end it. A new season starts at Day 1.':
+    'Спечелените Eyeros постъпват в портфейла ти. Останалите в играта победители си поделят общия фонд. От началния екран избери „Запази за по-късно“, за да продължиш този сезон, или „Напусни замъка“, за да го прекратиш. Новият сезон започва от Ден 1.',
+  'You know your own role. The other guests must earn your trust. Listen in Social, compare stories and decide whose actions match their words.':
+    'Знаеш своята роля. Останалите трябва да заслужат доверието ти. Слушай разговорите, сравнявай разказите и прецени чии действия отговарят на думите им.',
+  'What you can do': 'Какво можеш да правиш',
+  'Speak and vote at the Round Table to banish someone you suspect. Compete to build the pot and earn protection. A Night Shield can save you if the Betrayers choose you after dark.':
+    'Изкажи се и гласувай на Кръглата маса, за да прогониш гост, когото подозираш. Участвай в изпитанията, за да увеличиш общия фонд и да спечелиш защита. Нощният щит може да те спаси, ако предателите те изберат след мръкване.',
+  'If the Conclave makes you a private offer, you can accept and become a Betrayer. Declining takes you out of the game unless a Night Shield protects you.':
+    'Ако Конклавът ти отправи тайно предложение, можеш да го приемеш и да станеш предател. Ако откажеш, отпадаш, освен ако те пази Нощен щит.',
+  'How you win': 'Как печелиш',
+  'Survive until every Betrayer is out of the castle.':
+    'Остани в играта, докато всички предатели напуснат замъка.',
+  'The season starts with at least {count} Betrayers. Keep your role secret. By day, you talk, compete and vote alongside the Loyals.':
+    'Сезонът започва с поне {count} предатели. Пази ролята си в тайна. През деня разговаряш, състезаваш се и гласуваш редом с лоялните.',
+  'At night, meet in the secret Conclave. You can propose an eligible Loyal and vote on whom to eliminate. By morning, you’re back among the guests. What you tell them is up to you.':
+    'Нощем се събирате на таен Конклав. Можеш да предложиш лоялен гост, който може да бъде елиминиран, и да гласуваш кого да отстраните. На сутринта отново си сред гостите. Сам решаваш какво да им кажеш.',
+  'The Conclave may call on a lone Betrayer to recruit an eligible Loyal in place of the regular Night vote. Full Immunity protects guests from the offer that night.':
+    'Ако е останал само един предател, Конклавът може да го призове да привлече лоялен гост вместо да проведе обичайното нощно гласуване. Пълният имунитет пази гостите от това предложение в съответната нощ.',
+  'If a Betrayer is still in the castle at the end, the surviving Betrayers share the pot.':
+    'Ако накрая в замъка е останал поне един предател, останалите предатели си поделят общия фонд.',
+  'Breakfast to afternoon': 'От закуска до следобед',
+  'At breakfast, find out who returned and check the Inbox. Play the Immunity Challenge, catch up at lunch and spend the afternoon comparing accounts, speaking privately or arranging cover for the Safety Challenge.':
+    'На закуска разбери кой се е върнал и провери входящите си съобщения. Участвай в изпитанието за имунитет, поговори с другите на обяд, а следобед сравнявай сведения, води лични разговори или търси защита преди изпитанието за щит.',
+  'The Immunity Challenge can protect you from banishment and the Conclave. The Safety Challenge offers Night Shields. Your performances help build the shared pot.':
+    'Изпитанието за имунитет може да ти донесе защита от прогонване и от Конклава. В изпитанието за щит можеш да спечелиш Нощен щит. Резултатите ти увеличават общия фонд.',
+  'Reply required': 'Изисква отговор',
+  'Messages marked Reply required pause the day until you answer or decline. Other guests can carry on ordinary conversations while you spend your time elsewhere.':
+    'Съобщенията с надпис „Изисква отговор“ спират деня, докато отговориш или откажеш. Обикновените разговори между другите гости продължават, докато ти се занимаваш с друго.',
+  'Round Table to nightfall': 'От Кръглата маса до мръкване',
+  'Hear the cases and cast your vote at the Round Table. Over cocktails, review the public ballot, talk through the result and make plans with your allies before the Conclave meets.':
+    'Изслушай доводите и гласувай на Кръглата маса. На коктейла прегледай публичното гласуване, обсъди резултата и направи план със съюзниците си, преди да се събере Конклавът.',
+  'The finale': 'Финалът',
+  'After the winner reveal, the credits and Kolequant Games promo play before you return to the Intro Hub. You can revisit the result from there and replay the credits.':
+    'След обявяването на победителите ще видиш финалните надписи и рекламния клип на Kolequant Games, преди да се върнеш в главното меню. Оттам можеш да прегледаш резултата и да пуснеш надписите отново.',
+  'The remaining guests decide whether to end the season or banish again.':
+    'Останалите гости решават дали да приключат сезона, или да прогонят още някого.',
+  'Secret Betrayer': 'Таен предател',
+  Doctor: 'Лекар',
+  Medium: 'Медиум',
+  Extrasense: 'Шесто чувство',
+  Mayor: 'Кмет',
+  'Last Will': 'Последна воля',
+  Cursed: 'Прокълнатият',
+  'Alpha Betrayer': 'Водещ предател',
+  'Bad Witch': 'Зла вещица',
+  'Good Witch': 'Добра вещица',
+  Illusionist: 'Илюзионист',
+  Kamikaze: 'Камикадзе',
+  Columbus: 'Колумб',
+  Introvert: 'Интроверт',
+  'The Fatigued': 'Изтощеният',
+  'The Diva': 'Дивата',
+  'The Politician': 'Политикът',
+  'The Dark Angel': 'Тъмният ангел',
+  'Change of Heart': 'Смяна на страната',
+  Clairvoyant: 'Ясновидец',
+  'Double your first ballot at up to {uses} Round Tables through Day {day}.':
+    'Удвои първия си глас на най-много {uses} Кръгли маси до Ден {day} включително.',
+  'Double your opening nomination at up to {uses} separate Conclaves.':
+    'Удвои гласа си при първото гласуване на най-много {uses} отделни Конклава.',
+  'Direct one other guest’s first ballot at up to {uses} separate Round Tables.':
+    'Определи първия глас на друг гост на най-много {uses} отделни Кръгли маси.',
+  'While hidden, choose the murder target from a sealed shortlist. Join the Conclave when {cast} guests remain.':
+    'Докато самоличността ти е скрита, избираш жертвата от таен списък. Присъединяваш се към Конклава, когато останат {cast} гости.',
+  'Receive a private offer at dawn to join the Betrayers when {cast} or fewer guests remain.':
+    'Когато останат {cast} или по-малко гости, на разсъмване получаваш тайно предложение да се присъединиш към предателите.',
+  'Privately see who won Night Shields on up to {uses} hidden Shield Trial results screens.':
+    'Само ти виждаш кой е спечелил Нощен щит в до {uses} изпитания за щит със скрити резултати.',
+  'Protect one guest per night. You can protect yourself once per season.':
+    'Пази по един гост всяка нощ. Веднъж на сезон можеш да защитиш себе си.',
+  'At dawn, speak to one murdered guest and bring them back once per season.':
+    'Веднъж на сезон можеш да разговаряш с убит гост на разсъмване и да го върнеш в играта.',
+  'Check whether one other guest holds a Castle Role each night.':
+    'Всяка нощ можеш да провериш дали друг гост има специална роля.',
+  'Upon leaving, reveal the current allegiance and role of one remaining guest.':
+    'На излизане разкрий на чия страна е един останал гост и каква е ролята му.',
+  'Join the Betrayers at dawn if the Conclave deliberately targets you and the letter would have killed you.':
+    'Присъедини се към предателите на разсъмване, ако Конклавът е избрал теб и писмото би те убило.',
+  'As a Betrayer, put the guests to sleep once and cancel that Round Table before voting.':
+    'Като предател можеш веднъж да приспиш гостите и да отмениш Кръглата маса преди гласуването.',
+  'Once per season, put the Betrayers to sleep before the Conclave and prevent a murder.':
+    'Веднъж на сезон можеш да приспиш предателите преди Конклава и да предотвратиш убийство.',
+  'Once per season, redirect the letter. The castle chooses a different guest to receive it. Immunity and shields still protect them.':
+    'Веднъж на сезон можеш да отклониш писмото. Замъкът избира друг получател. Имунитетът и щитовете могат да го защитят.',
+  'Upon leaving, try to take one remaining guest with you.':
+    'Когато отпаднеш, можеш да се опиташ да отведеш със себе си един останал гост.',
+  "Once per season, check five other guests and learn whether at least one is a Betrayer. You don't learn which guest or how many.":
+    'Веднъж на сезон провери петима други гости. Ще научиш дали сред тях има поне един предател, без да разбереш кой е или колко са.',
+  'Social is closed every even-numbered day until the Final Five. You can still reply in the Inbox and vote.':
+    'До „Последните петима“ не можеш да започваш разговори в четните дни. Можеш да отговаряш на съобщения и да гласуваш.',
+  'Choose between the Immunity Trial and the Shield Trial each day. You can compete in one of them.':
+    'Всеки ден избираш в кое от двете изпитания да участваш — за имунитет или за щит.',
+  "Get one private, truthful answer per day about a guest's own shield or most recent vote.":
+    'Всеки ден можеш насаме да получиш един откровен отговор от гост за неговия щит или последния му глас.',
+  'Block one secretly bound Betrayer from targeting you at one Conclave.':
+    'Предател, с когото имаш тайна връзка, веднъж няма да може да те посочи по време на Конклава.',
+  'Night {day}. You warded {target}.': 'Нощ {day}. Защити {target}.',
+  'Night {day}. {target} held a Castle Role.': 'Нощ {day}. {target} имаше специална роля.',
+  'Night {day}. {target} held no Castle Role.': 'Нощ {day}. {target} нямаше специална роля.',
+  'Night {day}. You stopped the Conclave.': 'Нощ {day}. Спря Конклава.',
+  'Night {day}. You redirected the letter.': 'Нощ {day}. Отклони писмото.',
+  'After Night {day}, you joined the Betrayers.': 'След Нощ {day} се присъедини към предателите.',
+  'Night {day}. At least one Betrayer was in your group. {guests}.':
+    'Нощ {day}. В групата ти имаше поне един предател. {guests}.',
+  'Night {day}. There were no Betrayers in your group. {guests}.':
+    'Нощ {day}. В групата ти нямаше предатели. {guests}.',
+  '{target}: “I have a Night Shield.”': '{target}: „Имам Нощен щит.“',
+  '{target}: “I last voted for {subject}.”': '{target}: „Последно гласувах за {subject}.“',
+  '{target}: “I have no shield or ballot to tell you about.”':
+    '{target}: „Нямам щит или предишен глас, за които да ти разкажа.“',
+  'Day {day}. You joined the Betrayers.': 'Ден {day}. Присъедини се към предателите.',
+  '{target} returned. In the séance, they recalled voting for {subject}.':
+    '{target} се върна. По време на сеанса си спомни гласа си за {subject}.',
+  '{target} returned. They shared no remembered ballot in the séance.':
+    '{target} се върна. По време на сеанса не сподели спомен за свой глас.',
+  'Night {day}. The bond deflected a nomination.':
+    'Нощ {day}. Тайната връзка отклони една номинация.',
+  Expired: 'Изтекла',
+  Retired: 'Преустановена',
+  Spent: 'Изчерпана',
+  '{remaining} use left': 'Остава {remaining} употреба',
+  '{remaining} uses left': 'Остават {remaining} употреби',
+  'Used today': 'Използвана днес',
+  'Used tonight': 'Използвана тази нощ',
+  'Skipped today': 'Пропусната днес',
+  'Skipped tonight': 'Пропусната тази нощ',
+  Ready: 'Готова',
+  'Available until the Final Five.': 'Достъпна до началото на „Последните петима“.',
+  'Available while at least {cast} guests remain, through Day {day}.':
+    'Действа, докато има поне {cast} гости, до Ден {day} включително.',
+  'Available while at least {cast} guests remain.': 'Действа, докато има поне {cast} гости.',
+  Loyal: 'Лоялен',
+  Betrayer: 'Предател',
+  'View your Castle Role': 'Виж ролята си',
+  'Your Castle Role': 'Твоята роля в замъка',
+  'Current allegiance: {allegiance}': 'Страната ти в момента: {allegiance}',
+  'Close Castle Role': 'Затвори картата на ролята',
+  'Keep your role secret. At night, meet in the Conclave. If a Betrayer survives to the end, the surviving Betrayers share the pot.':
+    'Пази ролята си в тайна. Нощем се събирайте на Конклав. Ако поне един предател стигне до края, останалите предатели си поделят общия фонд.',
+  'Work out which guests are Betrayers and vote to banish them at the Round Table. Survive until all Betrayers are out of the castle.':
+    'Разбери кои гости са предатели и гласувай да ги прогониш на Кръглата маса. Остани в играта, докато всички предатели напуснат замъка.',
+  'During Night, select an exposed guest and press Protect. A ward lasts for that night and works separately from Night Shields. Save your single self-ward for a night you expect to be targeted.':
+    'Нощем избери незащитен гост и натисни „Защити“. Защитата трае една нощ и действа отделно от Нощните щитове. Запази единствената си самозащита за нощ, в която очакваш да те набележат.',
+  'During Night, select a guest and press Check. The answer tells you whether they hold a Castle Role. Their allegiance and the name of their role stay hidden.':
+    'Нощем избери гост и натисни „Провери“. Ще разбереш дали има специална роля. Името на ролята и страната му остават тайна.',
+  'At the Round Table, select a guest and press Double vote to cast both votes for them. Press Skip to open the regular ballot. Save your two uses for close votes. Runoffs count normally.':
+    'На Кръглата маса избери гост и натисни „Двоен глас“, за да дадеш и двата си гласа за него. С „Пропусни“ преминаваш към обичайното гласуване. Запази двете си употреби за оспорвани гласувания. При балотаж гласът ти се брои веднъж.',
+  'At Night, arm the spell on the TV and press Cast spell. Use it when you think a vulnerable ally is at risk. On a recruitment night, your charge is kept.':
+    'Нощем подготви заклинанието на екрана и натисни „Направи заклинание“. Използвай го, ако смяташ, че незащитен съюзник е в опасност. Ако Конклавът е решил да привлече нов предател, запазваш заклинанието.',
+  "At Night, ready the decoy on the TV and press Redirect. Any other living guest can receive the letter, including you or a Betrayer. Full Immunity, Night Shields, and the Doctor's ward still apply.":
+    'Нощем подготви примамката на екрана и натисни „Пренасочи“. Писмото може да стигне до всеки друг жив гост, включително до теб или до предател. Пълният имунитет, Нощните щитове и защитата на Лекаря продължават да действат.',
+  'The curse triggers automatically. You start Loyal. A shield, ward, or redirected letter can change whether the curse triggers. After you turn, your new teammates learn you joined them.':
+    'Проклятието действа автоматично. Започваш като лоялен. Щит, защита или пренасочено писмо могат да попречат на проклятието да се задейства. След като смениш страната, новите ти съотборници научават за това.',
+  'During Night, select exactly five other portraits and press Check group. Try grouping a suspect with guests you already trust. A clear result clears all five for the moment of the check.':
+    'Нощем избери точно пет портрета на други гости и натисни „Провери групата“. Можеш да включиш заподозрян заедно с хора, на които имаш доверие. Чистият резултат означава, че в момента на проверката никой от петимата не е предател.',
+  'The first three hidden Shield Trial results reveal the winners to you automatically. Public results use no charge. Players can still give shields away afterward. Keep your power secret.':
+    'В първите три изпитания за щит със скрити резултати автоматично виждаш победителите. Публичните резултати не изразходват употреба. Гостите могат да преотстъпят щитовете си след това. Пази способността си в тайна.',
+  'While hidden, you receive an anonymous shortlist at Night. Select a guest and cast the deciding murder vote. When seventeen guests remain, you join the Conclave and meet your teammates.':
+    'Докато си под прикритие, нощем получаваш списък, без да знаеш кой го е съставил. Избери гост и дай решаващия глас за убийството. Когато останат седемнадесет гости, се присъединяваш към Конклава и научаваш кои са съотборниците ти.',
+  'Ready your double vote on the opening Conclave ballot. You have two uses per season, and runoff votes are single.':
+    'Подготви двойния си глас за първото гласуване в Конклава. Имаш две употреби на сезон. При балотаж гласът ти се брои веднъж.',
+  'Look for Cast sleep spell when the Round Table opens. One use per season. The castle continues to Night with everyone still inside.':
+    'Когато започне Кръглата маса, потърси „Приспи гостите“. Можеш да го използваш веднъж на сезон. Настъпва нощта и всички остават в замъка.',
+  'After the Round Table discussion, choose a voter, then their target. You can bind two opening ballots per season, on separate days. Runoff votes are theirs.':
+    'След обсъждането на Кръглата маса избери кой да гласува и за кого. Можеш да насочиш два първи гласа на сезон, в различни дни. При балотаж гостът избира сам.',
+  'The first time the bound Betrayer tries to vote for you, they must choose someone else for that Conclave. Another Betrayer can still target you.':
+    'Първия път, когато обвързаният предател се опита да гласува за теб, трябва да посочи друг гост за този Конклав. Друг предател все още може да те избере.',
+  'At dawn with thirteen or fewer guests, you can accept the offer through Play. You immediately become a Betrayer and learn your teammates.':
+    'Когато останат тринадесет или по-малко гости, можеш да приемеш предложението на разсъмване с „Играй“. Веднага ставаш предател и научаваш кои са съотборниците ти.',
+  'At dawn, select one previously murdered guest and press Revive. They rejoin the cast with their existing allegiance.':
+    'На разсъмване избери убит гост и натисни „Върни в играта“. Гостът се връща на досегашната си страна.',
+  'If you leave before the late-game cutoff, select one living guest and press Reveal. The castle learns their allegiance and any current Castle Role.':
+    'Ако напуснеш, преди способността ти да изтече, избери жив гост и натисни „Разкрий“. Замъкът научава на чия страна е и каква специална роля има, ако има такава.',
+  "If you leave before the late-game cutoff, select one living guest and press Play. Full Immunity, Night Shields, and the Doctor's ward still protect them.":
+    'Ако напуснеш, преди способността ти да изтече, избери жив гост и натисни „Играй“. Пълният имунитет, Нощните щитове и защитата на Лекаря продължават да го пазят.',
+  'On even-numbered days, you can answer incoming messages and vote as usual. Social reopens the next day.':
+    'В четните дни можеш да отговаряш на входящи съобщения и да гласуваш както обикновено. Общуването отново е достъпно на следващия ден.',
+  'You must sit out one trial each day. Play for Immunity and skip the Shield Trial, or select Save energy for shields to skip Immunity.':
+    'Всеки ден пропускаш едно изпитание. Играй за имунитет и пропусни изпитанието за щит, или избери „Запази сили за щитовете“, за да пропуснеш изпитанието за имунитет.',
+  'During Social, pick one guest each day for a private, truthful answer about their shield or most recent vote. They keep their allegiance secret.':
+    'В „Общуване“ избери по един гост на ден, за да получиш насаме откровен отговор за щита или последния му глас. Той пази в тайна на чия страна е.',
+  'You are meeting {guest} at breakfast.': 'Ще се срещнеш с {guest} на закуска.',
+  'You left {guest} a sealed account.': 'Остави запечатано сведение за {guest}.',
+  'The Round Table fell asleep.': 'Гостите на Кръглата маса заспаха.',
+  'The ballot was cancelled. Nobody was banished.':
+    'Гласуването беше отменено. Никой не беше прогонен.',
+  'Last Will revealed {target} as a Betrayer.': 'Последната воля разкри, че {target} е предател.',
+  'Last Will revealed {target} as a Loyal.': 'Последната воля разкри, че {target} е лоялен.',
+  'Last Will revealed {target} as a Betrayer with the {role} role.':
+    'Последната воля разкри, че {target} е предател с роля „{role}“.',
+  'Last Will revealed {target} as a Loyal with the {role} role.':
+    'Последната воля разкри, че {target} е лоялен с роля „{role}“.',
+  '{target} was protected from the Kamikaze.': 'Защитата на {target} издържа срещу Камикадзето.',
+  '{target} was taken out by the Kamikaze.': 'Камикадзето извади {target} от играта.',
+  '{target} returned to the castle.': '{target} се завърна в замъка.',
+  'The Introvert is taking a quiet day. Your Inbox is still open.':
+    'Интровертът прекарва деня в уединение. Можеш да отговаряш на входящите си съобщения.',
+  'You can now join the Conclave and see your teammates.':
+    'Вече можеш да се присъединиш към Конклава и да видиш кои са съотборниците ти.',
+  '{guest} is your new Conclave teammate.': '{guest} вече е на твоя страна в Конклава.',
+  'The Politician directed your first ballot to {target}. Runoff votes are yours.':
+    'Политикът насочи първия ти глас към {target}. При балотаж избираш сам.',
+  'Press Play to stop the Conclave.': 'Натисни „Играй“, за да спреш Конклава.',
+  'Press Play to send the letter to another guest.':
+    'Натисни „Играй“, за да отклониш писмото към друг гост.',
+  'Stop the Conclave before it can choose a victim. One use per season.':
+    'Спри Конклава, преди да избере жертва. Веднъж на сезон.',
+  'Send the letter to a different guest chosen by the castle. Shields still apply. One use per season.':
+    'Замъкът изпраща писмото на друг гост. Щитовете продължават да действат. Веднъж на сезон.',
+  'Arm the spell': 'Подготви заклинанието',
+  'Ready the decoy': 'Подготви примамката',
+  'Cast sleep spell': 'Приспи гостите',
+  'Redirect the letter': 'Отклони писмото',
+  'Skip power and advance': 'Пропусни способността и продължи',
+  'Cast spell': 'Направи заклинание',
+  Redirect: 'Пренасочи',
+  'Choose {size} guests to learn if at least one is a Betrayer. {selected}/{size} selected.':
+    'Избери {size} гости, за да разбереш дали сред тях има поне един предател. Избрани {selected}/{size}.',
+  'Check the Columbus group': 'Провери групата на Колумб',
+  'Skip Columbus and advance': 'Пропусни проверката на Колумб',
+  'Check group': 'Провери групата',
+  'Press Play to protect {target} tonight.': 'Натисни „Играй“, за да защитиш {target} тази нощ.',
+  'Press Play to check {target} tonight.': 'Натисни „Играй“, за да провериш {target} тази нощ.',
+  'Select a guest to protect, or press Play to skip.':
+    'Избери гост, когото да защитиш, или натисни „Играй“, за да пропуснеш.',
+  'Select a guest to check for a Castle Role, or press Play to skip.':
+    'Избери гост, за да провериш дали има специална роля, или натисни „Играй“, за да пропуснеш.',
+  'Confirm protection and advance': 'Потвърди защитата и продължи',
+  'Check for a Castle Role': 'Провери за специална роля',
+  'Skip protection and advance': 'Пропусни защитата и продължи',
+  'Skip Extrasense and advance': 'Пропусни проверката на Шестото чувство',
+  Protect: 'Защити',
+  Check: 'Провери',
+  'Select one guest to reveal their allegiance and Castle Role, or press Play to pass.':
+    'Избери гост, за да разкриеш на чия страна е и каква роля има, или натисни „Играй“, за да пропуснеш.',
+  'Select a guest to take with you, or press Play to pass. Immunity and Night Shields still apply.':
+    'Избери гост, когото да отведеш със себе си, или натисни „Играй“, за да пропуснеш. Имунитетът и Нощните щитове продължават да действат.',
+  'Reveal selected guest': 'Разкрий избрания гост',
+  'Take selected guest': 'Отведи избрания гост',
+  'Pass departure power': 'Пропусни способността при напускане',
+  Reveal: 'Разкрий',
+  'Take with you': 'Отведи със себе си',
+  Pass: 'Пропусни',
+  'Ready the sleep spell': 'Подготви заклинание за сън',
+  'Put the Round Table to sleep': 'Приспи гостите на Кръглата маса',
+  'Choose who {voter} must vote for.': 'Избери за кого трябва да гласува {voter}.',
+  'Choose the guest whose first ballot you want to direct.':
+    'Избери госта, чийто първи глас искаш да насочиш.',
+  'Confirm voting instruction': 'Потвърди указанието за гласуване',
+  'Choose the voter': 'Избери кой да гласува',
+  'Direct vote': 'Насочи гласа',
+  'Choose voter': 'Избери кой да гласува',
+  'Direct a vote': 'Насочи чужд глас',
+  Revive: 'Върни в играта',
+  'Ask privately': 'Попитай насаме',
+  'Join the Betrayers': 'Присъедини се към предателите',
+  'Select a murdered guest to bring back.': 'Избери убит гост, когото да върнеш в играта.',
+  'Select a guest to ask for a truthful answer.':
+    'Избери гост, от когото да поискаш откровен отговор.',
+  'Press Play to accept. Your former allegiance changes permanently.':
+    'Натисни „Играй“, за да приемеш. Сменяш страната си окончателно.',
+  'Contact the dead': 'Свържи се с мъртвите',
+  'Ask for the truth': 'Поискай честен отговор',
+  'Consider joining the Betrayers': 'Обмисли предложението на предателите',
+  'You must sit out one challenge today. Play Immunity or save your energy for the Shield Trial.':
+    'Днес трябва да пропуснеш едно изпитание. Играй за имунитет или запази сили за изпитанието за щит.',
+  'Save energy for shields': 'Запази сили за щитовете',
+  'You played Immunity today, so you must sit out the Shield Trial.':
+    'Днес участва в изпитанието за имунитет, затова пропускаш изпитанието за щит.',
+  'Press Play to cast a double vote for {target}. Tap their portrait again to clear.':
+    'Натисни „Играй“, за да дадеш двоен глас за {target}. Докосни портрета отново, за да отмаркираш госта.',
+  'Select a guest for a double vote, or press Play to open the regular ballot.':
+    'Избери гост за двоен глас или натисни „Играй“, за да преминеш към обичайното гласуване.',
+  'Lock double vote': 'Потвърди двойния глас',
+  'Skip Mayor power and open regular ballot':
+    'Отвори обичайното гласуване без способността на Кмета',
+  'Double vote': 'Двоен глас',
+  'The curse has awakened.': 'Проклятието се събуди.',
+  "The letter was meant for you. At dawn, you'll join the Betrayers.":
+    'Писмото беше за теб. На разсъмване ще се присъединиш към предателите.',
+  'You joined the Betrayers at dawn.': 'На разсъмване се присъедини към предателите.',
+  '{guest} joined your side at dawn.': 'На разсъмване {guest} премина на твоя страна.',
+  'Your first ballot counts twice.': 'Първият ти глас се брои два пъти.',
+  '{kept} promises kept · {broke} broken · {againstYou} public votes against you':
+    'Спазени обещания: {kept} · Нарушени: {broke} · Публични гласове срещу теб: {againstYou}',
+  'Double this nomination': 'Удвои тази номинация',
+  'Lock double nomination': 'Потвърди двойната номинация',
+}

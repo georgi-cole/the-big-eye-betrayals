@@ -1,3 +1,4 @@
+import { useBetrayalsProfileText } from '../../betrayals/localization/profileBg'
 import { useId, useState, type ReactNode, type ChangeEvent } from 'react'
 import type { ProfileBio } from '../../store/profilesSlice'
 import './ProfileOptionalDetails.css'
@@ -78,6 +79,7 @@ const SECTIONS: { label: string; personal?: boolean; fields: DetailField[] }[] =
 ]
 
 function DetailsSection({ label, children }: { label: string; children: ReactNode }) {
+  const t = useBetrayalsProfileText()
   const [open, setOpen] = useState(false)
   const id = useId()
   return (
@@ -95,7 +97,12 @@ function DetailsSection({ label, children }: { label: string; children: ReactNod
         </span>
       </button>
       {open && (
-        <div id={id} className="profile-details__body" role="region" aria-label={`${label} fields`}>
+        <div
+          id={id}
+          className="profile-details__body"
+          role="region"
+          aria-label={t('{label} fields', { label })}
+        >
           {children}
         </div>
       )}
@@ -112,6 +119,7 @@ export default function ProfileOptionalDetails({
   onChange: (bio: ProfileBio) => void
   hiddenFields?: readonly TextKey[]
 }) {
+  const t = useBetrayalsProfileText()
   const id = useId()
   const reproductive = value.reproductiveProfile
   const pregnancyRole =
@@ -125,14 +133,14 @@ export default function ProfileOptionalDetails({
   return (
     <div className="profile-details">
       {SECTIONS.map((section) => (
-        <DetailsSection key={section.label} label={section.label}>
+        <DetailsSection key={section.label} label={t(section.label)}>
           {section.personal && (
             <>
               <p className="profile-details__note">
-                This information is optional and stored locally on your device.
+                {t('This information is optional and stored locally on your device.')}
               </p>
               <div className="profile-details__field">
-                <label htmlFor={`${id}-pregnancy-role`}>Pregnancy role (optional)</label>
+                <label htmlFor={`${id}-pregnancy-role`}>{t('Pregnancy role (optional)')}</label>
                 <select
                   id={`${id}-pregnancy-role`}
                   value={pregnancyRole}
@@ -150,14 +158,15 @@ export default function ProfileOptionalDetails({
                     })
                   }}
                 >
-                  <option value="none">Not specified — ask me in-game when needed</option>
-                  <option value="become">Can become pregnant</option>
-                  <option value="cause">Can cause pregnancy</option>
-                  <option value="both">Both</option>
+                  <option value="none">{t('Not specified — ask me in-game when needed')}</option>
+                  <option value="become">{t('Can become pregnant')}</option>
+                  <option value="cause">{t('Can cause pregnancy')}</option>
+                  <option value="both">{t('Both')}</option>
                 </select>
                 <p className="profile-details__hint">
-                  Used only for adult Reality pregnancy storylines. Leave unset to choose in-game
-                  when needed.
+                  {t(
+                    'Used only for adult Reality pregnancy storylines. Leave unset to choose in-game when needed.'
+                  )}
                 </p>
               </div>
             </>
@@ -169,13 +178,13 @@ export default function ProfileOptionalDetails({
                 id: `${id}-${field.key}`,
                 value: value[field.key] ?? '',
                 maxLength: field.maxLength,
-                placeholder: field.placeholder,
+                placeholder: field.placeholder ? t(field.placeholder) : undefined,
                 onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
                   onChange({ ...value, [field.key]: event.target.value }),
               }
               return (
                 <div className="profile-details__field" key={field.key}>
-                  <label htmlFor={props.id}>{field.label}</label>
+                  <label htmlFor={props.id}>{t(field.label)}</label>
                   {field.multiline ? (
                     <textarea {...props} rows={3} />
                   ) : (

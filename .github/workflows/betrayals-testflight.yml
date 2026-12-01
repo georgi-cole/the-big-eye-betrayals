@@ -27,7 +27,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check:pr
-      - run: node --test tests/betrayals-qa.mjs
+      - run: node --test tests/betrayals-qa.mjs tests/betrayals-branding.mjs
 
   upload:
     name: Sign and upload internal QA
