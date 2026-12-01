@@ -82,7 +82,7 @@ it('keeps archived Betrayer portraits sealed until results, preserving former se
   const base = startRun(
     human,
     BETRAYALS_AI_POOL,
-    { publicMode: false, realityMode: 'off' },
+    { realityMode: 'off' },
     { id: 'forest-archive', roleSeed: 19, publicSeed: 24 }
   )
   const echo = { id: 'echo', name: 'Echo', exit: { cause: 'banished' as const, day: 8 } }

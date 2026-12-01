@@ -7,12 +7,7 @@ import { walletsAfterChallenge } from './socialResources.ts'
 import { openCastleMoment } from './castleLife.ts'
 import { recordBetrayalsChallengeRewards } from './economy.ts'
 import { FINALE_CAST_SIZE, NIGHT_SHIELD_COUNT } from './seasonPhases.ts'
-import {
-  castleRoleFor,
-  eligibleCastleRole,
-  recordCastleRoleUse,
-  recordClairvoyantResults,
-} from './castleRoles.ts'
+import { castleRoleFor, eligibleCastleRole, recordCastleRoleUse } from './castleRoles.ts'
 import { shieldRoll } from './nightShields.ts'
 
 export type RankedScore = {
@@ -156,7 +151,7 @@ export function resolveChallenge(
     }
     return recordBetrayalsChallengeRewards(
       run,
-      openCastleMoment(next.options.publicMode ? next : prepareVotePlans(next), 'lunch'),
+      openCastleMoment(prepareVotePlans(next), 'lunch'),
       standings
     )
   }
@@ -164,28 +159,24 @@ export function resolveChallenge(
     const nightShieldIds = standings
       .slice(0, NIGHT_SHIELD_COUNT)
       .map(({ contestantId }) => contestantId)
-    const awarded = recordClairvoyantResults(
-      {
-        ...afterChallenge,
-        phase: 'shield-deals',
-        private: {
-          ...afterChallenge.private,
-          nightShieldIds,
-          nightShieldAwardIds: undefined,
-          safetyStandings: {
-            day: run.day,
-            publicResults,
-            rows: standings.map(({ contestantId, score, forfeited }) => ({
-              contestantId,
-              score,
-              forfeited,
-            })),
-          },
+    const awarded: Run = {
+      ...afterChallenge,
+      phase: 'shield-deals',
+      private: {
+        ...afterChallenge.private,
+        nightShieldIds,
+        nightShieldAwardIds: undefined,
+        safetyStandings: {
+          day: run.day,
+          publicResults,
+          rows: standings.map(({ contestantId, score, forfeited }) => ({
+            contestantId,
+            score,
+            forfeited,
+          })),
         },
       },
-      nightShieldIds,
-      publicResults
-    )
+    }
     const next = openCastleMoment(openShieldDeals(awarded), 'supper')
     return recordBetrayalsChallengeRewards(run, next, standings)
   }
@@ -204,22 +195,15 @@ export function safetyResultsFor(run: Run, actorId: string | null) {
   if (!standings || standings.day !== run.day) return []
   const view = viewFor(run, actorId)
   const activeViewer = view.seats.some(({ id, exit }) => id === actorId && !exit)
+  const rewardedReveal = activeViewer && actorId === run.humanId && standings.rewardedReveal
   const names = new Map(view.seats.map(({ id, name }) => [id, name]))
-  const reading = castleRoleFor(run, actorId)?.used
-  const privatelyKnown =
-    activeViewer &&
-    castleRoleFor(run, actorId)?.clairvoyantUses &&
-    reading?.roleId === 'clairvoyant' &&
-    reading.day === run.day
-      ? new Set(reading.shieldIds)
-      : new Set<string>()
   return standings.rows.map(({ contestantId, score, forfeited }, index) => {
     const own = activeViewer && contestantId === actorId
     const shield = index < NIGHT_SHIELD_COUNT
     const revealName =
       standings.publicResults ||
       own ||
-      (shield && (view.teammateIds.includes(contestantId) || privatelyKnown.has(contestantId)))
+      (shield && (rewardedReveal || view.teammateIds.includes(contestantId)))
     return {
       name: revealName ? (names.get(contestantId) ?? null) : null,
       own,
@@ -227,7 +211,36 @@ export function safetyResultsFor(run: Run, actorId: string | null) {
       place: index + 1,
       forfeited: Boolean(forfeited),
       shield: revealName ? shield : undefined,
-      ...(shield && privatelyKnown.has(contestantId) && { clairvoyant: true }),
     }
   })
+}
+
+export function canRevealSafetyWinners(run: Run, actorId: string | null): boolean {
+  const standings = run.private.safetyStandings
+  return (
+    run.phase === 'shield-deals' &&
+    run.presentation?.[0] === 'safety-results' &&
+    actorId === run.humanId &&
+    run.seats.some(({ id, exit }) => id === actorId && !exit) &&
+    standings?.day === run.day &&
+    !standings.publicResults &&
+    !standings.rewardedReveal &&
+    safetyResultsFor(run, actorId)
+      .slice(0, NIGHT_SHIELD_COUNT)
+      .some(({ name }) => name === null)
+  )
+}
+
+export function revealSafetyWinners(run: Run, token: CommandToken): Run {
+  const standings = run.private.safetyStandings
+  if (!standings || !isCurrentCommand(run, token) || !canRevealSafetyWinners(run, run.humanId))
+    return run
+  return {
+    ...run,
+    revision: run.revision + 1,
+    private: {
+      ...run.private,
+      safetyStandings: { ...standings, rewardedReveal: true },
+    },
+  }
 }

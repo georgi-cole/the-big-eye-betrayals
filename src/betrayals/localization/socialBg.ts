@@ -257,10 +257,6 @@ export const betrayalsSocialBg: Readonly<Record<string, string>> = {
     '{person} би изчакал до закуска, преди да обещае нещо на {subject}.',
   '{person} points out that {subject} has Full Immunity through the vote and Night.':
     '{person} напомня, че {subject} има Пълен имунитет при гласуването и през нощта.',
-  '{person} points out that {subject} has the Public Shield and is off today’s ballot.':
-    '{person} напомня, че {subject} има Публичния щит и не може да бъде избран при днешното гласуване.',
-  '{person} would wait for the Public Shield reveal before settling on {subject}.':
-    '{person} би изчакал да се разкрие Публичният щит, преди да се спре на {subject}.',
   '{person} saw {subject} win a Night Shield. A private handoff could change who holds it.':
     '{person} видя как {subject} спечели Нощен щит. Гостите могат да си го предават насаме.',
   'Execute alliance action': 'Изпълни действие на съюза',
@@ -323,11 +319,9 @@ export const betrayalsSocialBg: Readonly<Record<string, string>> = {
     'Избери гост, за да видиш отношенията ви и да предприемеш действие.',
   'No guests are available to speak.': 'Няма с кого да говориш.',
   'Open My Pulse': 'Отвори „Моят пулс“',
-  'Open My Pulse, VIP feature': 'Отвори „Моят пулс“, VIP функция',
-  'Day {day} · Your investigation log': 'Ден {day} · Дневник на разследването',
+  'Review events from this season.': 'Прегледай събитията от сезона.',
   'Track your story, gathered intel and commitments.':
     'Проследи случилото се, събраните улики и уговорките си.',
-  'VIP · Unlock': 'VIP · Отключи',
   'Social actions': 'Социални действия',
   'Your move': 'Твой ход',
   'Set the tone': 'Избери действие',

@@ -221,6 +221,10 @@ opens. Ordinary day keys do not repeat on rewind; individual final votes have
 distinct IDs. Reloading or invoking a result callback twice cannot stack the
 same commercial.
 
+The Shield Trial offers `betrayals_reveal_shield_winners` while the results
+screen has hidden winners. A completed rewarded ad privately reveals the
+original winners to the player. Shields can still change hands in Social.
+
 VIP and standalone No Ads suppress all three automatic placements. Optional
 rewarded actions remain voluntary. The break screen prevents game interaction
 while the native ad is pending. Missing inventory, an absent native bridge,

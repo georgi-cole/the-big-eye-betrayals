@@ -1,11 +1,11 @@
 import { getSocialPersonality } from '../social/socialPersonalityBank.ts'
 import { mulberry32, seededPick, seededPickN } from '../store/rng.ts'
 import {
+  MAX_TABLE_INTERACTIONS,
   MAX_TABLE_ROUNDS,
   eligibleBanishmentTargets,
   hashId,
   isCurrentCommand,
-  publicShieldPending,
 } from './run.ts'
 import type {
   Ballot,
@@ -22,7 +22,7 @@ import { argumentBasis, hearArgument, relationship, trackRecord } from './percep
 import { getSocialView, settleVotePacts } from './social.ts'
 import { chooseTarget, resolutionPerspective } from './strategy.ts'
 import { activeLead, canPresentEvidence, evidenceSpeech, voluntaryWitness } from './intel.ts'
-import { tableDialogue } from './tableDialogue.ts'
+import { tableDialogue, tableExchangeDialogue } from './tableDialogue.ts'
 import {
   canPresentInvestigation,
   investigationSpeech,
@@ -53,6 +53,8 @@ import { shieldRoll } from './nightShields.ts'
 export type { Ballot } from './run.ts'
 
 type TableSpeech = { speakerId: string; targetId: string; argument: string; verb?: string }
+
+const TABLE_BATCH_SIZE = 4
 
 export function canVoteAtTable(run: Run, id: string): boolean {
   return (
@@ -86,8 +88,7 @@ function cancelTable(run: Run, witchId: string): Run {
 }
 
 export function sleepRoundTable(run: Run, token: CommandToken): Run {
-  if (!isCurrentCommand(run, token) || run.presentation?.length || publicShieldPending(run))
-    return run
+  if (!isCurrentCommand(run, token) || run.presentation?.length) return run
   return cancelTable(run, run.humanId)
 }
 
@@ -97,21 +98,12 @@ export function tableRoundNumber(run: Run): number {
 
 export function tableDiscussionOpen(run: Run): boolean {
   return (
-    run.phase === 'round-table' &&
-    !publicShieldPending(run) &&
-    !run.runoffIds &&
-    !run.tableCount &&
-    run.tableSway === undefined
+    run.phase === 'round-table' && !run.runoffIds && !run.tableCount && run.tableSway === undefined
   )
 }
 
 function mayorBallotOpen(run: Run): boolean {
-  return (
-    run.phase === 'round-table' &&
-    tableRoundNumber(run) === 1 &&
-    !run.tableCount &&
-    !publicShieldPending(run)
-  )
+  return run.phase === 'round-table' && tableRoundNumber(run) === 1 && !run.tableCount
 }
 
 export function mayorChoiceFor(run: Run, actorId: string | null): boolean {
@@ -163,7 +155,7 @@ function makeArgument(run: Run, speakerId: string, choice: TableSway): TableArgu
   }
 }
 
-function openingArguments(run: Run): TableArgument[] {
+function nextTableBatch(run: Run, heard: readonly TableArgument[] = []): TableArgument[] {
   const random = mulberry32(run.publicSeed ^ Math.imul(run.day, 349))
   const witness = voluntaryWitness(run)
   const order = run.seats
@@ -174,11 +166,19 @@ function openingArguments(run: Run): TableArgument[] {
         random() + getSocialPersonality(id).assertiveness * 0.44 + trackRecord(run, id) * 0.5,
     }))
     .sort((left, right) => right.initiative - left.initiative)
-  const argumentsSoFar: TableArgument[] = witness ? [witness] : []
+  const argumentsSoFar = [...heard]
+  if (
+    witness &&
+    witness.speakerId !== run.humanId &&
+    !heard.some(({ speakerId }) => speakerId === witness.speakerId)
+  ) {
+    argumentsSoFar.push(witness)
+  }
   const delivery = run.dayFlow?.delivery
   const deliveredAccount = run.investigation?.reports.find(({ id }) => id === delivery?.reportId)
   if (
     delivery?.kind === 'account' &&
+    delivery.guestId !== run.humanId &&
     deliveredAccount &&
     !argumentsSoFar.some(({ speakerId }) => speakerId === delivery.guestId) &&
     tableTargets(run, delivery.guestId).includes(deliveredAccount.guestId)
@@ -192,7 +192,7 @@ function openingArguments(run: Run): TableArgument[] {
     })
   }
   for (const { id } of order) {
-    if (argumentsSoFar.length >= 4) break
+    if (argumentsSoFar.length >= heard.length + TABLE_BATCH_SIZE) break
     if (argumentsSoFar.some(({ speakerId }) => speakerId === id)) continue
     const eligible = tableTargets(run, id)
     const last = argumentsSoFar.at(-1)
@@ -225,17 +225,65 @@ function openingArguments(run: Run): TableArgument[] {
       basis,
     })
   }
-  return argumentsSoFar
+  return argumentsSoFar.slice(heard.length)
 }
 
 function argumentsAtTable(run: Run): TableArgument[] {
   if (run.tableArguments) return run.tableArguments
   if (run.phase !== 'round-table' || run.runoffIds) return []
-  const opening = openingArguments(run)
+  const opening = nextTableBatch(run)
   return run.tableSway ? [...opening, makeArgument(run, run.humanId, run.tableSway)] : opening
 }
 
+export function tableInteractions(run: Run): number {
+  return run.tableArguments?.filter(({ exchange }) => exchange).length ?? 0
+}
+
+export function tableChoiceUsed(run: Run, choice: TableSway): boolean {
+  return Boolean(
+    run.tableArguments?.some(
+      ({ exchange, targetId, tone, stance, evidence, investigation }) =>
+        exchange &&
+        targetId === choice.targetId &&
+        tone === choice.tone &&
+        stance === choice.stance &&
+        evidence === choice.evidence &&
+        investigation?.reportId === choice.investigation?.reportId
+    )
+  )
+}
+
+export function moreTableGuests(run: Run): boolean {
+  const heard = new Set(argumentsAtTable(run).map(({ speakerId }) => speakerId))
+  return run.seats.some(
+    ({ id, exit }) => id !== run.humanId && !exit && !heard.has(id) && tableTargets(run, id).length
+  )
+}
+
+export function listenToTable(run: Run, token: CommandToken): Run {
+  if (!isCurrentCommand(run, token) || !tableDiscussionOpen(run)) return run
+  const heard = argumentsAtTable(run)
+  const next = nextTableBatch(run, heard)
+  return next.length
+    ? { ...run, revision: run.revision + 1, tableArguments: [...heard, ...next] }
+    : run
+}
+
+export function recordTableExchange(run: Run, token: CommandToken, choice: TableSway): Run {
+  if (tableInteractions(run) >= MAX_TABLE_INTERACTIONS || tableChoiceUsed(run, choice)) return run
+  return updateDiscussion(run, token, choice, true)
+}
+
 export function recordTableSway(run: Run, token: CommandToken, choice: TableSway | null): Run {
+  return updateDiscussion(run, token, choice, false)
+}
+
+function updateDiscussion(
+  run: Run,
+  token: CommandToken,
+  choice: TableSway | null,
+  keepOpen: boolean
+): Run {
   if (!isCurrentCommand(run, token) || !tableDiscussionOpen(run)) return run
   if (
     choice &&
@@ -252,11 +300,12 @@ export function recordTableSway(run: Run, token: CommandToken, choice: TableSway
   )
     return run
 
-  const tableArguments = openingArguments(run)
+  const tableArguments = [...argumentsAtTable(run)]
   const lead = activeLead(run)
   let social = run.social
   if (choice) {
     const argument = makeArgument(run, run.humanId, choice)
+    if (keepOpen) argument.exchange = true
     tableArguments.push(argument)
     if (argument.evidence === 'name-source' && lead) {
       // Naming a private source can strain that relationship. It changes no one's role evidence.
@@ -295,7 +344,7 @@ export function recordTableSway(run: Run, token: CommandToken, choice: TableSway
     ...run,
     revision: run.revision + 1,
     tableArguments,
-    tableSway: choice ? { ...choice } : null,
+    tableSway: keepOpen ? undefined : choice ? { ...choice } : null,
     social,
   }
 }
@@ -329,15 +378,32 @@ export function tableArgumentPressure(
 
 export function tableDiscussion(run: Run, t = formatInvestigationMessage): TableSpeech[] {
   const tableArguments = argumentsAtTable(run)
-  return [
-    ...evidenceSpeech({ ...run, tableArguments }, t),
-    ...tableDialogue(
-      run,
-      tableArguments.filter((argument) => !argument.investigation),
-      t
+  const ordinary = tableDialogue(
+    run,
+    tableArguments.filter(
+      ({ evidence, investigation, exchange }) => !evidence && !investigation && !exchange
     ),
-    ...investigationSpeech(run, tableArguments, t),
-  ]
+    t
+  ).values()
+  return tableArguments.flatMap((argument, index): TableSpeech[] => {
+    if (argument.evidence) {
+      const testimony = evidenceSpeech({ ...run, tableArguments: [argument] }, t)
+      if (argument.speakerId === run.humanId) {
+        const [denial, ...exchange] = testimony
+        return denial ? [...exchange, denial] : []
+      }
+      return testimony.filter(({ speakerId }) => speakerId === argument.speakerId)
+    }
+    if (argument.investigation) {
+      const testimony = investigationSpeech(run, [argument], t)
+      return argument.speakerId === run.humanId ? testimony : testimony.slice(0, 1)
+    }
+    if (argument.exchange) {
+      return tableExchangeDialogue(run, argument, tableArguments.slice(0, index), t)
+    }
+    const speech = ordinary.next().value
+    return speech ? [speech] : []
+  })
 }
 
 export function tableSwayResponse(run: Run, t = formatInvestigationMessage): string | undefined {
@@ -373,6 +439,19 @@ export function tableSwayResponse(run: Run, t = formatInvestigationMessage): str
 export function buildTableBallots(run: Run, humanTarget?: string): Ballot[] {
   const tableArguments = argumentsAtTable(run)
   const debate = { ...run, tableArguments }
+  // Only spoken positions can create momentum. The count reveals the sealed ballots later.
+  const heard = new Map<string, TableArgument[]>()
+  for (const statement of tableArguments) {
+    if (statement.evidence || statement.investigation) continue
+    const { targetId } = statement
+    const positions = heard.get(targetId) ?? []
+    positions.push(statement)
+    heard.set(targetId, positions)
+  }
+  const tableDebate =
+    run.phase === 'round-table' && !run.runoffIds
+      ? { size: run.seats.filter(({ exit }) => !exit).length, heard }
+      : undefined
   return run.seats.flatMap(({ id: voterId }) => {
     const eligible = tableTargets(run, voterId)
     if (!eligible.length) return []
@@ -384,6 +463,7 @@ export function buildTableBallots(run: Run, humanTarget?: string): Ballot[] {
               ...resolutionPerspective(debate, voterId, eligible),
               tableRound: run.runoffIds ? tableRoundNumber(run) : undefined,
               tablePressure: tableArgumentPressure(debate, voterId, tableArguments),
+              tableDebate,
             },
             'table'
           )

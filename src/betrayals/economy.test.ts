@@ -25,7 +25,7 @@ function start(): Run {
   const run = startRun(
     { id: 'human', name: 'Georgi' },
     Array.from({ length: 24 }, (_, index) => ({ id: `guest-${index}`, name: `Guest ${index}` })),
-    { publicMode: false, realityMode: 'off' },
+    { realityMode: 'off' },
     { id: 'economy-season', publicSeed: 28, roleSeed: 42 }
   )
   return {

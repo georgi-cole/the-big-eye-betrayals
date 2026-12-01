@@ -22,7 +22,7 @@ function scene() {
   const initial = startRun(
     { id: 'human', name: 'Player' },
     guests,
-    { publicMode: false, realityMode: 'tv' },
+    { realityMode: 'tv' },
     { id: 'witness-replay', roleSeed: 1, publicSeed: 12 }
   )
   const pact = (actorId, recipientId, suspectId) => ({
@@ -125,8 +125,8 @@ test('one pitch has one source chain and guesses cannot read private evidence or
     buildTableBallots(initial, 'ash').find(({ voterId }) => voterId === 'rae'),
     buildTableBallots(swap, 'ash').find(({ voterId }) => voterId === 'rae')
   )
-  const shielded = { ...initial, publicShield: { id: 'ash', day: initial.day } }
-  assert.equal(present(shielded, 'name-source'), shielded)
+  const immune = { ...initial, immunityId: 'ash' }
+  assert.equal(present(immune, 'name-source'), immune)
 })
 
 test('ballots settle visible promises, including a pivot and an invalidated target', () => {
@@ -137,8 +137,8 @@ test('ballots settle visible promises, including a pivot and an invalidated targ
   )
   const pact = settleVotePacts(run, changed)[0]
   assert.deepEqual(pact.pledgeResult, { actor: false, recipient: true })
-  const shielded = { ...run, publicShield: { id: 'ivy', day: run.day } }
-  assert.equal(settleVotePacts(shielded, changed)[0].pledgeResult, 'void')
+  const immune = { ...run, immunityId: 'ivy' }
+  assert.equal(settleVotePacts(immune, changed)[0].pledgeResult, 'void')
 })
 
 test('verified evidence helps on an opening table while leaving room for competing votes', () => {
@@ -151,7 +151,7 @@ test('verified evidence helps on an opening table while leaving room for competi
     const initial = startRun(
       { id: 'player', name: 'Player' },
       guests,
-      { publicMode: false, realityMode: 'tv' },
+      { realityMode: 'tv' },
       { id: 'opening-table', roleSeed: seed * 13, publicSeed: seed }
     )
     const [, suspect, pitch, source, witness, relay] = initial.seats

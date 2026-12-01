@@ -12,7 +12,6 @@ import { challengeContestantIds, resolveChallenge } from '../src/betrayals/chall
 import { advanceDayAftermath } from '../src/betrayals/dayAftermath.ts'
 import { getIncomingInteractions, respondToIncomingInteraction } from '../src/betrayals/incoming.ts'
 import { nightShieldWindowOpen } from '../src/betrayals/nightShields.ts'
-import { awardPublicShield } from '../src/betrayals/publicShield.ts'
 import {
   advanceTableRound,
   buildTableBallots,
@@ -34,14 +33,13 @@ function createRun() {
   return startRun(
     { id: 'human', name: 'Human' },
     Array.from({ length: 24 }, (_, i) => ({ id: 'ai-' + i, name: 'Player ' + i })),
-    { publicMode: true, realityMode: 'tv' },
+    { realityMode: 'tv' },
     { id: 'test-run', roleSeed: 71, publicSeed: 1142 }
   )
 }
 
 function afterOpening() {
   let run = createRun()
-  run = { ...run, options: { ...run.options, publicMode: false } }
   run = acknowledgeRole(run, commandToken(run))
   run = advancePreparation(run, commandToken(run))
   return advancePreparation(run, commandToken(run))
@@ -104,12 +102,11 @@ test('daily awards protect distinct players and accept the recorded scores once'
   assert.strictEqual(advanceDayAftermath(table, commandToken(next)), table)
 })
 
-test('an audience shield prompts a revised private promise that survives reload and settles at the ballot', () => {
+test('full immunity prompts a revised private promise that survives reload and settles at the ballot', () => {
   const base = afterOpening()
-  const [human, partner, protectedGuest, winner] = base.seats
+  const [human, partner, protectedGuest] = base.seats
   const run = {
     ...base,
-    options: { ...base.options, publicMode: true },
     social: [
       {
         day: base.day,
@@ -121,15 +118,9 @@ test('an audience shield prompts a revised private promise that survives reload 
       },
     ],
   }
-  const aftermath = resolveChallenge(run, commandToken(run), score(run, [winner.id]))
-  assert.strictEqual(advanceDayAftermath(aftermath, commandToken(aftermath)), aftermath)
-  assert.deepEqual(getIncomingInteractions(aftermath), [])
-  const announced = awardPublicShield(aftermath, commandToken(aftermath), {
-    [protectedGuest.id]: 100,
-  })
-  assert.equal(announced.publicShield.id, protectedGuest.id)
-  assert.strictEqual(awardPublicShield(announced, commandToken(announced), {}), announced)
-  const restored = reload(announced)
+  const aftermath = resolveChallenge(run, commandToken(run), score(run, [protectedGuest.id]))
+  assert.equal(aftermath.immunityId, protectedGuest.id)
+  const restored = reload(aftermath)
   const [offer] = getIncomingInteractions(restored)
   assert.equal(offer.title, 'Change of Plan')
   assert.equal(offer.speaker.id, partner.id)
@@ -303,7 +294,7 @@ test('a credible public case can move votes onto the candidate', () => {
   const run = {
     ...base,
     phase: 'round-table',
-    options: { publicMode: false, realityMode: 'off' },
+    options: { realityMode: 'off' },
     immunityId: base.seats[1].id,
     social: base.seats.slice(3, 12).flatMap(({ id }) =>
       Array.from({ length: 3 }, () => ({

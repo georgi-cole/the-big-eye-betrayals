@@ -3,7 +3,6 @@ import {
   isCurrentCommand,
   NIGHT_SHIELD_MOVES,
   nightShieldWinners,
-  publicShieldPending,
 } from './run.ts'
 import type { Ballot, CommandToken, Phase, Run, SocialEntry, SocialReaction } from './run.ts'
 import { applyDaySocialMove, DAY_SOCIAL_MOVES, recordBreakfast } from './dayFlow.ts'
@@ -69,29 +68,14 @@ const phaseMoves: Record<Phase, readonly SocialEntry['kind'][]> = {
 
 export function socialMoveKinds(
   run: Pick<Run, 'phase' | 'result' | 'tableCount' | 'runoffIds' | 'lastTable'> &
-    Partial<
-      Pick<
-        Run,
-        | 'private'
-        | 'options'
-        | 'day'
-        | 'publicShieldDecisionDay'
-        | 'dayFlow'
-        | 'immunityId'
-        | 'humanId'
-      >
-    >
+    Partial<Pick<Run, 'private' | 'dayFlow' | 'immunityId' | 'humanId'>>
 ): readonly SocialEntry['kind'][] {
   if (run.result || run.phase === 'settled' || run.phase === 'round-table') return []
   if (run.tableCount || run.runoffIds) return makePeace
   const ordinary =
-    run.phase === 'after-immunity' &&
-    run.options?.publicMode &&
-    run.publicShieldDecisionDay !== run.day
-      ? talkBeforeVote.filter((kind) => kind !== 'vote-plan')
-      : run.phase === 'dawn' && run.dayFlow?.castleDay
-        ? [...talkBeforeVote, 'debrief' as const]
-        : phaseMoves[run.phase]
+    run.phase === 'dawn' && run.dayFlow?.castleDay
+      ? [...talkBeforeVote, 'debrief' as const]
+      : phaseMoves[run.phase]
   const moves = nightShieldWindowOpen(run) ? [...ordinary, ...NIGHT_SHIELD_MOVES] : ordinary
   const available =
     run.lastTable?.blind === false ? moves : moves.filter((kind) => kind !== 'debrief')
@@ -295,8 +279,7 @@ export function applySocialMove(
     return run
   if (
     move.kind === 'vote-plan' &&
-    (publicShieldPending(run) ||
-      !eligibleBanishmentTargets(run, move.recipientId).includes(move.suspectId ?? ''))
+    !eligibleBanishmentTargets(run, move.recipientId).includes(move.suspectId ?? '')
   )
     return run
 

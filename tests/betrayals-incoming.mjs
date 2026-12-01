@@ -18,7 +18,7 @@ function season(phase = 'social', realityMode = 'off') {
     ...startRun(
       human,
       cast,
-      { publicMode: false, realityMode },
+      { realityMode },
       {
         id: 'incoming',
         publicSeed: 953,

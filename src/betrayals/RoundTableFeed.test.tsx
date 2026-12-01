@@ -10,7 +10,7 @@ function createRound(): Run {
     ...startRun(
       { id: 'human', name: 'Georgi' },
       Array.from({ length: 24 }, (_, i) => ({ id: 'guest-' + i, name: 'Guest ' + i })),
-      { publicMode: false, realityMode: 'off' },
+      { realityMode: 'off' },
       { id: 'test-table', roleSeed: 71, publicSeed: 1142 }
     ),
     phase: 'round-table',
@@ -23,7 +23,7 @@ describe('Round Table broadcast', () => {
     vi.restoreAllMocks()
   })
 
-  it('lets the player read the transcript or make a case immediately', () => {
+  it('offers asking and voting after the first group has spoken', () => {
     vi.spyOn(HTMLDialogElement.prototype, 'showModal').mockImplementation(function (
       this: HTMLDialogElement
     ) {
@@ -38,16 +38,19 @@ describe('Round Table broadcast', () => {
         open
         art="/council.jpg"
         onBack={vi.fn()}
+        onListen={vi.fn()}
         onSway={onSway}
       />
     )
-    expect(screen.getByRole('button', { name: 'Take the floor' })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: 'Ask at the table' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Voting' })).toBeDisabled()
     fireEvent.click(screen.getByRole('button', { name: 'Read all' }))
+    expect(screen.getByRole('button', { name: 'Voting' })).toBeEnabled()
 
     const chat = screen.getByRole('log', { name: 'Round Table conversation' })
     expect(within(chat).getAllByRole('article')).toHaveLength(4)
     const candidate = run.seats[1]
-    fireEvent.click(screen.getByRole('button', { name: 'Take the floor' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ask at the table' }))
     expect(screen.queryByRole('button', { name: 'Ask for a reason' })).not.toBeInTheDocument()
     const painting = screen.getByRole('button', { name: candidate.name })
     expect(painting.querySelector('.betrayals-painting__frame')).toHaveAttribute(
@@ -73,17 +76,7 @@ describe('Round Table broadcast', () => {
       tone: 'careful',
       stance: 'question',
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Next action' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Defend' }))
-    expect(onSway).toHaveBeenLastCalledWith({
-      targetId: candidate.id,
-      tone: 'careful',
-      stance: 'defend',
-    })
-    fireEvent.click(screen.getByRole('button', { name: 'Next action' }))
-    expect(screen.queryByRole('button', { name: 'Defend' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Make a case' }))
-    expect(onSway).toHaveBeenCalledWith({ targetId: candidate.id, tone: 'careful' })
+    expect(screen.getByRole('log', { name: 'Round Table conversation' })).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: 'Voting' }))
     expect(onSway).toHaveBeenLastCalledWith(null)
   })

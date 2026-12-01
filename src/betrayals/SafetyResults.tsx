@@ -1,6 +1,8 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import { formatTiltLabyrinthScore } from '../components/TiltLabyrinthComp/formatTiltLabyrinthScore'
+import { getAdAvailabilityMessage } from '../services/ads/adAvailability'
+import { useRewardedAd } from '../services/ads/useRewardedAd'
 import type { safetyResultsFor } from './challenges'
 import './safety-results.css'
 
@@ -10,17 +12,25 @@ export function SafetyResults({
   rows,
   publicResults,
   gameKey,
+  rewardedReveal,
+  onRevealWinners,
   onComplete,
 }: {
   rows: ReturnType<typeof safetyResultsFor>
   publicResults: boolean
   gameKey?: string
+  rewardedReveal?: boolean
+  onRevealWinners?: () => Promise<boolean>
   onComplete: () => void
 }) {
   const { t } = useBetrayalsLanguage()
   const timed = gameKey === 'tiltLabyrinth'
   const formatScore = timed ? formatTiltLabyrinthScore : score.format
   const ref = useRef<HTMLDialogElement>(null)
+  const ad = useRewardedAd()
+  const claiming = useRef(false)
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState<string>()
   useEffect(() => {
     const dialog = ref.current
     if (!dialog) return
@@ -30,6 +40,25 @@ export function SafetyResults({
     }
     dialog.setAttribute('open', '')
   }, [])
+
+  async function revealWinners() {
+    if (!onRevealWinners || claiming.current) return
+    claiming.current = true
+    setBusy(true)
+    setNotice(undefined)
+    try {
+      if (!(await ad.request('betrayals_reveal_shield_winners'))) {
+        setNotice(getAdAvailabilityMessage() ?? 'The ad did not finish. You can try again.')
+      } else if (!(await onRevealWinners())) {
+        setNotice('The season has moved on. This reward is no longer available.')
+      }
+    } catch {
+      setNotice('The reward could not be applied. Please try again.')
+    } finally {
+      claiming.current = false
+      setBusy(false)
+    }
+  }
 
   return (
     <dialog
@@ -50,8 +79,8 @@ export function SafetyResults({
               : 'Night Shields can be passed on in Social before the first vote.'
           )}
         </p>
-        {!publicResults && rows.some((row) => row.clairvoyant) && (
-          <p>{t('Your Clairvoyant reading privately reveals the shield winners.')}</p>
+        {rewardedReveal && (
+          <p role="status">{t('You privately revealed the Night Shield winners.')}</p>
         )}
       </header>
       <div
@@ -83,7 +112,18 @@ export function SafetyResults({
           </tbody>
         </table>
       </div>
-      <footer>
+      <footer aria-busy={busy || undefined}>
+        {notice && <p role="status">{t(notice)}</p>}
+        {onRevealWinners && (
+          <button
+            className="betrayals-inline-action"
+            type="button"
+            onClick={() => void revealWinners()}
+            disabled={busy}
+          >
+            {t(busy ? 'Opening ad.' : 'Watch ad to reveal shield winners')}
+          </button>
+        )}
         <button className="betrayals-primary" type="button" onClick={onComplete}>
           {t('Continue')}
         </button>

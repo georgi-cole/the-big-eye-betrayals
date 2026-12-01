@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { acknowledgeRole, commandToken, startRun, viewFor } from '../src/betrayals/run.ts'
+import { advanceDayAftermath } from '../src/betrayals/dayAftermath.ts'
+import { tableDiscussionOpen, tableTargets } from '../src/betrayals/table.ts'
 import { restoreRun, saveRun } from '../src/betrayals/persistence.ts'
 
 const human = { id: 'human', name: 'Georgi' }
 const actors = Array.from({ length: 29 }, (_, i) => ({ id: 'npc-' + i, name: 'Contestant ' + i }))
-const options = { publicMode: true, realityMode: 'casual' }
+const options = { realityMode: 'casual' }
 const season = (seed) =>
   startRun(human, actors, options, {
     id: 'season-' + seed,
@@ -67,4 +69,66 @@ test('reload restores the original role draw and rejects a stale acknowledgement
   assert.equal(restoreRun(storage, 'profile2').status, 'empty')
   saveRun(storage, 'profile1', { ...run, version: 100 })
   assert.equal(restoreRun(storage, 'profile1').status, 'incompatible')
+})
+
+test('old audience saves resume at the same stage without a vote protection or log entry', () => {
+  const run = season(9)
+  const [immune, formerShieldHolder] = run.seats.slice(1, 3)
+  const legacy = {
+    ...run,
+    phase: 'round-table',
+    options: { ...run.options, publicMode: true },
+    immunityId: immune.id,
+    publicShield: { id: formerShieldHolder.id, day: 1 },
+    publicShieldDecisionDay: 1,
+    audienceApproval: { [formerShieldHolder.id]: 81 },
+    social: ['public-shield', 'waiting-for-shield'].map((consultation) => ({
+      day: 1,
+      kind: 'consult-alliance',
+      actorId: run.humanId,
+      recipientId: run.seats[3].id,
+      suspectId: formerShieldHolder.id,
+      consultation,
+    })),
+    votePlans: {
+      day: 1,
+      kind: 'change',
+      previousTargetId: formerShieldHolder.id,
+      contacts: [{ speakerId: run.seats[3].id, targetId: run.seats[4].id }],
+    },
+    activity: [
+      { day: 1, kind: 'season', text: 'The season began with 25 guests.' },
+      { day: 1, kind: 'season', text: formerShieldHolder.name + ' received the Public Shield.' },
+    ],
+  }
+  const restore = (saved) =>
+    restoreRun({ getItem: () => JSON.stringify(saved), setItem: () => {} }, 'profile')
+  const result = restore(legacy)
+  assert.equal(result.status, 'ready')
+  assert.equal(result.run.phase, 'round-table')
+  assert.equal(result.run.revision, run.revision)
+  assert.deepEqual(result.run.options, options)
+  assert.equal(result.run.publicShield, undefined)
+  assert.equal(result.run.audienceApproval, undefined)
+  assert.deepEqual(
+    result.run.social.map(({ consultation }) => consultation),
+    ['banishment', 'banishment']
+  )
+  assert.equal(result.run.votePlans.kind, 'check-in')
+  assert.deepEqual(result.run.votePlans.contacts, legacy.votePlans.contacts)
+  assert.deepEqual(result.run.activity, legacy.activity.slice(0, 1))
+  assert.equal(tableDiscussionOpen(result.run), true)
+  assert.ok(tableTargets(result.run, run.humanId).includes(formerShieldHolder.id))
+  assert.ok(!tableTargets(result.run, run.humanId).includes(immune.id))
+
+  const lunch = restore({
+    ...legacy,
+    phase: 'after-immunity',
+    publicShield: undefined,
+    publicShieldDecisionDay: undefined,
+    votePlans: undefined,
+  })
+  assert.equal(lunch.status, 'ready')
+  assert.equal(lunch.run.votePlans.day, run.day)
+  assert.equal(advanceDayAftermath(lunch.run, commandToken(lunch.run)).phase, 'safety')
 })

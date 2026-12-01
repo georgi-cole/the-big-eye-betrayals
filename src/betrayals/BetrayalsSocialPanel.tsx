@@ -1322,7 +1322,7 @@ export function BetrayalsSocialPanel({
             <button
               className="house-pulse__summary betrayals-social-pulse"
               type="button"
-              aria-label={t(hasMyPulse ? 'Open My Pulse' : 'Open My Pulse, VIP feature')}
+              aria-label={t(hasMyPulse ? 'Open My Pulse' : 'Open season log')}
               aria-haspopup="dialog"
               onClick={() => investigation.openPulse()}
             >
@@ -1333,11 +1333,17 @@ export function BetrayalsSocialPanel({
                 </svg>
               </span>
               <span>
-                <strong>{t('My Pulse')}</strong>
-                <small>{t('Day {day} · Your investigation log', { day })}</small>
+                <strong>{t(hasMyPulse ? 'My Pulse' : 'Season log')}</strong>
+                <small>{t('Day {day}', { day })}</small>
               </span>
-              <em>{t('Track your story, gathered intel and commitments.')}</em>
-              <b>{t(hasMyPulse ? 'Open My Pulse' : 'VIP · Unlock')}</b>
+              <em>
+                {t(
+                  hasMyPulse
+                    ? 'Track your story, gathered intel and commitments.'
+                    : 'Review events from this season.'
+                )}
+              </em>
+              <b>{t('Open')}</b>
             </button>
           )}
           {!peer && !alliance && intel}

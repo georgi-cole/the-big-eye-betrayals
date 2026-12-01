@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { castleRoleFor, recordClairvoyantResults } from '../src/betrayals/castleRoles.ts'
-import { nightShieldReads } from '../src/betrayals/nightShields.ts'
+import { castleRoleFor } from '../src/betrayals/castleRoles.ts'
 import {
   aiGoodWitch,
   conclaveGuests,
@@ -18,7 +17,6 @@ import {
 import { restoreRun, saveRun } from '../src/betrayals/persistence.ts'
 import { answerRecruitment, recruitmentFor } from '../src/betrayals/recruitment.ts'
 import { commandToken, startRun, viewFor } from '../src/betrayals/run.ts'
-import { revealableCastleRole } from '../src/betrayals/roleDisclosure.ts'
 import { rankedTargets, resolutionPerspective } from '../src/betrayals/strategy.ts'
 
 const cast = Array.from({ length: 24 }, (_, index) => ({
@@ -34,7 +32,7 @@ function night(humanRole = 'doctor', day = 3) {
   const run = startRun(
     { id: 'human', name: 'Player' },
     cast,
-    { publicMode: false, realityMode: 'off', castleRoles: true },
+    { realityMode: 'off', castleRoles: true },
     { id: 'castle-roles-night', roleSeed: 18, publicSeed: 712 }
   )
   return {
@@ -408,7 +406,7 @@ function informationNight(humanRole) {
   const run = night('none', 5)
   run.private.castleRoles = [
     ready('columbus', humanRole === 'columbus' ? 'human' : 'ai-3'),
-    ready('clairvoyant', humanRole === 'clairvoyant' ? 'human' : 'ai-4'),
+    ready('doctor', 'ai-4'),
     ready('mayor', 'ai-5'),
   ]
   return run
@@ -435,23 +433,13 @@ test('Columbus requires five distinct other guests and keeps the saved answer pr
   assert.ok(!JSON.stringify(viewFor(reading, 'ai-8')).includes('hasBetrayer'))
 })
 
-test('the Clairvoyant cannot disclose the role or spend it at Night', () => {
-  const run = informationNight('clairvoyant')
-  assert.equal(revealableCastleRole(run), undefined)
-  assert.equal(resolveNightCastleRole(run, commandToken(run), true), run)
-  assert.equal(nightCastleRoleFor(run, 'human'), undefined)
-})
-
-test('AI Columbus uses private evidence and AI Clairvoyant reads hidden challenge winners', () => {
-  const run = recordClairvoyantResults(informationNight('none'), ['ai-7'], false)
-  assert.ok(nightShieldReads(run, 'ai-4').has('ai-7'))
-  assert.ok(!nightShieldReads(run, 'ai-8').has('ai-7'))
+test('AI Columbus uses private evidence', () => {
+  const run = informationNight('none')
   const targets = run.seats.filter(({ id }) => id !== 'ai-3').map(({ id }) => id)
   const ranking = rankedTargets(resolutionPerspective(run, 'ai-3', targets), 'case')
   const resolved = resolveNight(run, commandToken(run), ballotsFor(run, 'ai-12'))
   const group = castleRoleFor(resolved, 'ai-3').used
   assert.deepEqual(group.guestIds, [ranking[0], ...ranking.slice(-4)])
-  assert.deepEqual(castleRoleFor(resolved, 'ai-4').used.shieldIds, ['ai-7'])
   const dawn = revealDawn(resolved, commandToken(resolved))
   const noReadings = { ...dawn, private: { ...dawn.private, castleRoles: undefined } }
   const col = resolutionPerspective(dawn, 'ai-3', targets).evidence

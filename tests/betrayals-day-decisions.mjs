@@ -16,7 +16,6 @@ import {
 import { castleLifeBg } from '../src/betrayals/localization/castleLifeBg.ts'
 import { resolveNight, revealDawn } from '../src/betrayals/night.ts'
 import { restoreRun, saveRun } from '../src/betrayals/persistence.ts'
-import { awardPublicShield } from '../src/betrayals/publicShield.ts'
 import { commandToken, eligibleBanishmentTargets, startRun, viewFor } from '../src/betrayals/run.ts'
 import { applySocialMove, latestPact } from '../src/betrayals/social.ts'
 import { recordSocialWallet, socialWalletFor } from '../src/betrayals/socialResources.ts'
@@ -38,11 +37,11 @@ const cast = [
   ...Array.from({ length: 19 }, (_, i) => `guest-${i}`),
 ].map((id) => ({ id, name: id }))
 
-function seed({ publicMode = false, publicSeed = 47, day = 1, scheduled = true } = {}) {
+function seed({ publicSeed = 47, day = 1, scheduled = true } = {}) {
   const run = startRun(
     { id: 'me', name: 'Player' },
     cast,
-    { publicMode, realityMode: 'casual' },
+    { realityMode: 'casual' },
     { id: 'day-flow-test', publicSeed, roleSeed: 12 }
   )
   return openDayFlow({

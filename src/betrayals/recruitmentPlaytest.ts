@@ -15,7 +15,7 @@ export function recruitmentPlaytestNight(kind: RecruitmentKind, take: string): R
   const run = startRun(
     { id: 'human', name: 'You', portrait: getBetrayalsPortrait('pc-025') },
     cast,
-    { publicMode: false, realityMode: 'off' },
+    { realityMode: 'off' },
     { id: 'qa-recruitment-' + take, roleSeed: 32, publicSeed: 407 }
   )
   const betrayers = invitation ? ['echo', 'ivy', 'lux', 'jax'] : ['echo', 'lux', 'jax']

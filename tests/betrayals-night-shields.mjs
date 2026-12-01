@@ -20,7 +20,7 @@ import { resolveTable, revealTable, tableTargets } from '../src/betrayals/table.
 const started = startRun(
   { id: 'human', name: 'Human' },
   Array.from({ length: 24 }, (_, i) => ({ id: `npc-${i}`, name: `Guest ${i}` })),
-  { publicMode: false, realityMode: 'off' },
+  { realityMode: 'off' },
   { id: 'night-shields', roleSeed: 83, publicSeed: 391 }
 )
 const [human, winner, betrayer, ally, immune, outsider, teammate, thirdBetrayer] =

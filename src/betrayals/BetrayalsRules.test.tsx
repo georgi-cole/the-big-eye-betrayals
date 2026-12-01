@@ -39,6 +39,10 @@ it('keeps the Drama odds, recruitment and finale rules in the Bulgarian handbook
   protection?.setAttribute('open', '')
   expect(specials.getByText('Лекар')).toBeVisible()
   expect(specials.getByText(/Пази по един гост всяка нощ/)).toBeVisible()
+  expect(specials.queryByText('Ясновидец')).not.toBeInTheDocument()
+  expect(specials.getByText(/можеш да гледаш реклама на екрана с резултатите/)).toHaveTextContent(
+    'неразкритите победители остават в тайна'
+  )
 
   fireEvent.click(chapters.getByRole('button', { name: 'Лоялни' }))
   expect(screen.getByText(/^Анонимната покана ти дава избор/)).toBeVisible()

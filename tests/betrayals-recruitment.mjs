@@ -25,7 +25,7 @@ function season(betrayers = ['ai-0', 'ai-1', 'ai-2', 'ai-3']) {
   const run = startRun(
     { id: 'human', name: 'Player' },
     cast,
-    { publicMode: true, realityMode: 'off' },
+    { realityMode: 'off' },
     { id: 'recruitment-test', roleSeed: 18, publicSeed: 712 }
   )
   return { ...run, private: { ...run.private, betrayers } }
@@ -90,7 +90,7 @@ test('the opening draw produces three, four, and five Betrayers with four most f
     const run = startRun(
       { id: 'human', name: 'Player' },
       cast,
-      { publicMode: false, realityMode: 'off' },
+      { realityMode: 'off' },
       {
         id: 'deal',
         roleSeed,
@@ -114,7 +114,6 @@ test('the sole human can choose any eligible target beyond Night 4 and a hidden 
       day: 7,
       dayFlow: { day: 7, castleDay: true },
       immunityId: 'ai-5',
-      publicShield: { id: 'ai-6', day: 7 },
       private: { ...run.private, nightShieldIds: ['ai-6'] },
     },
     'ai-2'

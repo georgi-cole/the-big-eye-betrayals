@@ -10,7 +10,7 @@ for (const viewport of [
     await expect(page.getByRole('button', { name: 'Music' })).toBeVisible()
     await page.getByRole('button', { name: 'Settings' }).click()
     const homeSettings = page.getByRole('dialog', { name: 'Settings' })
-    await expect(homeSettings.getByRole('switch', { name: 'Public Mode' })).toBeVisible()
+    await expect(homeSettings.getByRole('switch', { name: 'Public Mode' })).toHaveCount(0)
     await expect(
       homeSettings.getByRole('button', { name: 'Explore Reality Mode in the Store' })
     ).toBeVisible()

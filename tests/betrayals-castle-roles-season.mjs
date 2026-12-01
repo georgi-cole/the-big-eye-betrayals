@@ -117,7 +117,7 @@ for (const role of CASTLE_ROLE_PLAYTEST) {
       startRun(
         { id: 'human', name: 'Player' },
         guests,
-        { publicMode: false, realityMode: 'off', castleRoles: true },
+        { realityMode: 'off', castleRoles: true },
         { id: `preview-${role}`, publicSeed: 728, roleSeed: 11, previewCastleRole: role }
       )
     )

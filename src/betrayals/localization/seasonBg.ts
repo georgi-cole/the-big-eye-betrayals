@@ -62,13 +62,9 @@ export const betrayalsSeasonBg: Readonly<Record<string, string>> = {
   'Play: begin Immunity Challenge': 'Започни изпитанието за имунитет',
   '{name} won Immunity.': '{name} спечели имунитет.',
   'Guests are at lunch.': 'Гостите обядват.',
-  "Reveal the audience's choice before agreeing to a vote.":
-    'Виж избора на публиката, преди да се уговориш за вота.',
-  '{name} received the Public Shield.': '{name} получи публичния щит.',
   'Check your Inbox for private vote plans.': 'Провери входящите за тайни планове за гласуване.',
   'Guests can make private vote promises here.':
     'Тук гостите могат да се уговорят тайно за гласуването.',
-  'Reveal Public Shield': 'Разкрий публичния щит',
   Reveal: 'Разкрий',
   'Enter the castle afternoon': 'Към следобеда в замъка',
   'Continue to Safety': 'Към изпитанието за щитове',
@@ -91,9 +87,6 @@ export const betrayalsSeasonBg: Readonly<Record<string, string>> = {
   'Play {game}': 'Играй „{game}“',
   'See results': 'Виж резултатите',
   Results: 'Резултати',
-  'The audience has chosen a shield.': 'Публиката избра кой да получи щит.',
-  '{name} has the Public Shield. The floor is open.': '{name} има публичния щит. Думата е ваша.',
-  '{name} has the Public Shield.': '{name} има публичния щит.',
   'The floor is open.': 'Думата е ваша.',
   'Enter Round Table': 'Към Кръглата маса',
   'Open runoff ballot': 'Към повторното гласуване',
@@ -267,6 +260,9 @@ export const betrayalsSeasonBg: Readonly<Record<string, string>> = {
   "I'd go with {name}.": 'Моят избор е {name}.',
   "I'd keep {name} on the table.": 'Още обмислям {name}.',
   'What about {name}?': 'А какво ще кажете за {name}?',
+  'I agree about {name}.': 'Подкрепям предложението за {name}.',
+  'I’ve heard the cases. Let me make my choice.': 'Чух доводите ви. Време е да избера.',
+  'I’ll have to make this choice alone tonight.': 'Тази вечер решението е само мое.',
   'They testified against one of us. We could stop them speaking again, if their shield story is a bluff.':
     'Този гост свидетелства срещу един от нас. Ако историята за щита е блъф, можем да спрем следващите обвинения.',
   'They testified against one of us. What will they bring to the next Table if they are still here?':

@@ -165,15 +165,17 @@ export function BetrayalsPulse({
   view,
   initial,
   onClose,
+  onUnlock,
   onAction,
   investigation,
 }: {
   day: number
   humanId: string
   entries: readonly GameLogEntry[]
-  view: View
+  view?: View
   initial: PulseLocation
   onClose: () => void
+  onUnlock: () => void
   onAction: (action: InvestigationAction) => void
   investigation?: InvestigationControls
 }) {
@@ -183,18 +185,20 @@ export function BetrayalsPulse({
   const [guestId, setGuestId] = useState(initial.guestId ?? '')
   const [savedOnly, setSavedOnly] = useState(false)
   const [compareIds, setCompareIds] = useState<string[]>([])
+  const activeTab = view ? tab : 'Today'
   const name = (id: string) =>
-    id === humanId ? t('You') : (view.guests.find((guest) => guest.id === id)?.name ?? t('Guest'))
-  const accounts = view.accounts.filter(
-    (account) =>
-      (!guestId || account.guestId === guestId) && (!savedOnly || view.saved.includes(account.id))
-  )
+    id === humanId ? t('You') : (view?.guests.find((guest) => guest.id === id)?.name ?? t('Guest'))
+  const accounts =
+    view?.accounts.filter(
+      (account) =>
+        (!guestId || account.guestId === guestId) && (!savedOnly || view.saved.includes(account.id))
+    ) ?? []
   const selected = compareIds.flatMap((id) => {
-    const account = view.accounts.find((item) => item.id === id)
+    const account = view?.accounts.find((item) => item.id === id)
     return account ? [account] : []
   })
-  const recent = view.accounts.filter((report) => report.day === day && report.claim).slice(0, 2)
-  const notes = Object.entries(view.notes).filter(
+  const recent = view?.accounts.filter((report) => report.day === day && report.claim).slice(0, 2)
+  const notes = Object.entries(view?.notes ?? {}).filter(
     ([id, note]) => (!guestId || id === guestId) && note.text
   )
 
@@ -218,7 +222,7 @@ export function BetrayalsPulse({
   return (
     <dialog
       ref={dialog}
-      className="house-pulse__sheet betrayals-pulse"
+      className="betrayals-pulse"
       aria-labelledby="betrayals-pulse-title"
       onCancel={(event) => {
         event.preventDefault()
@@ -228,37 +232,31 @@ export function BetrayalsPulse({
         if (event.target === event.currentTarget) onClose()
       }}
     >
-      <header className="house-pulse__header">
+      <header className="betrayals-pulse__header">
         <div>
-          <span className="house-pulse__eyebrow">
-            {t('Day')} {day}
-          </span>
-          <h2 id="betrayals-pulse-title">{t('My Pulse')}</h2>
-          <p>{t('Your latest developments, learned intel and commitments.')}</p>
+          <span className="betrayals-pulse__day">{t('Day {day}', { day })}</span>
+          <h2 id="betrayals-pulse-title">{t(view ? 'My Pulse' : 'Season log')}</h2>
         </div>
-        <GameBackButton
-          className="house-pulse__back"
-          label={t('Back to Social')}
-          onClick={onClose}
-        />
+        <GameBackButton className="betrayals-pulse__back" label={t('Go back')} onClick={onClose} />
       </header>
-      <nav className="house-pulse__tabs" aria-label={t('My Pulse sections')}>
-        {tabs.map((item) => (
-          <button
-            type="button"
-            key={item}
-            className={tab === item ? 'is-active' : undefined}
-            aria-pressed={tab === item}
-            onClick={() => setTab(item)}
-          >
-            {t(item)}
-          </button>
-        ))}
-      </nav>
-      <div className="house-pulse__content" key={tab}>
-        {tab === 'Today' && (
+      {view && (
+        <nav className="betrayals-pulse__tabs" aria-label={t('My Pulse sections')}>
+          {tabs.map((item) => (
+            <button
+              type="button"
+              key={item}
+              aria-pressed={activeTab === item}
+              onClick={() => setTab(item)}
+            >
+              {t(item)}
+            </button>
+          ))}
+        </nav>
+      )}
+      <div className="betrayals-pulse__content" key={activeTab}>
+        {activeTab === 'Today' && (
           <>
-            {recent.length > 0 && (
+            {recent && recent.length > 0 && (
               <section className="pulse-new" aria-label={t('New intel today')}>
                 <header>
                   <h3>{t('New intel')}</h3>
@@ -276,10 +274,21 @@ export function BetrayalsPulse({
                 ))}
               </section>
             )}
-            <Timelines entries={entries} day={day} />
+            <Timelines
+              entries={view ? entries : entries.filter(({ kind }) => kind !== 'conversation')}
+              day={day}
+            />
+            {!view && (
+              <section className="betrayals-pulse__unlock">
+                <p>{t('Keep your intel, agreements and private notes together in My Pulse.')}</p>
+                <button type="button" onClick={onUnlock}>
+                  {t('Unlock My Pulse')}
+                </button>
+              </section>
+            )}
           </>
         )}
-        {tab === 'Intel' && (
+        {view && activeTab === 'Intel' && (
           <>
             <div className="pulse-tools">
               <div className="pulse-tools__top">
@@ -356,7 +365,7 @@ export function BetrayalsPulse({
             )}
             {view.votes.length > 0 && (
               <details className="pulse-ballots">
-                <summary>{t('Public ballots')}</summary>
+                <summary>{t('Round Table ballots')}</summary>
                 {view.votes.map(({ day, ballots }) => (
                   <section key={day}>
                     <h3>
@@ -434,7 +443,7 @@ export function BetrayalsPulse({
             </div>
           </>
         )}
-        {tab === 'Commitments' && (
+        {view && activeTab === 'Commitments' && (
           <Commitments view={view} day={day} humanId={humanId} name={name} />
         )}
       </div>

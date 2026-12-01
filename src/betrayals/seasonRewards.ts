@@ -1,9 +1,5 @@
 import type { Run } from './run.ts'
-import {
-  CLAIRVOYANT_MAX_USES,
-  clairvoyantUsesRemaining,
-  doctorSelfWardUsed,
-} from './castleRoles.ts'
+import { doctorSelfWardUsed } from './castleRoles.ts'
 
 type Checkpoint = Omit<Run, 'seasonRewards'>
 
@@ -108,15 +104,9 @@ export function rewindSeason(run: Run): Run | undefined {
   const { checkpoint, type } = offer
   const human = run.seats.find(({ id }) => id === run.humanId)
   const doctor = run.private.castleRoles?.find(({ roleId }) => roleId === 'doctor')
-  const clairvoyant = run.private.castleRoles?.find(({ roleId }) => roleId === 'clairvoyant')
-  const knownReadings = clairvoyant
-    ? CLAIRVOYANT_MAX_USES - clairvoyantUsesRemaining(clairvoyant)
-    : 0
   const castleRoles = checkpoint.private.castleRoles?.map((card) => {
     if (card.guestId === doctor?.guestId && doctorSelfWardUsed(doctor))
       return { ...card, selfWardUsed: true as const }
-    if (card.guestId === clairvoyant?.guestId && knownReadings > 0)
-      return { ...card, clairvoyantUses: knownReadings }
     return card
   })
   return {

@@ -1015,7 +1015,7 @@ export default function MajorityRulesComp({
     const lowestCount = populatedCounts.length > 0 ? Math.min(...populatedCounts) : 0
     const minorityLimit = majorityRulesMinorityLimit(game.activeIds.length)
     const oversizedMinority = Boolean(
-      reveal?.result.minorityOptionId && lowestCount > minorityLimit
+      !simultaneousFinish && reveal?.result.minorityOptionId && lowestCount > minorityLimit
     )
     const noEliminationReason =
       reveal?.result.kind === 'unanimous'

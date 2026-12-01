@@ -35,7 +35,6 @@ const rulesSources = [
   'src/betrayals/night.ts',
   'src/betrayals/nightShields.ts',
   'src/betrayals/premiumAccess.ts',
-  'src/betrayals/publicShield.ts',
   'src/betrayals/recruitment.ts',
   'src/betrayals/roleDisclosure.ts',
   'src/betrayals/run.ts',

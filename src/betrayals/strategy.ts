@@ -24,6 +24,10 @@ type Perspective = {
   evidence?: ReadonlyMap<string, number>
   tableRound?: number
   tablePressure?: ReadonlyMap<string, number>
+  tableDebate?: {
+    size: number
+    heard: ReadonlyMap<string, readonly TableArgument[]>
+  }
   shieldReads?: ReturnType<typeof nightShieldReads>
   spokenReports?: ReadonlySet<string>
   provisionalTarget?: string
@@ -155,6 +159,29 @@ function privateSignals({ actorId, day, ownConversations, spokenReports }: Persp
 
 type TargetContext = 'case' | 'table' | 'night'
 
+function currentTableRead(perspective: Perspective, id: string) {
+  const { tableDebate, ownConversations, actorId } = perspective
+  const strongestBySpeaker = new Map<string, number>()
+  let allySupport = 0
+  let defense = 0
+  for (const { speakerId, stance, tone, basis } of tableDebate?.heard.get(id) ?? []) {
+    if (speakerId === actorId) continue
+    if (stance === 'defend') {
+      defense = Math.max(defense, hasAlliance(ownConversations, actorId, speakerId) ? 0.35 : 0.2)
+      continue
+    }
+    const weight =
+      stance === 'question' ? 0.3 : tone === 'forceful' || basis !== 'impression' ? 1 : 0.7
+    strongestBySpeaker.set(speakerId, Math.max(strongestBySpeaker.get(speakerId) ?? 0, weight))
+    if (hasAlliance(ownConversations, actorId, speakerId))
+      allySupport = Math.max(allySupport, weight)
+  }
+  const voices = [...strongestBySpeaker.values()]
+  const lead = Math.max(0, ...voices)
+  const agreement = Math.min(1.6, voices.reduce((sum, weight) => sum + weight, 0) - lead)
+  return { lead, agreement, allySupport, defense }
+}
+
 function scoreChoice(
   perspective: Perspective,
   id: string,
@@ -165,10 +192,15 @@ function scoreChoice(
   const roundSalt =
     context === 'table' && perspective.tableRound ? Math.imul(perspective.tableRound, 229) : 0
   const random = mulberry32(seed ^ Math.imul(day, 1021) ^ hashId(actorId + ':' + id) ^ roundSalt)
-  const uncertainty = random() * 0.64
   const { bond } = relationship(ownConversations, actorId, id)
   const personality = getSocialPersonality(actorId)
-  const publicHeat = Math.min(0.55, (publicTally[id] ?? 0) / 12)
+  // In a larger table there are more competing impressions, and a shared lead matters more.
+  const crowdedTable =
+    context === 'table' && perspective.tableDebate
+      ? Math.min(1, Math.max(0, (perspective.tableDebate.size - 7) / 9))
+      : 0
+  const uncertainty = random() * (0.64 - crowdedTable * 0.1)
+  const publicHeat = Math.min(0.55, (publicTally[id] ?? 0) / 12) * (1 - crowdedTable * 0.35)
   if (context === 'night') {
     const rivalVote = perspective.revealedBallots?.find(({ voterId }) => voterId === id)?.targetId
     const againstUs = (targetId?: string) =>
@@ -232,7 +264,32 @@ function scoreChoice(
   const provisional =
     perspective.phase === 'round-table' && perspective.provisionalTarget === id ? 0.07 : 0
   const finale = perspective.finalePressure?.id === id ? perspective.finalePressure.strength : 0
-  return read + momentum + pact + selfPreservation + provisional + finale - bond * 0.22
+  let currentPressure = 0
+  if (perspective.tableDebate) {
+    const current = currentTableRead(perspective, id)
+    const underFire = currentTableRead(perspective, actorId)
+    const independent = (personality.assertiveness + personality.riskTolerance) / 2
+    const alliance = hasAlliance(ownConversations, actorId, id) ? 0.11 * personality.loyalty : 0
+    const trustedCase = current.allySupport * (0.08 + 0.13 * personality.loyalty)
+    const socialMomentum =
+      current.lead * (0.04 + crowdedTable * 0.07) +
+      current.agreement * (0.08 + crowdedTable * 0.06) * (1 - independent * 0.45) -
+      current.defense * 0.14
+    const viableAlternative = Math.min(
+      1,
+      Math.max(0, momentum + socialMomentum * 2.2 + current.lead * 0.34)
+    )
+    const immediateDanger = Math.min(
+      1,
+      Math.max(0, underFire.lead * 0.35 + underFire.agreement * 0.5 - underFire.defense)
+    )
+    const defensiveVote =
+      viableAlternative * immediateDanger * (0.1 + personality.strategicCalculation * 0.25)
+    currentPressure = socialMomentum + trustedCase + defensiveVote - alliance
+  }
+  return (
+    read + momentum + pact + selfPreservation + provisional + finale + currentPressure - bond * 0.22
+  )
 }
 
 export function rankedTargets(perspective: Perspective, context: TargetContext): string[] {

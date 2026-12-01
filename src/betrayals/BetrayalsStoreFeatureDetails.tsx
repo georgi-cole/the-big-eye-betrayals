@@ -5,10 +5,10 @@ import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 const featureDetails = {
   myPulse: {
     details: [
-      'Follow your relationships and see the decisions that changed your position in the castle.',
+      'Add your private conversations to the day-by-day season log.',
       'Keep witness accounts, commitments and votes together. Save evidence and write private notes to revisit before voting.',
     ],
-    access: 'Open My Pulse from Social during a season.',
+    access: 'Open My Pulse from the book icon or Social during a season.',
   },
   realityMode: {
     details: [

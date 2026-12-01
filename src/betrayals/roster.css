@@ -275,6 +275,18 @@
   --sigil-wash: #4b2a34;
 }
 
+.betrayals-roster__role[data-private-betrayer] {
+  --sigil-ink: #e69b94;
+  --sigil-accent: #ffd1b9;
+  --sigil-metal: #ad514b;
+  --sigil-wash: #702a2d;
+  background: radial-gradient(ellipse at 38% 18%, var(--sigil-wash), #280c13 76%);
+}
+
+.betrayals-roster__seat:has([data-role-sigil]) .betrayals-roster__runoff-mark {
+  top: calc(5px + clamp(17px, 4.7vw, 22px));
+}
+
 .betrayals-roster__protections {
   position: absolute;
   inset: 3px 3px auto auto;
@@ -287,13 +299,6 @@
 
 .betrayals-roster__protections > span {
   width: clamp(14px, 4.3vw, 19px);
-}
-
-.betrayals-roster__protections > [data-protection='public'] {
-  --sigil-ink: #b7e3da;
-  --sigil-accent: #dcf5e9;
-  --sigil-metal: #64958e;
-  --sigil-wash: #274943;
 }
 
 .betrayals-roster__protections > [data-protection='night'] {

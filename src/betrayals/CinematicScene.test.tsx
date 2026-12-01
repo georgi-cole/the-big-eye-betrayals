@@ -156,11 +156,16 @@ describe('Betrayals cinematic scenes', () => {
     const run = startRun(
       { id: 'human', name: 'Georgi' },
       BETRAYALS_AI_POOL,
-      { publicMode: false, realityMode: 'off' },
+      { realityMode: 'off' },
       { id: 'conclave-ballot', roleSeed: 32, publicSeed: 12 }
     )
     const [, candidate, runoffCandidate] = run.seats
-    const line = { speakerId: known.id, speakerName: known.name, argument: 'What about Finn?' }
+    const line = {
+      speakerId: known.id,
+      speakerName: known.name,
+      portrait: known.portrait,
+      argument: 'What about Finn?',
+    }
     const props = {
       cast: [known],
       view: viewFor(run, run.humanId),
@@ -173,7 +178,7 @@ describe('Betrayals cinematic scenes', () => {
       onSkip: vi.fn(),
       onFinishFilm: vi.fn(),
     }
-    const { rerender } = render(<ConclaveDiscussion {...props} opening="first" />)
+    const { container, rerender } = render(<ConclaveDiscussion {...props} opening="first" />)
     const openingSkip = screen.getByRole('button', { name: 'Skip cinematic' })
     expect(openingSkip).toHaveClass('cinematic-skip-button')
     expect(openingSkip.closest('header')).not.toBeNull()
@@ -182,6 +187,11 @@ describe('Betrayals cinematic scenes', () => {
 
     rerender(<ConclaveDiscussion {...props} line={line} />)
     expect(screen.getByText(line.argument)).toBeVisible()
+    expect(container.querySelector('.conclave-film')).toHaveAttribute('data-focus', line.speakerId)
+    expect(container.querySelector('.betrayals-conclave-dialog__caption img')).toHaveAttribute(
+      'src',
+      line.portrait
+    )
     fireEvent.click(screen.getByRole('button', { name: 'Skip to ballot' }))
     expect(props.onSkip).toHaveBeenCalledOnce()
 
@@ -230,7 +240,7 @@ describe('Betrayals cinematic scenes', () => {
     const run = startRun(
       { id: 'human', name: 'Georgi' },
       BETRAYALS_AI_POOL,
-      { publicMode: false, realityMode: 'off' },
+      { realityMode: 'off' },
       { id: 'conclave-replay', roleSeed: 32, publicSeed: 12 }
     )
     const [, ash, banished, hidden, loyal] = run.seats
@@ -242,6 +252,7 @@ describe('Betrayals cinematic scenes', () => {
         ...run.private,
         betrayers: [run.humanId, ash.id, hidden.id, banished.id],
         hiddenBetrayerIds: [hidden.id],
+        humanConclaveGuestIds: [run.humanId, ash.id],
       },
     }
     const night = {
@@ -276,7 +287,7 @@ describe('Betrayals cinematic scenes', () => {
     const run = startRun(
       { id: 'human', name: 'Georgi' },
       BETRAYALS_AI_POOL,
-      { publicMode: false, realityMode: 'off' },
+      { realityMode: 'off' },
       { id: 'anonymous-conclave', roleSeed: 32, publicSeed: 12 }
     )
     const strangers = run.seats.slice(1, 5).map(({ id }) => id)
@@ -602,7 +613,7 @@ describe('Betrayals cinematic scenes', () => {
     const run = startRun(
       { id: 'human', name: 'Player' },
       BETRAYALS_AI_POOL,
-      { publicMode: false, realityMode: 'off' },
+      { realityMode: 'off' },
       { id: 'castle-views', roleSeed: 18, publicSeed: 728 }
     )
     const shots = [1, 2, 3].map((day) => {
@@ -719,7 +730,7 @@ describe('Betrayals cinematic scenes', () => {
     const season = startRun(
       { id: 'human', name: 'Georgi' },
       BETRAYALS_AI_POOL,
-      { publicMode: false, realityMode: 'off' },
+      { realityMode: 'off' },
       { id: 'hotel-skies', roleSeed: 32, publicSeed: 12 }
     )
     const days = Array.from({ length: 12 }, (_, index) => index + 1)
@@ -748,7 +759,7 @@ describe('Betrayals cinematic scenes', () => {
     const run = startRun(
       { id: 'human', name: 'Georgi' },
       BETRAYALS_AI_POOL,
-      { publicMode: false, realityMode: 'off' },
+      { realityMode: 'off' },
       { id: 'dawn-broadcast', roleSeed: 32, publicSeed: 12 }
     )
     const guest = run.seats[1]

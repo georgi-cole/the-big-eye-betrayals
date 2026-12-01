@@ -197,7 +197,7 @@ export function cinematicFor(
       return {
         ...scene,
         cast: guestsInRoom,
-        conclaveOpening: run.day === 1,
+        conclaveOpening: actorId === run.humanId && !run.private.humanConclaveGuestIds?.length,
         backdrop: guestsInRoom.length
           ? undefined
           : import.meta.env.BASE_URL + 'assets/betrayals/night.jpg',

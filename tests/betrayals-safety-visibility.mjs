@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+  canRevealSafetyWinners,
   challengeContestantIds,
   resolveChallenge,
+  revealSafetyWinners,
   safetyResultsFor,
 } from '../src/betrayals/challenges.ts'
 import { restoreRun, saveRun } from '../src/betrayals/persistence.ts'
@@ -12,7 +14,7 @@ test('safety standings show rank and score while hiding private identities and s
   const started = startRun(
     { id: 'human', name: 'Player' },
     Array.from({ length: 24 }, (_, i) => ({ id: 'bot-' + i, name: 'Bot ' + i })),
-    { publicMode: false, realityMode: 'off' },
+    { realityMode: 'off' },
     { id: 'safety-privacy', roleSeed: 11, publicSeed: 41 }
   )
   const [human, known, hidden, loyal, immunity, ally] = started.seats.map(({ id }) => id)
@@ -90,4 +92,39 @@ test('safety standings show rank and score while hiding private identities and s
     spectatorRows.map(({ place, score }) => [place, score]),
     rows.map(({ place, score }) => [place, score])
   )
+
+  const result = restored.run
+  assert.equal(canRevealSafetyWinners(result, human), true)
+  assert.equal(canRevealSafetyWinners(result, null), false)
+  assert.equal(canRevealSafetyWinners(result, loyal), false)
+  assert.equal(canRevealSafetyWinners(resolved, human), false)
+  const teammatesKnown = {
+    ...result,
+    private: { ...result.private, hiddenBetrayerIds: undefined },
+  }
+  assert.equal(canRevealSafetyWinners(teammatesKnown, human), false)
+  assert.strictEqual(revealSafetyWinners(result, commandToken(safety)), result)
+
+  const revealed = revealSafetyWinners(result, commandToken(result))
+  assert.equal(revealed.phase, result.phase)
+  assert.strictEqual(revealed.presentation, result.presentation)
+  assert.deepEqual(revealed.private.nightShieldIds, result.private.nightShieldIds)
+  assert.deepEqual(viewFor(revealed, human).knownNightShieldIds, [known])
+  assert.deepEqual(safetyResultsFor(revealed, loyal), loyalRows)
+  assert.equal(canRevealSafetyWinners(revealed, human), false)
+  assert.strictEqual(revealSafetyWinners(revealed, commandToken(revealed)), revealed)
+
+  saveRun(adapter, 'edition-local', revealed)
+  const reloaded = restoreRun(adapter, 'edition-local')
+  assert.equal(reloaded.status, 'ready')
+  const visible = safetyResultsFor(reloaded.run, human)
+  assert.deepEqual(visible[0], { ...rows[0], name: name(hidden), shield: true })
+  assert.deepEqual(visible.slice(1), rows.slice(1))
+
+  const publicResult = {
+    ...resolveChallenge(safety, commandToken(safety), scores, undefined, true),
+    presentation: result.presentation,
+  }
+  assert.equal(canRevealSafetyWinners(publicResult, human), false)
+  assert.strictEqual(revealSafetyWinners(publicResult, commandToken(publicResult)), publicResult)
 })

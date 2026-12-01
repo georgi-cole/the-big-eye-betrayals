@@ -183,10 +183,7 @@ export function nightShieldReads(run: Run, observerId: string): Map<string, Shie
     read.conflicting ||= read.protected > 0 && read.exposed > 0
     reads.set(id, read)
   }
-  const vision = castleRoleFor(run, observerId)?.used
-  const observedAwards =
-    vision?.roleId === 'clairvoyant' && vision.day === run.day ? vision.shieldIds : []
-  for (const id of new Set([...publicNightShieldWinners(run), ...observedAwards])) {
+  for (const id of publicNightShieldWinners(run)) {
     if (id === observerId || reads.has(id)) continue
     // Everyone saw the award. Only the recipient could have seen this private handoff.
     reads.set(id, {
@@ -241,4 +238,3 @@ export function shieldReplyFor(
   }
   return 'private'
 }
-import { castleRoleFor } from './castleRoles.ts'

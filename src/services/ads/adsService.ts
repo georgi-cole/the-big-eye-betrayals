@@ -45,6 +45,7 @@ export type AdPlacement =
   | 'aftermath_unlock'
   | 'betrayals_rewind'
   | 'betrayals_reveal_roles'
+  | 'betrayals_reveal_shield_winners'
   | 'betrayals_banishment_break'
   | 'betrayals_murder_break'
   | 'betrayals_final_vote_break'

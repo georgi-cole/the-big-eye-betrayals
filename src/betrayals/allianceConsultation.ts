@@ -1,5 +1,5 @@
 import { getSocialView, hasPersonalAlliance, relationship } from './perception.ts'
-import { publicNightShieldWinners, publicShieldPending } from './run.ts'
+import { publicNightShieldWinners } from './run.ts'
 import type { Phase, Run, SocialEntry } from './run.ts'
 
 const phaseTopics = {
@@ -58,10 +58,6 @@ const replyByTopic = {
   },
   'full-immunity':
     '{person} points out that {subject} has Full Immunity through the vote and Night.',
-  'public-shield':
-    '{person} points out that {subject} has the Public Shield and is off today’s ballot.',
-  'waiting-for-shield':
-    '{person} would wait for the Public Shield reveal before settling on {subject}.',
   'public-night-award':
     '{person} saw {subject} win a Night Shield. A private handoff could change who holds it.',
 } satisfies Record<PhaseTopic, Record<Read, string>> & Record<string, string | Record<Read, string>>
@@ -96,11 +92,6 @@ export function allianceConsultationRead(
     subjectId === run.immunityId
   )
     return { consultation: 'full-immunity' }
-  if (topic === 'banishment') {
-    if (publicShieldPending(run)) return { consultation: 'waiting-for-shield' }
-    if (run.publicShield?.day === run.day && subjectId === run.publicShield.id)
-      return { consultation: 'public-shield' }
-  }
   if (topic === 'shield-deals' && publicNightShieldWinners(run).includes(subjectId))
     return { consultation: 'public-night-award' }
 

@@ -1,4 +1,7 @@
-import { majorityRulesMinorityInstructions } from '../features/majorityRules/majorityRulesRules'
+import {
+  BETRAYALS_MAJORITY_MINORITY_GAP_PERCENT,
+  BETRAYALS_MAJORITY_ROUND_LIMIT,
+} from '../features/majorityRules/majorityRulesRules'
 import { simulateMinigameAiScore } from '../ai/competition'
 import { simulateColorMatchAiRoundScore } from '../components/ColorMatchComp/colorMatchUtils'
 import { getCompetitionProfile } from '../data/houseguests'
@@ -71,10 +74,9 @@ const rotation = [
     'You can use up to two hints. Each hint takes 5% off your final average score.',
   ]),
   sharedGame('majorityRules', 'simultaneous', 6, [
-    'Everyone locks in an answer at the same time. Pick what you think most people will choose.',
     'You get three hints, with one use per hint.',
-    ...majorityRulesMinorityInstructions,
-    'When two players remain or twelve ballots have been played, the survivor with the most majority picks wins. Exact ties go to a draw.',
+    `Only answers with votes count. A single last-place group goes out if it gets over ${BETRAYALS_MAJORITY_MINORITY_GAP_PERCENT}% fewer votes than the leading answer.`,
+    `At two survivors or after ${BETRAYALS_MAJORITY_ROUND_LIMIT} rounds, the survivor with the most majority picks wins. A draw breaks ties.`,
   ]),
   sharedGame('cardClash', 'parallel', 3900, [
     'Race on your own memory board across four rounds, from 8 to 20 tiles.',

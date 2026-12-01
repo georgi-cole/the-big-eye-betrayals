@@ -32,7 +32,7 @@ function start({ castleRoles = true, previewCastleRole, roleSeed = 18 } = {}) {
   return startRun(
     { id: 'human', name: 'Player' },
     cast,
-    { publicMode: false, realityMode: 'off', ...(castleRoles ? { castleRoles } : {}) },
+    { realityMode: 'off', ...(castleRoles ? { castleRoles } : {}) },
     { id: 'castle-roles-test', roleSeed, publicSeed: 712, previewCastleRole }
   )
 }
@@ -104,9 +104,9 @@ test('a Secret Betrayer cannot reveal a role through Social', () => {
   )
 })
 
-test('the full catalog allows 853 compatible trios and every role appears', () => {
+test('the full catalog allows 733 compatible trios and every role appears', () => {
   const trios = castleRoleTrios()
-  assert.equal(trios.length, 853)
+  assert.equal(trios.length, 733)
   assert.equal(new Set(trios.flat()).size, Object.keys(CASTLE_ROLE_CATALOG).length)
   assert.equal(compatibleCastleRoleTrio(['mayor', 'politician', 'doctor']), false)
   assert.equal(compatibleCastleRoleTrio(['secret-betrayer', 'bad-witch', 'mayor']), false)

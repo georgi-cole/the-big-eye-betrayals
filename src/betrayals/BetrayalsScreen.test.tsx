@@ -173,6 +173,12 @@ async function clickAndSave(target: HTMLElement) {
   })
 }
 
+function finishRoundTableSpeech() {
+  const table = within(screen.getByRole('dialog', { name: 'Round Table' }))
+  const reveal = table.queryByRole('button', { name: 'Read all' })
+  if (reveal) fireEvent.click(reveal)
+}
+
 async function finishCinematic() {
   const scene = within(screen.getByRole('dialog'))
   await clickAndSave(
@@ -185,7 +191,7 @@ function startCastleRoleNight(role: CastleRolePreview) {
   const run = startRun(
     { id: 'human', name: 'Georgi' },
     BETRAYALS_AI_POOL,
-    { publicMode: false, realityMode: 'off', castleRoles: true },
+    { realityMode: 'off', castleRoles: true },
     { id: 'castle-role-preview', roleSeed: 32, publicSeed: 12, previewCastleRole: role }
   )
   const night = { ...run, phase: 'night' as const, day: 2 }
@@ -247,7 +253,7 @@ describe('Betrayals season review', () => {
     const run = startRun(
       { id: 'human', name: 'Georgi' },
       BETRAYALS_AI_POOL,
-      { publicMode: false, realityMode: 'off' },
+      { realityMode: 'off' },
       { id: 'qa-next-dawn', roleSeed: 32, publicSeed: 12 }
     )
     saveRun(localStorage, 'edition-local', run)
@@ -267,7 +273,7 @@ describe('Betrayals season review', () => {
       startRun(
         { id: 'human', name: 'Georgi' },
         BETRAYALS_AI_POOL,
-        { publicMode: false, realityMode: 'off' },
+        { realityMode: 'off' },
         { id: 'qa-immunity', roleSeed: 32, publicSeed: 12 }
       )
     )
@@ -294,7 +300,7 @@ describe('Betrayals season review', () => {
       startRun(
         { id: 'human', name: 'Georgi' },
         BETRAYALS_AI_POOL,
-        { publicMode: false, realityMode: 'off' },
+        { realityMode: 'off' },
         { id: 'qa-replay', roleSeed: 32, publicSeed: 12 }
       ),
       'unanimous'
@@ -337,7 +343,7 @@ describe('Betrayals season review', () => {
     const run = startRun(
       { id: 'human', name: 'Georgi' },
       BETRAYALS_AI_POOL,
-      { publicMode: false, realityMode: 'off' },
+      { realityMode: 'off' },
       { id: 'inbox-breakfast', roleSeed: 32, publicSeed: 12 }
     )
     const guest = run.seats[1]
@@ -476,7 +482,7 @@ describe('Betrayals season review', () => {
     const run = startRun(
       { id: 'human', name: 'Georgi' },
       BETRAYALS_AI_POOL,
-      { publicMode: false, realityMode: 'off' },
+      { realityMode: 'off' },
       { id: 'season-to-resume', roleSeed: 32, publicSeed: 12 }
     )
     const saved = { ...run, day: 2, phase: 'social' as const }
@@ -527,7 +533,7 @@ describe('Betrayals season review', () => {
     const run = startRun(
       { id: 'human', name: 'Georgi' },
       BETRAYALS_AI_POOL,
-      { publicMode: false, realityMode: 'off' },
+      { realityMode: 'off' },
       { id: 'retry-abandon', roleSeed: 32, publicSeed: 12 }
     )
     saveRun(localStorage, 'edition-local', run)
@@ -551,7 +557,7 @@ describe('Betrayals season review', () => {
       const run = startRun(
         { id: 'human', name: 'Georgi' },
         BETRAYALS_AI_POOL,
-        { publicMode: false, realityMode: 'off' },
+        { realityMode: 'off' },
         { id: 'rewind-decision', roleSeed: 32, publicSeed: 12 }
       )
       const morning = recordSeasonCheckpoints(null, {
@@ -748,14 +754,24 @@ describe('Betrayals season review', () => {
     })
   })
 
-  it('shows Clairvoyant winners in hidden results and offers no Night activation', async () => {
-    const run = { ...startCastleRoleNight('clairvoyant'), phase: 'safety' as const }
+  it('reveals only the original shield winners after a completed ad', async () => {
+    const opening = startRun(
+      { id: 'human', name: 'Georgi' },
+      BETRAYALS_AI_POOL,
+      { realityMode: 'off' },
+      { id: 'peek-at-shields', roleSeed: 32, publicSeed: 12 }
+    )
+    const run = { ...opening, phase: 'safety' as const }
+    const eligible = challengeContestantIds(run)
+    const [first, second, other] = run.seats.filter(
+      ({ id }) => id !== run.humanId && eligible.includes(id) && !run.private.betrayers.includes(id)
+    )
     const awarded = resolveChallenge(
       run,
       commandToken(run),
-      challengeContestantIds(run).map((contestantId, index) => ({
+      eligible.map((contestantId) => ({
         contestantId,
-        score: index,
+        score: contestantId === first.id ? 3 : contestantId === second.id ? 2 : 1,
         potContribution: 0,
       }))
     )
@@ -763,18 +779,31 @@ describe('Betrayals season review', () => {
       ...awarded,
       presentation: ['safety-results'],
     })
-    const first = render(<BetrayalsScreen />)
+    recharge.request.mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+    const view = render(<BetrayalsScreen />)
     const results = within(screen.getByRole('dialog', { name: 'Safety Challenge results' }))
-    const winner = run.seats.at(-1)!
-    expect(results.getByRole('rowheader', { name: winner.name })).toBeVisible()
-    expect(results.getByText(/privately reveals the shield winners/)).toBeVisible()
-    first.unmount()
-    saveRun(localStorage, 'edition-local', { ...awarded, phase: 'night' })
+    const reveal = results.getByRole('button', { name: 'Watch ad to reveal shield winners' })
+    expect(results.getByRole('button', { name: 'Continue' })).toBeEnabled()
+    expect(results.queryByRole('rowheader', { name: first.name })).toBeNull()
+    expect(recharge.request).not.toHaveBeenCalled()
+
+    await clickAndSave(reveal)
+    expect(recharge.request).toHaveBeenLastCalledWith('betrayals_reveal_shield_winners')
+    expect(results.queryByRole('rowheader', { name: first.name })).toBeNull()
+    expect(results.getByRole('button', { name: 'Continue' })).toBeEnabled()
+
+    await clickAndSave(reveal)
+    expect(results.getByRole('rowheader', { name: first.name })).toBeVisible()
+    expect(results.getByRole('rowheader', { name: second.name })).toBeVisible()
+    expect(results.queryByRole('rowheader', { name: other.name })).toBeNull()
+    expect(results.queryByRole('button', { name: 'Watch ad to reveal shield winners' })).toBeNull()
+
+    view.unmount()
     render(<BetrayalsScreen />)
-    fireEvent.click(screen.getByRole('button', { name: 'View your Castle Role' }))
-    expect(screen.getByText(/Keep your power secret/)).toBeVisible()
-    fireEvent.click(screen.getByRole('button', { name: 'Close Castle Role' }))
-    expect(screen.queryByRole('button', { name: 'Ready the reading' })).toBeNull()
+    const reopened = within(screen.getByRole('dialog', { name: 'Safety Challenge results' }))
+    expect(reopened.getByRole('rowheader', { name: first.name })).toBeVisible()
+    expect(reopened.getByRole('rowheader', { name: second.name })).toBeVisible()
+    expect(recharge.request).toHaveBeenCalledTimes(2)
   })
 
   it.each(['uses', 'skips'] as const)(
@@ -783,7 +812,7 @@ describe('Betrayals season review', () => {
       const run = startRun(
         { id: 'human', name: 'Georgi' },
         BETRAYALS_AI_POOL,
-        { publicMode: false, realityMode: 'off', castleRoles: true },
+        { realityMode: 'off', castleRoles: true },
         { id: 'castle-role-mayor', roleSeed: 32, publicSeed: 12, previewCastleRole: 'mayor' }
       )
       saveRun(localStorage, 'edition-local', { ...run, phase: 'round-table', tableSway: null })
@@ -960,7 +989,8 @@ describe('Betrayals season review', () => {
     expect(specials.getByRole('heading', { name: 'Drama Mode' })).toBeVisible()
     expect(specials.getByText(/assigned afresh at the start/)).toBeVisible()
     expect(specials.getByText('85%')).toBeVisible()
-    expect(specials.getByText('Public Shield', { exact: false })).toBeVisible()
+    expect(specials.getByText(/A Night Shield protects against the Conclave/)).toBeVisible()
+    expect(specials.queryByText(/Public Shield/)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Close rules' }))
 
     fireEvent.click(screen.getByRole('button', { name: 'Store' }))
@@ -977,7 +1007,7 @@ describe('Betrayals season review', () => {
       startRun(
         { id: 'human', name: 'Georgi' },
         BETRAYALS_AI_POOL,
-        { publicMode: false, realityMode: 'off' },
+        { realityMode: 'off' },
         { id: 'tutorial-season', roleSeed: 32, publicSeed: 12 }
       )
     )
@@ -1031,7 +1061,7 @@ describe('Betrayals season review', () => {
     const run = startRun(
       { id: 'human', name: 'Georgi' },
       BETRAYALS_AI_POOL,
-      { publicMode: false, realityMode: 'off' },
+      { realityMode: 'off' },
       { id: 'tutorial-round-table', roleSeed: 32, publicSeed: 12 }
     )
     saveRun(localStorage, 'edition-local', {
@@ -1055,7 +1085,7 @@ describe('Betrayals season review', () => {
 
     const ballotTip = screen.getByRole('complementary', { name: 'Season tutorial' })
     expect(ballotTip).toHaveTextContent(
-      'Full Immunity and a Public Shield keep guests off the Round Table ballot.'
+      'Guests with Full Immunity are safe from the Round Table vote.'
     )
 
     const roster = within(screen.getByRole('list', { name: 'Contestant roster' }))
@@ -1148,7 +1178,7 @@ describe('Betrayals season review', () => {
     const run = startRun(
       { id: 'human', name: 'Georgi' },
       BETRAYALS_AI_POOL,
-      { publicMode: false, realityMode: 'off' },
+      { realityMode: 'off' },
       { id: 'rewarded-energy', roleSeed: 28, publicSeed: 823 }
     )
     const wallet = { day: 1, energy: 0, energySpent: 5, influence: 12, info: 50 }
@@ -1179,7 +1209,7 @@ describe('Betrayals season review', () => {
     const run = startRun(
       { id: 'human', name: 'Georgi' },
       BETRAYALS_AI_POOL,
-      { publicMode: false, realityMode: 'off' },
+      { realityMode: 'off' },
       { id: 'inbox-energy', roleSeed: 32, publicSeed: 12 }
     )
     const day = openDayFlow({
@@ -1221,7 +1251,7 @@ describe('Betrayals season review', () => {
     })
   })
 
-  it('routes locked Pulse and full profiles to their store unlocks while keeping basic conversation free', async () => {
+  it('opens the season log for free and keeps the My Pulse and full-profile upgrades available', async () => {
     Object.assign(commerce, {
       vip: false,
       myPulse: false,
@@ -1232,15 +1262,26 @@ describe('Betrayals season review', () => {
     const run = startRun(
       { id: 'human', name: 'Georgi' },
       BETRAYALS_AI_POOL,
-      { publicMode: false, realityMode: 'off' },
+      { realityMode: 'off' },
       { id: 'free-access', roleSeed: 28, publicSeed: 823 }
     )
-    saveRun(localStorage, 'edition-local', { ...run, phase: 'social' })
+    saveRun(localStorage, 'edition-local', {
+      ...run,
+      phase: 'social',
+      activity: [
+        { day: 1, kind: 'season', text: 'The season began with 25 guests.' },
+        { day: 1, kind: 'conversation', text: 'You made a private voting agreement.' },
+      ],
+    })
     render(<BetrayalsScreen />)
     expect(screen.queryByRole('button', { name: /Open Wallet,/ })).toBeNull()
     expect(screen.getByRole('button', { name: 'Open Store' })).toBeVisible()
-    fireEvent.click(screen.getByRole('button', { name: 'Open My Pulse' }))
-    expect(screen.queryByRole('dialog', { name: 'My Pulse' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Open season log' }))
+    const journal = within(screen.getByRole('dialog', { name: 'Season log' }))
+    expect(journal.getByText('The season began with 25 guests.')).toBeVisible()
+    expect(journal.queryByText('You made a private voting agreement.')).toBeNull()
+    expect(journal.queryByRole('button', { name: 'Intel' })).toBeNull()
+    fireEvent.click(journal.getByRole('button', { name: 'Unlock My Pulse' }))
     const store = within(screen.getByRole('dialog', { name: 'Store' }))
     expect(store.getByRole('button', { name: 'Explore My Pulse' })).toBeVisible()
     fireEvent.click(store.getByRole('button', { name: 'Close store' }))
@@ -1304,7 +1345,7 @@ describe('Betrayals season review', () => {
     const original = startRun(
       { id: 'human', name: 'Georgi' },
       BETRAYALS_AI_POOL,
-      { publicMode: false, realityMode: 'off' },
+      { realityMode: 'off' },
       { id: 'recover-shield', roleSeed: 28, publicSeed: 823 }
     )
     const night = {
@@ -1364,7 +1405,7 @@ describe('Betrayals season review', () => {
     const original = startRun(
       { id: 'human', name: 'Georgi' },
       BETRAYALS_AI_POOL,
-      { publicMode: false, realityMode: 'off' },
+      { realityMode: 'off' },
       { id: 'leave-shield', roleSeed: 28, publicSeed: 823 }
     )
     const night = {
@@ -1412,7 +1453,7 @@ describe('Betrayals season review', () => {
     const original = startRun(
       { id: 'human', name: 'Georgi' },
       BETRAYALS_AI_POOL,
-      { publicMode: false, realityMode: 'off' },
+      { realityMode: 'off' },
       { id: 'reward-queue', roleSeed: 28, publicSeed: 823 }
     )
     const socialRun = { ...original, phase: 'social' as const }
@@ -1468,7 +1509,7 @@ describe('Betrayals season review', () => {
     const run = startRun(
       { id: 'human', name: 'Georgi' },
       BETRAYALS_AI_POOL,
-      { publicMode: false, realityMode: 'off' },
+      { realityMode: 'off' },
       { id: 'pulse-profile', roleSeed: 28, publicSeed: 823 }
     )
     const [, guest, otherGuest] = run.seats
@@ -1541,7 +1582,7 @@ describe('Betrayals season review', () => {
     const initial = startRun(
       { id: 'human', name: 'Georgi' },
       BETRAYALS_AI_POOL,
-      { publicMode: false, realityMode: 'off' },
+      { realityMode: 'off' },
       { id: 'test-safety-timed-results', roleSeed: 32, publicSeed: 12 }
     )
     const fixture = {
@@ -1594,7 +1635,7 @@ describe('Betrayals season review', () => {
     const initial = startRun(
       { id: 'human', name: 'Georgi' },
       BETRAYALS_AI_POOL,
-      { publicMode: false, realityMode: 'off' },
+      { realityMode: 'off' },
       { id: 'test-safety-public-wall', roleSeed: 32, publicSeed: 12 }
     )
     const [, immune, opponent] = initial.seats
@@ -1672,7 +1713,7 @@ describe('Betrayals season review', () => {
     const run = startRun(
       { id: 'human', name: 'Georgi' },
       BETRAYALS_AI_POOL,
-      { publicMode: false, realityMode: 'off' },
+      { realityMode: 'off' },
       { id: 'test-challenge-eye', roleSeed: 32, publicSeed: 12 }
     )
     saveRun(localStorage, 'edition-local', { ...run, phase })
@@ -1731,7 +1772,7 @@ describe('Betrayals season review', () => {
       const initial = startRun(
         { id: 'human', name: 'Georgi' },
         BETRAYALS_AI_POOL,
-        { publicMode: false, realityMode: 'off' },
+        { realityMode: 'off' },
         { id: key, roleSeed: 32, publicSeed: 12 }
       )
       const run = {
@@ -1773,7 +1814,7 @@ describe('Betrayals season review', () => {
     const finale = startRun(
       { id: 'human', name: 'Georgi' },
       BETRAYALS_AI_POOL,
-      { publicMode: false, realityMode: 'off' },
+      { realityMode: 'off' },
       { id: 'test-finale-outro', roleSeed: 32, publicSeed: 12 }
     )
     const voting = { ...finale, phase: 'end-vote' as const }
@@ -1830,7 +1871,7 @@ describe('Betrayals season review', () => {
     const active = startRun(
       { id: 'human', name: 'Georgi' },
       BETRAYALS_AI_POOL,
-      { publicMode: false, realityMode: 'off' },
+      { realityMode: 'off' },
       { id: 'test-automatic-credits', roleSeed: 32, publicSeed: 12 }
     )
     const voting = { ...active, phase: 'end-vote' as const }
@@ -1870,7 +1911,7 @@ describe('Betrayals season review', () => {
     const started = startRun(
       { id: 'human', name: 'Georgi' },
       BETRAYALS_AI_POOL,
-      { publicMode: false, realityMode: 'off' },
+      { realityMode: 'off' },
       { id: 'final-two-complete-outro', roleSeed: 32, publicSeed: 12 }
     )
     const [survivor, banished] = started.private.betrayers.filter((id) => id !== started.humanId)
@@ -1957,7 +1998,7 @@ describe('Betrayals season review', () => {
         portrait: '/assets/player_characters/character%205/main.webp',
       },
       BETRAYALS_AI_POOL,
-      { publicMode: false, realityMode: 'off' },
+      { realityMode: 'off' },
       { id: 'offline-final-five', roleSeed: 32, publicSeed: 12 }
     )
     const finalists = new Set([
@@ -1994,7 +2035,7 @@ describe('Betrayals season review', () => {
     const base = startRun(
       { id: 'human', name: 'Georgi' },
       BETRAYALS_AI_POOL,
-      { publicMode: false, realityMode: 'off' },
+      { realityMode: 'off' },
       { id: 'test-finale-explanation', roleSeed: 32, publicSeed: 12 }
     )
     const finalists = base.seats
@@ -2132,6 +2173,7 @@ describe('Betrayals season review', () => {
     expect(screen.getByRole('button', { name: /^Inbox/ })).toBeDisabled()
     expect(screen.queryByRole('dialog', { name: 'Social' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Enter Round Table' }))
+    finishRoundTableSpeech()
     await clickAndSave(screen.getByRole('button', { name: 'Voting' }))
     expect(screen.queryByRole('dialog', { name: 'Round Table' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Lock vote' })).toBeDisabled()
@@ -2141,7 +2183,7 @@ describe('Betrayals season review', () => {
     const start = startRun(
       { id: 'human', name: 'Player' },
       BETRAYALS_AI_POOL,
-      { publicMode: false, realityMode: 'off' },
+      { realityMode: 'off' },
       { id: 'witness-ui', roleSeed: 32, publicSeed: 12 }
     )
     const [, suspect, pitch, source, witness, relay] = start.seats
@@ -2171,23 +2213,26 @@ describe('Betrayals season review', () => {
     saveRun(localStorage, 'edition-local', { ...prepared.run, phase: 'round-table' })
     render(<BetrayalsScreen />)
     const room = within(screen.getByRole('dialog', { name: 'Round Table' }))
-    fireEvent.click(room.getByRole('button', { name: 'Take the floor' }))
+    finishRoundTableSpeech()
+    fireEvent.click(room.getByRole('button', { name: 'Ask at the table' }))
     expect(room.queryByRole('button', { name: /privately/ })).not.toBeInTheDocument()
     expect(room.getByRole('status')).toHaveTextContent(witness.name + ' will confirm')
     fireEvent.click(room.getByRole('button', { name: 'Previous action' }))
     fireEvent.click(room.getByRole('button', { name: 'Previous action' }))
     await clickAndSave(room.getByRole('button', { name: 'Call ' + witness.name }))
+    finishRoundTableSpeech()
+    expect(room.getByRole('log', { name: 'Round Table conversation' })).toHaveTextContent(
+      'I was there.'
+    )
+    await clickAndSave(room.getByRole('button', { name: 'Voting' }))
     expect(screen.queryByRole('dialog', { name: 'Round Table' })).not.toBeInTheDocument()
-    expect(
-      within(screen.getByRole('region', { name: 'Faux TV' })).getByRole('status')
-    ).toHaveTextContent('I was there.')
   })
 
   it('honors a shield given through the regular Social action card when the witness takes the floor', async () => {
     const start = startRun(
       { id: 'human', name: 'Georgi' },
       BETRAYALS_AI_POOL,
-      { publicMode: false, realityMode: 'off' },
+      { realityMode: 'off' },
       { id: 'review-shield-social', roleSeed: 32, publicSeed: 12 }
     )
     const [, accused, witness, nominee] = start.seats
@@ -2233,17 +2278,22 @@ describe('Betrayals season review', () => {
     await clickAndSave(screen.getByRole('button', { name: 'Continue to Round Table' }))
     await finishCinematic()
     const room = within(screen.getByRole('dialog', { name: 'Round Table' }))
-    fireEvent.click(room.getByRole('button', { name: 'Take the floor' }))
+    finishRoundTableSpeech()
+    fireEvent.click(room.getByRole('button', { name: 'Ask at the table' }))
     await clickAndSave(room.getByRole('button', { name: `Call ${witness.name}` }))
+    finishRoundTableSpeech()
+    expect(room.getByRole('log', { name: 'Round Table conversation' })).toHaveTextContent(
+      'I was there.'
+    )
+    await clickAndSave(room.getByRole('button', { name: 'Voting' }))
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(screen.getByRole('region', { name: 'Faux TV' })).toHaveTextContent('I was there.')
   })
 
   it('opens the public vote ledger over cocktails and plays the anonymous Conclave before the murder', async () => {
     const start = startRun(
       { id: 'human', name: 'Georgi' },
       BETRAYALS_AI_POOL,
-      { publicMode: false, realityMode: 'off' },
+      { realityMode: 'off' },
       { id: 'cocktail-to-night', roleSeed: 32, publicSeed: 12 }
     )
     const [, banished, voter, ...others] = start.seats
@@ -2303,7 +2353,7 @@ describe('Betrayals season review', () => {
     const start = startRun(
       { id: 'human', name: 'Georgi' },
       BETRAYALS_AI_POOL,
-      { publicMode: false, realityMode: 'off' },
+      { realityMode: 'off' },
       { id: 'table-check-in', roleSeed: 32, publicSeed: 12 }
     )
     const table = { ...start, phase: 'round-table' as const }
@@ -2358,7 +2408,7 @@ describe('Betrayals season review', () => {
     const run = startRun(
       { id: 'human', name: 'Georgi' },
       BETRAYALS_AI_POOL,
-      { publicMode: false, realityMode: 'off' },
+      { realityMode: 'off' },
       { id: 'test-banishment', roleSeed: 32, publicSeed: 12 }
     )
     const banished = run.seats.find(
@@ -2435,7 +2485,7 @@ describe('Betrayals season review', () => {
       const run = startRun(
         { id: 'human', name: 'Georgi' },
         BETRAYALS_AI_POOL,
-        { publicMode: false, realityMode: 'off' },
+        { realityMode: 'off' },
         { id: 'conclave-presentation', roleSeed: 32, publicSeed: 12 }
       )
       const night = {
@@ -2471,6 +2521,10 @@ describe('Betrayals season review', () => {
         const conclave = within(room)
         const film = room.querySelector('.conclave-film')
         await clickAndSave(conclave.getByRole('button', { name: 'Skip cinematic' }))
+        expect(restoreRun(localStorage, 'edition-local')).toMatchObject({
+          status: 'ready',
+          run: { private: { humanConclaveGuestIds: run.seats.slice(0, 3).map(({ id }) => id) } },
+        })
         expect(conclave.getByText(firstLine.argument)).toBeVisible()
         expect(room.querySelector('.conclave-film')).toBe(film)
         fireEvent.click(conclave.getByRole('button', { name: 'Continue' }))
@@ -2497,7 +2551,7 @@ describe('Betrayals season review', () => {
     const run = startRun(
       { id: 'human', name: 'Georgi' },
       BETRAYALS_AI_POOL,
-      { publicMode: false, realityMode: 'off' },
+      { realityMode: 'off' },
       { id: 'human-recruits', roleSeed: 32, publicSeed: 12 }
     )
     const betrayers = run.seats.slice(0, 3).map(({ id }) => id)
@@ -2632,7 +2686,7 @@ describe('Betrayals season review', () => {
     const run = startRun(
       { id: 'human', name: 'Georgi' },
       BETRAYALS_AI_POOL,
-      { publicMode: false, realityMode: 'off' },
+      { realityMode: 'off' },
       { id: 'human-invited', roleSeed: 32, publicSeed: 12 }
     )
     const recruiter = run.seats[1]
@@ -2665,7 +2719,7 @@ describe('Betrayals season review', () => {
     const run = startRun(
       { id: 'human', name: 'Georgi' },
       BETRAYALS_AI_POOL,
-      { publicMode: false, realityMode: 'off' },
+      { realityMode: 'off' },
       { id: 'recruitment-breakfast', roleSeed: 32, publicSeed: 12 }
     )
     const [recruiter, first, second, recruit] = run.seats.slice(1, 5)
@@ -2697,7 +2751,7 @@ describe('Betrayals season review', () => {
     const run = startRun(
       { id: 'human', name: 'Georgi' },
       BETRAYALS_AI_POOL,
-      { publicMode: false, realityMode: 'off' },
+      { realityMode: 'off' },
       { id: 'night-shield-handoff', roleSeed: 32, publicSeed: 12 }
     )
     const [human, donor, recipient, other] = run.seats
@@ -2764,7 +2818,7 @@ describe('Betrayals season review', () => {
     const run = startRun(
       { id: 'human', name: 'Georgi' },
       BETRAYALS_AI_POOL,
-      { publicMode: false, realityMode: 'off' },
+      { realityMode: 'off' },
       { id: 'test-shielded-night', roleSeed: 32, publicSeed: 12 }
     )
     const target = run.seats[0]
@@ -2794,7 +2848,7 @@ describe('Betrayals season review', () => {
     const run = startRun(
       { id: 'human', name: 'Georgi' },
       BETRAYALS_AI_POOL,
-      { publicMode: false, realityMode: 'off' },
+      { realityMode: 'off' },
       { id: 'quick-night-exit', roleSeed: 32, publicSeed: 12 }
     )
     saveRun(localStorage, 'edition-local', {
@@ -2828,7 +2882,7 @@ describe('Betrayals season review', () => {
       const run = startRun(
         { id: 'human', name: 'Georgi' },
         BETRAYALS_AI_POOL,
-        { publicMode: false, realityMode: 'off' },
+        { realityMode: 'off' },
         { id: 'resolve-night-film', roleSeed: 32, publicSeed: 12 }
       )
       const victim = run.seats.find(
@@ -2873,7 +2927,7 @@ describe('Betrayals season review', () => {
     const run = startRun(
       { id: 'human', name: 'Georgi' },
       BETRAYALS_AI_POOL,
-      { publicMode: false, realityMode: 'off' },
+      { realityMode: 'off' },
       { id: 'personal-night-film', roleSeed: 32, publicSeed: 12 }
     )
     saveRun(localStorage, 'edition-local', {

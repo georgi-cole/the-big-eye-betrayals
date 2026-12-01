@@ -37,14 +37,11 @@ export function investigationProductFor(action: InvestigationAction): 'myPulse' 
   return action.kind === 'save' || action.kind === 'note' ? 'myPulse' : 'realityMode'
 }
 
-/** Voting and an ordinary, careful contribution remain available without an upgrade. */
+/** Evidence and witness testimony require Reality Mode. */
 export function canUseBetrayalsTableSway(choice: TableSway | null, hasRealityMode: boolean) {
   return (
     choice === null ||
     hasRealityMode ||
-    (choice.tone === 'careful' &&
-      choice.stance !== 'defend' &&
-      choice.evidence === undefined &&
-      choice.investigation === undefined)
+    (choice.evidence === undefined && choice.investigation === undefined)
   )
 }

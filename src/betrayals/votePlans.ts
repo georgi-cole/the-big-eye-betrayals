@@ -40,13 +40,9 @@ export function prepareVotePlans(run: Run): Run {
     return chooseTarget(resolutionPerspective(run, speakerId, targets), 'table')
   }
 
-  const protectedGuests = new Set([
-    run.immunityId,
-    run.publicShield?.day === run.day ? run.publicShield.id : undefined,
-  ])
   for (const { id } of contacts) {
     const previous = latestPact(run.social, run.humanId, id, run.day)?.suspectId
-    if (!previous || !protectedGuests.has(previous)) continue
+    if (!previous || previous !== run.immunityId) continue
     const targetId = offer(id)
     if (targetId) {
       return {

@@ -46,7 +46,7 @@ function season() {
     ...startRun(
       { id: 'human', name: 'You' },
       BETRAYALS_AI_POOL,
-      { publicMode: false, realityMode: 'off' },
+      { realityMode: 'off' },
       { id: 'premium-race', publicSeed: 23, roleSeed: 35 }
     ),
     phase: 'immunity' as const,

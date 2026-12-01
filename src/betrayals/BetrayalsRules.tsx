@@ -37,7 +37,7 @@ const dramaChances = [
 const roleGroups = [
   {
     title: 'Protection and investigation',
-    roles: ['doctor', 'good-witch', 'illusionist', 'extrasense', 'columbus', 'clairvoyant'],
+    roles: ['doctor', 'good-witch', 'illusionist', 'extrasense', 'columbus'],
   },
   {
     title: 'Voting and allegiance',
@@ -62,7 +62,6 @@ const roleNotes: Partial<Record<CastleRoleId, string>> = {
   illusionist:
     'The new recipient can be a Betrayer. Immunity, shields and the Doctor’s ward still apply.',
   extrasense: 'The guest’s allegiance and role name remain private.',
-  clairvoyant: 'Public results do not spend a charge. Shields may change hands afterward.',
   mayor: 'Your vote counts once during a runoff.',
   politician: 'The guest votes freely during a runoff.',
   'alpha-betrayer': 'Your vote counts once during a runoff.',
@@ -132,7 +131,7 @@ function HandbookSpecials() {
         </p>
         <p>
           {t(
-            'Most guests with a Loyal Castle Role can tell a guest privately using Reveal role in Social. That guest may tell others. The Clairvoyant and Diva keep their roles secret.'
+            'Most guests with a Loyal Castle Role can tell a guest privately using Reveal role in Social. That guest may tell others. The Diva’s role stays secret.'
           )}
         </p>
       </section>
@@ -166,14 +165,15 @@ function HandbookSpecials() {
         <h4>{t('Shields and immunity')}</h4>
         <p>
           {t(
-            'A Public Shield protects you at the Round Table. A Night Shield protects you from the Conclave. Full Immunity protects you from both. The game shows which protection you hold.'
+            'Full Immunity makes you safe at the Round Table and at night. A Night Shield protects against the Conclave’s attack.'
           )}
         </p>
         <p>
           {t(
-            'In a private Shield Trial, you see your own result. Your Castle Role may reveal other winners. A guest who gives you a Night Shield will not ask you for one that evening.'
+            'When Shield Trial winners are hidden, you can watch an ad on the results screen to see privately who earned them. If you skip, any unrevealed winners stay hidden. Guests can pass shields to someone else afterward.'
           )}
         </p>
+        <p>{t('A guest who gives you a Night Shield will not ask you for one that evening.')}</p>
       </section>
       <section className="betrayals-rules__section">
         <h4>{t('Social resources')}</h4>

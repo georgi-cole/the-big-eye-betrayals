@@ -19,6 +19,8 @@ export function composeConclaveConversation(
   const lines: ConclaveLine[] = []
   const covered = new Map<string, Set<string>>()
   const given = new Set<ConclaveReport>()
+  const heard = new Set<string>()
+  const reporting = new Set(reports.map(({ speakerId }) => speakerId))
 
   for (const { nomineeId, nomineeName, ...proposal } of nominations) {
     const cases = covered.get(nomineeId) ?? new Set<string>()
@@ -44,6 +46,14 @@ export function composeConclaveConversation(
       }
       cases.add(proposal.argument)
       covered.set(nomineeId, cases)
+      heard.add(proposal.speakerId)
+    } else if (!heard.has(proposal.speakerId) && !reporting.has(proposal.speakerId)) {
+      lines.push({
+        ...proposal,
+        nomineeName,
+        argument: translate(`I agree about ${nomineeName}.`),
+      })
+      heard.add(proposal.speakerId)
     }
     for (const report of reports) {
       if (

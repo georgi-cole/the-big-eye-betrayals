@@ -156,6 +156,27 @@ describe('Majority Rules', () => {
     expect(result.eliminatedIds).toEqual([])
   })
 
+  it.each([
+    { counts: [9, 8, 4], out: 4 },
+    { counts: [8, 8, 5], out: 5 },
+    { counts: [8, 7, 6], out: 6 },
+    { counts: [9, 6, 6], out: 0 },
+    { counts: [7, 7, 7], out: 0 },
+    { counts: [10, 0, 8], out: 0 },
+    { counts: [10, 0, 7], out: 7 },
+    { counts: [18, 0, 0], out: 0 },
+  ])('applies the Betrayals minority gap to $counts', ({ counts: [a, b, c], out }) => {
+    const activeIds = Array.from({ length: a + b + c }, (_, i) => `player-${i}`)
+    const answers = Object.fromEntries(
+      activeIds.map((id, i) => [id, i < a ? 'a' : i < a + b ? 'b' : 'c'])
+    )
+    const params = { activeIds, answers, question: QUESTION, eliminationCount: 1 }
+    const result = resolveMajorityRulesBallot({ ...params, betrayals: true })
+
+    expect(result.eliminatedIds).toEqual(out ? activeIds.slice(-out) : [])
+    expect(resolveMajorityRulesBallot(params).eliminatedIds).toEqual([])
+  })
+
   it('applies hint-aware simulation without breaking the human vote', () => {
     const activeIds = ['human', 'ai-1', 'ai-2', 'ai-3']
     const blockedAnswers = { 'ai-2': 'c' }
