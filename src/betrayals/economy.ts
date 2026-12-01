@@ -255,7 +255,11 @@ export function paidNightShieldOffer(run: Run | null, balance: number): PaidNigh
       reason: `Night Shields are available while at least ${PAID_NIGHT_SHIELD_MIN_CAST} players remain.`,
     }
   }
-  if (run.phase !== 'night') {
+  if (
+    run.phase !== 'night' ||
+    run.private.recruitment?.pending ||
+    run.private.humanRecruitmentOffered
+  ) {
     return { ...offer, reason: 'Available after banishment, before tonight’s Conclave resolves.' }
   }
   if (offer.pending) return { ...offer, reason: 'Finishing your Night Shield purchase.' }

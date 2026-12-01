@@ -313,6 +313,26 @@ test('Last Will and Kamikaze survive a reload between leaving and choosing a gue
   }
 })
 
+test('Kamikaze eliminating the last Betrayer opens the Loyal sweep final challenge', () => {
+  const run = fixture('kamikaze', 'table-reveal')
+  const [betrayerId, ...others] = run.private.betrayers
+  run.seats = run.seats.map((seat) =>
+    others.includes(seat.id) ? { ...seat, exit: { cause: 'banished', day: run.day - 1 } } : seat
+  )
+  run.private.pendingTable = {
+    banishedId: 'human',
+    blind: false,
+    tally: { human: 24 },
+    tiedByDraw: false,
+  }
+  const pending = reload(revealTable(run, commandToken(run)))
+  const night = reload(resolveDeparturePower(pending, commandToken(pending), betrayerId))
+  assert.equal(night.seats.find(({ id }) => id === betrayerId).exit.cause, 'night')
+  assert.equal(night.phase, 'final-challenge')
+  assert.deepEqual(night.loyalSweep, {})
+  assert.equal(night.result, undefined)
+})
+
 test('Introvert cannot start a Social move on even days before Final Five', () => {
   const run = fixture('introvert', 'social', 2)
   const move = { actorId: 'human', recipientId: run.seats[1].id, kind: 'rapport' }

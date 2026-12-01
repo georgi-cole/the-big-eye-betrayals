@@ -20,7 +20,7 @@ function departure(seat: Run['seats'][number]): GameLogEntry[] {
       day: exit.day,
       kind: 'departure',
       text:
-        exit.cause === 'night'
+        exit.cause !== 'banished'
           ? `${seat.name} did not return at dawn.`
           : `${seat.name} was banished.${exit.revealedRole ? ` Their role was revealed as ${role}.` : ''}`,
     },
@@ -171,9 +171,11 @@ export function recordGameActivity(previous: Run | null, next: Run): Run {
   entries.push(...personalActivity(next, next.social.slice(previous.social.length)))
   if (next.result && !previous.result) {
     add(
-      next.result.winningRole === 'loyal'
-        ? 'The Loyals won the season.'
-        : 'The Betrayers won the season.'
+      next.result.winningRole === 'none'
+        ? 'The season ended with the pot unclaimed.'
+        : next.result.winningRole === 'loyal'
+          ? 'The Loyals won the season.'
+          : 'The Betrayers won the season.'
     )
   }
   return entries.length ? { ...next, activity: [...gameLogFor(previous), ...entries] } : next

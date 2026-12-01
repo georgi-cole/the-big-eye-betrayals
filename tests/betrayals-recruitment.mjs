@@ -9,11 +9,17 @@ import {
   revealDawn,
 } from '../src/betrayals/night.ts'
 import { restoreRun, saveRun } from '../src/betrayals/persistence.ts'
-import { answerRecruitment, recruitmentFor } from '../src/betrayals/recruitment.ts'
-import { commandToken, startRun, viewFor } from '../src/betrayals/run.ts'
+import {
+  answerRecruitment,
+  recruitmentClaimFor,
+  recruitmentFor,
+  shareRecruitmentClaim,
+} from '../src/betrayals/recruitment.ts'
+import { activeBetrayerIds, commandToken, startRun, viewFor } from '../src/betrayals/run.ts'
+import { rewindOffer } from '../src/betrayals/seasonRewards.ts'
 import { revealTable } from '../src/betrayals/table.ts'
 
-const cast = Array.from({ length: 24 }, (_, i) => ({ id: `ai-${i}`, name: `Guest ${i}` }))
+const cast = Array.from({ length: 24 }, (_, i) => ({ id: 'ai-' + i, name: 'Guest ' + i }))
 
 function season(betrayers = ['ai-0', 'ai-1', 'ai-2', 'ai-3']) {
   const run = startRun(
@@ -25,10 +31,6 @@ function season(betrayers = ['ai-0', 'ai-1', 'ai-2', 'ai-3']) {
   return { ...run, private: { ...run.private, betrayers } }
 }
 
-function activeBetrayers(run) {
-  return run.seats.filter(({ id, exit }) => !exit && run.private.betrayers.includes(id))
-}
-
 function sendHome(run, ids) {
   return {
     ...run,
@@ -36,6 +38,13 @@ function sendHome(run, ids) {
       ids.includes(seat.id) ? { ...seat, exit: { day: 1, cause: 'banished' } } : seat
     ),
   }
+}
+
+function withGuests(run, living) {
+  return sendHome(
+    run,
+    run.seats.filter(({ id }) => !living.includes(id)).map(({ id }) => id)
+  )
 }
 
 function revealBanishment(run, banishedId, blind = false) {
@@ -63,166 +72,203 @@ function reload(run) {
 }
 
 function soloNight() {
-  return { ...sendHome(season(), ['ai-1', 'ai-2', 'ai-3']), phase: 'night', day: 4 }
+  return { ...sendHome(season(), ['ai-1', 'ai-2', 'ai-3']), phase: 'night', day: 9 }
 }
 
-function findOffer(run) {
-  for (let seed = 0; seed < 128; seed++) {
+function seek(run, predicate, pick, invite = false) {
+  for (let seed = 0; seed < 2048; seed++) {
     const attempt = { ...run, private: { ...run.private, recruitmentSeed: seed } }
-    const invite = resolveConclave(attempt, commandToken(attempt))
-    if (invite.private.humanRecruitmentOffered) return invite
+    const result = resolveConclave(attempt, commandToken(attempt), pick, false, invite)
+    if (predicate(result)) return [attempt, result]
   }
-  assert.fail('The human should be eligible for a secret offer from an AI Betrayer.')
+  assert.fail('No seeded Conclave matched the scenario.')
 }
 
-test('a solo human chooses any eligible Loyal after Cocktails', () => {
+test('the opening draw produces three, four, and five Betrayers with four most frequent', () => {
+  const counts = [0, 0, 0, 0, 0, 0]
+  for (let roleSeed = 0; roleSeed < 480; roleSeed++) {
+    const run = startRun(
+      { id: 'human', name: 'Player' },
+      cast,
+      { publicMode: false, realityMode: 'off' },
+      {
+        id: 'deal',
+        roleSeed,
+        publicSeed: 5,
+      }
+    )
+    counts[run.private.betrayers.length]++
+  }
+  assert.equal(
+    counts.slice(0, 3).reduce((a, b) => a + b, 0),
+    0
+  )
+  assert.ok(counts[3] > 0 && counts[5] > 0 && counts[4] > counts[3] && counts[4] > counts[5])
+})
+
+test('the sole human can choose any eligible target beyond Night 4 and a hidden shield blocks the ultimatum', () => {
   const run = sendHome(season(['human', 'ai-0', 'ai-1', 'ai-2']), ['ai-0', 'ai-1'])
   const cocktail = revealBanishment(
     {
       ...run,
-      day: 3,
-      dayFlow: { day: 3, castleDay: true },
+      day: 7,
+      dayFlow: { day: 7, castleDay: true },
       immunityId: 'ai-5',
-      publicShield: { id: 'ai-6', day: 3 },
+      publicShield: { id: 'ai-6', day: 7 },
       private: { ...run.private, nightShieldIds: ['ai-6'] },
     },
     'ai-2'
   )
   assert.equal(cocktail.phase, 'cocktail')
-  assert.equal(recruitmentFor(cocktail, 'human'), undefined)
   const night = advanceDayAftermath(cocktail, commandToken(cocktail))
   const token = commandToken(night)
   const choice = recruitmentFor(night, 'human')
-  assert.equal(choice?.kind, 'choose')
-  assert.ok(choice.targetIds.length > 15)
+  assert.equal(choice.offerKind, 'ultimatum')
   assert.ok(choice.targetIds.includes('ai-6'))
   assert.ok(!choice.targetIds.some((id) => ['human', 'ai-0', 'ai-1', 'ai-2', 'ai-5'].includes(id)))
   assert.equal(getConclaveView(night, 'human'), null)
-  assert.equal(resolveConclave(night, token, 'ai-5'), night)
-  assert.equal(resolveConclave(night, token), night)
   assert.equal(resolveNight(night, token, []), night)
+  assert.equal(resolveConclave(night, token, 'ai-5'), night)
   const resolved = reload(resolveConclave(night, token, 'ai-6'))
-  assert.equal(resolved.private.betrayers.length, 5)
-  assert.equal(resolved.private.pendingNight.recruitedId, 'ai-6')
-  assert.equal(resolved.private.pendingNight.targetId, null)
-  assert.deepEqual(viewFor(resolved, 'human').teammateIds, ['ai-6'])
-  assert.equal(viewFor(resolved, null).seats.find(({ id }) => id === 'ai-6').finaleRole, undefined)
+  assert.deepEqual(resolved.private.pendingNight, {
+    targetId: null,
+    blocked: true,
+    recruitmentOutcome: 'blocked',
+  })
+  assert.equal(resolved.private.recruitment.ultimatumUsed, true)
   assert.equal(resolveConclave(resolved, token, 'ai-7'), resolved)
   const dawn = revealDawn(resolved, commandToken(resolved))
-  assert.deepEqual(dawn.lastDawn, { day: 4, eliminatedId: null })
+  assert.deepEqual(dawn.lastDawn, { day: 8, eliminatedId: null })
 })
 
-test('the recruited human receives a private offer that survives a reload', () => {
-  const night = soloNight()
-  const offered = reload(findOffer(night))
-  assert.equal(offered.phase, 'night')
-  assert.deepEqual(recruitmentFor(offered, 'human'), { kind: 'offer', shielded: false })
-  assert.equal(recruitmentFor(offered, 'ai-6'), undefined)
-  assert.equal(recruitmentFor(offered, null), undefined)
-  assert.equal(viewFor(offered, 'human').role, 'loyal')
-  assert.deepEqual(viewFor(offered, 'human').teammateIds, [])
-  assert.equal(resolveConclave(offered, commandToken(offered)), offered)
-
-  const token = commandToken(offered)
-  const result = reload(answerRecruitment(offered, token, true))
-  assert.equal(viewFor(result, 'human').role, 'betrayer')
-  assert.deepEqual(viewFor(result, 'human').teammateIds, ['ai-0'])
-  assert.match(describeConclaveVerdict(result, 'human'), /Guest 0 is your teammate/)
-  assert.equal(describeConclaveVerdict(result, 'ai-5'), undefined)
-  assert.equal(answerRecruitment(result, token, false), result)
-  assert.deepEqual(revealDawn(result, commandToken(result)).lastDawn, {
-    day: 5,
-    eliminatedId: null,
+test('an anonymous invitation survives reload, and declining costs neither a Loyal nor a murder', () => {
+  const start = { ...sendHome(season(), ['ai-2', 'ai-3']), phase: 'night', day: 7 }
+  const [, offered] = seek(start, (run) => run.private.recruitment?.pending?.kind === 'invitation')
+  const pending = reload(offered)
+  const view = recruitmentFor(pending, 'human')
+  assert.equal(view.offerKind, 'invitation')
+  assert.equal(view.recruiterId, undefined)
+  assert.equal(recruitmentFor(pending, 'ai-0'), undefined)
+  assert.equal(recruitmentFor(pending, null), undefined)
+  const token = commandToken(pending)
+  const result = reload(answerRecruitment(pending, token, false))
+  assert.equal(viewFor(result, 'human').role, 'loyal')
+  assert.deepEqual(result.private.pendingNight, {
+    targetId: null,
+    blocked: false,
+    recruitmentOutcome: 'declined',
+    humanRecruitmentKind: 'invitation',
   })
+  assert.equal(activeBetrayerIds(result).length, 2)
+  assert.equal(answerRecruitment(result, token, true), result)
+  const dawn = revealDawn(result, commandToken(result))
+  assert.deepEqual(dawn.lastDawn, { day: 8, eliminatedId: null })
+  assert.equal(dawn.private.recruitment.invitationUsed, true)
+  const social = {
+    ...dawn,
+    phase: 'social',
+    social: [{ day: 7, actorId: 'human', recipientId: 'ai-6', kind: 'alliance', accepted: true }],
+  }
+  assert.ok(recruitmentClaimFor(social).allies.includes('ai-6'))
+  assert.equal(shareRecruitmentClaim(social, commandToken(social), 'ai-7'), social)
+  const shared = reload(shareRecruitmentClaim(social, commandToken(social), 'ai-6'))
+  assert.equal(recruitmentClaimFor(shared).sharedWith, 'ai-6')
+  assert.equal(shareRecruitmentClaim(shared, commandToken(shared), 'ai-6'), shared)
+  const solo = revealBanishment(dawn, 'ai-1')
+  assert.ok(solo.private.recruitment.invitedIds.includes('human'))
+  const [, next] = seek(solo, ({ phase }) => phase === 'night-resolved')
+  assert.notEqual(next.private.pendingNight.targetId, 'human')
+  assert.notEqual(next.private.pendingNight.recruitedId, 'human')
+
+  const accepted = reload(answerRecruitment(pending, token, true))
+  assert.deepEqual(new Set(viewFor(accepted, 'human').teammateIds), new Set(['ai-0', 'ai-1']))
+  assert.equal(activeBetrayerIds(accepted).length, 3)
 })
 
-test('declining recruits one AI backup and a Night Shield protects the human', () => {
-  const offered = findOffer(soloNight())
-  for (const shielded of [false, true]) {
-    const run = {
-      ...offered,
-      private: { ...offered.private, nightShieldIds: shielded ? ['human'] : [] },
-    }
-    assert.deepEqual(recruitmentFor(run, 'human'), { kind: 'offer', shielded })
-    const result = reload(answerRecruitment(run, commandToken(run), false))
-    assert.equal(viewFor(result, 'human').role, 'loyal')
-    assert.equal(describeConclaveVerdict(result, 'human'), undefined)
-    assert.equal(result.private.pendingNight.targetId, 'human')
-    assert.notEqual(result.private.pendingNight.recruitedId, 'human')
-    assert.equal(result.private.betrayers.length, 5)
-    assert.equal(result.private.pendingNight.blocked, shielded)
-    const dawn = revealDawn(result, commandToken(result))
-    const human = dawn.seats.find(({ id }) => id === 'human')
-    assert.deepEqual(human.exit, shielded ? undefined : { day: 4, cause: 'night' })
-    assert.deepEqual(dawn.lastDawn, { day: 5, eliminatedId: shielded ? null : 'human' })
-    assert.equal(activeBetrayers(dawn).length, 2)
-  }
+test('the last possible ultimatum reveals the lone Betrayer and a refusal takes six to Final Five', () => {
+  const night = withGuests(soloNight(), ['human', 'ai-0', 'ai-4', 'ai-5', 'ai-6', 'ai-7'])
+  const [, offered] = seek(night, (run) => run.private.recruitment?.pending?.kind === 'ultimatum')
+  const pending = reload(offered)
+  assert.deepEqual(recruitmentFor(pending, 'human'), {
+    kind: 'offer',
+    offerKind: 'ultimatum',
+    recruiterId: 'ai-0',
+    shielded: false,
+  })
+  const token = commandToken(pending)
+  const accepted = reload(answerRecruitment(pending, token, true))
+  assert.equal(viewFor(accepted, 'human').role, 'betrayer')
+  assert.deepEqual(viewFor(accepted, 'human').teammateIds, ['ai-0'])
+  assert.match(describeConclaveVerdict(accepted, 'human'), /Guest 0 is your teammate/)
+  assert.equal(revealDawn(accepted, commandToken(accepted)).phase, 'dawn')
+
+  const declined = reload(answerRecruitment(pending, token, false))
+  assert.equal(rewindOffer(declined), undefined)
+  assert.equal(activeBetrayerIds(declined).length, 1)
+  const dawn = reload(revealDawn(declined, commandToken(declined)))
+  assert.equal(dawn.phase, 'final-challenge')
+  assert.equal(dawn.lastDawn.eliminatedId, 'human')
+  assert.equal(dawn.seats.find(({ id }) => id === 'human').exit.cause, 'ultimatum')
+  assert.equal(viewFor(dawn, null).seats.find(({ id }) => id === 'human').exit.cause, 'night')
+  assert.equal(recruitmentFor(dawn, 'human'), undefined)
 })
 
-test('ordinary and blind banishments follow their normal flow outside recruitment', () => {
-  const run = season(['human', 'ai-0', 'ai-1'])
-  for (const banishedId of ['ai-6', 'ai-0']) {
-    const night = revealBanishment(run, banishedId)
-    assert.equal(night.phase, 'night')
-    assert.equal(recruitmentFor(night, 'human'), undefined)
-    assert.ok(getConclaveView(night, 'human'))
+test('a refused optional proposal returns to murder without spending the invitation', () => {
+  const night = {
+    ...withGuests(season(['human', 'ai-0', 'ai-1']), [
+      'human',
+      'ai-0',
+      'ai-4',
+      'ai-5',
+      'ai-6',
+      'ai-7',
+      'ai-8',
+    ]),
+    phase: 'night',
+    day: 7,
   }
-
-  const single = { ...sendHome(run, ['ai-0']), day: 5 }
-  const night = revealBanishment(single, 'ai-1')
-  assert.ok(getConclaveView(night, 'human'))
-  const settled = revealBanishment(sendHome(single, ['ai-1']), 'human')
-  assert.equal(settled.result.winningRole, 'loyal')
-
-  const remaining = new Set(['human', 'ai-1', 'ai-5', 'ai-6', 'ai-7', 'ai-8'])
-  const atSix = sendHome(
-    single,
-    single.seats.filter(({ id }) => !remaining.has(id)).map(({ id }) => id)
+  assert.equal(recruitmentFor(night, 'human').offerKind, 'invitation')
+  assert.ok(getConclaveView(night, 'human').targetIds.includes('ai-4'))
+  const [, rejected] = seek(
+    night,
+    (run) => run.private.recruitment?.rejectedProposalDay === 7,
+    'ai-4',
+    true
   )
-  const finale = revealBanishment(atSix, 'ai-1')
-  assert.equal(finale.phase, 'final-challenge')
-  const blind = revealBanishment(finale, 'human', true)
-  assert.equal(blind.phase, 'end-vote')
-  assert.equal(blind.seats.find(({ id }) => id === 'human').exit.revealedRole, undefined)
+  assert.equal(rejected.phase, 'night')
+  assert.equal(rejected.private.recruitment.invitationUsed, undefined)
+  assert.equal(recruitmentFor(rejected, 'human'), undefined)
+  assert.notEqual(resolveConclave(rejected, commandToken(rejected), 'ai-4'), rejected)
+  const [, agreed] = seek(night, (run) => run.private.recruitment?.invitationUsed, 'ai-4', true)
+  assert.equal(agreed.phase, 'night-resolved')
+  assert.equal(agreed.private.pendingNight.targetId, null)
+  assert.deepEqual(agreed.private.recruitment.invitedIds, ['ai-4'])
+
+  const six = sendHome(night, ['ai-8'])
+  assert.equal(recruitmentFor(six, 'human'), undefined)
+  const five = revealBanishment(six, 'ai-0')
+  assert.equal(five.phase, 'final-challenge')
+  assert.equal(recruitmentFor(five, 'human'), undefined)
 })
 
-test('successive correct banishments still reach Day 5 with three or four starting Betrayers', () => {
-  for (const startingCount of [3, 4]) {
-    let run = season(cast.slice(0, startingCount).map(({ id }) => id))
-    for (let day = 1; day < 5; day++) {
-      const [first] = activeBetrayers(run)
-      const night = revealBanishment(run, first.id)
-      assert.equal(night.phase, 'night')
-      const resolved = resolveConclave(night, commandToken(night))
-      const decision = resolved.private.humanRecruitmentOffered
-        ? answerRecruitment(resolved, commandToken(resolved), false)
-        : resolved
-      run = reload(revealDawn(decision, commandToken(decision)))
-      assert.equal(run.day, day + 1)
-      assert.ok(activeBetrayers(run).length >= 2)
-      assert.equal(run.result, undefined)
-    }
-  }
+test('old saves keep the terms of a pending invitation', () => {
+  const saved = soloNight()
+  const run = reload({
+    ...saved,
+    day: 4,
+    private: { ...saved.private, nightShieldIds: ['human'], humanRecruitmentOffered: true },
+  })
+  assert.equal(recruitmentFor(run, 'human').offerKind, 'legacy')
+  assert.equal(recruitmentFor(run, 'human').shielded, true)
+  const declined = reload(answerRecruitment(run, commandToken(run), false))
+  assert.equal(declined.private.pendingNight.blocked, true)
+  assert.equal(viewFor(declined, 'human').role, 'loyal')
 })
 
-test('a human banished as a Betrayer has no private recruitment view or choice', () => {
-  const run = sendHome(season(['ai-0', 'ai-1', 'human']), ['ai-1'])
-  const before = revealBanishment({ ...run, day: 3 }, 'human')
-  assert.equal(before.seats[0].exit.revealedRole, 'betrayer')
-  const after = resolveConclave(before, commandToken(before))
-  assert.ok(after.private.pendingNight.recruitedId)
-  assert.equal(recruitmentFor(before, 'human'), undefined)
-  assert.equal(describeConclaveVerdict(after, 'human'), undefined)
-  const publicView = viewFor(after, null)
-  assert.ok(!JSON.stringify(publicView).includes('recruitedId'))
-  assert.deepEqual(publicView.teammateIds, [])
-})
-
-test('public suspicion barely changes AI picks and even the most suspected guests can join', () => {
+test('suspicion makes a small difference to targeting and strongly suspected guests remain eligible', () => {
   const night = soloNight()
-  const lowest = 'ai-4'
-  const highTally = Object.fromEntries(
-    night.seats.filter(({ id }) => id !== lowest).map(({ id }) => [id, 10])
+  const tally = Object.fromEntries(
+    night.seats.filter(({ id }) => id !== 'ai-4').map(({ id }) => [id, 10])
   )
   const pick = (seed, tally) => {
     const ready = {
@@ -230,13 +276,12 @@ test('public suspicion barely changes AI picks and even the most suspected guest
       lastTable: { banishedId: 'ai-3', blind: false, tally, tiedByDraw: false },
       private: { ...night.private, recruitmentSeed: seed },
     }
-    const result = resolveConclave(ready, commandToken(ready))
-    return result.private.pendingNight?.recruitedId ?? 'human'
+    return resolveConclave(ready, commandToken(ready)).private.recruitment.invitedIds[0]
   }
-  const samples = Array.from({ length: 512 }, (_, seed) => [pick(seed, {}), pick(seed, highTally)])
-  assert.ok(samples.filter(([original, suspected]) => original !== suspected).length < 24)
-  const withSuspicion = samples.map(([, id]) => id)
-  assert.ok(withSuspicion.filter((id) => id === lowest).length < 50)
-  assert.ok(withSuspicion.includes('ai-23'))
-  assert.ok(new Set(withSuspicion).size > 15)
+  const samples = Array.from({ length: 512 }, (_, seed) => [pick(seed, {}), pick(seed, tally)])
+  assert.ok(samples.filter(([a, b]) => a !== b).length < 24)
+  const suspected = samples.map(([, id]) => id)
+  assert.ok(suspected.filter((id) => id === 'ai-4').length < 50)
+  assert.ok(suspected.includes('ai-23'))
+  assert.ok(new Set(suspected).size > 15)
 })

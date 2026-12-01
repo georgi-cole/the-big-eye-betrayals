@@ -28,7 +28,7 @@ function isTableStart(run: Run) {
   )
 }
 
-function humanElimination(run: Run): { cause: 'banished' | 'night'; day: number } | undefined {
+function humanElimination(run: Run): Run['seats'][number]['exit'] {
   const human = run.seats.find(({ id }) => id === run.humanId)
   if (human?.exit) return human.exit
   if (
@@ -36,7 +36,10 @@ function humanElimination(run: Run): { cause: 'banished' | 'night'; day: number 
     run.private.pendingNight?.targetId === run.humanId &&
     !run.private.pendingNight.blocked
   ) {
-    return { cause: 'night', day: run.day }
+    return {
+      cause: run.private.pendingNight.ultimatumRefused ? 'ultimatum' : 'night',
+      day: run.day,
+    }
   }
 }
 
@@ -90,7 +93,7 @@ export function validSeasonCheckpoint(candidate: Checkpoint, current: Run, type:
 export function rewindOffer(run: Run) {
   if (run.seasonRewards?.finaleRevealed || run.seasonRewards?.rewindDeclined) return
   const loss = humanElimination(run)
-  if (!loss) return
+  if (!loss || loss.cause === 'ultimatum') return
   const type = loss.cause === 'night' ? 'day' : 'table'
   const checkpoint = run.seasonRewards?.[type]
   if (!checkpoint || checkpoint.day !== loss.day || !validSeasonCheckpoint(checkpoint, run, type)) {

@@ -31,7 +31,7 @@ const excludedFiles = new Set([
   'vite.svg',
 ])
 
-// Betrayals still uses front poses, rear poses and walk atlases at Round Table.
+// Betrayals uses the shared departure poses and walk atlases.
 const originalOnlyCeremonyPose =
   /^assets\/ceremonies\/characters\/[^/]+\/ceremony-(?:decision-back|royal-seated|royal-standing(?:-r2)?|safety-knight)\.webp$/
 
@@ -40,7 +40,11 @@ function isWithin(parent, child) {
   return relative !== '' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative)
 }
 
-export async function excludeBetrayalsUnusedAssets(root, outputDirectory) {
+export async function excludeBetrayalsUnusedAssets(
+  root,
+  outputDirectory,
+  { excludeFinaleFilm = false } = {}
+) {
   const project = await realpath(root)
   const source = await realpath(path.join(project, 'public'))
   const output = await realpath(outputDirectory)
@@ -67,6 +71,7 @@ export async function excludeBetrayalsUnusedAssets(root, outputDirectory) {
     if (
       !excludedFiles.has(relative) &&
       !originalOnlyDirectories.some((prefix) => relative.startsWith(prefix)) &&
+      !(excludeFinaleFilm && relative.startsWith('assets/betrayals/finale-film/')) &&
       !originalOnlyCeremonyPose.test(relative)
     ) {
       continue

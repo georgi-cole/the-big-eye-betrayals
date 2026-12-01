@@ -38,6 +38,30 @@ describe('ChainOfGreed component', () => {
     vi.useRealTimers()
   })
 
+  it('ends the Final Five Shared Chain after one round and reports the team bank', () => {
+    vi.useFakeTimers()
+    const onFinish = vi.fn()
+    render(
+      <ChainOfGreed
+        participants={participants.slice(0, 5)}
+        seed={42}
+        finaleTeamRound
+        onFinish={onFinish}
+      />
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Start Shared Chain' }))
+    expect(
+      screen.getByText('Every guest advances to the Dark Forest after this round.')
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Start round' }))
+    act(() => vi.advanceTimersByTime(300_000))
+    fireEvent.click(screen.getByRole('button', { name: 'Enter the Dark Forest' }))
+    expect(onFinish).toHaveBeenCalledExactlyOnceWith(0, undefined, {
+      rawValue: 0,
+      rawResults: { human: 0, mira: 0, alex: 0, nina: 0, sasha: 0 },
+    })
+  })
+
   it('presents one concise round intro with a clear start action', () => {
     vi.useFakeTimers()
     render(<ChainOfGreed participants={participants} seed={42} onFinish={() => {}} />)

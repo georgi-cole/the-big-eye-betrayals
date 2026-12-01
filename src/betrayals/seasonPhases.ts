@@ -1,7 +1,7 @@
 import type { Phase } from './run'
 
 export const MIN_BETRAYERS = 3
-export const MAX_BETRAYERS = 4
+export const MAX_BETRAYERS = 5
 export const NIGHT_SHIELD_COUNT = 2
 export const FINALE_CAST_SIZE = 5
 export const FINAL_SURVIVOR_COUNT = 2

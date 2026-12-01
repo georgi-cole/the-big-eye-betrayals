@@ -8,7 +8,7 @@ import {
   DRAMA_ROLE_ODDS,
   SECRET_BETRAYER_CAST,
 } from './castleRoles'
-import { MIN_BETRAYERS, phaseLabel } from './seasonPhases'
+import { FINALE_CAST_SIZE, FINAL_SURVIVOR_COUNT, MIN_BETRAYERS, phaseLabel } from './seasonPhases'
 import { INBOX_RECHARGE_ENERGY, SOCIAL_RECHARGE_ENERGY } from './socialResources'
 import './betrayalsRules.css'
 
@@ -38,11 +38,15 @@ const chapters: readonly HandbookChapter[] = [
           can save you if the Betrayers choose you after dark.
         </p>
         <p>
-          If you receive a private offer from the Conclave, you can accept and become a Betrayer.
-          Declining takes you out of the game unless a Night Shield protects you.
+          An anonymous invitation lets you join the Betrayers or stay Loyal. You can tell an ally
+          about it in Social if you stay Loyal. During an ultimatum, the lone Betrayer reveals their
+          identity to you. Accept to join or decline to leave the castle. A Night Shield or ward
+          blocks the ultimatum before you meet. Read the terms in the Night scene and then choose.
+          Skipping the scene goes straight to the decision.
         </p>
         <p className="betrayals-rules__oath">
-          <strong>How you win.</strong> Survive until every Betrayer is out of the castle.
+          <strong>How you win.</strong> Stay in the castle until the season ends with only Loyals
+          remaining.
         </p>
       </>
     ),
@@ -64,12 +68,14 @@ const chapters: readonly HandbookChapter[] = [
           What you tell them is up to you.
         </p>
         <p>
-          The Conclave may call on a lone Betrayer to recruit an eligible Loyal in place of the
-          regular Night vote. Full Immunity protects guests from the offer that night.
+          With two Betrayers and at least seven guests, both can agree to recruit an eligible Loyal
+          by anonymous invitation in place of the murder vote. A lone Betrayer with at least six
+          guests uses an ultimatum when it is available. The Conclave has one attempt of each kind
+          per season. Full Immunity blocks both offers. Recruitment closes at the Final Five.
         </p>
         <p className="betrayals-rules__oath">
-          <strong>How you win.</strong> If a Betrayer is still in the castle at the end, the
-          surviving Betrayers share the pot.
+          <strong>How you win.</strong> In a mixed finale, any Betrayers who survive take the pot.
+          When only Betrayers remain, their final pours decide who gets paid.
         </p>
       </>
     ),
@@ -98,12 +104,32 @@ const chapters: readonly HandbookChapter[] = [
         <p>
           At the {phaseLabel['round-table']}, hear the cases and cast your vote. Over cocktails,
           review the public ballot, talk through the result, and make plans with your allies before
-          the Conclave meets. In the finale, the remaining guests decide whether to end the season
-          or banish again.
+          Night.
         </p>
         <p>
-          After the winner reveal, the credits and Kolequant Games promo play before you return to
-          the Intro Hub. You can revisit the result from there and replay the credits.
+          At {FINALE_CAST_SIZE} guests, play a shared round of Chain of Greed to grow the pot. An
+          early Loyal sweep goes straight to one ranked pot challenge. The top {FINALE_CAST_SIZE}{' '}
+          stand at the fire, and all Loyals who survived the sweep share the payout.
+        </p>
+        <p>
+          In the Dark Forest, choose water to end the season or gasoline to banish again. The fire
+          goes out when everyone chooses water. Any gasoline means another Round Table and another
+          visit to the fire. Roles from finale banishments stay sealed until the result. The season
+          ends automatically when only {FINAL_SURVIVOR_COUNT} guests remain, unless both are
+          Betrayers.
+        </p>
+        <p>
+          When only Betrayers remain, everyone pouring water shares the pot. If some pour gasoline,
+          only those guests split it. If everyone pours gasoline, the pot burns and the season ends
+          with no payout.
+        </p>
+        <p>
+          The cinematic finale loads when you enter the forest. You can follow the votes,
+          banishments and winner reveal on the castle TV while offline.
+        </p>
+        <p>
+          Select The End after the winner reveal to play the credits and Kolequant Games promo. You
+          can revisit the result from the Intro Hub and replay the credits.
         </p>
       </>
     ),
@@ -159,8 +185,9 @@ const chapters: readonly HandbookChapter[] = [
         </p>
         <p>
           After Nightfall, the Secret Betrayer opens a private portrait gallery and chooses the
-          murder target from the Conclave's shortlist. They join the regular Conclave when{' '}
-          {SECRET_BETRAYER_CAST} guests remain. Alpha Betrayer can double an opening vote at up to{' '}
+          murder target from the Conclave's shortlist. They may join the private Conclave early when
+          they are one of the last two Betrayers. Otherwise they join when {SECRET_BETRAYER_CAST}{' '}
+          guests remain. Alpha Betrayer can double an opening vote at up to{' '}
           {INFLUENCE_ROLE_MAX_USES} Conclaves. Bad Witch plays for the Betrayers and can cast a
           sleep spell when the Round Table opens, cancelling that ballot. The Politician can direct
           another guest’s first ballot at up to {INFLUENCE_ROLE_MAX_USES} Round Tables. The Dark

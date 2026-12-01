@@ -1,3 +1,4 @@
+import GameButton from '../components/GameButton/GameButton'
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { QaAdvance } from './castleQa'
@@ -47,6 +48,7 @@ import { useRewardedAd } from '../services/ads/useRewardedAd'
 import { BetrayalsBroadcast } from './BetrayalsBroadcast'
 import BetrayalsSeasonOpening from './BetrayalsSeasonOpening'
 import { BetrayalsSeasonOutro } from './BetrayalsSeasonOutro'
+import { prepareBetrayalsCredits } from './betrayalsOutroMedia'
 import { CastleRoleCard, CastleRoleDialog, CastleRoleResult } from './BetrayalsCastleRole'
 import {
   dayCastleRole,
@@ -82,7 +84,7 @@ import {
 } from './generalSocial'
 import { BetrayalsUtilityPanel, type BetrayalsProfileControls } from './BetrayalsUtilities'
 import { getBetrayalsPortrait, useBetrayalsUtilities } from './betrayalsPreferences'
-import type { Run, Phase, RealityPreset, SocialEntry } from './run'
+import type { Run, Phase, PresentationCue, RealityPreset, SocialEntry } from './run'
 import {
   acknowledgeRole,
   commandToken,
@@ -124,7 +126,13 @@ import { chooseTarget, resolutionPerspective } from './strategy'
 import { advanceDayBeat } from './daySocial'
 import { advanceDayAftermath } from './dayAftermath'
 import { nightShieldWindowOpen } from './nightShields'
-import { answerRecruitment, recruitmentFor } from './recruitment'
+import {
+  answerRecruitment,
+  recruitmentClaimFor,
+  recruitmentDeclineLabel,
+  recruitmentFor,
+  shareRecruitmentClaim,
+} from './recruitment'
 import { askWitness, leadForPlayer } from './intel'
 import {
   applyInvestigationAction,
@@ -152,12 +160,17 @@ import { awardPublicShield } from './publicShield'
 import { RoundTableDiscussion } from './RoundTableDiscussion'
 import { RoundTableFeed } from './RoundTableFeed'
 import { SafetyResults } from './SafetyResults'
+import { BetrayalsFinaleSequence } from './BetrayalsFinaleSequence'
+import { ForestCinema } from './ForestCinema'
+import { finaleFilmRequest, useFinaleFilm } from './finaleFilmMedia'
 import {
   betrayalsRoleRevealCue,
   resolveBetrayalsSoundtrackScene,
   useBetrayalsSoundtrack,
 } from './betrayalsSoundtrack'
-import { intendsToEnd, resolveEndVote } from './settlement'
+import { fireBallots, resolveEndVote } from './settlement'
+import { fireInstructions, fireRulesFor, fireVerdictCopy, fireVoterIds } from './fireRules'
+import { BetrayalsRecruitmentOffer } from './BetrayalsRecruitmentOffer'
 import { applySocialMove, getSocialView, socialMoveKinds } from './social'
 import { canRechargeSocialEnergy, rechargeSocialEnergy, socialWalletFor } from './socialResources'
 import { abandonRun, restoreRun, saveRun } from './persistence'
@@ -170,6 +183,7 @@ import {
   phaseSubphaseLabel,
 } from './seasonPhases'
 import './season.css'
+import './ceremonyActions.css'
 
 const ChallengeGame = lazy(() => import('./BetrayalsChallengeGame'))
 const CastleQaDialog =
@@ -184,8 +198,10 @@ const legacySave = 'edition-local'
 const legacyClaim = 'big-eye:betrayals:season:legacy-claimed'
 const artBase = import.meta.env.BASE_URL + 'assets/betrayals/'
 const castleExterior = artBase + 'castle-exterior.jpg'
+const finaleOutro: PresentationCue[] = ['credits', 'promo']
 const finaleEnding = {
-  'last-betrayer': 'The last Betrayer was banished at the Round Table.',
+  'last-betrayer': 'The last Betrayer was eliminated.',
+  'betrayers-only': 'Only Betrayers were left at the fire.',
   unanimous: 'Every remaining guest voted to end the season.',
   'final-two': `The season ended automatically when ${FINAL_SURVIVOR_COUNT} guests remained.`,
 } as const
@@ -237,7 +253,12 @@ function begin(
 
 function restore(saveId: string): Run | null {
   const snapshot = restoreRun(saveStorage, saveId)
-  return snapshot.status === 'ready' ? snapshot.run : null
+  if (snapshot.status !== 'ready') return null
+  const run = snapshot.run
+  // Offers saved before the cinematic was added still open at the knock.
+  if (!run.presentation && run.private.recruitment?.pending?.targetId === run.humanId)
+    return { ...run, presentation: ['recruitment-offer'] }
+  return run
 }
 
 type InboxReads = { runId: string; ids: readonly string[] }
@@ -256,13 +277,21 @@ function restoreInboxReads(key: string): InboxReads | undefined {
   }
 }
 
-export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProfileControls }) {
+export default function BetrayalsScreen({
+  profiles,
+  playtestRun,
+}: {
+  profiles?: BetrayalsProfileControls
+  playtestRun?: Run
+}) {
   const player = profiles?.player
-  const saveId = player ? 'profile-' + player.id : legacySave
-  const [run, setRun] = useState<Run | null>(() => restore(saveId))
+  const saveId = playtestRun?.id ?? (player ? 'profile-' + player.id : legacySave)
+  const [run, setRun] = useState<Run | null>(() => restore(saveId) ?? playtestRun ?? null)
   const current = useRef(run)
   const [name, setName] = useState('')
   const [selected, setSelected] = useState<string>()
+  const [invitationBallot, setInvitationBallot] = useState<string>()
+  const [spectatorSkipNotice, setSpectatorSkipNotice] = useState<string>()
   const [socialOpen, setSocialOpen] = useState(false)
   const [socialEntry, setSocialEntry] = useState<{
     guestId?: string
@@ -288,6 +317,7 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
   const [directedVoter, setDirectedVoter] = useState<{ key: string; voterId: string }>()
   const [columbusPick, setColumbusPick] = useState<{ key: string; ids: string[] }>()
   const [playing, setPlaying] = useState(false)
+  const [fireOpen, setFireOpen] = useState(false)
   const [countReady, setCountReady] = useState<string>()
   const [voteActionsTarget, setVoteActionsTarget] = useState<HTMLDivElement | null>(null)
   const [closedDiscussion, setClosedDiscussion] = useState<string>()
@@ -367,19 +397,51 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
   const bypassHotel =
     firstCue === 'death-letter' && !playNightFilm && run?.presentation?.includes('awakening')
   const presentationId = run && `${run.id}:${run.day}:${run.revision}:${firstCue}`
+  const forestDecisionOpen = fireOpen || (playNightFilm && run?.lastTable?.blind === true)
+  const forestRequest =
+    !showHome && run ? finaleFilmRequest(run, forestDecisionOpen, portrait) : null
+  const forestState = useFinaleFilm(forestRequest, !playNightFilm)
+  const forestBroadcast = forestRequest && forestState?.kind === 'broadcast'
+  const votingOnCastleTV = forestBroadcast && forestRequest.kind === 'decision'
+  const broadcastResult = forestBroadcast && forestRequest.kind === 'result' ? presentationId : null
+  useEffect(() => {
+    if (!broadcastResult) return
+    const frame = requestAnimationFrame(() => setRevealedFinaleId(broadcastResult))
+    return () => cancelAnimationFrame(frame)
+  }, [broadcastResult])
+  const forestOverlay = forestRequest && !forestBroadcast
+  const forestBallot = forestRequest?.kind === 'ballot' && forestState?.kind === 'ready'
   const soundtrackScene = resolveBetrayalsSoundtrackScene(
     run,
     showHome,
     bypassHotel ? 'awakening' : firstCue,
     {
       finaleRevealed: firstCue === 'finale' && revealedFinaleId === presentationId,
+      challengePlaying: playing,
       departureWalking:
-        firstCue === 'departure' && playNightFilm && departureWalkId === presentationId,
+        firstCue === 'departure' &&
+        playNightFilm &&
+        (departureWalkId === presentationId ||
+          (forestRequest?.kind === 'exile' && forestState?.kind === 'ready')),
     }
   )
+  const showingFinale = !showHome && firstCue === 'finale'
+  const autoCredits = showingFinale && !forestRequest && soundtrackScene === 'betrayers-win'
+  useEffect(() => {
+    if (showingFinale) prepareBetrayalsCredits()
+  }, [showingFinale])
+
+  function advanceBetrayerCredits() {
+    if (!autoCredits || !run || current.current !== run) return false
+    void commit({ ...run, presentation: finaleOutro })
+    return true
+  }
+
   useBetrayalsSoundtrack(
     playingIntro || playingOutro ? null : soundtrackScene,
-    !showHome && firstCue === 'departure' && playNightFilm
+    !showHome && firstCue === 'departure' && playNightFilm,
+    playingOutro && firstCue === 'credits',
+    autoCredits ? advanceBetrayerCredits : undefined
   )
 
   const playInitialRole = useEffectEvent((season: Run) => {
@@ -484,7 +546,8 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
       ) {
         utilities.playEffect('tv:ceremony_reveal', 0.72)
       } else if (next.phase === 'table-reveal' || next.phase === 'night-resolved') {
-        if (!cues.includes('conclave-seal')) utilities.playEffect('tv:ceremony_impact', 0.57)
+        if (!cues.includes('conclave-seal') && !cues.includes('recruitment-answer'))
+          utilities.playEffect('tv:ceremony_impact', 0.57)
       }
       setSocialOpen(false)
       setIncomingOpen(false)
@@ -902,6 +965,14 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
   const labels = new Map(run.seats.map(({ id, name }) => [id, name]))
   const label = (id: string) => labels.get(id) ?? 'Contestant'
   const stage = run.phase
+  const showSpectatorSkip =
+    human?.exit?.cause === 'ultimatum' &&
+    !firstCue &&
+    !run.pendingAdBreak &&
+    !run.private.departurePower &&
+    !['final-challenge', 'end-vote', 'final-banishment', 'settled'].includes(stage)
+  const fireRules = fireRulesFor(run)
+  const canChooseFire = participating && fireVoterIds(run).includes(run.humanId)
   const cue = firstCue
   const castleRole = castleRoleFor(run, viewerId ?? run.private.departurePower?.guestId ?? null)
   const roleCard = castleRole && {
@@ -953,13 +1024,33 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
   const voterId = directedVoter?.key === roleActionKey ? directedVoter.voterId : undefined
   const conclave = getConclaveView(run, viewerId, selected)
   const recruitment = recruitmentFor(run, viewerId)
-  const recruitmentTargets = recruitment?.kind === 'choose' ? recruitment.targetIds : undefined
-  const recruitmentOffer = recruitment?.kind === 'offer' ? recruitment : undefined
+  const recruitmentClaim = recruitmentClaimFor(run)
+  const recruitmentOffer = !cue && recruitment?.kind === 'offer' ? recruitment : undefined
+  const recruitmentChoice = recruitment?.kind === 'choose' ? recruitment : undefined
+  const invitationAvailable = recruitmentChoice?.offerKind === 'invitation'
+  const selectingInvitation = invitationAvailable && invitationBallot === run.id + ':' + run.day
+  const recruitmentTargets =
+    recruitmentChoice && (recruitmentChoice.offerKind === 'ultimatum' || selectingInvitation)
+      ? recruitmentChoice.targetIds
+      : undefined
   const conclaveChoice = Boolean(conclave || recruitmentTargets)
   const conclaveLines = conclave?.discussion ?? []
   const conclaveKey = `${run.id}:${run.day}`
   const conclaveStep = conclaveProgress?.key === conclaveKey ? conclaveProgress.step : 0
-  const conclaveLine = conclaveLines[conclaveStep]
+  const conclaveLine = selectingInvitation ? undefined : conclaveLines[conclaveStep]
+  const invitationControl = invitationAvailable && !conclaveLine && (
+    <button
+      type="button"
+      className="betrayals-ceremony-action--compact"
+      aria-pressed={selectingInvitation}
+      onClick={() => {
+        setSelected(undefined)
+        setInvitationBallot(selectingInvitation ? undefined : conclaveKey)
+      }}
+    >
+      {selectingInvitation ? 'Return to murder ballot' : 'Invite a Loyal'}
+    </button>
+  )
   let subphase = phaseSubphaseLabel[stage]
   if (stage === 'night') {
     if (nightPower === 'good-witch') subphase = 'The Lullaby'
@@ -1098,8 +1189,11 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
   const discussionVisible = discussion && !cue && !qaOpen && closedDiscussion !== discussionKey
   const cinematic =
     shownCue &&
+    !forestOverlay &&
+    !forestBroadcast &&
     !showConclaveDialog &&
     !omitNightFilm &&
+    shownCue !== 'fire-verdict' &&
     shownCue !== 'safety-results' &&
     shownCue !== 'sunrise'
       ? cinematicFor(run, shownCue, viewerId, castleExterior)
@@ -1150,20 +1244,30 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
       active.phase === 'night-resolved' &&
       (playedHotel || active.dayFlow?.castleDay)
     const queued = active.presentation.slice(1)
-    const rest = bypassHotel || playedHotel ? queued.filter((beat) => beat !== 'awakening') : queued
+    const keepMorningReactions = queued.includes('final-five')
+    const rest =
+      !keepMorningReactions && (bypassHotel || playedHotel)
+        ? queued.filter((beat) => beat !== 'awakening')
+        : queued
     const night = active.private.pendingNight
     const privateState =
       showedNightOutcome && night
         ? { ...active.private, pendingNight: { ...night, filmPlayed: true } }
         : active.private
-    void commit({ ...active, private: privateState, presentation: rest.length ? rest : undefined })
+    void commit({
+      ...active,
+      private: privateState,
+      fireVotes: cue === 'fire-verdict' ? undefined : active.fireVotes,
+      presentation: cue === 'finale' ? finaleOutro : rest.length ? rest : undefined,
+    })
   }
 
-  function apply(transform: (active: Run) => Run) {
+  function apply(transform: (active: Run) => Run, during?: 'recruitment-offer') {
     const active = current.current
     if (
       !active ||
-      active.presentation?.length ||
+      (active.presentation?.length &&
+        !(active.presentation.length === 1 && active.presentation[0] === during)) ||
       active.pendingAdBreak ||
       pendingPaidNightShieldPurchase(active) ||
       active.id !== token.runId ||
@@ -1211,6 +1315,20 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
     } catch {
       return 'Simulation could not finish.'
     }
+  }
+
+  async function followFinale() {
+    const { simulateCastleQa } = await import('./castleQa')
+    const active = current.current
+    if (!active || active !== run) return
+    const next = simulateCastleQa(
+      active,
+      'final-challenge',
+      currentAudienceApproval,
+      (before, after) => presentationAfter(before, after, playNightFilm)
+    )
+    if (next && (await commit(next, false, true, active))) return
+    setSpectatorSkipNotice(active.id)
   }
 
   async function watchEnergyRecharge(source: 'social' | 'inbox'): Promise<boolean> {
@@ -1283,20 +1401,21 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
       moveConclave(conclaveStep + 1)
       return
     }
-    apply((active) => resolveConclave(active, token, selected, doubleVote))
+    const locked = apply((active) =>
+      resolveConclave(active, token, selected, doubleVote, selectingInvitation)
+    )
+    if (selectingInvitation && locked)
+      void locked.then(() => {
+        setSelected(undefined)
+        setInvitationBallot(undefined)
+      })
   }
 
   function end(continueVoting: boolean) {
-    apply((active) => {
-      const ballots = active.seats
-        .filter(({ exit }) => !exit)
-        .map(({ id: voterId }) => {
-          const wantsEnd =
-            voterId === active.humanId ? !continueVoting : intendsToEnd(active, voterId)
-          return { voterId, choice: wantsEnd ? ('end' as const) : ('banish' as const) }
-        })
-      return resolveEndVote(active, token, ballots)
-    })
+    const locked = apply((active) =>
+      resolveEndVote(active, token, fireBallots(active, continueVoting ? 'banish' : 'end'))
+    )
+    if (locked) void locked.then(() => setFireOpen(false))
   }
 
   function revealPublicShield() {
@@ -1326,7 +1445,10 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
             score === undefined ? undefined : { score, tieBreak, completion }
           ),
           game.key,
-          game.publicResults
+          game.publicResults,
+          active.phase === 'final-challenge' && game.key === 'chainOfGreed'
+            ? (score ?? 0)
+            : undefined
         )
       )) ?? false
     )
@@ -1347,7 +1469,7 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
     })
   }
 
-  if (playing && canPlay && game) {
+  if (playing && (canPlay || stage === 'final-challenge') && game) {
     return (
       <>
         <BetrayalsChallengeStage
@@ -1396,7 +1518,7 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
         run={run}
         reducedMotion={utilities.preferences.reducedMotion}
         onCountComplete={() => setCountReady(countKey)}
-        actionsTarget={voteActionsTarget}
+        actionsTarget={forestBallot ? undefined : voteActionsTarget}
       />
     ) : undefined
   switch (stage) {
@@ -1485,22 +1607,35 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
     case 'immunity':
     case 'safety':
     case 'final-challenge':
-      message = enteredFinaleByBanishment ? banishment : challengeName
+      message =
+        stage === 'final-challenge'
+          ? run.loyalSweep
+            ? 'The Loyal sweep'
+            : 'The Final Five'
+          : challengeName
       detail =
         stage === 'safety'
           ? `${run.immunityId ? label(run.immunityId) + ' is immune. ' : ''}The top ${NIGHT_SHIELD_COUNT} earn Night Shields.`
           : stage === 'final-challenge'
-            ? (enteredFinaleByBanishment ? challengeName : 'This challenge') +
-              ' adds to the pot. In the finale, banished roles stay sealed until the season ends.'
+            ? [
+                enteredFinaleByBanishment ? banishment : '',
+                run.loyalSweep
+                  ? 'One last challenge adds to the pot. The top five go to the fire, and all surviving Loyals share the payout.'
+                  : challengeName +
+                    ' adds the team bank to the pot. The Dark Forest ceremony follows.',
+              ]
+                .filter(Boolean)
+                .join(' ')
             : 'The winner is safe at the Round Table and at Night.'
-      play = canPlay
-        ? { label: 'Play ' + challengeName, actionText: 'Play', onClick: () => setPlaying(true) }
-        : {
-            label: 'See results',
-            actionText: 'Results',
+      play =
+        canPlay || stage === 'final-challenge'
+          ? { label: 'Play ' + challengeName, actionText: 'Play', onClick: () => setPlaying(true) }
+          : {
+              label: 'See results',
+              actionText: 'Results',
 
-            onClick: () => finishChallenge(),
-          }
+              onClick: () => finishChallenge(),
+            }
       break
     case 'round-table':
     case 'final-banishment':
@@ -1586,10 +1721,15 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
       break
     case 'night':
       if (recruitmentOffer) {
-        message = 'A sealed invitation'
-        detail = recruitmentOffer.shielded
-          ? 'The Conclave asks you to join. Your Night Shield lets you decline and stay Loyal.'
-          : 'The Conclave asks you to join. If you decline, you leave the castle.'
+        message =
+          recruitmentOffer.offerKind === 'ultimatum' ? 'A private summons' : 'A sealed invitation'
+        detail = (
+          <BetrayalsRecruitmentOffer
+            kind={recruitmentOffer.offerKind}
+            shielded={recruitmentOffer.shielded}
+            recruiter={view.seats.find(({ id }) => id === recruitmentOffer.recruiterId)}
+          />
+        )
         play = {
           label: 'Join the Betrayers',
           actionText: 'Join',
@@ -1599,9 +1739,11 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
         break
       }
       if (recruitmentTargets) {
-        message = 'Choose a Loyal to recruit.'
+        const ultimatum = recruitmentChoice?.offerKind === 'ultimatum'
+        message = ultimatum ? 'Choose who receives the ultimatum.' : 'Choose a Loyal to invite.'
+        detail = invitationControl
         play = {
-          label: 'Send invitation',
+          label: ultimatum ? 'Send ultimatum' : 'Send invitation',
           actionText: 'Invite',
 
           disabled: !isTarget,
@@ -1631,6 +1773,17 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
           : !castleDay && banishment
             ? nightBroadcast(run)
             : undefined
+      if (conclave && !conclaveLine) {
+        detail = (
+          <>
+            {detail}
+            {run.private.recruitment?.rejectedProposalDay === run.day && (
+              <p>The Conclave could not agree on an invitation. Choose a murder target.</p>
+            )}
+            {invitationControl}
+          </>
+        )
+      }
       play = {
         label: conclave?.sealed
           ? 'Cast sealed murder vote'
@@ -1655,9 +1808,15 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
           ? 'The castle stayed quiet through the night.'
           : ((!playNightFilm ||
               pendingNight?.recruitedId ||
+              pendingNight?.recruitmentOutcome ||
               pendingNight?.sealedBallot?.voterId === viewerId) &&
               describeConclaveVerdict(run, viewerId)) ||
             nightBroadcast(run)
+      if (pendingNight?.ultimatumRefused && pendingNight.targetId === run.humanId)
+        message = 'You stayed Loyal. You leave at dawn.'
+      if (pendingNight?.recruitedId === run.humanId)
+        detail =
+          'Your allies still expect you to keep your vote promises. How you handle them tomorrow is up to you.'
       play = {
         label: 'Open Dawn',
 
@@ -1665,53 +1824,62 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
       }
       break
     case 'end-vote':
-      message = banishment ? banishment + ' Their role stays sealed.' : 'Will you end the season?'
+      message =
+        fireRules === 'betrayers-only'
+          ? 'Only Betrayers remain.'
+          : banishment && run.lastTable?.blind
+            ? banishment + ' Their role stays sealed.'
+            : 'The fire awaits in the Dark Forest.'
       detail = (
         <div className="betrayals-finale-detail">
-          <p>
-            Ending takes a unanimous vote. One Banish Again vote starts another ballot. At{' '}
-            {FINAL_SURVIVOR_COUNT} guests, the season ends automatically. Any surviving Betrayer
-            wins the pot for their side.
-          </p>
+          <p>{fireInstructions(fireRules)}</p>
         </div>
       )
       play = {
-        label: participating ? 'End Season' : 'View decision',
-        actionText: participating ? 'End season' : 'View decision',
+        label: 'Enter the Dark Forest',
+        actionText: 'Enter the forest',
 
-        onClick: () => end(false),
+        onClick: () => setFireOpen(true),
       }
       break
     case 'settled':
-      message = run.result?.winningRole === 'loyal' ? 'The Loyals win.' : 'The Betrayers win.'
+      message =
+        run.result?.winningRole === 'none'
+          ? 'The pot burns.'
+          : run.result?.winningRole === 'loyal'
+            ? 'The Loyals win.'
+            : 'The Betrayers win.'
       detail = run.result && (
         <div className="betrayals-finale-detail">
           <p>{finaleEnding[run.result.reason]}</p>
           <p>
-            {run.result.winningRole === 'loyal'
-              ? 'Only Loyals remained, so they split the pot.'
-              : 'A Betrayer was still in the game. The surviving Betrayers take the pot.'}
+            {run.result.winningRole === 'none'
+              ? 'Everyone poured gasoline. No one receives a payout.'
+              : run.result.winningRole === 'loyal'
+                ? 'Only Loyals remained, so they split the pot.'
+                : run.result.reason === 'betrayers-only'
+                  ? 'The payout follows the final pours.'
+                  : 'A Betrayer was still in the game. The surviving Betrayers take the pot.'}
           </p>
           <p>
             {Object.entries(run.result.payouts)
               .map(([id, amount]) => label(id) + ' ' + amount.toLocaleString())
               .join(', ')}
           </p>
-          {run.seasonRewards?.finaleRevealed && (
+          {(!cue || broadcastResult) && (
             <p>
-              Betrayers:{' '}
-              {view.seats
-                .filter(({ finaleRole }) => finaleRole === 'betrayer')
+              Betrayers revealed{' '}
+              {run.seats
+                .filter(({ id }) => run.private.betrayers.includes(id))
                 .map(({ name }) => name)
-                .join(', ')}
-              .
+                .join(' · ')}
             </p>
           )}
           {!cue && (
             <button
               type="button"
               className="betrayals-inline-action"
-              onClick={() => apply((active) => ({ ...active, presentation: ['credits', 'promo'] }))}
+              onClick={() => apply((active) => ({ ...active, presentation: finaleOutro }))}
             >
               Replay credits
             </button>
@@ -2119,6 +2287,46 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
     if (alphaArmed) play = { ...play, label: 'Lock double nomination', actionText: 'Double vote' }
   }
 
+  if (forestBroadcast && forestRequest.kind !== 'ballot') {
+    if (forestRequest.kind === 'decision') {
+      if (!run.lastTable?.blind && fireRules === 'standard') message = 'Will you end the season?'
+      detail = fireInstructions(fireRules)
+      play = { label: 'View decision', onClick: () => end(false) }
+    } else {
+      play = {
+        label: forestRequest.kind === 'result' ? 'The End' : 'Continue',
+        onClick: () => finishCue(),
+      }
+      if (forestRequest.kind === 'votes') {
+        const votes = run.fireVotes ?? []
+        message =
+          fireRules === 'standard'
+            ? votes.some(({ choice }) => choice === 'banish')
+              ? 'Another banishment will take place.'
+              : 'The vote to end the season was unanimous.'
+            : fireVerdictCopy(fireRules, votes).detail
+        detail = votes
+          .map(
+            ({ voterId, choice }) =>
+              (run.seats.find(({ id }) => id === voterId)?.name ?? 'Guest') +
+              (fireRules !== 'standard'
+                ? choice === 'banish'
+                  ? ' - Gasoline'
+                  : ' - Water'
+                : choice === 'banish'
+                  ? ' · Banish Again'
+                  : ' · End Season')
+          )
+          .join(' / ')
+      } else if (forestRequest.kind === 'table') {
+        message = 'The guests return to the Round Table.'
+      } else if (forestRequest.kind === 'exile') {
+        message = forestRequest.exile?.name + ' was banished. Their role stays sealed.'
+        detail = null
+      }
+    }
+  }
+
   const council =
     votePhase || stage === 'table-reveal' || stage === 'end-vote' || stage === 'settled'
   const afterDark = stage === 'night' || stage === 'night-resolved' || stage === 'role-reveal'
@@ -2162,10 +2370,11 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
             : undefined
         }
         inert={
-          Boolean(cue) ||
+          (Boolean(cue) && !forestBroadcast) ||
+          Boolean(forestOverlay) ||
           discussionVisible ||
           showConclaveDialog ||
-          Boolean(run.pendingAdBreak) ||
+          (Boolean(run.pendingAdBreak) && !(cue && forestBroadcast)) ||
           adBreak.active
         }
       >
@@ -2265,7 +2474,7 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
               conclave?.sealed ? 'The Sealed Ballot' : conclaveChoice ? 'The Conclave' : stageTitle
             }
             message={message}
-            detail={detail}
+            detail={forestBallot ? undefined : detail}
             interactive={Boolean(
               tableFeed || nightPower || dayPower || tablePower || conclave?.alphaAvailable
             )}
@@ -2390,22 +2599,59 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
                   label: 'Reply in the Inbox to continue',
                   actionText: undefined,
                 }
-              : {
-                  ...play,
-                  onClick: () => {
-                    utilities.playEffect('ui:risk_wheel_click', 0.5)
-                    play.onClick()
-                  },
-                  disabled: play.disabled || Boolean(pendingPaidNightShieldPurchase(run)),
-                }
+              : broadcastResult || (votingOnCastleTV && canChooseFire)
+                ? undefined
+                : {
+                    ...play,
+                    onClick: () => {
+                      utilities.playEffect('ui:risk_wheel_click', 0.5)
+                      play.onClick()
+                    },
+                    disabled: play.disabled || Boolean(pendingPaidNightShieldPurchase(run)),
+                  }
           }
           utility={
             finaleActions ||
             recruitmentOffer ||
-            (stage === 'end-vote' && participating) ||
-            showRevealReward ? (
+            showSpectatorSkip ||
+            showRevealReward ||
+            broadcastResult ||
+            (votingOnCastleTV && canChooseFire) ? (
               <>
                 {finaleActions}
+                {votingOnCastleTV && canChooseFire && (
+                  <div className="betrayals-on-air__actions" role="group" aria-label="Finale vote">
+                    <GameButton
+                      variant="secondary_wide"
+                      label={
+                        fireRules === 'betrayers-only'
+                          ? 'Water'
+                          : fireRules === 'loyal-sweep'
+                            ? 'Pour water'
+                            : 'End Season'
+                      }
+                      onClick={() => end(false)}
+                    />
+                    {fireRules !== 'loyal-sweep' && (
+                      <GameButton
+                        variant="secondary_wide"
+                        label={fireRules === 'betrayers-only' ? 'Gasoline' : 'Banish Again'}
+                        onClick={() => end(true)}
+                      />
+                    )}
+                  </div>
+                )}
+                {broadcastResult && (
+                  <div className="betrayals-on-air__actions">
+                    <button
+                      type="button"
+                      className="betrayals-ceremony-action--primary"
+                      onClick={() => finishCue()}
+                    >
+                      The End
+                    </button>
+                  </div>
+                )}
                 {recruitmentOffer && (
                   <button
                     type="button"
@@ -2413,17 +2659,24 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
                     disabled={requiredReply || Boolean(pendingPaidNightShieldPurchase(run))}
                     onClick={() => apply((active) => answerRecruitment(active, token, false))}
                   >
-                    {recruitmentOffer.shielded ? 'Decline and stay Loyal' : 'Decline and leave'}
+                    {recruitmentDeclineLabel(recruitmentOffer.offerKind, recruitmentOffer.shielded)}
                   </button>
                 )}
-                {stage === 'end-vote' && participating && (
-                  <button
-                    type="button"
-                    className="betrayals-inline-action"
-                    onClick={() => end(true)}
-                  >
-                    Banish Again
-                  </button>
+                {showSpectatorSkip && (
+                  <div className="betrayals-on-air__actions">
+                    <button
+                      type="button"
+                      className="betrayals-ceremony-action--compact"
+                      onClick={() => void followFinale()}
+                    >
+                      Skip to the finale
+                    </button>
+                    {spectatorSkipNotice === run.id && (
+                      <p role="status">
+                        The finale could not load yet. You can keep watching this season.
+                      </p>
+                    )}
+                  </div>
                 )}
                 {showRevealReward && (
                   <BetrayalsRewardActions key={run.id} onClaim={claimSeasonReward} />
@@ -2498,6 +2751,12 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
               )
             }
             onClose={() => setSocialOpen(false)}
+            recruitmentClaim={
+              recruitmentClaim && {
+                ...recruitmentClaim,
+                onShare: (id) => void apply((active) => shareRecruitmentClaim(active, token, id)),
+              }
+            }
             onGeneralMove={
               generalSocialOpen(run)
                 ? (kind, guests, details) => {
@@ -2599,6 +2858,7 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
           view={view}
           vote={conclave ?? undefined}
           recruitmentTargets={recruitmentTargets}
+          recruitmentKind={recruitmentChoice?.offerKind}
           showFilm={playNightFilm}
           line={conclaveLine}
           step={conclaveStep}
@@ -2609,7 +2869,15 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
             if (showSealedBallot) utilities.playEffect('ui:risk_wheel_click', 0.5)
             advanceConclave(alphaArmed)
           }}
-          ballotControl={alphaControl}
+          ballotControl={
+            <>
+              {!recruitmentTargets && alphaControl}
+              {invitationControl}
+              {run.private.recruitment?.rejectedProposalDay === run.day && (
+                <p>The Conclave could not agree on an invitation. Choose a murder target.</p>
+              )}
+            </>
+          }
           doubleVote={alphaArmed}
           onBack={() => moveConclave(conclaveStep - 1)}
           onSkip={() => moveConclave(conclaveLines.length)}
@@ -2659,6 +2927,36 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
           onComplete={finishCue}
         />
       )}
+      {forestOverlay && forestRequest && forestState && (
+        <ForestCinema key={'forest:' + run.id}>
+          <BetrayalsFinaleSequence
+            key={presentationId + ':' + forestRequest.kind}
+            run={run}
+            request={forestRequest}
+            state={forestState}
+            playerPortrait={portrait}
+            canVote={canChooseFire}
+            onVote={(choice) => end(choice === 'banish')}
+            onBack={() => setFireOpen(false)}
+            onReveal={() => setRevealedFinaleId(presentationId ?? undefined)}
+            onContinue={finishCue}
+            ballot={
+              forestBallot
+                ? {
+                    targets,
+                    selected,
+                    onSelect: setSelected,
+                    label: play.label,
+                    disabled: play.disabled || Boolean(run.pendingAdBreak),
+                    onSubmit: play.onClick,
+                    count: tableFeed,
+                    runoff: Boolean(run.runoffIds),
+                  }
+                : undefined
+            }
+          />
+        </ForestCinema>
+      )}
       {cinematic && compactExit && (
         <BriefRosterExit
           key={cinematic.id}
@@ -2669,7 +2967,11 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
       )}
       {cinematic && !compactExit && (
         <CinematicScene
-          key={cinematic.id}
+          key={
+            cinematic.kind === 'recruitment-offer' || cinematic.kind === 'recruitment-answer'
+              ? run.id + ':' + run.day + ':recruitment'
+              : cinematic.id
+          }
           scene={cinematic}
           reducedMotion={utilities.preferences.reducedMotion || shownCue === 'awakening'}
           autoAdvance={
@@ -2678,6 +2980,9 @@ export default function BetrayalsScreen({ profiles }: { profiles?: BetrayalsProf
           fadeToGame={(run.presentation?.length ?? 0) <= 1}
           playEffect={utilities.playEffect}
           onFinaleReveal={setRevealedFinaleId}
+          onRecruitmentAnswer={(accept) => {
+            void apply((active) => answerRecruitment(active, token, accept), 'recruitment-offer')
+          }}
           onDepartureWalkChange={setDepartureWalkId}
           getRosterSeat={getRosterSeat}
           onComplete={finishCue}

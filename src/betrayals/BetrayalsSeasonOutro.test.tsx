@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { BetrayalsSeasonOutro } from './BetrayalsSeasonOutro'
+import { prepareBetrayalsCredits } from './betrayalsOutroMedia'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -52,9 +53,36 @@ it('offers a tap to start when muted autoplay is blocked', async () => {
   const complete = vi.fn()
   render(<BetrayalsSeasonOutro clip="promo" volume={0} onComplete={complete} />)
 
+  expect(screen.getByRole('button', { name: 'Skip kolequant games promo' })).toHaveClass(
+    'cinematic-skip-button'
+  )
   fireEvent.click(await screen.findByRole('button', { name: 'Play video' }))
   expect(play).toHaveBeenCalledTimes(2)
   expect(complete).not.toHaveBeenCalled()
   fireEvent.ended(screen.getByLabelText('Kolequant Games promo', { selector: 'video' }))
   expect(complete).toHaveBeenCalledTimes(1)
+})
+
+it('reuses the credits preloaded during the iOS winner reveal', async () => {
+  vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('ios')
+  const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined)
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
+  const fetchFile = vi.fn().mockResolvedValue({ ok: true, blob: async () => new Blob(['credits']) })
+  vi.stubGlobal('fetch', fetchFile)
+  class MediaURL extends URL {
+    static createObjectURL = vi.fn().mockReturnValue('blob:preloaded-credits')
+    static revokeObjectURL = vi.fn()
+  }
+  vi.stubGlobal('URL', MediaURL)
+
+  prepareBetrayalsCredits()
+  expect(fetchFile).toHaveBeenCalledTimes(1)
+  render(<BetrayalsSeasonOutro clip="credits" volume={0} onComplete={vi.fn()} />)
+
+  await waitFor(() => expect(play).toHaveBeenCalledTimes(1))
+  expect(screen.getByLabelText('Season credits', { selector: 'video' })).toHaveAttribute(
+    'src',
+    'blob:preloaded-credits'
+  )
+  expect(fetchFile).toHaveBeenCalledTimes(1)
 })

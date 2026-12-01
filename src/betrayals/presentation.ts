@@ -1,18 +1,30 @@
 import type { CinematicSceneData } from './CinematicScene'
-import { aiGoodWitch, conclaveGuests, describeConclaveVerdict } from './night'
-import type { PresentationCue, Run } from './run'
+import { aiGoodWitch, conclaveGuests, describeConclaveVerdict, hasActiveBetrayer } from './night'
+import { recruitmentAnswerFor, recruitmentFor } from './recruitment'
+import { activeBetrayerIds, type PresentationCue, type Run } from './run'
 
 export function presentationAfter(
   before: Run,
   after: Run,
   playNightFilm = true
 ): PresentationCue[] {
-  if (before.id !== after.id || before.phase === after.phase) return []
+  if (before.id !== after.id) return []
+  if (
+    after.phase === 'night' &&
+    after.private.recruitment?.pending?.targetId === after.humanId &&
+    !before.private.recruitment?.pending
+  )
+    return ['recruitment-offer']
+  if (before.phase === after.phase) return []
+  if (before.phase === 'night' && recruitmentAnswerFor(after, after.humanId))
+    return ['recruitment-answer']
 
   if (after.phase === 'settled') {
     if (before.phase === 'night-resolved' && playNightFilm)
       return ['castle-wakes', 'finale', 'credits', 'promo']
     if (before.phase === 'table-reveal') return ['departure', 'finale', 'credits', 'promo']
+    if (before.phase === 'end-vote' && after.fireVotes?.length)
+      return ['fire-verdict', 'finale', 'credits', 'promo']
     return ['finale', 'credits', 'promo']
   }
 
@@ -25,14 +37,16 @@ export function presentationAfter(
       return ['safety-results']
     case 'shield-deals':
       return after.day === 1 ? ['round-table'] : []
-    case 'final-challenge':
-      return ['round-table']
+    case 'end-vote':
+      return after.phase === 'final-banishment' ? ['fire-verdict', 'round-table'] : []
     case 'round-table':
       if (after.phase !== 'night' || !playNightFilm) return []
       return !aiGoodWitch(after) && conclaveGuests(after, after.humanId).length
         ? ['nightfall', 'conclave-arrival']
         : ['nightfall']
     case 'table-reveal':
+      if (after.phase === 'final-challenge')
+        return after.loyalSweep ? ['departure'] : ['departure', 'final-five']
       if (after.phase !== 'night' || !playNightFilm) return ['departure']
       return !aiGoodWitch(after) && conclaveGuests(after, after.humanId).length
         ? ['departure', 'nightfall', 'conclave-arrival']
@@ -42,9 +56,12 @@ export function presentationAfter(
       return !aiGoodWitch(after) && conclaveGuests(after, after.humanId).length
         ? ['nightfall', 'conclave-arrival']
         : ['nightfall']
+    case 'final-challenge':
+      return after.loyalSweep && after.phase === 'end-vote' ? ['final-five'] : []
     case 'night': {
+      if (after.loyalSweep) return []
       const decision = after.private.pendingNight
-      if (decision?.castleEffect?.kind === 'good-witch') return []
+      if (decision?.castleEffect?.kind === 'good-witch' || !hasActiveBetrayer(before)) return []
       if (after.dayFlow?.castleDay) {
         const cue: PresentationCue =
           decision?.sealedBallot?.voterId === after.humanId ||
@@ -52,10 +69,11 @@ export function presentationAfter(
             ? 'conclave-seal'
             : 'conclave-shadow'
         const cues: PresentationCue[] = playNightFilm ? [cue] : []
-        if (decision?.targetId && !decision.blocked) cues.push('death-letter')
+        if (decision?.targetId && !decision.blocked && !decision.ultimatumRefused)
+          cues.push('death-letter')
         return cues
       }
-      if (decision?.targetId === after.humanId && !decision.blocked)
+      if (decision?.targetId === after.humanId && !decision.blocked && !decision.ultimatumRefused)
         return playNightFilm ? ['death-letter'] : []
       const participating = after.seats.some(({ id, exit }) => id === after.humanId && !exit)
       return playNightFilm && participating && after.private.betrayers.includes(after.humanId)
@@ -65,9 +83,18 @@ export function presentationAfter(
     case 'night-resolved': {
       const victim = after.lastDawn?.eliminatedId
       const morning: PresentationCue[] = playNightFilm ? ['castle-wakes'] : []
-      if (!victim || before.private.pendingNight?.filmPlayed) return morning
-      if (playNightFilm && victim !== after.humanId) morning.unshift('death-letter')
-      return [...morning, 'awakening']
+      const arrival: PresentationCue[] =
+        after.phase === 'final-challenge' && !after.loyalSweep ? ['final-five'] : []
+      if (!victim) return [...morning, ...arrival]
+      if (before.private.pendingNight?.filmPlayed)
+        return arrival.length ? [...morning, 'awakening', ...arrival] : morning
+      if (
+        playNightFilm &&
+        victim !== after.humanId &&
+        !before.private.pendingNight?.ultimatumRefused
+      )
+        morning.unshift('death-letter')
+      return [...morning, 'awakening', ...arrival]
     }
     default:
       return []
@@ -87,6 +114,16 @@ const nightSkies = ['crescent', 'quarter', 'gibbous', 'full', 'waning', 'storm']
 export type NightRoom = {
   sky: (typeof nightSkies)[number]
   silhouette: 'narrow' | 'broad'
+}
+
+function hotelNight(run: Run, night: number) {
+  const skyIndex = (run.publicSeed >>> 0) + night - 1
+  const skyCycle = Math.floor(skyIndex / nightSkies.length)
+  const nightRoom: NightRoom = {
+    sky: nightSkies[skyIndex % nightSkies.length],
+    silhouette: (night + skyCycle) % 2 === 0 ? 'narrow' : 'broad',
+  }
+  return { nightRoom, weather: castleWeather(run, night) }
 }
 
 const dawnLossLines = [
@@ -125,7 +162,10 @@ export function castleWeather(run: Run, day = run.day): CastleWeather {
 
 export function cinematicFor(
   run: Run,
-  cue: Exclude<PresentationCue, 'safety-results' | 'sunrise' | 'credits' | 'promo'>,
+  cue: Exclude<
+    PresentationCue,
+    'safety-results' | 'sunrise' | 'credits' | 'promo' | 'fire-verdict'
+  >,
   actorId: string | null,
   castleExterior: string
 ): CinematicSceneData {
@@ -188,22 +228,48 @@ export function cinematicFor(
       const beforeDawn = run.phase === 'night-resolved'
       const subject = seat(beforeDawn ? run.private.pendingNight?.targetId : victim)
       const night = Math.max(1, run.day - Number(!beforeDawn))
-      const skyIndex = (run.publicSeed >>> 0) + night - 1
-      const skyCycle = Math.floor(skyIndex / nightSkies.length)
       return {
         ...scene,
+        ...hotelNight(run, night),
         subject: subject ? guests([subject])[0] : undefined,
-        weather: castleWeather(run, night),
         openingTitle: beforeDawn ? undefined : 'What happened during the night…',
-        // The same night always gets the same view, independent of the victim.
-        nightRoom: {
-          sky: nightSkies[skyIndex % nightSkies.length],
-          silhouette: (night + skyCycle) % 2 === 0 ? 'narrow' : 'broad',
-        },
       }
+    }
+    case 'recruitment-offer': {
+      const offer = recruitmentFor(run, actorId)
+      if (offer?.kind !== 'offer' || offer.offerKind === 'legacy') return scene
+      const subject = seat(actorId)
+      return {
+        ...scene,
+        ...hotelNight(run, run.day),
+        subject: subject && guests([subject])[0],
+        recruitment: { kind: offer.offerKind, recruiter: seat(offer.recruiterId) },
+      }
+    }
+    case 'recruitment-answer': {
+      const answer = recruitmentAnswerFor(run, actorId)
+      if (!answer) return scene
+      const recruiter =
+        answer.kind === 'ultimatum'
+          ? seat(activeBetrayerIds(run).find((id) => id !== actorId))
+          : undefined
+      return { ...scene, recruitment: { ...answer, recruiter } }
     }
     case 'elimination':
       return { ...scene, subject: seat(victim) }
+    case 'final-five':
+      return {
+        ...scene,
+        cast: guests(
+          run.loyalSweep?.finalists
+            ? cast.filter(({ id }) => run.loyalSweep?.finalists?.includes(id))
+            : cast
+        ),
+        title: 'The Final Five',
+        subtitle: run.loyalSweep
+          ? 'The Loyals won the hunt.'
+          : 'One last challenge. One shared pot.',
+      }
     case 'departure': {
       const banished = seat(run.lastTable?.banishedId)
       const subject = banished?.exit?.day === run.day ? banished : undefined
@@ -222,16 +288,21 @@ export function cinematicFor(
       }
     case 'finale': {
       const result = run.result
-      const winners = Object.entries(result?.payouts ?? {}).map(([id, amount]) => ({
-        name: seat(id)?.name ?? 'Contestant',
-        amount,
-      }))
       return {
         ...scene,
-        title: result?.winningRole === 'loyal' ? 'The Loyals win' : 'The Betrayers win',
-        winners,
-        pot: run.pot,
-        verdict: result?.winningRole,
+        title:
+          result?.winningRole === 'none'
+            ? 'The pot burns'
+            : result?.winningRole === 'loyal'
+              ? 'The Loyals win'
+              : 'The Betrayers win',
+        winners: result ? guests(cast.filter(({ id }) => Object.hasOwn(result.payouts, id))) : [],
+        revealedBetrayers: result
+          ? run.seats
+              .filter(({ id }) => run.private.betrayers.includes(id))
+              .map(({ id, name }) => ({ id, name }))
+          : [],
+        verdict: result?.winningRole === 'none' ? undefined : result?.winningRole,
       }
     }
     case 'interlude':

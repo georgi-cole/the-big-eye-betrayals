@@ -1,0 +1,102 @@
+.recruitment-letter__message {
+  position: absolute;
+  top: 43%;
+  left: 50%;
+  width: 75%;
+  display: grid;
+  gap: 0.55rem;
+  translate: -50% -50%;
+  rotate: -13deg;
+  color: #372016;
+  font:
+    italic clamp(1.15rem, 6cqw, 2.2rem) Georgia,
+    serif;
+  text-align: center;
+  mix-blend-mode: multiply;
+}
+
+.recruitment-letter__message span + span {
+  font-size: 0.7em;
+  opacity: 0.85;
+}
+
+.recruitment-visitor .betrayals-cine__backdrop {
+  object-position: 42% center;
+  filter: brightness(0.55) saturate(0.84) blur(1.5px);
+}
+
+.recruitment-visitor__figure {
+  position: absolute;
+  left: 50%;
+  bottom: 8%;
+  width: min(94cqw, 75cqh);
+  height: 75%;
+  object-fit: contain;
+  object-position: center bottom;
+  translate: -50% 0;
+  filter: drop-shadow(0 1rem 2rem #100b0bc9);
+  mask-image: linear-gradient(#000 75%, transparent 98%);
+  animation: recruitment-visitor-reveal 850ms ease-out both;
+}
+
+.recruitment-visitor__figure[data-portrait] {
+  width: min(74cqw, 52cqh);
+  height: 65%;
+  bottom: 15%;
+  object-fit: cover;
+  object-position: center 28%;
+  mask-image: radial-gradient(ellipse at 50% 39%, #000 32%, transparent 73%);
+}
+
+.recruitment-visitor::after {
+  background: linear-gradient(0deg, #080a10 0%, #080a10ad 19%, transparent 48%);
+}
+
+.recruitment-reply[data-reply='joined'] .betrayals-cine__backdrop {
+  filter: sepia(0.19) contrast(1.08);
+}
+
+.recruitment-reply[data-reply='left'] .betrayals-cine__backdrop {
+  animation: recruitment-hall-fade 2.4s ease-out both;
+}
+
+.betrayals-cine[data-recruitment-choice] .betrayals-cine__caption {
+  padding-bottom: calc(4.2rem + var(--cine-controls));
+  background: linear-gradient(0deg, #080a10 6%, #080a10f0 45%, transparent 100%);
+}
+
+.betrayals-cine[data-recruitment-choice] .betrayals-cine__controls {
+  gap: 0.6rem;
+  inset-inline: max(0.75rem, var(--safe-left)) max(0.75rem, var(--safe-right));
+}
+
+.betrayals-cine[data-recruitment-choice] .betrayals-cine__controls button {
+  min-width: 0;
+  min-height: 3rem;
+  padding-inline: clamp(0.65rem, 3cqw, 1.15rem);
+  font-size: clamp(0.74rem, 3.8cqw, 1rem);
+}
+
+@keyframes recruitment-visitor-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(3%) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes recruitment-hall-fade {
+  from {
+    opacity: 1;
+    transform: scale(1.035);
+  }
+
+  to {
+    opacity: 0.2;
+    transform: scale(1);
+  }
+}

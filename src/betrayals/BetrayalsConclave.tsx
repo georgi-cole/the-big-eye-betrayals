@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import CinematicSkipButton from '../components/CinematicSkipButton/CinematicSkipButton'
 import GameBackButton from '../components/ui/GameBackButton/GameBackButton'
 import type { CinematicCastMember } from './CinematicScene'
 import { ConclaveFilm } from './ConclaveFilm'
@@ -66,6 +67,7 @@ export function ConclaveDiscussion({
   view,
   vote,
   recruitmentTargets,
+  recruitmentKind,
   showFilm = true,
   line,
   step,
@@ -89,6 +91,7 @@ export function ConclaveDiscussion({
   view: ReturnType<typeof viewFor>
   vote?: ConclaveView
   recruitmentTargets?: readonly string[]
+  recruitmentKind?: import('./recruitment').RecruitmentKind
   showFilm?: boolean
   line?: ConclaveLine
   step: number
@@ -205,14 +208,10 @@ export function ConclaveDiscussion({
                 : (subphase ?? 'The Conclave')}
         </h1>
         {(opening || sealedVerdict || (line && !verdict)) && (
-          <button
-            type="button"
-            className="betrayals-ceremony-action--secondary betrayals-conclave-dialog__skip"
-            aria-label={opening || sealedVerdict ? 'Skip cinematic' : 'Skip to ballot'}
+          <CinematicSkipButton
+            ariaLabel={opening || sealedVerdict ? 'Skip cinematic' : 'Skip to ballot'}
             onClick={skip}
-          >
-            Skip
-          </button>
+          />
         )}
       </header>
       {opening || verdict ? (
@@ -249,7 +248,9 @@ export function ConclaveDiscussion({
               {sealed
                 ? 'Who receives the letter?'
                 : recruitmentTargets
-                  ? 'Who will you recruit?'
+                  ? recruitmentKind === 'ultimatum'
+                    ? 'Who receives the ultimatum?'
+                    : 'Who will you invite?'
                   : vote?.runoff
                     ? 'Runoff ballot'
                     : 'Who do you nominate?'}
@@ -265,7 +266,9 @@ export function ConclaveDiscussion({
               reducedMotion={reducedMotion || !showFilm}
               onSelect={onSelect}
             />
-            {selected && vote?.ownArgument && <p aria-live="polite">{vote.ownArgument}</p>}
+            {selected && !recruitmentTargets && vote?.ownArgument && (
+              <p aria-live="polite">{vote.ownArgument}</p>
+            )}
             {ballotControl}
           </section>
         )
@@ -295,7 +298,9 @@ export function ConclaveDiscussion({
                     ? 'Continue'
                     : 'Open ballot'
                   : recruitmentTargets
-                    ? 'Send invitation'
+                    ? recruitmentKind === 'ultimatum'
+                      ? 'Send ultimatum'
+                      : 'Send invitation'
                     : vote?.runoff
                       ? 'Lock runoff vote'
                       : doubleVote

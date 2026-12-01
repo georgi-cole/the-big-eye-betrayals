@@ -20,6 +20,7 @@ test('Betrayals packaging prunes legacy media and preserves shared gameplay medi
     'assets/credits/big-eye-cinematic-background.mp4',
     'assets/music/weekend_2.mp3',
     'assets/music/move into me confessional.mp3',
+    'assets/ceremonies/characters/pax/ceremony-decision-back.webp',
     'assets/ceremonies/characters/pax/ceremony-royal-standing-r2.webp',
     'minigames/twin-remastered/part2/index.html',
   ]
@@ -31,12 +32,20 @@ test('Betrayals packaging prunes legacy media and preserves shared gameplay medi
     'assets/ceremonies/characters/pax/ceremony-front.webp',
     'assets/ceremonies/characters/pax/ceremony-exit-back.webp',
     'assets/ceremonies/walks/pax.webp',
+    'assets/betrayals/final-five/finale-wall-drips.png',
     'assets/minigames/boxed-out/stage.webp',
     'assets/betrayals/hotel-night/echo-sealed.webp',
     'assets/betrayals/hotel-night/echo-open.webp',
     'assets/sounds/cinematic/HousematesBio.mp4',
   ]
-  for (const file of [...removed, ...retained]) {
+  const streamed = [
+    'assets/betrayals/finale-film/v1/ritual-clearing.jpg',
+    'assets/betrayals/finale-film/v1/embers-motion.webp',
+    'assets/betrayals/finale-film/v1/shots/pax.jpg',
+    'assets/betrayals/finale-film/v1/shots/player-pov.jpg',
+    'assets/betrayals/finale-film/v1/player-goblet.webp',
+  ]
+  for (const file of [...removed, ...retained, ...streamed]) {
     const target = path.join(source, file)
     await mkdir(path.dirname(target), { recursive: true })
     await writeFile(target, file)
@@ -49,10 +58,19 @@ test('Betrayals packaging prunes legacy media and preserves shared gameplay medi
     audit.excludedBytes,
     removed.reduce((bytes, file) => bytes + Buffer.byteLength(file), 0)
   )
-  for (const file of retained) assert.equal(await readFile(path.join(output, file), 'utf8'), file)
+  for (const file of [...retained, ...streamed])
+    assert.equal(await readFile(path.join(output, file), 'utf8'), file)
   for (const file of removed) {
     assert.equal(await readFile(path.join(source, file), 'utf8'), file)
     await assert.rejects(readFile(path.join(output, file)), { code: 'ENOENT' })
+  }
+  const native = path.join(root, 'dist-native')
+  await cp(source, native, { recursive: true })
+  const nativeAudit = await excludeBetrayalsUnusedAssets(root, native, { excludeFinaleFilm: true })
+  assert.deepEqual(nativeAudit.excludedPaths.sort(), [...removed, ...streamed].sort())
+  for (const file of streamed) {
+    assert.equal(await readFile(path.join(source, file), 'utf8'), file)
+    await assert.rejects(readFile(path.join(native, file)), { code: 'ENOENT' })
   }
   await assert.rejects(excludeBetrayalsUnusedAssets(root, source), /separate from public assets/)
 })

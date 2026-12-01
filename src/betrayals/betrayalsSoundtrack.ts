@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useEffectEvent, useRef } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { SoundManager } from '../services/sound/SoundManager'
+import { watchBetrayerCredits } from './betrayalsFinaleTiming'
 import type { PresentationCue, Role, Run } from './run'
 
 export type BetrayalsMusicScene =
@@ -9,6 +10,7 @@ export type BetrayalsMusicScene =
   | 'dawn'
   | 'immunity'
   | 'safety'
+  | 'final-five'
   | 'end-vote'
   | 'round-table'
   | 'walk-of-shame'
@@ -59,20 +61,21 @@ export const BETRAYALS_SOUNDTRACKS: Readonly<Record<BetrayalsMusicScene, Soundtr
   dawn: bundledTrack('the-castle-wakes.mp3', 0.5),
   immunity: bundledTrack('the-immunity-trial.mp3', 0.55),
   safety: bundledTrack('shields-in-shadow.mp3', 0.52),
+  'final-five': bundledTrack('the-final-five.mp3', 0.66),
   'end-vote': bundledTrack('one-more.mp3', 0.54),
   'round-table': soundtrack('the-round-table-candlelit-intrigue.mp3', 0, true, 0.58),
   'walk-of-shame': bundledTrack('walk-of-shame.mp3', 0.63, false),
   conclave: soundtrack('the-conclave-the-hollow-withdrawal.mp3', 0, true, 0.38),
   murder: soundtrack('the-murder-the-castles-final-bell.mp3', 210, true, 0.66),
-  'loyals-win': soundtrack('loyals-win-the-final-chord.mp3', 0, false, 0.72),
-  'betrayers-win': soundtrack('the-betrayers-win-the-hollow-withdrawal.mp3', 90, false, 0.72),
+  'loyals-win': bundledTrack('loyals-win-the-final-chord.mp3', 0.76, false),
+  'betrayers-win': bundledTrack('the-betrayers-win-the-hollow-withdrawal.mp3', 0.76, false),
 }
 
 export function resolveBetrayalsSoundtrackScene(
   run: Run | null,
   homeOpen: boolean,
   cue?: PresentationCue,
-  { finaleRevealed = false, departureWalking = false } = {}
+  { finaleRevealed = false, departureWalking = false, challengePlaying = false } = {}
 ): BetrayalsMusicScene {
   if (!run || homeOpen) return 'intro-hub'
 
@@ -93,10 +96,16 @@ export function resolveBetrayalsSoundtrackScene(
     case 'conclave-arrival':
     case 'conclave-shadow':
     case 'conclave-seal':
+    case 'recruitment-offer':
+    case 'recruitment-answer':
       return 'conclave'
     case 'death-letter':
     case 'elimination':
       return 'murder'
+    case 'final-five':
+      return 'final-five'
+    case 'fire-verdict':
+      return 'end-vote'
     case 'finale':
       if (!finaleRevealed) return 'end-vote'
       break
@@ -106,8 +115,9 @@ export function resolveBetrayalsSoundtrackScene(
     case 'dawn':
       return 'dawn'
     case 'immunity':
-    case 'final-challenge':
       return 'immunity'
+    case 'final-challenge':
+      return challengePlaying ? 'immunity' : 'final-five'
     case 'safety':
       return 'safety'
     case 'end-vote':
@@ -121,16 +131,21 @@ export function resolveBetrayalsSoundtrackScene(
       // Keep the same bed until an outcome is visibly presented.
       return 'conclave'
     case 'settled':
-      return run.result?.winningRole === 'loyal' ? 'loyals-win' : 'betrayers-win'
+      return run.result?.winningRole === 'none'
+        ? 'end-vote'
+        : run.result?.winningRole === 'loyal'
+          ? 'loyals-win'
+          : 'betrayers-win'
     default:
       return 'inside-castle'
   }
 }
 
 const MUSIC_OWNER = 'betrayals:scene-soundtrack'
-const FADE_OUT_MS = 650
-const FADE_IN_MS = 850
+const SCENE_FADE_MS = 850
+const WINNER_FADE_MS = 300
 const WALK_FADE_MS = 60
+const CREDITS_FADE_MS = 400
 const STREAM_START_TIMEOUT_MS = 12_000
 
 type ActiveSoundtrack = {
@@ -147,17 +162,38 @@ type ActiveSoundtrack = {
 
 export class BetrayalsSoundtrackController {
   private active: ActiveSoundtrack | null = null
+  private outgoing: ActiveSoundtrack | null = null
   private preparedWalk: HTMLAudioElement | null = null
   private generation = 0
   private fadeFrame: number | null = null
   private finishFade: (() => void) | null = null
   private pendingSeekCleanup: (() => void) | null = null
+  private stopCreditsWatch?: () => void
+  private stopCreditsTail?: () => void
+  private creditsTail: ActiveSoundtrack | null = null
 
-  transition(scene: BetrayalsMusicScene | null, fallbackOnly = false): Promise<void> {
+  transition(
+    scene: BetrayalsMusicScene | null,
+    fadeToCredits = false,
+    onBetrayerCredits?: () => boolean
+  ): Promise<void> {
     const generation = ++this.generation
+    this.stopCreditsWatch?.()
+    this.stopCreditsWatch = undefined
+    this.stopCreditsTail?.()
+    this.stopCreditsTail = undefined
     this.cancelFade()
     this.cancelPendingSeek()
-    return this.applyTransition(generation, scene, fallbackOnly)
+    const tail = this.creditsTail
+    this.creditsTail = null
+    const transition = this.applyTransition(generation, scene, fadeToCredits, tail)
+    const active = this.active
+    if (scene === 'betrayers-win' && active?.scene === scene && onBetrayerCredits) {
+      this.stopCreditsWatch = watchBetrayerCredits(active.audio, (playing) => {
+        if (onBetrayerCredits() && playing) this.creditsTail = active
+      })
+    }
+    return transition
   }
 
   prepareWalk(): () => void {
@@ -186,30 +222,68 @@ export class BetrayalsSoundtrackController {
   private async applyTransition(
     generation: number,
     scene: BetrayalsMusicScene | null,
-    fallbackOnly: boolean
+    fadeToCredits: boolean,
+    tail: ActiveSoundtrack | null
   ): Promise<void> {
-    const previous = this.active
-    if (previous) {
-      if (scene) {
-        const walkTransition = scene === 'walk-of-shame' || previous.scene === 'walk-of-shame'
-        await this.fade(
-          previous,
-          0,
-          previous.audio.ended ? 0 : walkTransition ? WALK_FADE_MS : FADE_OUT_MS,
-          generation
-        )
-      }
-      if (generation !== this.generation) return
-      this.release(previous, false)
-    }
-
-    if (generation !== this.generation) return
     if (!scene) {
+      const active = this.active
+      const outgoing = this.outgoing
+      if (
+        fadeToCredits &&
+        active &&
+        active === tail &&
+        !active.audio.paused &&
+        !active.audio.ended
+      ) {
+        if (outgoing) this.release(outgoing, false)
+        this.retireCreditsTail(active)
+        return
+      }
+      if (fadeToCredits && active) {
+        await this.fade(active, CREDITS_FADE_MS, generation, outgoing, 0)
+        if (generation !== this.generation) return
+      }
+      if (outgoing) this.release(outgoing, false)
+      if (active) this.release(active, false)
       void SoundManager.syncMusic()
       return
     }
 
-    await this.startScene(scene, generation, fallbackOnly)
+    if (this.outgoing) {
+      if (!this.active || this.active.baseVolume < this.outgoing.baseVolume) {
+        if (this.active) this.release(this.active, false)
+        this.active = this.outgoing
+        this.outgoing = null
+      } else this.release(this.outgoing, false)
+    }
+
+    if (this.active?.scene === scene) {
+      if (this.active.audio.ended || !this.active.ready) return
+      await this.playAndFade(this.active, generation)
+      return
+    }
+
+    this.outgoing = this.active
+    await this.startScene(scene, generation, false)
+  }
+
+  private retireCreditsTail(active: ActiveSoundtrack): void {
+    const { audio } = active
+    const finish = () => {
+      this.stopCreditsTail?.()
+      this.stopCreditsTail = undefined
+      if (this.active === active) this.release(active, false)
+    }
+    const timeout = window.setTimeout(finish, 3000)
+    audio.addEventListener('ended', finish)
+    audio.addEventListener('pause', finish)
+    audio.addEventListener('error', finish)
+    this.stopCreditsTail = () => {
+      window.clearTimeout(timeout)
+      audio.removeEventListener('ended', finish)
+      audio.removeEventListener('pause', finish)
+      audio.removeEventListener('error', finish)
+    }
   }
 
   private async startScene(
@@ -249,8 +323,7 @@ export class BetrayalsSoundtrackController {
       if (
         !definition.loop ||
         startAtSec === 0 ||
-        this.active !== active ||
-        generation !== this.generation
+        (this.active !== active && this.outgoing !== active)
       ) {
         return
       }
@@ -258,16 +331,14 @@ export class BetrayalsSoundtrackController {
       void audio.play().catch(() => undefined)
     }
     active.errorHandler = () => {
-      void this.switchToFallback(active, generation)
+      void this.switchToFallback(active, this.generation)
     }
 
     this.active = active
-    SoundManager.claimExternalMusic(MUSIC_OWNER, audio, 0)
+    SoundManager.claimExternalMusic(MUSIC_OWNER, audio, 0, Boolean(this.outgoing))
     if (!active.fallback) {
       audio.addEventListener('error', active.errorHandler)
-      if (remoteSource) {
-        active.startupTimer = window.setTimeout(active.errorHandler, STREAM_START_TIMEOUT_MS)
-      }
+      active.startupTimer = window.setTimeout(active.errorHandler, STREAM_START_TIMEOUT_MS)
     }
 
     const seekReady = await this.seekToStart(active, startAtSec, generation)
@@ -276,11 +347,10 @@ export class BetrayalsSoundtrackController {
         return
       }
       if (!active.fallback) {
-        this.release(active, true)
-        await this.startScene(scene, generation, true)
+        await this.switchToFallback(active, generation)
         return
       }
-      this.release(active, true)
+      this.recoverOutgoing(active, generation)
       return
     }
     active.ready = true
@@ -292,8 +362,8 @@ export class BetrayalsSoundtrackController {
       generation === this.generation &&
       this.active === active
     ) {
-      this.release(active, true)
-      if (!active.fallback) await this.startScene(scene, generation, true)
+      if (active.fallback) this.recoverOutgoing(active, generation)
+      else await this.switchToFallback(active, generation)
     }
   }
 
@@ -308,8 +378,6 @@ export class BetrayalsSoundtrackController {
     }
     active.fallbackRequested = true
     this.cancelPendingSeek()
-    await this.fade(active, 0, FADE_OUT_MS, generation)
-    if (generation !== this.generation || this.active !== active) return
     this.release(active, false)
     await this.startScene(active.scene, generation, true)
   }
@@ -370,42 +438,49 @@ export class BetrayalsSoundtrackController {
     }
 
     if (generation !== this.generation || this.active !== active) {
-      active.audio.pause()
+      if (this.active !== active && this.outgoing !== active) active.audio.pause()
       return 'failed'
     }
 
     this.clearStartupTimer(active)
-    const fadeInMs = active.scene === 'walk-of-shame' ? WALK_FADE_MS : FADE_IN_MS
-    await this.fade(active, BETRAYALS_SOUNDTRACKS[active.scene].volume, fadeInMs, generation)
+    const outgoing = this.outgoing
+    const fadeMs =
+      active.scene === 'walk-of-shame'
+        ? WALK_FADE_MS
+        : active.scene.endsWith('-win')
+          ? WINNER_FADE_MS
+          : SCENE_FADE_MS
+    await this.fade(active, fadeMs, generation, outgoing)
+    if (outgoing && generation === this.generation) this.release(outgoing, false)
     return 'played'
+  }
+
+  private recoverOutgoing(active: ActiveSoundtrack, generation: number): void {
+    const outgoing = this.outgoing
+    this.release(active, !outgoing)
+    if (!outgoing) return
+    this.active = outgoing
+    this.outgoing = null
+    void this.fade(outgoing, SCENE_FADE_MS, generation, null)
   }
 
   private fade(
     active: ActiveSoundtrack,
-    targetVolume: number,
     durationMs: number,
-    generation: number
+    generation: number,
+    outgoing: ActiveSoundtrack | null,
+    target = BETRAYALS_SOUNDTRACKS[active.scene].volume
   ): Promise<void> {
-    if (durationMs <= 0 || active.baseVolume === targetVolume) {
-      active.baseVolume = targetVolume
-      SoundManager.setExternalMusicVolume(MUSIC_OWNER, active.audio, targetVolume)
-      return Promise.resolve()
-    }
-
-    const startVolume = active.baseVolume
+    if (active.baseVolume === target && !outgoing) return Promise.resolve()
+    const start = active.baseVolume
+    const outgoingStart = outgoing?.baseVolume ?? 0
     const startedAt = performance.now()
     return new Promise((resolve) => {
       const step = (now: number) => {
-        if (generation !== this.generation || this.active !== active) {
-          this.fadeFrame = null
-          this.finishFade = null
-          resolve()
-          return
-        }
         const progress = Math.min(1, (now - startedAt) / durationMs)
-        active.baseVolume = startVolume + (targetVolume - startVolume) * progress
-        SoundManager.setExternalMusicVolume(MUSIC_OWNER, active.audio, active.baseVolume)
-        if (progress >= 1) {
+        this.setVolume(active, start + (target - start) * progress)
+        if (outgoing) this.setVolume(outgoing, outgoingStart * (1 - progress))
+        if (progress === 1 || generation !== this.generation) {
           this.fadeFrame = null
           this.finishFade = null
           resolve()
@@ -418,12 +493,18 @@ export class BetrayalsSoundtrackController {
     })
   }
 
+  private setVolume(active: ActiveSoundtrack, volume: number): void {
+    active.baseVolume = volume
+    SoundManager.setExternalMusicVolume(MUSIC_OWNER, active.audio, volume)
+  }
+
   private release(active: ActiveSoundtrack, restore: boolean): void {
     this.clearStartupTimer(active)
     active.audio.pause()
     active.audio.removeEventListener('ended', active.endedHandler)
     active.audio.removeEventListener('error', active.errorHandler)
     if (this.active === active) this.active = null
+    if (this.outgoing === active) this.outgoing = null
     SoundManager.releaseExternalMusic(MUSIC_OWNER, active.audio, restore)
   }
 
@@ -450,9 +531,13 @@ export class BetrayalsSoundtrackController {
 
 export function useBetrayalsSoundtrack(
   scene: BetrayalsMusicScene | null,
-  prepareWalk = false
+  prepareWalk = false,
+  fadeToCredits = false,
+  onBetrayerCredits?: () => boolean
 ): void {
   const controllerRef = useRef<BetrayalsSoundtrackController | null>(null)
+  const canCueCredits = Boolean(onBetrayerCredits)
+  const advanceToCredits = useEffectEvent(() => onBetrayerCredits?.())
 
   useEffect(() => {
     const controller = new BetrayalsSoundtrackController()
@@ -468,8 +553,12 @@ export function useBetrayalsSoundtrack(
   }, [prepareWalk])
 
   useEffect(() => {
-    void controllerRef.current?.transition(scene)
-  }, [scene])
+    void controllerRef.current?.transition(
+      scene,
+      fadeToCredits,
+      canCueCredits ? () => Boolean(advanceToCredits()) : undefined
+    )
+  }, [scene, fadeToCredits, canCueCredits])
 
   useEffect(() => {
     const unlockAndResume = () => {

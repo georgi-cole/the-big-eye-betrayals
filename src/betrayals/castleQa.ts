@@ -14,10 +14,15 @@ import {
   revealDawn,
 } from './night.ts'
 import { awardPublicShield } from './publicShield.ts'
-import { answerRecruitment, recruitmentFor, requiredRecruiterId } from './recruitment.ts'
+import {
+  answerRecruitment,
+  recruitmentFor,
+  recruitmentPending,
+  requiredRecruiterId,
+} from './recruitment.ts'
 import { acknowledgeRole, commandToken, publicShieldPending, type Run } from './run.ts'
 import { recordSeasonCheckpoints } from './seasonRewards.ts'
-import { intendsToEnd, resolveEndVote } from './settlement.ts'
+import { fireBallots, resolveEndVote } from './settlement.ts'
 import {
   advanceTableRound,
   buildTableBallots,
@@ -48,7 +53,8 @@ export type QaAdvance = 'phase' | 'day' | 'season' | QaDestination
 
 export function qaDestinationReached(run: Run, destination: QaDestination): boolean {
   return destination === 'recruitment'
-    ? Boolean(requiredRecruiterId(run))
+    ? recruitmentPending(run) ||
+        Boolean(requiredRecruiterId(run) || recruitmentFor(run, run.humanId))
     : run.phase === destination
 }
 
@@ -107,21 +113,18 @@ function simulateBeat(run: Run, getAudienceApproval: AudienceApproval): Run {
         recruitment?.kind === 'choose'
           ? recruitment.targetIds
           : getConclaveView(run, human)?.targetIds
-      return resolveConclave(run, token, pick(targets))
+      return resolveConclave(
+        run,
+        token,
+        pick(targets),
+        false,
+        recruitment?.kind === 'choose' && recruitment.offerKind === 'invitation'
+      )
     }
     case 'night-resolved':
       return revealDawn(run, token)
     case 'end-vote':
-      return resolveEndVote(
-        run,
-        token,
-        run.seats
-          .filter(({ exit }) => !exit)
-          .map(({ id }) => ({
-            voterId: id,
-            choice: id === human || intendsToEnd(run, id) ? 'end' : 'banish',
-          }))
-      )
+      return resolveEndVote(run, token, fireBallots(run, 'end'))
     default:
       return run
   }

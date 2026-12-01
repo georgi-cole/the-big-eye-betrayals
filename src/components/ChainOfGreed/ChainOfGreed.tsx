@@ -1,4 +1,5 @@
 import { useSeasonAiCapability } from '../../ai/competition/SeasonAiContext'
+import type { CompetitionResult } from '../../minigames/competitionResult'
 import { useCompetitionResultCheckpoint } from '../../minigames/competitionResultContext'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -583,7 +584,9 @@ function buildInitialState(props: GenericMinigameProps): ChainOfGreedState {
   }
 }
 
-export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnly?: boolean }) {
+export default function ChainOfGreed(
+  props: GenericMinigameProps & { soloRushOnly?: boolean; finaleTeamRound?: boolean }
+) {
   const aiCapability = useSeasonAiCapability()
   const t = useTranslate()
   const [state, setState] = useState<ChainOfGreedState>(() => buildInitialState(props))
@@ -621,6 +624,11 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
   const playerCardRefs = useRef<Record<string, HTMLElement | null>>({})
 
   const activePlayers = useMemo(() => getActivePlayers(state.players), [state.players])
+  const roundEliminationCount = getStandardRoundEliminationCount(
+    state.startingCount,
+    state.roundNumber,
+    activePlayers.length
+  )
   const humanPlayer = useMemo(
     () => state.players.find((player) => player.isHuman) ?? null,
     [state.players]
@@ -1618,7 +1626,23 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
     startRound(state.roundNumber + 1, state.players, true)
   }
 
-  function buildFinalResult() {
+  function buildFinalResult(): CompetitionResult {
+    if (props.finaleTeamRound) {
+      const rawValue = state.securedTotal
+      return {
+        rawValue,
+        partial: false,
+        completion: {
+          rawValue,
+          rawResults: Object.fromEntries(
+            state.players.map((player) => [
+              player.id,
+              player.roundContribution + player.roundRecovered,
+            ])
+          ),
+        },
+      }
+    }
     const winnerIds = state.gameMode === 'solo' ? state.winnerIds : []
     const winnerId =
       winnerIds[0] ??
@@ -1656,12 +1680,18 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
     }
   }
 
-  useCompetitionResultCheckpoint(state.phase === 'finalResult' ? buildFinalResult() : null)
+  useCompetitionResultCheckpoint(
+    state.phase === 'finalResult' || (props.finaleTeamRound && state.phase === 'roundSummary')
+      ? buildFinalResult()
+      : null
+  )
 
   function finishGame() {
     const result = buildFinalResult()
     if (
-      (!result.completion.authoritativeWinnerId && state.gameMode !== 'solo') ||
+      (!props.finaleTeamRound &&
+        !result.completion?.authoritativeWinnerId &&
+        state.gameMode !== 'solo') ||
       resultCommitLockRef.current
     )
       return
@@ -2018,7 +2048,9 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
             phase: 'roundSummary',
             turnsRemaining: 0,
             statusText: 'The round timer has expired.',
-            helperText: 'Review the board before the elimination vote.',
+            helperText: props.finaleTeamRound
+              ? 'The team bank goes into the season pot.'
+              : 'Review the board before the elimination vote.',
           }
         })
       }
@@ -2026,7 +2058,7 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
     update()
     const interval = window.setInterval(update, 250)
     return () => window.clearInterval(interval)
-  }, [sharedTimerExpiry, state.gameMode, state.phase])
+  }, [props.finaleTeamRound, sharedTimerExpiry, state.gameMode, state.phase])
 
   const currentActor = currentTurnPlayer ?? semifinalPlayer ?? finalPlayer
   const actionTargetId = currentActor?.id ?? null
@@ -2397,7 +2429,26 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
           </section>
         </div>
       )}
-      {state.phase === 'modeSelect' && !props.soloRushOnly && (
+      {state.phase === 'modeSelect' && props.finaleTeamRound && (
+        <div className="chain-of-greed__overlay chain-of-greed__mode-overlay">
+          <section
+            className="chain-of-greed__modal"
+            role="dialog"
+            aria-labelledby="chain-team-title"
+          >
+            <h2 id="chain-team-title">Shared Chain</h2>
+            <p>Five guests. One round. Everything you bank goes into the season pot.</p>
+            <button
+              type="button"
+              className="chain-of-greed__continue"
+              onClick={() => selectGameMode('shared')}
+            >
+              Start Shared Chain
+            </button>
+          </section>
+        </div>
+      )}
+      {state.phase === 'modeSelect' && !props.soloRushOnly && !props.finaleTeamRound && (
         <div className="chain-of-greed__overlay chain-of-greed__mode-overlay">
           <section
             className="chain-of-greed__modal chain-of-greed__mode-select"
@@ -2544,19 +2595,9 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
                 <h2 id="chain-round-intro-title">{t('chainOfGreed.roundIntro.title')}</h2>
                 <p>{t('chainOfGreed.roundIntro.warning')}</p>
                 <p className="chain-of-greed__intro-elimination-copy">
-                  {getStandardRoundEliminationCount(
-                    state.startingCount,
-                    state.roundNumber,
-                    activePlayers.length
-                  )}{' '}
-                  {getStandardRoundEliminationCount(
-                    state.startingCount,
-                    state.roundNumber,
-                    activePlayers.length
-                  ) === 1
-                    ? 'contestant faces'
-                    : 'contestants face'}{' '}
-                  the vote after this round.
+                  {props.finaleTeamRound
+                    ? 'Every guest advances to the Dark Forest after this round.'
+                    : `${roundEliminationCount} ${roundEliminationCount === 1 ? 'contestant faces' : 'contestants face'} the vote after this round.`}
                 </p>
                 <button
                   type="button"
@@ -3443,7 +3484,11 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
         <div className="chain-of-greed__overlay">
           <div className="chain-of-greed__modal">
             <div className="chain-of-greed__eyebrow">Round {state.roundNumber} Summary</div>
-            <h2>Take a moment and review the board.</h2>
+            <h2>
+              {props.finaleTeamRound
+                ? 'The team bank is sealed.'
+                : 'Take a moment and review the board.'}
+            </h2>
             <div className="chain-of-greed__summary-grid">
               <div>
                 <span>Prize pool</span>
@@ -3485,14 +3530,18 @@ export default function ChainOfGreed(props: GenericMinigameProps & { soloRushOnl
             <button
               type="button"
               className="chain-of-greed__continue"
-              onClick={() =>
-                setPhase('voting', {
-                  statusText: 'Vote for the weakest link.',
-                  helperText: 'Who cost the team its momentum?',
-                })
+              disabled={isResultCommitted}
+              onClick={
+                props.finaleTeamRound
+                  ? finishGame
+                  : () =>
+                      setPhase('voting', {
+                        statusText: 'Vote for the weakest link.',
+                        helperText: 'Who cost the team its momentum?',
+                      })
               }
             >
-              Proceed to Vote
+              {props.finaleTeamRound ? 'Enter the Dark Forest' : 'Proceed to Vote'}
             </button>
           </div>
         </div>

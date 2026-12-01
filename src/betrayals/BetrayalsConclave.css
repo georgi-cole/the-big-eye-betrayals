@@ -83,11 +83,11 @@
   grid-column: 2;
   grid-row: 1;
 }
-.betrayals-conclave-dialog__navigation .betrayals-conclave-dialog__skip {
+.betrayals-conclave-dialog__navigation .cinematic-skip-button {
+  position: static;
   grid-column: 3;
   grid-row: 1;
   justify-self: end;
-  min-width: 3rem;
 }
 .betrayals-conclave-dialog footer {
   display: grid;

@@ -44,7 +44,12 @@ describe('Betrayals soundtrack routing', () => {
     expect(resolveBetrayalsSoundtrackScene(run('dawn'), false, 'sunrise')).toBe('dawn')
     expect(resolveBetrayalsSoundtrackScene(run('dawn'), false)).toBe('dawn')
     expect(resolveBetrayalsSoundtrackScene(run('immunity'), false)).toBe('immunity')
-    expect(resolveBetrayalsSoundtrackScene(run('final-challenge'), false)).toBe('immunity')
+    expect(resolveBetrayalsSoundtrackScene(run('final-challenge'), false)).toBe('final-five')
+    expect(
+      resolveBetrayalsSoundtrackScene(run('final-challenge'), false, undefined, {
+        challengePlaying: true,
+      })
+    ).toBe('immunity')
     expect(resolveBetrayalsSoundtrackScene(run('after-immunity'), false, 'shield')).toBe('immunity')
     expect(resolveBetrayalsSoundtrackScene(run('safety'), false)).toBe('safety')
     expect(resolveBetrayalsSoundtrackScene(run('shield-deals'), false, 'safety-results')).toBe(
@@ -122,7 +127,8 @@ describe('Betrayals soundtrack routing', () => {
 
   it('seeks the marked cues and loops the scene tracks', () => {
     expect(BETRAYALS_SOUNDTRACKS.murder.startAtSec).toBe(210)
-    expect(BETRAYALS_SOUNDTRACKS['betrayers-win'].startAtSec).toBe(90)
+    expect(BETRAYALS_SOUNDTRACKS['loyals-win'].source).toContain('/offline/loyals-win-')
+    expect(BETRAYALS_SOUNDTRACKS['betrayers-win'].source).toContain('/offline/the-betrayers-win-')
     expect(BETRAYALS_SOUNDTRACKS['intro-hub'].startAtSec).toBe(0)
     expect(BETRAYALS_SOUNDTRACKS['inside-castle'].loop).toBe(true)
     expect(BETRAYALS_SOUNDTRACKS['round-table'].loop).toBe(true)
@@ -135,8 +141,12 @@ describe('Betrayals soundtrack routing', () => {
     )
   })
 
-  it('fades between scenes and seeks before starting the murder passage', async () => {
+  it('keeps the outgoing bed until the next cue plays and seeks before murder', async () => {
     const audioElements: HTMLAudioElement[] = []
+    let startMurder!: () => void
+    const murderPlayback = new Promise<void>((resolve) => {
+      startMurder = resolve
+    })
     vi.spyOn(performance, 'now').mockReturnValue(0)
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
       queueMicrotask(() => callback(1000))
@@ -147,7 +157,9 @@ describe('Betrayals soundtrack routing', () => {
       const audio = document.createElement('audio')
       audio.src = source
       Object.defineProperty(audio, 'readyState', { value: 1 })
-      vi.spyOn(audio, 'play').mockResolvedValue()
+      vi.spyOn(audio, 'play').mockReturnValue(
+        audioElements.length ? murderPlayback : Promise.resolve()
+      )
       vi.spyOn(audio, 'pause').mockImplementation(() => {})
       audioElements.push(audio)
       return audio
@@ -157,7 +169,18 @@ describe('Betrayals soundtrack routing', () => {
     await controller.transition('intro-hub')
     expect(audioElements[0].loop).toBe(true)
 
-    await controller.transition('murder')
+    const transition = controller.transition('murder')
+    await Promise.resolve()
+    expect(audioElements[1].currentTime).toBe(210)
+    expect(audioElements[0].pause).not.toHaveBeenCalled()
+    expect(soundManager.claimExternalMusic).toHaveBeenLastCalledWith(
+      'betrayals:scene-soundtrack',
+      audioElements[1],
+      0,
+      true
+    )
+    startMurder()
+    await transition
     expect(soundManager.setExternalMusicVolume).toHaveBeenCalledWith(
       'betrayals:scene-soundtrack',
       audioElements[0],

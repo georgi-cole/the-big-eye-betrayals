@@ -16,10 +16,8 @@
 
 .betrayals-outro__actions {
   position: absolute;
-  top: max(0.75rem, env(safe-area-inset-top));
-  right: max(0.75rem, env(safe-area-inset-right));
-  display: flex;
-  gap: 0.5rem;
+  top: max(0.875rem, calc(env(safe-area-inset-top) + 0.5rem));
+  left: max(0.875rem, calc(env(safe-area-inset-left) + 0.5rem));
 }
 
 .betrayals-outro__status {

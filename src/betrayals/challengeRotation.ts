@@ -15,6 +15,7 @@ import { challengeRelationships } from './challengeRelationships'
 import { betrayalsChallengePotTarget } from './challengeExperience'
 import { challengeContestantIds, type RankedScore } from './challenges'
 import { CAST_SIZE, type Run } from './run'
+import { FINALE_CAST_SIZE } from './seasonPhases'
 
 const TURN_BASED_CAST_LIMIT = 8
 
@@ -110,9 +111,22 @@ const rotation = [
   sharedGame('houseOfDarkness', 'parallel', 'placement'),
 ]
 
+const finalChallenge = sharedGame('chainOfGreed', 'turn-based', 2000, [
+  'All five guests play one Shared Chain round for the season pot.',
+  'Take turns calling Higher, Equal, or Lower. Bank the chain to secure what you have built.',
+  'When time runs out, the team bank goes into the season pot and every guest advances to the Dark Forest.',
+])
+
+const sweepChallenge = sharedGame('quickTap', 'solo', 300, [
+  ...(getGame('quickTap')?.instructions ?? []),
+  'The top five go to the fire. Every Loyal who survived the sweep shares the pot.',
+])
+
 export function eligibleChallengeGames(run: Run): ChallengeGame[] {
   const fieldSize = challengeContestantIds(run).length
   if (!fieldSize) return []
+  if (run.phase === 'final-challenge')
+    return [run.loyalSweep && fieldSize > FINALE_CAST_SIZE ? sweepChallenge : finalChallenge]
   const castSize = run.seats.filter(({ exit }) => !exit).length
   return rotation.filter(
     (game) =>

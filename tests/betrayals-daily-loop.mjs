@@ -25,9 +25,10 @@ import {
   tableRoundNumber,
   tableTargets,
 } from '../src/betrayals/table.ts'
-import { nightTargets, resolveNight, revealDawn } from '../src/betrayals/night.ts'
+import { nightTargets, resolveConclave, resolveNight, revealDawn } from '../src/betrayals/night.ts'
 import { restoreRun, saveRun } from '../src/betrayals/persistence.ts'
 import { relationship, trackRecord } from '../src/betrayals/perception.ts'
+import { resolveEndVote } from '../src/betrayals/settlement.ts'
 
 function createRun() {
   return startRun(
@@ -375,6 +376,70 @@ test('the regular ballot at six enters the finale after its public role reveal',
   const revealed = revealTable(pending, commandToken(pending))
   assert.equal(revealed.phase, 'final-challenge')
   assert.equal(revealed.seats.find(({ id }) => id === loyals[0].id).exit.revealedRole, 'loyal')
+})
+
+test('banishing the last Betrayer with six Loyals left opens the Loyal sweep and preserves all six payouts', () => {
+  const base = afterOpening()
+  const lastBetrayer = base.private.betrayers[0]
+  const loyals = base.seats.filter(({ id }) => !base.private.betrayers.includes(id)).slice(0, 6)
+  const remaining = new Set([lastBetrayer, ...loyals.map(({ id }) => id)])
+  const table = {
+    ...base,
+    day: 6,
+    phase: 'round-table',
+    seats: base.seats.map((seat) =>
+      remaining.has(seat.id) ? seat : { ...seat, exit: { cause: 'banished', day: 5 } }
+    ),
+  }
+  const pending = resolveTable(table, commandToken(table), voteAll(table, lastBetrayer))
+  const challenge = reload(revealTable(pending, commandToken(pending)))
+  assert.equal(challenge.phase, 'final-challenge')
+  assert.equal(challenge.result, undefined)
+  assert.equal(challenge.seats.find(({ id }) => id === lastBetrayer).exit.revealedRole, 'betrayer')
+  const fire = reload(resolveChallenge(challenge, commandToken(challenge), score(challenge, [])))
+  const ballots = fire.loyalSweep.finalists.map((voterId) => ({ voterId, choice: 'end' }))
+  const settled = resolveEndVote(fire, commandToken(fire), ballots)
+  assert.equal(settled.result.winningRole, 'loyal')
+  assert.equal(settled.result.reason, 'last-betrayer')
+  assert.deepEqual(
+    reload({ ...settled, presentation: ['fire-verdict', 'finale', 'credits', 'promo'] }).fireVotes,
+    ballots
+  )
+  assert.deepEqual(Object.keys(settled.result.payouts).sort(), loyals.map(({ id }) => id).sort())
+})
+
+test('the first Final Five vote can start a sealed banishment and return to an end vote', () => {
+  const base = afterOpening()
+  const lastBetrayer = base.private.betrayers[0]
+  const loyals = base.seats.filter(({ id }) => !base.private.betrayers.includes(id)).slice(0, 4)
+  const remaining = new Set([lastBetrayer, ...loyals.map(({ id }) => id)])
+  const challenge = {
+    ...base,
+    phase: 'final-challenge',
+    seats: base.seats.map((seat) =>
+      remaining.has(seat.id) ? seat : { ...seat, exit: { cause: 'banished', day: 1 } }
+    ),
+  }
+  const firstVote = resolveChallenge(challenge, commandToken(challenge), score(challenge, []))
+  assert.equal(firstVote.phase, 'end-vote')
+  const ballots = [...remaining].map((voterId) => ({
+    voterId,
+    choice: voterId === loyals[0].id ? 'banish' : 'end',
+  }))
+  const banish = resolveEndVote(firstVote, commandToken(firstVote), ballots)
+  assert.equal(banish.phase, 'final-banishment')
+  const pending = resolveTable(banish, commandToken(banish), voteAll(banish, lastBetrayer))
+  const secondVote = reload(revealTable(pending, commandToken(pending)))
+  assert.equal(secondVote.phase, 'end-vote')
+  assert.equal(secondVote.lastTable.blind, true)
+  assert.equal(secondVote.seats.find(({ id }) => id === lastBetrayer).exit.revealedRole, undefined)
+  const settled = resolveEndVote(
+    secondVote,
+    commandToken(secondVote),
+    loyals.map(({ id: voterId }) => ({ voterId, choice: 'end' }))
+  )
+  assert.equal(settled.result.winningRole, 'loyal')
+  assert.equal(Object.keys(settled.result.payouts).length, 4)
 })
 
 test('sway belongs to the argument, and repeating an unverified case cannot stack pressure', () => {

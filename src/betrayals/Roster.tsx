@@ -126,7 +126,7 @@ export function Roster({
                     data-seal={cause}
                     title={exitLabel || undefined}
                   >
-                    <CastSigil kind={cause} />
+                    <CastSigil kind={cause === 'ultimatum' ? 'night' : cause} />
                   </span>
                 )}
                 <span className={houseguestGridStyles.nameOverlay}>{seat.name}</span>

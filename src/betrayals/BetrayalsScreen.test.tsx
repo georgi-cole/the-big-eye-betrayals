@@ -13,11 +13,12 @@ import { investigationFor } from './investigationRecords'
 import { getConclaveView, resolveNightCastleRole } from './night'
 import { restoreRun, saveRun } from './persistence'
 import { presentationAfter } from './presentation'
+import { recruitmentPlaytestNight } from './recruitmentPlaytest'
 import { commandToken, startRun } from './run'
-import { settleRun } from './settlement'
+import { resolveEndVote, settleRun } from './settlement'
 import { recordSeasonCheckpoints } from './seasonRewards'
 import { applySocialMove } from './social'
-import { resolveTable } from './table'
+import { resolveTable, revealTable } from './table'
 import { preparePaidNightShieldPurchase, recordBetrayalsEconomy } from './economy'
 import type { IntroPortrait } from '../remotion/betrayalsSeasonIntroTiming'
 
@@ -891,7 +892,7 @@ describe('Betrayals season review', () => {
     const bookmarks = within(rules.getByRole('navigation', { name: 'Handbook chapters' }))
     expect(bookmarks.getByRole('button', { name: 'Loyals', pressed: true })).toBeVisible()
     expect(rules.getByRole('article', { name: 'The Loyal' })).toHaveTextContent(
-      'Survive until every Betrayer is out'
+      'Stay in the castle until the season ends with only Loyals remaining.'
     )
     fireEvent.click(bookmarks.getByRole('button', { name: 'Betrayers' }))
     const betrayer = rules.getByRole('article', { name: 'The Betrayer' })
@@ -1627,14 +1628,10 @@ describe('Betrayals season review', () => {
     saveRun(localStorage, 'edition-local', { ...settled, presentation })
     localStorage.setItem('betrayals.preferences.v1', JSON.stringify({ reducedMotion: true }))
 
-    vi.useFakeTimers()
     const app = render(<BetrayalsScreen />)
-    try {
-      expect(screen.getByRole('dialog')).toHaveAttribute('data-scene', 'finale')
-      await act(async () => vi.advanceTimersByTimeAsync(3000))
-    } finally {
-      vi.useRealTimers()
-    }
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-scene', 'finale')
+    expect(screen.queryByLabelText('Season credits', { selector: 'video' })).not.toBeInTheDocument()
+    await clickAndSave(screen.getByRole('button', { name: 'The End' }))
     const credits = await screen.findByLabelText('Season credits', { selector: 'video' })
     expect(credits).toHaveAttribute('src', expect.stringMatching(/betrayals-credits\.mp4$/))
     expect(app.container.querySelector('video')).toHaveProperty('muted', true)
@@ -1670,7 +1667,174 @@ describe('Betrayals season review', () => {
     expect(await screen.findByLabelText('Season credits', { selector: 'video' })).toBeVisible()
   })
 
-  it('explains the sealed finale vote and why a loyal final two win', () => {
+  it('starts credits on the Betrayers score cue and keeps playing the final two seconds', async () => {
+    vi.mocked(SoundManager.claimExternalMusic).mockClear()
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined)
+    const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
+    const active = startRun(
+      { id: 'human', name: 'Georgi' },
+      BETRAYALS_AI_POOL,
+      { publicMode: false, realityMode: 'off' },
+      { id: 'test-automatic-credits', roleSeed: 32, publicSeed: 12 }
+    )
+    const voting = { ...active, phase: 'end-vote' as const }
+    const finale = settleRun(voting, 'unanimous')
+    const presentation = presentationAfter(voting, finale)
+    saveRun(localStorage, 'edition-local', { ...finale, presentation })
+    localStorage.setItem('betrayals.preferences.v1', JSON.stringify({ reducedMotion: true }))
+    render(<BetrayalsScreen />)
+
+    const score = vi
+      .mocked(SoundManager.claimExternalMusic)
+      .mock.calls.map(([, audio]) => audio)
+      .find(({ src }) => src.includes('the-betrayers-win-the-hollow-withdrawal'))
+    expect(score).toBeDefined()
+    Object.defineProperties(score!, { duration: { value: 22 }, paused: { value: false } })
+    score!.currentTime = 19.95
+    fireEvent.timeUpdate(score!)
+    expect(screen.queryByLabelText('Season credits', { selector: 'video' })).toBeNull()
+
+    score!.currentTime = 20
+    await act(async () => fireEvent.timeUpdate(score!))
+    expect(screen.getByLabelText('Season credits', { selector: 'video' })).toBeVisible()
+    expect(pause.mock.contexts).not.toContain(score)
+    expect(restoreRun(localStorage, 'edition-local')).toMatchObject({
+      status: 'ready',
+      run: { presentation: ['credits', 'promo'] },
+    })
+
+    fireEvent.ended(score!)
+    expect(pause.mock.contexts).toContain(score)
+  })
+
+  it('keeps the final-two exile sealed and shows all Betrayers before the complete outro', async () => {
+    vi.mocked(SoundManager.claimExternalMusic).mockClear()
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined)
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
+    const started = startRun(
+      { id: 'human', name: 'Georgi' },
+      BETRAYALS_AI_POOL,
+      { publicMode: false, realityMode: 'off' },
+      { id: 'final-two-complete-outro', roleSeed: 32, publicSeed: 12 }
+    )
+    const [survivor, banished] = started.private.betrayers.filter((id) => id !== started.humanId)
+    const recruited = started.seats.find(
+      ({ id }) => id !== started.humanId && !started.private.betrayers.includes(id)
+    )!
+    const finalists = [started.humanId, survivor, banished]
+    const endVote = {
+      ...started,
+      day: 8,
+      phase: 'end-vote' as const,
+      pot: 1250,
+      seats: started.seats.map((seat) =>
+        finalists.includes(seat.id)
+          ? seat
+          : { ...seat, exit: { cause: 'banished' as const, day: 6 } }
+      ),
+      private: { ...started.private, betrayers: [...started.private.betrayers, recruited.id] },
+    }
+    const revote = resolveEndVote(
+      endVote,
+      commandToken(endVote),
+      finalists.map((voterId) => ({
+        voterId,
+        choice: voterId === started.humanId ? 'banish' : 'end',
+      }))
+    )
+    expect(revote.phase).toBe('final-banishment')
+    const receipt = resolveTable(
+      revote,
+      commandToken(revote),
+      finalists.map((voterId) => ({
+        voterId,
+        targetId: voterId === banished ? started.humanId : banished,
+      }))
+    )
+    const settled = revealTable(receipt, commandToken(receipt))
+    expect(settled.result).toMatchObject({ reason: 'final-two', winningRole: 'betrayer' })
+    expect(settled.seats.find(({ id }) => id === banished)?.exit?.revealedRole).toBeUndefined()
+    const presentation = presentationAfter(receipt, settled, false)
+    expect(presentation).toEqual(['departure', 'finale', 'credits', 'promo'])
+    saveRun(localStorage, 'edition-local', { ...settled, presentation: presentation.slice(0, -1) })
+    localStorage.setItem('betrayals.preferences.v1', JSON.stringify({ reducedMotion: true }))
+
+    render(<BetrayalsScreen />)
+    const broadcast = within(screen.getByRole('region', { name: 'Faux TV' }))
+    expect(broadcast.getByText(/Their role stays sealed/)).toBeVisible()
+    expect(broadcast.queryByText(/Betrayers revealed|surviving Betrayers take the pot/)).toBeNull()
+    await clickAndSave(screen.getByRole('button', { name: 'Continue' }))
+
+    const end = screen.getByRole('button', { name: 'The End' })
+    expect(end).toHaveClass('betrayals-ceremony-action--primary')
+    const revealed = broadcast.getByText(/Betrayers revealed/)
+    for (const { id, name } of settled.seats) {
+      if (settled.private.betrayers.includes(id)) expect(revealed).toHaveTextContent(name)
+    }
+
+    const getScore = () =>
+      vi
+        .mocked(SoundManager.claimExternalMusic)
+        .mock.calls.map(([, audio]) => audio)
+        .find(({ src }) => src.includes('the-betrayers-win-the-hollow-withdrawal'))
+    await waitFor(() => expect(getScore()).toBeDefined())
+    const score = getScore()!
+    Object.defineProperties(score, { duration: { value: 22 }, paused: { value: false } })
+    score.currentTime = 20
+    await act(async () => fireEvent.timeUpdate(score))
+    expect(screen.queryByLabelText('Season credits', { selector: 'video' })).toBeNull()
+
+    await clickAndSave(end)
+    const credits = await screen.findByLabelText('Season credits', { selector: 'video' })
+    await act(async () => fireEvent.ended(credits))
+    const promo = await screen.findByLabelText('Kolequant Games promo', { selector: 'video' })
+    await act(async () => fireEvent.ended(promo))
+    expect(await screen.findByRole('button', { name: 'View season result' })).toBeVisible()
+  })
+
+  it('offers offline Dark Forest voting and continues the sealed banishment on the castle TV', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    const started = startRun(
+      {
+        id: 'human',
+        name: 'Georgi',
+        portrait: '/assets/player_characters/character%205/main.webp',
+      },
+      BETRAYALS_AI_POOL,
+      { publicMode: false, realityMode: 'off' },
+      { id: 'offline-final-five', roleSeed: 32, publicSeed: 12 }
+    )
+    const finalists = new Set([
+      started.humanId,
+      ...started.seats
+        .filter(({ id }) => id !== started.humanId)
+        .slice(0, 4)
+        .map(({ id }) => id),
+    ])
+    const seats = started.seats.map((seat) =>
+      finalists.has(seat.id) ? seat : { ...seat, exit: { cause: 'banished' as const, day: 1 } }
+    )
+    saveRun(localStorage, 'edition-local', { ...started, seats, day: 8, phase: 'end-vote' })
+    render(<BetrayalsScreen />)
+
+    await clickAndSave(screen.getByRole('button', { name: 'Enter the Dark Forest' }))
+    const offline = await screen.findByRole('button', { name: 'Continue without cinematics' })
+    fireEvent.click(offline)
+    expect(screen.getByRole('region', { name: 'Faux TV' })).toBeVisible()
+    expect(screen.queryByRole('dialog', { name: 'Dark Forest broadcast' })).toBeNull()
+    await clickAndSave(screen.getByRole('button', { name: 'Banish Again' }))
+    expect(screen.getByText('Another banishment will take place.')).toBeVisible()
+    expect(restoreRun(localStorage, 'edition-local')).toMatchObject({
+      status: 'ready',
+      run: { pendingAdBreak: { kind: 'final-vote' } },
+    })
+    expect(screen.getByRole('main')).not.toHaveAttribute('inert')
+    await clickAndSave(screen.getByRole('button', { name: 'Continue' }))
+    await clickAndSave(screen.getByRole('button', { name: 'Continue' }))
+    expect(document.querySelector('main[data-phase="final-banishment"]')).toBeInTheDocument()
+  })
+
+  it('explains the sealed finale vote and why a loyal final two win', async () => {
     const base = startRun(
       { id: 'human', name: 'Georgi' },
       BETRAYALS_AI_POOL,
@@ -1697,13 +1861,20 @@ describe('Betrayals season review', () => {
       },
     }
     saveRun(localStorage, 'edition-local', endVote)
+    localStorage.setItem('betrayals.preferences.v1', JSON.stringify({ reducedMotion: true }))
     const app = render(<BetrayalsScreen />)
     expect(
       screen.getByText(banished.name + ' was banished. Their role stays sealed.')
     ).toBeVisible()
-    expect(screen.getByText(/Ending takes a unanimous vote/)).toBeVisible()
+    expect(screen.getByText(/Everyone must choose water/)).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Enter the Dark Forest' }))
     expect(screen.getByRole('button', { name: 'End Season' })).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Banish Again' })).toBeVisible()
+    await clickAndSave(screen.getByRole('button', { name: 'Banish Again' }))
+    expect(screen.getByText('Another banishment will take place.')).toBeVisible()
+    expect(restoreRun(localStorage, 'edition-local')).toMatchObject({
+      status: 'ready',
+      run: { phase: 'final-banishment', presentation: ['fire-verdict', 'round-table'] },
+    })
     app.unmount()
 
     saveRun(
@@ -2193,16 +2364,110 @@ describe('Betrayals season review', () => {
     const gallery = within(conclave.getByRole('list', { name: 'Eligible contestants' }))
     expect(gallery.getAllByRole('button')).toHaveLength(21)
     expect(gallery.queryByRole('button', { name: immune.name })).not.toBeInTheDocument()
-    expect(conclave.getByRole('button', { name: 'Send invitation' })).toBeDisabled()
+    expect(conclave.getByRole('button', { name: 'Send ultimatum' })).toBeDisabled()
     fireEvent.click(gallery.getByRole('button', { name: recruit.name }))
-    await clickAndSave(conclave.getByRole('button', { name: 'Send invitation' }))
+    await clickAndSave(conclave.getByRole('button', { name: 'Send ultimatum' }))
 
     expect(screen.queryByRole('dialog', { name: 'The Conclave' })).not.toBeInTheDocument()
     const tv = within(screen.getByRole('region', { name: 'Faux TV' }))
     expect(
-      tv.getByText(`${recruit.name} accepted your invitation to join the Betrayers.`)
+      tv.getByText(/accepted your invitation to join the Betrayers|refused the ultimatum/)
     ).toBeVisible()
   })
+
+  it.each([
+    { kind: 'invitation', accept: true, verdict: 'You joined the Betrayers', phase: 'dawn' },
+    { kind: 'invitation', accept: false, verdict: 'You stayed Loyal', phase: 'dawn' },
+    { kind: 'ultimatum', accept: true, verdict: 'You joined the Betrayers', phase: 'dawn' },
+    { kind: 'ultimatum', accept: false, verdict: 'You stayed Loyal', phase: 'final-challenge' },
+  ] as const)(
+    'presents the real $kind and saves its $accept response before $phase',
+    async ({ kind, accept, verdict, phase }) => {
+      const fixture = recruitmentPlaytestNight(kind, 'screen-test')
+      saveRun(localStorage, 'edition-local', fixture)
+      let app = render(<BetrayalsScreen />)
+      await clickAndSave(screen.getByRole('button', { name: 'Go to sleep' }))
+      if (kind === 'invitation' && !accept) {
+        const saved = restoreRun(localStorage, 'edition-local')
+        if (saved.status !== 'ready') throw new Error('Expected to resume the invitation')
+        app.unmount()
+        saveRun(localStorage, 'edition-local', { ...saved.run, presentation: undefined })
+        app = render(<BetrayalsScreen />)
+      }
+      const offer = screen.getByRole('dialog')
+      expect(offer).toHaveAttribute('data-scene', 'recruitment-offer')
+      expect(offer).toHaveAttribute('data-recruitment-kind', kind)
+      expect(
+        within(offer).queryByRole('button', { name: 'Join the Betrayers' })
+      ).not.toBeInTheDocument()
+      if (kind !== 'invitation' || accept) {
+        expect(restoreRun(localStorage, 'edition-local')).toMatchObject({
+          status: 'ready',
+          run: { phase: 'night', presentation: ['recruitment-offer'] },
+        })
+      }
+      fireEvent.click(within(offer).getByRole('button', { name: 'Skip to decision' }))
+      expect(
+        within(offer).getByRole('heading', {
+          name: kind === 'ultimatum' ? 'The ultimatum' : 'An invitation from the Conclave',
+        })
+      ).toBeVisible()
+      if (kind === 'ultimatum') {
+        expect(within(offer).getByText(/Echo is the last Betrayer/)).toBeVisible()
+      } else {
+        expect(within(offer).queryByText(/Echo|Ivy/)).not.toBeInTheDocument()
+        expect(offer.querySelector('.betrayals-hotel__camera img')).toHaveAttribute(
+          'src',
+          expect.stringContaining('/hotel-night/letter.webp')
+        )
+      }
+      const choice = accept
+        ? 'Join the Betrayers'
+        : kind === 'invitation'
+          ? 'Decline and stay Loyal'
+          : 'Decline and leave'
+      const imageSelector =
+        kind === 'ultimatum' ? '.recruitment-visitor__figure' : '.betrayals-cine__backdrop'
+      const beforeReply = offer.querySelector(imageSelector)
+      expect(beforeReply).toBeVisible()
+      await clickAndSave(within(offer).getByRole('button', { name: choice }))
+      const liveReply = screen.getByRole('dialog')
+      expect(liveReply).toBe(offer)
+      expect(liveReply).toHaveAttribute('data-scene', 'recruitment-answer')
+      expect(liveReply.querySelector(imageSelector)).toBe(beforeReply)
+      expect(within(liveReply).getByRole('heading', { name: verdict })).toBeVisible()
+      if (kind === 'invitation') {
+        expect(liveReply.querySelector('.recruitment-letter__message')).toHaveTextContent(
+          accept ? 'I will join you.' : 'I will stay Loyal.'
+        )
+      }
+      expect(restoreRun(localStorage, 'edition-local')).toMatchObject({
+        status: 'ready',
+        run: { phase: 'night-resolved', presentation: ['recruitment-answer'] },
+      })
+      app.unmount()
+      localStorage.setItem('betrayals.preferences.v1', JSON.stringify({ reducedMotion: true }))
+      render(<BetrayalsScreen />)
+
+      const reaction = screen.getByRole('dialog')
+      expect(reaction).toHaveAttribute('data-scene', 'recruitment-answer')
+      expect(reaction).toHaveAttribute(
+        'data-recruitment-response',
+        accept ? 'accepted' : 'declined'
+      )
+      expect(within(reaction).getByRole('heading', { name: verdict })).toBeVisible()
+      expect(reaction.querySelector('[data-reply]')).toHaveAttribute(
+        'data-reply',
+        accept ? 'joined' : kind === 'ultimatum' ? 'left' : 'loyal'
+      )
+      await clickAndSave(within(reaction).getByRole('button', { name: 'Continue' }))
+      await clickAndSave(screen.getByRole('button', { name: 'Open Dawn' }))
+      expect(restoreRun(localStorage, 'edition-local')).toMatchObject({
+        status: 'ready',
+        run: { phase, lastDawn: { eliminatedId: phase === 'final-challenge' ? 'human' : null } },
+      })
+    }
+  )
 
   it('lets an invited Loyal answer privately before showing the recruiter', async () => {
     localStorage.setItem('betrayals.preferences.v1', JSON.stringify({ reducedMotion: true }))
