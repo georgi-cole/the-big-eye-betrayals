@@ -52,6 +52,12 @@ store listings or change configured prices.
 
 ## Review log
 
+- 2026-12-01. Reviewed the Risk Wheel: Abyss backdrop, mobile safe-area layout,
+  and spin/audio lifecycle repair. Existing Betrayals sectors, odds, scoring,
+  rules, rewards and Standard/premium presentation access remain unchanged.
+  The repair adds no product, paid benefit or price change, and current
+  marketplace descriptions remain accurate.
+
 - 2026-12-01. The Betrayals season tutorial highlights the start control on
   the existing challenge rules screen. Standard and premium versions use
   the same tutorial and continue to follow the current entitlement catalog.

@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import { SoundManager } from '../../services/sound/SoundManager'
+import { SoundManager, type PlayOptions } from '../../services/sound/SoundManager'
 
 export type ChallengeGame = 'rps' | 'last-light' | 'abyss'
 type ChallengeCue = 'lock' | 'reveal' | 'success' | 'loss' | 'draw' | 'roll' | 'link'
@@ -34,10 +34,15 @@ const CUES: Record<ChallengeGame, Record<ChallengeCue, string>> = {
   },
 }
 
-export function useChallengeAudio(game: ChallengeGame): (cue: ChallengeCue) => void {
+export function useChallengeAudio(
+  game: ChallengeGame
+): (cue: ChallengeCue, options?: Pick<PlayOptions, 'durationMs' | 'signal'>) => void {
   return useCallback(
-    (cue: ChallengeCue) => {
-      SoundManager.play(CUES[game][cue], { volume: cue === 'lock' ? 0.34 : 0.46 })
+    (cue: ChallengeCue, options?: Pick<PlayOptions, 'durationMs' | 'signal'>) => {
+      SoundManager.play(CUES[game][cue], {
+        volume: cue === 'lock' ? 0.34 : 0.46,
+        ...options,
+      })
     },
     [game]
   )
