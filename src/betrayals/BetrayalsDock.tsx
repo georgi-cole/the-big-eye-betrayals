@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import './BetrayalsDock.css'
 
 type DockTarget = 'home' | 'social' | 'incoming' | 'settings'
@@ -67,20 +68,21 @@ function Glyph({ target }: { target: DockTarget | 'play' }) {
 }
 
 export function BetrayalsPlayButton({ label, actionText, onClick, disabled }: PlayAction) {
+  const { t } = useBetrayalsLanguage()
   return (
     <button
       className="betrayals-dock__play"
       type="button"
       onClick={onClick}
-      aria-label={label}
-      title={label}
+      aria-label={t(label)}
+      title={t(label)}
       disabled={disabled}
       data-labeled={actionText ? true : undefined}
     >
       <span className="betrayals-dock__play-glyph">
         <Glyph target="play" />
       </span>
-      {actionText && <span className="betrayals-dock__play-label">{actionText}</span>}
+      {actionText && <span className="betrayals-dock__play-label">{t(actionText)}</span>}
     </button>
   )
 }
@@ -94,6 +96,7 @@ function DockButton({
   label: string
   action: DockAction
 }) {
+  const { t } = useBetrayalsLanguage()
   const { onClick, active, disabled, count = 0, unread = 0, attentionKey } = action
 
   return (
@@ -101,9 +104,9 @@ function DockButton({
       className="betrayals-dock__side"
       type="button"
       onClick={onClick}
-      aria-label={count > 0 ? `${label} (${count})` : label}
-      title={label}
-      aria-description={unread > 0 ? `${unread} unread` : undefined}
+      aria-label={count > 0 ? `${t(label)} (${count})` : t(label)}
+      title={t(label)}
+      aria-description={unread > 0 ? t('{count} unread', { count: unread }) : undefined}
       aria-expanded={active}
       aria-haspopup={target !== 'home' ? 'dialog' : undefined}
       disabled={disabled}
@@ -129,8 +132,9 @@ export function BetrayalsDock({
   settings,
   utility,
 }: BetrayalsDockProps) {
+  const { t } = useBetrayalsLanguage()
   return (
-    <nav className="betrayals-dock" aria-label="Season actions">
+    <nav className="betrayals-dock" aria-label={t('Season actions')}>
       {utility && <div className="betrayals-dock__utility">{utility}</div>}
       <div className="betrayals-dock__shell">
         {home && <DockButton target="home" label="Home" action={home} />}

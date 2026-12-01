@@ -390,6 +390,32 @@ test('Inbox questions are stable and replies, gifts and dismissal survive a relo
   }
 })
 
+test('public Full Immunity suppresses a new question about the player’s Night Shield', () => {
+  const run = table([winner, ally])
+  const gifted = speak(run, winner, human, 'shield-gift')
+  const question = getIncomingInteractions(gifted).find(({ kind }) => kind === 'shield-question')
+  const protectedRun = reload({ ...gifted, immunityId: human })
+  assert.ok(question)
+  assert.ok(getIncomingInteractions(protectedRun).some(({ kind }) => kind === 'shield-gift'))
+  assert.ok(!getIncomingInteractions(protectedRun).some(({ id }) => id === question.id))
+  assert.strictEqual(
+    respondToIncomingInteraction(protectedRun, commandToken(protectedRun), question.id, 'engage'),
+    protectedRun
+  )
+
+  const alreadyAnswered = respondToIncomingInteraction(
+    gifted,
+    commandToken(gifted),
+    question.id,
+    'listen'
+  )
+  const protectedSave = reload({ ...alreadyAnswered, immunityId: human })
+  assert.equal(
+    getIncomingInteractions(protectedSave).find(({ id }) => id === question.id)?.response,
+    'listen'
+  )
+})
+
 test('NPCs sometimes give or keep their awards, and can pass on a gift or a tip before voting', () => {
   const safety = {
     ...table([]),

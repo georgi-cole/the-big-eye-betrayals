@@ -1,7 +1,7 @@
 // MODULE: src/components/MinigameRules/MinigameRules.tsx
 // Shared rules modal shown before play and available again as an in-game reference.
 
-import type { TranslationKey } from '../../i18n/messages'
+import type { TranslationKey, TranslationParams } from '../../i18n/messages'
 import { useI18n } from '../../i18n/I18nContext'
 import { getGame as getCanonicalGame, type GameRegistryEntry } from '../../minigames/registryBase'
 import './MinigameRules.css'
@@ -16,6 +16,7 @@ interface Props {
   confirmLabel?: string
   /** Reference mode is used when the player reopens rules during a competition. */
   mode?: 'intro' | 'reference'
+  localize?: (source: string, params?: TranslationParams) => string
 }
 
 interface LocalizedRegistryMetadata {
@@ -30,11 +31,19 @@ const CATEGORY_EMOJI: Record<string, string> = {
   trivia: '❓',
 }
 
-function formatTime(ms: number): string {
-  if (ms === 0) return 'No limit'
+function localizeEnglish(source: string, params?: TranslationParams): string {
+  return params
+    ? source.replace(/\{(\w+)\}/g, (placeholder, key: string) => String(params[key] ?? placeholder))
+    : source
+}
+
+function formatTime(ms: number, localize: NonNullable<Props['localize']>): string {
+  if (ms === 0) return localize('No limit')
   const s = Math.round(ms / 1000)
-  if (s < 60) return `${s}s`
-  return `${Math.floor(s / 60)}m ${s % 60 > 0 ? `${s % 60}s` : ''}`.trim()
+  const seconds = s % 60 ? localize('{count}s', { count: s % 60 }) : ''
+  if (s < 60) return localize('{count}s', { count: s })
+  const minutes = localize('{count}m', { count: Math.floor(s / 60) })
+  return [minutes, seconds].filter(Boolean).join(' ')
 }
 
 export default function MinigameRules({
@@ -43,6 +52,7 @@ export default function MinigameRules({
   onSkip,
   confirmLabel,
   mode = 'intro',
+  localize = localizeEnglish,
 }: Props) {
   const { t } = useI18n()
   // Silent Saboteur has a persistent hidden role; never render an older
@@ -58,14 +68,15 @@ export default function MinigameRules({
   const emoji = CATEGORY_EMOJI[resolvedGame.category] ?? '🎮'
   const isReference = mode === 'reference'
   // i18n-ignore: Pre-existing shared rules-modal fallback; Fit Me In supplies translated game copy through catalogue keys.
-  const primaryLabel = confirmLabel ?? (isReference ? 'Return to game' : 'Start competition')
+  const primaryLabel =
+    confirmLabel ?? localize(isReference ? 'Return to game' : 'Start competition')
 
   return (
     <div
       className="minigame-rules-overlay"
       role="dialog"
       aria-modal="true"
-      aria-label={`${resolvedGame.title} rules`}
+      aria-label={localize('{game} rules', { game: localize(resolvedGame.title) })}
     >
       <div
         className={`minigame-rules-modal ${isReference ? 'minigame-rules-modal--reference' : ''} ${
@@ -73,25 +84,27 @@ export default function MinigameRules({
         }`}
       >
         <p className="minigame-rules-kicker">
-          {isReference ? 'Quick reference' : 'Competition briefing'}
+          {localize(isReference ? 'Quick reference' : 'Competition briefing')}
         </p>
         <h2 className="minigame-rules-title">
-          {emoji} {resolvedGame.title}
+          {emoji} {localize(resolvedGame.title)}
         </h2>
-        <p className="minigame-rules-description">{description}</p>
+        <p className="minigame-rules-description">{localize(description)}</p>
 
         {!isReference && (
           <div className="minigame-rules-meta">
-            {resolvedGame.key !== 'tetris' && <span>⏱ {formatTime(resolvedGame.timeLimitMs)}</span>}
-            <span>📊 {resolvedGame.metricLabel}</span>
-            <span>🏷️ {resolvedGame.category}</span>
+            {resolvedGame.key !== 'tetris' && (
+              <span>⏱ {formatTime(resolvedGame.timeLimitMs, localize)}</span>
+            )}
+            <span>📊 {localize(resolvedGame.metricLabel)}</span>
+            <span>🏷️ {localize(resolvedGame.category)}</span>
           </div>
         )}
 
-        <p className="minigame-rules-section-title">How to Play</p>
+        <p className="minigame-rules-section-title">{localize('How to Play')}</p>
         <ul className="minigame-rules-list">
           {instructions.map((instruction, index) => (
-            <li key={index}>{instruction}</li>
+            <li key={index}>{localize(instruction)}</li>
           ))}
         </ul>
 
@@ -101,7 +114,7 @@ export default function MinigameRules({
           </button>
           {onSkip && (
             <button className="minigame-rules-btn-skip" onClick={onSkip}>
-              Skip rules
+              {localize('Skip rules')}
             </button>
           )}
         </div>

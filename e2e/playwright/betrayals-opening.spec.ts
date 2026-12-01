@@ -11,7 +11,9 @@ for (const viewport of [
     await page.getByRole('button', { name: 'Settings' }).click()
     const homeSettings = page.getByRole('dialog', { name: 'Settings' })
     await expect(homeSettings.getByRole('switch', { name: 'Public Mode' })).toBeVisible()
-    await expect(homeSettings.getByLabel('Reality Mode')).toBeVisible()
+    await expect(
+      homeSettings.getByRole('button', { name: 'Explore Reality Mode in the Store' })
+    ).toBeVisible()
     await page.getByRole('button', { name: 'Close settings' }).click()
     await expect(page.getByRole('button', { name: 'Start season' })).toHaveCount(0)
     await page.getByRole('button', { name: 'Create profile', exact: true }).click()
@@ -176,7 +178,9 @@ for (const viewport of [
     await expect(social.getByLabel('Info: 100')).toBeVisible()
     await social.getByRole('button', { name: /Ask about a player/ }).click()
     const store = page.getByRole('dialog', { name: 'Store' })
-    await expect(store.getByRole('heading', { name: 'Reality Mode', exact: true })).toBeVisible()
+    await expect(
+      store.getByRole('button', { name: 'Explore Reality Mode', exact: true })
+    ).toBeVisible()
     await store.getByRole('button', { name: 'Close store' }).click()
     await socialButton.click()
     await expect(social.getByLabel('Energy: 1')).toBeVisible()

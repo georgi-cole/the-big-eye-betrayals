@@ -1,3 +1,4 @@
+import { useBetrayalsLanguage } from '../../betrayals/localization/useBetrayalsLanguage'
 /**
  * GlassBridgeComp — "The Crystal Path" elimination minigame.
  *
@@ -376,25 +377,24 @@ function isMobileViewport(): boolean {
   return window.innerWidth <= 640
 }
 
-function formatHintUsage(hintUses: number): string {
-  return `${hintUses} hint${hintUses === 1 ? '' : 's'}`
-}
+type Translate = ReturnType<typeof useBetrayalsLanguage>['t']
 
 function getCompletionBannerMessage(
   isHuman: boolean,
   isRecord: boolean,
   name: string,
-  time: string
+  time: string,
+  t: Translate
 ): string {
   if (isHuman) {
     return isRecord
-      ? pickRandom(humanNewRecordMessages)(time)
-      : pickRandom(humanFinishMessages)(time)
+      ? t(pickRandom(humanNewRecordMessages), { time })
+      : t(pickRandom(humanFinishMessages), { time })
   }
 
   return isRecord
-    ? pickRandom(newRecordMessages)(name, time)
-    : pickRandom(finishMessages)(name, time)
+    ? t(pickRandom(newRecordMessages), { name, time })
+    : t(pickRandom(finishMessages), { name, time })
 }
 
 // ─── Randomized status-bar message pools ─────────────────────────────────────
@@ -404,40 +404,40 @@ function pickRandom<T>(arr: readonly T[]): T {
   return arr[Math.floor(Math.random() * arr.length)]
 }
 
-const expertHintUsedMessages: ReadonlyArray<(name: string) => string> = [
-  (name) => `${name} consults The Expert.`,
-  (name) => `${name} calls upon The Expert.`,
-  (name) => `${name} seeks the oracle's guidance.`,
+const expertHintUsedMessages: ReadonlyArray<string> = [
+  '{name} consults The Expert.',
+  '{name} calls upon The Expert.',
+  "{name} seeks the oracle's guidance.",
 ]
 
-const hintMessages: ReadonlyArray<(chance: number) => string> = [
-  (chance) => `The Expert whispers: ${chance}% chance the left platform will shatter.`,
-  (chance) => `The Expert foresees doom — ${chance}% chance the left side breaks.`,
-  (chance) => `The crystal oracle warns: ${chance}% chance the left platform collapses.`,
+const hintMessages: ReadonlyArray<string> = [
+  'The Expert whispers: {chance}% chance the left platform will shatter.',
+  'The Expert foresees doom — {chance}% chance the left side breaks.',
+  'The crystal oracle warns: {chance}% chance the left platform collapses.',
 ]
 
-const aiCrashMessages: ReadonlyArray<(name: string, row: number) => string> = [
-  (name, row) => `${name} is swallowed by the void on row ${row}.`,
-  (name, row) => `The path gives way beneath ${name} on row ${row}.`,
-  (name, row) => `${name} falls as the crystal shatters on row ${row}.`,
+const aiCrashMessages: ReadonlyArray<string> = [
+  '{name} is swallowed by the void on row {row}.',
+  'The path gives way beneath {name} on row {row}.',
+  '{name} falls as the crystal shatters on row {row}.',
 ]
 
-const aiClearMessages: ReadonlyArray<(name: string, row: number) => string> = [
-  (name, row) => `${name} survives row ${row}.`,
-  (name, row) => `${name} crosses row ${row} unbroken.`,
-  (name, row) => `Row ${row} yields to ${name}.`,
+const aiClearMessages: ReadonlyArray<string> = [
+  '{name} survives row {row}.',
+  '{name} crosses row {row} unbroken.',
+  'Row {row} yields to {name}.',
 ]
 
-const humanCrashMessages: ReadonlyArray<(row: number) => string> = [
-  (row) => `You are claimed by the abyss on row ${row}.`,
-  (row) => `The crystal breaks beneath you on row ${row}.`,
-  (row) => `You fall as row ${row} shatters.`,
+const humanCrashMessages: ReadonlyArray<string> = [
+  'You are claimed by the abyss on row {row}.',
+  'The crystal breaks beneath you on row {row}.',
+  'You fall as row {row} shatters.',
 ]
 
-const humanClearMessages: ReadonlyArray<(row: number) => string> = [
-  (row) => `You survive row ${row}.`,
-  (row) => `You cross row ${row} unbroken.`,
-  (row) => `Row ${row} yields to you.`,
+const humanClearMessages: ReadonlyArray<string> = [
+  'You survive row {row}.',
+  'You cross row {row} unbroken.',
+  'Row {row} yields to you.',
 ]
 
 const stepPromptMessages: ReadonlyArray<string> = [
@@ -446,10 +446,10 @@ const stepPromptMessages: ReadonlyArray<string> = [
   'Step carefully — the crystal remembers every mistake.',
 ]
 
-const activePlayerMessages: ReadonlyArray<(name: string) => string> = [
-  (name) => `${name} stands before the abyss.`,
-  (name) => `${name} faces the crystal trial.`,
-  (name) => `${name} walks the path of judgment.`,
+const activePlayerMessages: ReadonlyArray<string> = [
+  '{name} stands before the abyss.',
+  '{name} faces the crystal trial.',
+  '{name} walks the path of judgment.',
 ]
 
 const waitingMessages: ReadonlyArray<string> = [
@@ -458,34 +458,34 @@ const waitingMessages: ReadonlyArray<string> = [
   'Another player must face the bridge.',
 ]
 
-const newRecordMessages: ReadonlyArray<(name: string, time: string) => string> = [
-  (name, time) => `${name} carves a new record: ${time}!`,
-  (name, time) => `${name} writes a new legend: ${time}!`,
-  (name, time) => `${name} sets a new mark in blood and glass: ${time}!`,
+const newRecordMessages: ReadonlyArray<string> = [
+  '{name} carves a new record: {time}!',
+  '{name} writes a new legend: {time}!',
+  '{name} sets a new mark in blood and glass: {time}!',
 ]
 
-const humanNewRecordMessages: ReadonlyArray<(time: string) => string> = [
-  (time) => `You carve a new record: ${time}!`,
-  (time) => `You write a new legend: ${time}!`,
-  (time) => `You set a new mark in blood and glass: ${time}!`,
+const humanNewRecordMessages: ReadonlyArray<string> = [
+  'You carve a new record: {time}!',
+  'You write a new legend: {time}!',
+  'You set a new mark in blood and glass: {time}!',
 ]
 
-const finishMessages: ReadonlyArray<(name: string, time: string) => string> = [
-  (name, time) => `${name} reaches the end in ${time}!`,
-  (name, time) => `${name} survives the path in ${time}!`,
-  (name, time) => `${name} emerges in ${time}!`,
+const finishMessages: ReadonlyArray<string> = [
+  '{name} reaches the end in {time}!',
+  '{name} survives the path in {time}!',
+  '{name} emerges in {time}!',
 ]
 
-const humanFinishMessages: ReadonlyArray<(time: string) => string> = [
-  (time) => `You reach the end in ${time}!`,
-  (time) => `You survive the path in ${time}!`,
-  (time) => `You emerge in ${time}!`,
+const humanFinishMessages: ReadonlyArray<string> = [
+  'You reach the end in {time}!',
+  'You survive the path in {time}!',
+  'You emerge in {time}!',
 ]
 
-const helpButtonMessages: ReadonlyArray<(remaining: number) => string> = [
-  (r) => `Seek Guidance (${r} left)`,
-  (r) => `Ask The Expert (${r} left)`,
-  (r) => `One Last Whisper (${r} left)`,
+const helpButtonMessages: ReadonlyArray<string> = [
+  'Seek Guidance ({remaining} left)',
+  'Ask The Expert ({remaining} left)',
+  'One Last Whisper ({remaining} left)',
 ]
 
 const noHelpMessages: ReadonlyArray<string> = [
@@ -529,6 +529,7 @@ export default function GlassBridgeComp({
   onComplete,
   premium = false,
 }: Props) {
+  const { t } = useBetrayalsLanguage()
   const dispatch = useAppDispatch()
   const reduxStore = useStore<RootState>()
   const { pending: hintAdPending, request: requestHintAd } = useRewardedAd()
@@ -592,7 +593,10 @@ export default function GlassBridgeComp({
   /** IDs of players currently playing the safe-landing animation. */
   const [landingPlayerIds, setLandingPlayerIds] = useState<string[]>([])
   /** Current hint message from The Expert (null = no active hint). */
-  const [currentHintMessage, setCurrentHintMessage] = useState<string | null>(null)
+  const [currentHintMessage, setCurrentHintMessage] = useState<{
+    source: string
+    chance: number
+  } | null>(null)
   /** Number of hints the human has requested for the current row this turn. */
   const [hintRequestsForCurrentRow, setHintRequestsForCurrentRow] = useState(0)
   const [playbackSpeed, setPlaybackSpeed] = useState<1 | 2 | 3>(1)
@@ -1065,7 +1069,7 @@ export default function GlassBridgeComp({
 
       if (willUseHint) {
         flashStatusBanner(
-          pickRandom(expertHintUsedMessages)(getName(activeId)),
+          t(pickRandom(expertHintUsedMessages), { name: getName(activeId) }),
           'info',
           STATUS_FLASH_SHORT_MS
         )
@@ -1081,7 +1085,10 @@ export default function GlassBridgeComp({
           setShowScreenShake(true)
           setDeathMarkerTile({ rowIdx, side: chosenSide })
           playDeath()
-          flashStatusBanner(pickRandom(aiCrashMessages)(getName(activeId), rowIdx + 1), 'danger')
+          flashStatusBanner(
+            t(pickRandom(aiCrashMessages), { name: getName(activeId), row: rowIdx + 1 }),
+            'danger'
+          )
           if (flashResetRef.current !== null) {
             window.clearTimeout(flashResetRef.current)
           }
@@ -1113,7 +1120,10 @@ export default function GlassBridgeComp({
         setPendingStep(null)
         playSafeStep()
         if (rowIdx + 1 < gb.rowsCount) {
-          flashStatusBanner(pickRandom(aiClearMessages)(getName(activeId), rowIdx + 1), 'success')
+          flashStatusBanner(
+            t(pickRandom(aiClearMessages), { name: getName(activeId), row: rowIdx + 1 }),
+            'success'
+          )
         }
         dispatch(resolveStep({ chosenSide, now }))
         // Game-over detection is handled by effect #7 which watches gb state.
@@ -1141,6 +1151,7 @@ export default function GlassBridgeComp({
     getName,
     getEffectiveNowMs,
     waitingForSpectatorDecision,
+    t,
   ])
 
   // ── 8. Detect end-of-game conditions ──────────────────────────────────────
@@ -1199,19 +1210,22 @@ export default function GlassBridgeComp({
             pid === humanId,
             isRecord,
             getName(pid),
-            formatElapsed(effectiveFinishTime)
+            formatElapsed(effectiveFinishTime),
+            t
           ),
           isRecord ? 'record' : 'success'
         )
         setLandingPlayerIds((prev) => [...prev, pid])
-        const t = window.setTimeout(() => {
+        const landingTimer = window.setTimeout(() => {
           setLandingPlayerIds((prev) => prev.filter((id) => id !== pid))
-          landingTimersRef.current = landingTimersRef.current.filter((x) => x !== t)
+          landingTimersRef.current = landingTimersRef.current.filter(
+            (timer) => timer !== landingTimer
+          )
         }, LANDING_ANIM_DURATION_MS)
-        landingTimersRef.current.push(t)
+        landingTimersRef.current.push(landingTimer)
       }
     }
-  }, [gb.progress, gb.phase, humanId, playWinner, flashStatusBanner, getName])
+  }, [gb.progress, gb.phase, humanId, playWinner, flashStatusBanner, getName, t])
 
   // ── 13. New-turn sound — play whenever a new player starts their turn ──────
   useEffect(() => {
@@ -1325,7 +1339,7 @@ export default function GlassBridgeComp({
           setShowScreenShake(true)
           setDeathMarkerTile({ rowIdx, side })
           playDeath()
-          flashStatusBanner(pickRandom(humanCrashMessages)(rowIdx + 1), 'danger')
+          flashStatusBanner(t(pickRandom(humanCrashMessages), { row: rowIdx + 1 }), 'danger')
 
           // Clear any existing flash/death-marker timeouts before scheduling new ones
           if (flashResetRef.current != null) {
@@ -1359,7 +1373,7 @@ export default function GlassBridgeComp({
         setPendingStep(null)
         playSafeStep()
         if (rowIdx + 1 < gb.rowsCount) {
-          flashStatusBanner(pickRandom(humanClearMessages)(rowIdx + 1), 'success')
+          flashStatusBanner(t(pickRandom(humanClearMessages), { row: rowIdx + 1 }), 'success')
         }
         dispatch(resolveStep({ chosenSide: side, now: chosenAt }))
       }, suspenseDelay)
@@ -1373,6 +1387,7 @@ export default function GlassBridgeComp({
       playDeath,
       flashStatusBanner,
       getEffectiveNowMs,
+      t,
     ]
   )
 
@@ -1402,7 +1417,7 @@ export default function GlassBridgeComp({
 
     const sameRowHintCount = hintRequestsForCurrentRow + 1
     const chance = computeHintLeftBreakChance(row.safeSide, sameRowHintCount)
-    setCurrentHintMessage(pickRandom(hintMessages)(chance))
+    setCurrentHintMessage({ source: pickRandom(hintMessages), chance })
     setHintRequestsForCurrentRow(sameRowHintCount)
     dispatch(recordHintUsed({ playerId: humanId }))
   }, [
@@ -1462,33 +1477,36 @@ export default function GlassBridgeComp({
     return !leader || p.furthestRowReached > gb.progress[leader].furthestRowReached ? id : leader
   }, null)
   const defaultBannerText = useMemo(() => {
-    if (isHumanTurn && !pendingStep) return pickRandom(stepPromptMessages)
-    if (activeId) return pickRandom(activePlayerMessages)(getName(activeId))
-    return pickRandom(waitingMessages)
-  }, [isHumanTurn, pendingStep, activeId, getName])
+    if (isHumanTurn && !pendingStep) return t(pickRandom(stepPromptMessages))
+    if (activeId) return t(pickRandom(activePlayerMessages), { name: getName(activeId) })
+    return t(pickRandom(waitingMessages))
+  }, [isHumanTurn, pendingStep, activeId, getName, t])
   const bannerText = statusBanner?.message ?? defaultBannerText
   const nextPlaybackSpeed = getNextPlaybackSpeed(playbackSpeed)
   const canFastForward = gb.humanSpectating && isHumanEliminated && gb.phase === 'playing'
   const { helpAriaLabel, helpButtonText } = useMemo(() => {
     if (hintsRemaining > 0) {
-      const buttonText = pickRandom(helpButtonMessages)(hintsRemaining)
+      const buttonText = t(pickRandom(helpButtonMessages), { remaining: hintsRemaining })
       return {
-        helpAriaLabel: `${buttonText}. Adds ${HINT_PENALTY_MS / 1000} seconds.`,
+        helpAriaLabel: t('{hint}. Adds {seconds} seconds.', {
+          hint: buttonText,
+          seconds: HINT_PENALTY_MS / 1000,
+        }),
         helpButtonText: `🔮 ${buttonText}`,
       }
     }
 
-    const noHelpText = pickRandom(noHelpMessages)
+    const noHelpText = t(pickRandom(noHelpMessages))
     return {
       helpAriaLabel: noHelpText,
       helpButtonText: noHelpText,
     }
-  }, [hintsRemaining])
+  }, [hintsRemaining, t])
   const handleTogglePlaybackSpeed = () => {
     setPlaybackSpeed(nextPlaybackSpeed)
     flashStatusBanner(
       nextPlaybackSpeed === 1
-        ? 'Back to normal speed.'
+        ? t('Back to normal speed.')
         : `Watching at ${nextPlaybackSpeed}× speed.`,
       'info',
       STATUS_FLASH_SHORT_MS
@@ -1505,20 +1523,24 @@ export default function GlassBridgeComp({
       <div
         className={`glass-bridge${gb.phase === 'playing' ? ' gb-phase-playing' : ''}${showScreenShake ? ' gb-screen-shake' : ''}`}
         role="main"
-        aria-label="The Crystal Path"
+        aria-label={t('The Crystal Path')}
       >
         {/* HUD */}
         {(gb.phase === 'playing' || gb.phase === 'complete') && (
           <div className="gb-hud" role="banner">
-            <span className="gb-hud-title">The Crystal Path</span>
+            <span className="gb-hud-title">{t('The Crystal Path')}</span>
             {gb.phase === 'playing' && (
-              <span className="gb-hud-turn" aria-label="Current turn">
-                {isHumanTurn ? 'Your turn' : activeId ? `${getName(activeId)}'s turn` : 'Waiting…'}
+              <span className="gb-hud-turn" aria-label={t('Current turn')}>
+                {isHumanTurn
+                  ? t('Your turn')
+                  : activeId
+                    ? t("{p1}'s turn", { p1: getName(activeId) })
+                    : t('Waiting…')}
                 {isHumanTurn && pendingStep?.actorId !== humanId && (
                   <span
                     className={`gb-death-clock gb-death-clock-${deathClockStage}${moveRemainingMs <= MOVE_TIME_LIMIT_MS * 0.25 ? ' gb-death-clock-critical' : ''}`}
                     role="progressbar"
-                    aria-label="Your turn clock"
+                    aria-label={t('Your turn clock')}
                     aria-valuemin={0}
                     aria-valuemax={MOVE_TIME_LIMIT_MS}
                     aria-valuenow={moveRemainingMs}
@@ -1537,15 +1559,17 @@ export default function GlassBridgeComp({
         {/* ── Order Selection ── */}
         {gb.phase === 'order_selection' && (
           <div className="gb-order-selection">
-            <h2>Choose Your Number</h2>
+            <h2>{t('Choose Your Number')}</h2>
             <p>
-              Pick a number from 1 to {gb.participants.length}.<br />
-              The reveal order will determine who crosses first.
+              {t('Pick a number from 1 to') + ' '} {gb.participants.length}.<br />
+              {t('The reveal order will determine who crosses first.')}
             </p>
             <p className="gb-rules-summary">
-              When it is your turn, choose a platform on the next row before the clock runs out.
+              {t(
+                'When it is your turn, choose a platform on the next row before the clock runs out.'
+              )}
             </p>
-            <div className="gb-number-grid" role="group" aria-label="Number selection">
+            <div className="gb-number-grid" role="group" aria-label={t('Number selection')}>
               {Array.from({ length: gb.participants.length }, (_, i) => i + 1).map((num) => {
                 const takenByOther = Object.entries(gb.chosenNumbers).some(
                   ([pid, n]) => n === num && pid !== humanId
@@ -1570,7 +1594,7 @@ export default function GlassBridgeComp({
             </div>
 
             {/* Status of who has chosen */}
-            <div className="gb-order-waiting-list" aria-label="Selection status">
+            <div className="gb-order-waiting-list" aria-label={t('Selection status')}>
               {gb.participants.map((p) => {
                 const chosen = gb.chosenNumbers[p.id]
                 const isYou = p.id === humanId
@@ -1579,8 +1603,8 @@ export default function GlassBridgeComp({
                     key={p.id}
                     className={`gb-order-waiting-item${chosen !== undefined ? ' gb-waiting-done' : ''}`}
                   >
-                    <span>{isYou ? 'You' : getName(p.id)}</span>
-                    <span>{chosen !== undefined ? `#${chosen} ✓` : 'Choosing…'}</span>
+                    <span>{isYou ? t('You') : getName(p.id)}</span>
+                    <span>{chosen !== undefined ? `#${chosen} ✓` : t('Choosing…')}</span>
                   </div>
                 )
               })}
@@ -1591,8 +1615,8 @@ export default function GlassBridgeComp({
         {/* ── Order Reveal ── */}
         {gb.phase === 'order_reveal' && (
           <div className="gb-order-reveal">
-            <h2>Turn Order Revealed</h2>
-            <div className="gb-reveal-list" role="list" aria-label="Turn order">
+            <h2>{t('Turn Order Revealed')}</h2>
+            <div className="gb-reveal-list" role="list" aria-label={t('Turn order')}>
               {gb.turnOrder.slice(0, revealedCount).map((playerId, idx) => {
                 const isYou = playerId === humanId
                 return (
@@ -1603,7 +1627,9 @@ export default function GlassBridgeComp({
                     style={{ animationDelay: `${idx * 0.05}s` }}
                   >
                     <span className="gb-reveal-pos">{idx + 1}.</span>
-                    <span className="gb-reveal-name">{isYou ? '⭐ You' : getName(playerId)}</span>
+                    <span className="gb-reveal-name">
+                      {isYou ? t('⭐ You') : getName(playerId)}
+                    </span>
                   </div>
                 )
               })}
@@ -1620,14 +1646,17 @@ export default function GlassBridgeComp({
                   className={`gb-active-banner${statusBanner ? ` gb-active-banner-flash gb-active-banner-${statusBanner.variant}` : ''}`}
                   aria-live="polite"
                 >
-                  {bannerText}
+                  {t(bannerText)}
                 </div>
                 {canFastForward && (
                   <button
                     type="button"
                     className="gb-ffwd-btn"
                     onClick={handleTogglePlaybackSpeed}
-                    aria-label={`Playback speed ${playbackSpeed}x. Tap to switch to ${nextPlaybackSpeed}x`}
+                    aria-label={t('Playback speed {p1}x. Tap to switch to {p2}x', {
+                      p1: playbackSpeed,
+                      p2: nextPlaybackSpeed,
+                    })}
                   >
                     <svg className="gb-speed-icon" viewBox="0 0 16 16" aria-hidden="true">
                       <path d="M2.5 3.2 7.1 8l-4.6 4.8V3.2Z" />
@@ -1642,7 +1671,7 @@ export default function GlassBridgeComp({
                 <div className="gb-hint-area">
                   {currentHintMessage && (
                     <div className="gb-hint-message" role="status" aria-live="polite">
-                      🔮 {currentHintMessage}
+                      🔮 {t(currentHintMessage.source, { chance: currentHintMessage.chance })}
                     </div>
                   )}
                   <button
@@ -1650,17 +1679,19 @@ export default function GlassBridgeComp({
                     onClick={handleRequestHelp}
                     disabled={!canRequestHelp}
                     aria-label={
-                      window.GameAds ? `Watch an ad for a hint. ${helpAriaLabel}` : helpAriaLabel
+                      window.GameAds
+                        ? t('Watch an ad for a hint. {p1}', { p1: helpAriaLabel })
+                        : helpAriaLabel
                     }
                   >
-                    {window.GameAds ? `Watch ad · ${helpButtonText}` : helpButtonText}
+                    {window.GameAds ? t('Watch ad · {p1}', { p1: helpButtonText }) : helpButtonText}
                   </button>
                 </div>
               )}
             </div>
             <div className="gb-bridge-scroll" ref={playingScrollRef}>
               {/* Bridge */}
-              <div className="gb-bridge-container" role="region" aria-label="Crystal path">
+              <div className="gb-bridge-container" role="region" aria-label={t('Crystal path')}>
                 {/* LED accent rails — decorative outer edge lighting */}
                 <div className="gb-led-rail gb-led-rail-left gb-side-led" aria-hidden="true" />
                 <div className="gb-led-rail gb-led-rail-right gb-side-led" aria-hidden="true" />
@@ -1796,7 +1827,7 @@ export default function GlassBridgeComp({
               </div>
 
               {/* Compact active-player avatar bar — remaining active players in turn order */}
-              <div className="gb-avatar-bar" role="list" aria-label="Active players">
+              <div className="gb-avatar-bar" role="list" aria-label={t('Active players')}>
                 {gb.turnOrder
                   .filter((pid) => {
                     const p = gb.progress[pid]
@@ -1827,7 +1858,7 @@ export default function GlassBridgeComp({
                         />
                         {isYou && (
                           <span className="gb-avatar-bar-you-badge" aria-hidden="true">
-                            YOU
+                            {t('YOU')}
                           </span>
                         )}
                       </div>
@@ -1864,37 +1895,46 @@ export default function GlassBridgeComp({
               const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}.`
               const isYou = pid === humanId
               const hintUses = getHintUses(p?.hintPenaltyMs)
+              const hints = t(hintUses === 1 ? '{count} hint' : '{count} hints', {
+                count: hintUses,
+              })
 
               const detail: string = p?.forfeited
-                ? `Forfeit · time limit · row ${p.furthestRowReached}`
+                ? t('Forfeit · time limit · row {row}', { row: p.furthestRowReached })
                 : p?.finishTimeMs !== undefined
                   ? (() => {
                       const penalty = p.hintPenaltyMs ?? 0
                       const effective = p.finishTimeMs + penalty
-                      const base = `Finished ${formatElapsed(effective)}`
+                      const base = t('Finished {time}', { time: formatElapsed(effective) })
                       return hintUses > 0
-                        ? `${base} (${formatHintUsage(hintUses)}, +${penalty / 1000}s)`
+                        ? t('{result} ({hints}, +{penalty}s)', {
+                            result: base,
+                            hints,
+                            penalty: penalty / 1000,
+                          })
                         : base
                     })()
                   : p?.furthestRowReached
-                    ? `Row ${p.furthestRowReached}${hintUses > 0 ? ` • ${formatHintUsage(hintUses)}` : ''}`
-                    : 'Row 0'
+                    ? `${t('Row {row}', { row: p.furthestRowReached })}${hintUses > 0 ? ` • ${hints}` : ''}`
+                    : t('Row {row}', { row: 0 })
 
               return (
                 <div key={pid} className="gb-placement-item" role="listitem">
                   <span className="gb-placement-rank">{medal}</span>
-                  <span className="gb-placement-name">{isYou ? 'You' : getName(pid)}</span>
+                  <span className="gb-placement-name">{isYou ? t('You') : getName(pid)}</span>
                   <span className="gb-placement-detail">{detail}</span>
                 </div>
               )
             })}
           >
             <div className="gb-complete-hero">
-              <h2>Path Complete</h2>
+              <h2>{t('Path Complete')}</h2>
               <div className="gb-winner-badge">🏆</div>
               {gb.winnerId && (
                 <div className="gb-winner-name">
-                  {gb.winnerId === humanId ? 'You win!' : `${getName(gb.winnerId)} wins!`}
+                  {gb.winnerId === humanId
+                    ? t('You win!')
+                    : t('{p1} wins!', { p1: getName(gb.winnerId) })}
                 </div>
               )}
             </div>
@@ -1907,33 +1947,33 @@ export default function GlassBridgeComp({
             className="gb-spectator-modal"
             role="dialog"
             aria-modal="true"
-            aria-label="Eliminated"
+            aria-label={t('Eliminated')}
           >
             <div className="gb-spectator-card">
               <div className="gb-spectator-icon" aria-hidden="true">
                 💀
               </div>
-              <h2>You have been eliminated.</h2>
+              <h2>{t('You have been eliminated.')}</h2>
               <p>
                 {humanProgress?.forfeited
                   ? 'You did not choose a move within the time limit, so your run is forfeited. '
                   : ''}
-                You can continue watching the remaining players cross the path.
+                {t('You can continue watching the remaining players cross the path.')}
               </p>
               <div className="gb-spectator-actions">
                 <button
                   className="gb-btn-watch"
                   onClick={handleContinueWatching}
-                  aria-label="Continue watching"
+                  aria-label={t('Continue watching')}
                 >
-                  Continue Watching
+                  {t('Continue Watching')}
                 </button>
                 <button
                   className="gb-btn-skip"
                   onClick={handleSkipToResult}
-                  aria-label="Skip to result"
+                  aria-label={t('Skip to result')}
                 >
-                  Skip to Result
+                  {t('Skip to Result')}
                 </button>
               </div>
             </div>

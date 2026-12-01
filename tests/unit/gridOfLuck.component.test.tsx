@@ -1,6 +1,17 @@
 import { fireEvent, render, screen, within, act } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { PropsWithChildren } from 'react'
 import GridOfLuck from '../../src/components/GridOfLuck/GridOfLuck'
+import { I18nContext, useI18n } from '../../src/i18n/I18nContext'
+
+function BulgarianLocale({ children }: PropsWithChildren) {
+  const fallback = useI18n()
+  return (
+    <I18nContext.Provider value={{ ...fallback, language: 'bg-BG' }}>
+      {children}
+    </I18nContext.Provider>
+  )
+}
 
 describe('GridOfLuck component', () => {
   beforeEach(() => {
@@ -45,7 +56,7 @@ describe('GridOfLuck component', () => {
     const eventCard = screen.getByTestId('grid-of-luck-event-card')
     expect(eventCard).toHaveTextContent(/choice locked/i)
     expect(eventCard).toHaveTextContent(/you reach for box 11/i)
-    expect(eventCard).toHaveTextContent(/random boon/i)
+    expect(eventCard).toHaveTextContent(/hidden boon/i)
     expect(screen.queryByRole('button', { name: /continue ritual/i })).toBeNull()
 
     act(() => {
@@ -74,6 +85,23 @@ describe('GridOfLuck component', () => {
     expect(ritualFeed.getAllByRole('listitem')[0]).toHaveTextContent(/You uncover a hidden bonus/i)
     expect(ritualFeed.getAllByRole('listitem')[1]).toHaveTextContent(/The chamber awakens/i)
   }, 10_000)
+
+  it('localizes the visible ritual, reveal and event history in Bulgarian', () => {
+    render(<GridOfLuck seed={42} />, { wrapper: BulgarianLocale })
+    const card = screen.getByTestId('grid-of-luck-event-card')
+    const feed = within(screen.getByTestId('grid-of-luck-ritual-feed'))
+    expect(card).toHaveTextContent('Избери кутия, за да започне ритуалът.')
+
+    fireEvent.click(screen.getAllByTestId('grid-of-luck-box')[10])
+    act(() => vi.advanceTimersByTime(650))
+    expect(card).toHaveTextContent('Кутия 11 се отваря и разкрива „Скрит бонус“.')
+
+    act(() => vi.advanceTimersByTime(850))
+    expect(card).toHaveTextContent('Откриваш скрит бонус.')
+    expect(feed.getAllByRole('listitem')[0]).toHaveTextContent('Откриваш скрит бонус.')
+    expect(card).toHaveTextContent(/Следва: Nyx · \d+ точки/)
+    expect(screen.getByRole('button', { name: 'Продължи ритуала' })).toBeEnabled()
+  })
 
   it('keeps the human player card first even when another player acts first', () => {
     render(

@@ -1,3 +1,4 @@
+import { useBetrayalsLanguage } from '../../betrayals/localization/useBetrayalsLanguage'
 import { useEffect, useState, type CSSProperties } from 'react'
 import type { ScoreboardState } from './NumberTrivia'
 import { NUMBER_TRIVIA_DUEL_STARTING_LIVES, NUMBER_TRIVIA_TOTAL_ROUNDS } from './numberTriviaUtils'
@@ -39,6 +40,8 @@ export function NumberTriviaResults({
   showStandings,
   onToggleStandings,
 }: ResultsProps) {
+  const { t: localize } = useBetrayalsLanguage()
+
   const [reveal, setReveal] = useState<'answer' | 'scores' | 'verdict'>(() =>
     window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'verdict' : 'answer'
   )
@@ -89,22 +92,27 @@ export function NumberTriviaResults({
       className={`number-trivia__results number-trivia__results--${tone}`}
       aria-label={
         scoreboard.final
-          ? 'Final scoreboard'
+          ? localize('Final scoreboard')
           : scoreboard.phase === 'duel'
-            ? `Duel ${scoreboard.duelNumber} scoreboard`
-            : `Round ${scoreboard.roundNumber} scoreboard`
+            ? localize(`Duel ${scoreboard.duelNumber} scoreboard`)
+            : localize(`Round ${scoreboard.roundNumber} scoreboard`)
       }
     >
       <div className="number-trivia__reveal" key={reveal} aria-live="polite" aria-atomic="true">
         {reveal === 'answer' ? (
           <>
-            <p className="number-trivia__eyebrow">The number you needed</p>
+            <p className="number-trivia__eyebrow">{localize('The number you needed')}</p>
             <strong className="number-trivia__answer-reveal">{scoreboard.answer}</strong>
-            <p className="number-trivia__reveal-caption">Answers locked. The scores are in.</p>
+            <p className="number-trivia__reveal-caption">
+              {localize('Answers locked. The scores are in.')}
+            </p>
           </>
         ) : reveal === 'scores' ? (
           <>
-            <p className="number-trivia__eyebrow">Your round {scoreboard.roundNumber}</p>
+            <p className="number-trivia__eyebrow">
+              {localize('Your round') + ' '}
+              {scoreboard.roundNumber}
+            </p>
             <strong className="number-trivia__score-reveal">
               +
               {human?.eliminatedRound !== null && human?.eliminatedRound !== scoreboard.roundNumber
@@ -113,22 +121,22 @@ export function NumberTriviaResults({
             </strong>
             <p className="number-trivia__reveal-caption">
               {human?.eliminatedRound !== null && human?.eliminatedRound !== scoreboard.roundNumber
-                ? 'Watching from the sidelines'
+                ? localize('Watching from the sidelines')
                 : human?.lastRoundGuessed
-                  ? 'Exact answer found'
-                  : 'Every point counts'}
+                  ? localize('Exact answer found')
+                  : localize('Every point counts')}
             </p>
           </>
         ) : (
           <>
             <p className="number-trivia__eyebrow">
               {scoreboard.final
-                ? 'Number Trivia champion'
+                ? localize('Number Trivia champion')
                 : scoreboard.phase === 'duel'
-                  ? `Duel ${scoreboard.duelNumber} verdict`
-                  : `Round ${scoreboard.roundNumber} verdict`}
+                  ? localize(`Duel ${scoreboard.duelNumber} verdict`)
+                  : localize(`Round ${scoreboard.roundNumber} verdict`)}
             </p>
-            <h3 className="number-trivia__verdict-title">{title}</h3>
+            <h3 className="number-trivia__verdict-title">{localize(title)}</h3>
             <div
               className={`number-trivia__spotlights ${finalists ? 'number-trivia__spotlights--finalists' : ''}`}
             >
@@ -141,12 +149,14 @@ export function NumberTriviaResults({
                   {portrait(entry.participantId, entry.participantName)}
                   <strong>
                     {entry.participantName}
-                    {entry.isHuman && entry.participantName !== 'You' ? ' (You)' : ''}
+                    {entry.isHuman && entry.participantName !== 'You' ? localize(' (You)') : ''}
                   </strong>
                   {scoreboard.phase === 'duel' || finalists ? (
                     <div
                       className="number-trivia__life-pips"
-                      aria-label={`${scoreboard.lives[entry.participantId] ?? 0} lives remaining`}
+                      aria-label={localize(
+                        `${scoreboard.lives[entry.participantId] ?? 0} lives remaining`
+                      )}
                     >
                       {Array.from({ length: NUMBER_TRIVIA_DUEL_STARTING_LIVES }, (_, i) => (
                         <i
@@ -161,36 +171,39 @@ export function NumberTriviaResults({
                       ))}
                     </div>
                   ) : (
-                    <span>{entry.cumulativeScore} points</span>
+                    <span>
+                      {entry.cumulativeScore}
+                      {' ' + localize('points')}
+                    </span>
                   )}
                   {scoreboard.eliminatedIds.includes(entry.participantId) && (
-                    <span className="number-trivia__out-label">ELIMINATED</span>
+                    <span className="number-trivia__out-label">{localize('ELIMINATED')}</span>
                   )}
                 </div>
               ))}
             </div>
             <p className="number-trivia__reveal-caption">
               {scoreboard.final
-                ? 'The spotlight is yours.'
+                ? localize('The spotlight is yours.')
                 : finalists
-                  ? 'Three lives each. One champion.'
+                  ? localize('Three lives each. One champion.')
                   : scoreboard.phase === 'duel'
-                    ? 'Accuracy first. Speed breaks a tie.'
+                    ? localize('Accuracy first. Speed breaks a tie.')
                     : spotlights.length
-                      ? 'The competition moves on.'
-                      : 'The race to the final continues.'}
+                      ? localize('The competition moves on.')
+                      : localize('The race to the final continues.')}
             </p>
           </>
         )}
       </div>
       <div className="number-trivia__answer-strip">
-        <span>Correct answer</span>
+        <span>{localize('Correct answer')}</span>
         <strong>{scoreboard.answer}</strong>
       </div>
       <div className="number-trivia__results-actions">
         {reveal !== 'verdict' && (
           <button type="button" onClick={() => setReveal('verdict')}>
-            Skip reveal
+            {localize('Skip reveal') + ' '}
           </button>
         )}
         <button
@@ -199,14 +212,14 @@ export function NumberTriviaResults({
           aria-expanded={showStandings}
           aria-controls="number-trivia-standings"
         >
-          {showStandings ? 'Hide standings −' : 'View standings +'}
+          {showStandings ? localize('Hide standings −') : localize('View standings +')}
         </button>
       </div>
       {showStandings && (
         <ol
           id="number-trivia-standings"
           className="number-trivia__standings"
-          aria-label="Tournament standings"
+          aria-label={localize('Tournament standings')}
         >
           {scoreboard.standings.map((entry, index) => (
             <li
@@ -219,14 +232,14 @@ export function NumberTriviaResults({
                 <strong>{entry.participantName}</strong>
                 <small>
                   {scoreboard.final && index === 0
-                    ? 'Champion'
+                    ? localize('Champion')
                     : entry.eliminatedRound !== null
-                      ? `Eliminated R${entry.eliminatedRound}`
+                      ? localize(`Eliminated R${entry.eliminatedRound}`)
                       : scoreboard.phase === 'duel'
-                        ? `${scoreboard.lives[entry.participantId] ?? 0} lives`
+                        ? localize(`${scoreboard.lives[entry.participantId] ?? 0} lives`)
                         : finalists
-                          ? 'Finalist'
-                          : 'Through to next round'}
+                          ? localize('Finalist')
+                          : localize('Through to next round')}
                 </small>
               </span>
               <span className="number-trivia__standing-score">

@@ -29,7 +29,11 @@ import {
   investigationSpeech,
   publicCaseWeight,
 } from './investigationEvidence.ts'
-import { archiveInvestigationVotes, guestName } from './investigationRecords.ts'
+import {
+  archiveInvestigationVotes,
+  formatInvestigationMessage,
+  guestName,
+} from './investigationRecords.ts'
 import { FINALE_CAST_SIZE, FINAL_SURVIVOR_COUNT } from './seasonPhases.ts'
 import { openCastleMoment } from './castleLife.ts'
 import {
@@ -324,23 +328,27 @@ export function tableArgumentPressure(
   )
 }
 
-export function tableDiscussion(run: Run): TableSpeech[] {
+export function tableDiscussion(run: Run, t = formatInvestigationMessage): TableSpeech[] {
   const tableArguments = argumentsAtTable(run)
   return [
-    ...evidenceSpeech({ ...run, tableArguments }),
-    ...tableDialogue(run, [...tableArguments.filter((argument) => !argument.investigation)]),
-    ...investigationSpeech(run, tableArguments),
+    ...evidenceSpeech({ ...run, tableArguments }, t),
+    ...tableDialogue(
+      run,
+      tableArguments.filter((argument) => !argument.investigation),
+      t
+    ),
+    ...investigationSpeech(run, tableArguments, t),
   ]
 }
 
-export function tableSwayResponse(run: Run): string | undefined {
+export function tableSwayResponse(run: Run, t = formatInvestigationMessage): string | undefined {
   if (!run.tableSway) return
   const tableArguments = argumentsAtTable(run)
   if (run.tableSway.evidence) {
-    return evidenceSpeech({ ...run, tableArguments }).at(-1)?.argument
+    return evidenceSpeech({ ...run, tableArguments }, t).at(-1)?.argument
   }
   if (run.tableSway.investigation) {
-    const exchange = investigationSpeech(run, tableArguments)
+    const exchange = investigationSpeech(run, tableArguments, t)
     if (run.tableSway.investigation.witness && exchange[1]) {
       const testimony = exchange[1]
       return `${guestName(run.seats, testimony.speakerId)}: “${testimony.argument}”`
@@ -350,17 +358,17 @@ export function tableSwayResponse(run: Run): string | undefined {
   const claim = tableArguments.find(({ speakerId }) => speakerId === run.humanId)
   if (!claim) return
   if (claim.stance === 'question')
-    return 'You ask the room for a reason. Guests weigh what they have heard.'
+    return t('You ask the room for a reason. Guests weigh what they have heard.')
   const support = run.seats.filter(
     ({ id, exit }) => !exit && Math.abs(hearArgument(run, id, claim)) >= 0.12
   ).length
   if (support >= 3) {
     return claim.stance === 'defend'
-      ? 'Several guests are less sure they want to vote for them.'
-      : 'Several guests give your case a second look.'
+      ? t('Several guests are less sure they want to vote for them.')
+      : t('Several guests give your case a second look.')
   }
-  if (support > 0) return 'A few guests hear you out. The rest are still weighing the case.'
-  return 'The room wants a stronger reason before changing its mind.'
+  if (support > 0) return t('A few guests hear you out. The rest are still weighing the case.')
+  return t('The room wants a stronger reason before changing its mind.')
 }
 
 export function buildTableBallots(run: Run, humanTarget?: string): Ballot[] {

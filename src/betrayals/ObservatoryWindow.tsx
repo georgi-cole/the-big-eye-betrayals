@@ -50,40 +50,44 @@ export function ObservatoryWindow({
           </mask>
         </defs>
       </svg>
-      <div
-        className="betrayals-observatory-window"
-        data-window-weather={sky}
-        data-window-time={time}
-        style={{ maskImage: `url("#${aperture}")` }}
-      >
-        {transitioning && (
-          <div
-            className="betrayals-observatory-window__sky"
-            data-period={previous.time}
-            data-sky={previous.sky}
-          />
-        )}
+      {(['roof', 'window'] as const).map((opening) => (
         <div
-          key={time + sky}
-          className="betrayals-observatory-window__sky"
-          data-period={time}
-          data-sky={sky}
-          data-sky-transition={transitioning || undefined}
-        />
-        {!reducedMotion && sky !== 'clear' && (
-          <WeatherAtmosphere weather="clouds" strength={sky === 'clouds' ? 1.75 : 1.15} />
-        )}
-        {particles !== 'clear' && particles !== 'clouds' && (
-          <WeatherAtmosphere
-            weather={particles}
-            reducedMotion={reducedMotion}
-            strength={sky === 'storm' ? 1.85 : 1.6}
+          key={opening}
+          className="betrayals-observatory-window"
+          data-observatory-aperture={opening}
+          data-window-weather={sky}
+          data-window-time={time}
+          style={opening === 'window' ? { maskImage: `url("#${aperture}")` } : undefined}
+        >
+          {transitioning && (
+            <div
+              className="betrayals-observatory-window__sky"
+              data-period={previous.time}
+              data-sky={previous.sky}
+            />
+          )}
+          <div
+            key={time + sky}
+            className="betrayals-observatory-window__sky"
+            data-period={time}
+            data-sky={sky}
+            data-sky-transition={transitioning || undefined}
           />
-        )}
-        {sky === 'storm' && !reducedMotion && (
-          <div className="betrayals-observatory-window__lightning" />
-        )}
-      </div>
+          {!reducedMotion && sky !== 'clear' && (
+            <WeatherAtmosphere weather="clouds" strength={sky === 'clouds' ? 1.75 : 1.15} />
+          )}
+          {particles !== 'clear' && particles !== 'clouds' && (
+            <WeatherAtmosphere
+              weather={particles}
+              reducedMotion={reducedMotion}
+              strength={sky === 'storm' ? 1.85 : 1.6}
+            />
+          )}
+          {sky === 'storm' && !reducedMotion && (
+            <div className="betrayals-observatory-window__lightning" />
+          )}
+        </div>
+      ))}
       {sunlight && <div className="betrayals-observatory-sunlight" data-window-time={time} />}
     </>
   )

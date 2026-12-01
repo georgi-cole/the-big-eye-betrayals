@@ -43,6 +43,7 @@ import type { MinigameParticipant } from '../MinigameHost/MinigameHost'
 import type { ReactMinigameCompletion } from '../MinigameHost/MinigameHost'
 import { resolveAvatarCandidates } from '../../utils/avatar'
 import { resolvePresentationAvatarCandidates } from '../../utils/presentationAvatar'
+import { useBetrayalsLanguage } from '../../betrayals/localization/useBetrayalsLanguage'
 import './TrapAuction.css'
 
 // ─── Props ────────────────────────────────────────────────────────────────────
@@ -145,8 +146,9 @@ export default function TrapAuction({
   onFinish,
   autoStart = false,
 }: TrapAuctionProps) {
+  const { t } = useBetrayalsLanguage()
   const aiCapability = useSeasonAiCapability()
-  const currencyName = (amount: number) => (amount === 1 ? currency.singular : currency.plural)
+  const currencyName = (amount: number) => t(amount === 1 ? currency.singular : currency.plural)
   const resolvedParticipants =
     participants && participants.length > 0 ? participants : MOCK_PARTICIPANTS
 
@@ -322,12 +324,12 @@ export default function TrapAuction({
       {/* ── Header ── */}
       <header className="ta-header">
         <div className="ta-header__round">
-          Round <span className="ta-header__round-num">{state.round}</span>
+          {t('Round')} <span className="ta-header__round-num">{state.round}</span>
         </div>
-        <div className="ta-header__title">Trap Auction</div>
+        <div className="ta-header__title">{t('Trap Auction')}</div>
         <div className="ta-header__alive">
           <span className="ta-header__alive-icon">👥</span>
-          {alivePlayers.length} alive
+          {t('{count} alive', { count: alivePlayers.length })}
         </div>
       </header>
 
@@ -336,19 +338,19 @@ export default function TrapAuction({
         <button
           className={`ta-ff-btn ${state.fastForward ? 'ta-ff-btn--on' : ''}`}
           onClick={() => dispatch({ type: 'TOGGLE_FAST_FORWARD' })}
-          aria-label="Toggle fast-forward"
+          aria-label={t('Toggle fast-forward')}
           type="button"
         >
-          {state.fastForward ? '⏩ Fast' : '▶ Normal'}
+          {t(state.fastForward ? '⏩ Fast' : '▶ Normal')}
         </button>
         {state.phase === 'bid' && !state.spectating && (
           <button
             className="ta-personality-btn"
             onClick={() => setPersonalityMapOpen(true)}
-            aria-label="Open personality map"
+            aria-label={t('Open personality map')}
             type="button"
           >
-            🗺️ Player Profiles
+            🗺️ {t('Player Profiles')}
           </button>
         )}
       </div>
@@ -361,6 +363,18 @@ export default function TrapAuction({
         {state.phase === 'elimination' && renderElimination()}
         {state.phase === 'complete' && renderComplete()}
       </main>
+
+      {state.phase === 'complete' && (
+        <footer className="ta-complete-actions">
+          <button
+            className="ta-btn ta-btn--primary ta-btn--lg"
+            onClick={handleGameComplete}
+            type="button"
+          >
+            {t(competitionTitle ? 'Continue' : 'Finish')}
+          </button>
+        </footer>
+      )}
 
       {/* ── Personality Map modal ── */}
       {personalityMapOpen && (
@@ -380,25 +394,25 @@ export default function TrapAuction({
     return (
       <div className="ta-intro">
         <div className="ta-intro__icon">🏷️</div>
-        <h2 className="ta-intro__title">Trap Auction</h2>
-        <p className="ta-intro__tagline">Bid to survive. The cheapest player pays the price.</p>
+        <h2 className="ta-intro__title">{t('Trap Auction')}</h2>
+        <p className="ta-intro__tagline">
+          {t('Bid to survive. The cheapest player pays the price.')}
+        </p>
         <ul className="ta-intro__rules">
           <li>
-            Every player secretly bids <strong>{currency.plural}</strong> each round.
+            {t('Every player secretly bids {currency} each round.', {
+              currency: t(currency.plural),
+            })}
           </li>
-          <li>
-            The <span className="ta-text--danger">lowest bidder</span> is eliminated.
-          </li>
-          <li>
-            The <span className="ta-text--warning">highest bidder</span> is exposed.
-          </li>
-          <li>All players pay what they bid from their bank.</li>
-          <li>Last one standing wins.</li>
+          <li>{t('The lowest bidder is eliminated.')}</li>
+          <li>{t('The highest bidder is exposed.')}</li>
+          <li>{t('All players pay what they bid from their bank.')}</li>
+          <li>{t('Last one standing wins.')}</li>
         </ul>
         <div className="ta-intro__bank-note">
-          Everyone starts with{' '}
+          {t('Everyone starts with')}{' '}
           <strong>
-            {TRAP_AUCTION_CONFIG.startingBank} {currency.symbol} {currency.plural}
+            {TRAP_AUCTION_CONFIG.startingBank} {currency.symbol} {t(currency.plural)}
           </strong>
         </div>
         <button
@@ -406,7 +420,7 @@ export default function TrapAuction({
           onClick={() => dispatch({ type: 'START_BID' })}
           type="button"
         >
-          Let's Auction
+          {t("Let's Auction")}
         </button>
       </div>
     )
@@ -417,7 +431,7 @@ export default function TrapAuction({
       return (
         <div className="ta-spectator-waiting">
           <div className="ta-spectator-waiting__icon">👁</div>
-          <p className="ta-spectator-waiting__text">Waiting for bids…</p>
+          <p className="ta-spectator-waiting__text">{t('Waiting for bids…')}</p>
           {renderPlayerGrid(state.players, false)}
         </div>
       )
@@ -436,7 +450,7 @@ export default function TrapAuction({
         {/* Rematch notice — shown when the previous round was a complete tie */}
         {(state.rematchCount ?? 0) > 0 && (
           <div className="ta-rematch-banner" role="status">
-            🔁 It's a tie! Everyone bid the same — rematch! Bid again to settle it.
+            🔁 {t('It’s a tie! Everyone bid the same — rematch! Bid again to settle it.')}
           </div>
         )}
 
@@ -445,14 +459,14 @@ export default function TrapAuction({
             round never requires a scavenger-hunt scroll. */}
         <div className="ta-bid-control">
           <div className="ta-bid-control__bank">
-            <span className="ta-bid-control__bank-label">Your Bank</span>
+            <span className="ta-bid-control__bank-label">{t('Your Bank')}</span>
             <span className="ta-bid-control__bank-amount">
               {human.bank} <span className="ta-eyeolens">{currency.symbol}</span>
             </span>
           </div>
 
           <div className="ta-bid-control__label">
-            Your bid: <strong>{bidValue}</strong> 👁
+            {t('Your bid')}: <strong>{bidValue}</strong> {currency.symbol}
           </div>
 
           <input
@@ -462,12 +476,19 @@ export default function TrapAuction({
             max={range.max}
             value={bidValue}
             onChange={(e) => setBidValue(Number(e.target.value))}
-            aria-label={`Bid amount: ${bidValue} ${currencyName(bidValue)}`}
+            aria-label={t('Bid amount: {bid} {currency}', {
+              bid: bidValue,
+              currency: currencyName(bidValue),
+            })}
           />
 
           <div className="ta-bid-control__range">
-            <span>{range.min} min</span>
-            <span>{range.max} max</span>
+            <span>
+              {range.min} {t('min')}
+            </span>
+            <span>
+              {range.max} {t('max')}
+            </span>
           </div>
 
           <div className="ta-bid-stepper">
@@ -475,7 +496,7 @@ export default function TrapAuction({
               className="ta-btn ta-btn--ghost ta-btn--sm"
               onClick={() => setBidValue((v) => Math.max(range.min, v - 5))}
               type="button"
-              aria-label="Decrease bid by 5"
+              aria-label={t('Decrease bid by 5')}
             >
               −5
             </button>
@@ -483,7 +504,7 @@ export default function TrapAuction({
               className="ta-btn ta-btn--ghost ta-btn--sm"
               onClick={() => setBidValue((v) => Math.max(range.min, v - 1))}
               type="button"
-              aria-label="Decrease bid by 1"
+              aria-label={t('Decrease bid by 1')}
             >
               −1
             </button>
@@ -492,7 +513,7 @@ export default function TrapAuction({
               className="ta-btn ta-btn--ghost ta-btn--sm"
               onClick={() => setBidValue((v) => Math.min(range.max, v + 1))}
               type="button"
-              aria-label="Increase bid by 1"
+              aria-label={t('Increase bid by 1')}
             >
               +1
             </button>
@@ -500,7 +521,7 @@ export default function TrapAuction({
               className="ta-btn ta-btn--ghost ta-btn--sm"
               onClick={() => setBidValue((v) => Math.min(range.max, v + 5))}
               type="button"
-              aria-label="Increase bid by 5"
+              aria-label={t('Increase bid by 5')}
             >
               +5
             </button>
@@ -511,7 +532,7 @@ export default function TrapAuction({
             onClick={() => dispatch({ type: 'SUBMIT_HUMAN_BID', bid: bidValue })}
             type="button"
           >
-            Lock In {bidValue} 👁
+            {t('Lock In {bid}', { bid: bidValue })} {currency.symbol}
           </button>
         </div>
 
@@ -526,7 +547,7 @@ export default function TrapAuction({
 
     return (
       <div className="ta-reveal-phase">
-        <h3 className="ta-reveal-phase__title">The Bids Are In…</h3>
+        <h3 className="ta-reveal-phase__title">{t('The Bids Are In…')}</h3>
 
         <div className="ta-reveal-cards">
           {state.roundReveals.map((reveal, idx) => {
@@ -543,7 +564,7 @@ export default function TrapAuction({
               <div
                 key={reveal.playerId}
                 className={cardClass}
-                aria-label={isFlipped ? `${player.name}: ${reveal.bid}` : 'Hidden bid'}
+                aria-label={isFlipped ? `${player.name}: ${reveal.bid}` : t('Hidden bid')}
               >
                 <div className="ta-reveal-card__inner">
                   {/* Card back */}
@@ -554,15 +575,17 @@ export default function TrapAuction({
                   <div className="ta-reveal-card__front">
                     <AvatarImg player={player} className="ta-reveal-card__avatar" />
                     <span className="ta-reveal-card__name">{player.name}</span>
-                    <span className="ta-reveal-card__bid">{reveal.bid} 👁</span>
+                    <span className="ta-reveal-card__bid">
+                      {reveal.bid} {currency.symbol}
+                    </span>
                     {reveal.isLowest && (
                       <span className="ta-reveal-card__badge ta-reveal-card__badge--out">
-                        ❌ LOWEST
+                        ❌ {t('LOWEST')}
                       </span>
                     )}
                     {reveal.isHighest && (
                       <span className="ta-reveal-card__badge ta-reveal-card__badge--exposed">
-                        ⚠️ EXPOSED
+                        ⚠️ {t('EXPOSED')}
                       </span>
                     )}
                   </div>
@@ -575,7 +598,7 @@ export default function TrapAuction({
         </div>
 
         {allRevealed && (
-          <div className="ta-reveal-auto-advance" aria-label="Continuing to elimination">
+          <div className="ta-reveal-auto-advance" aria-label={t('Continuing to elimination')}>
             <span className="ta-reveal-auto-advance__dot" />
             <span className="ta-reveal-auto-advance__dot" />
             <span className="ta-reveal-auto-advance__dot" />
@@ -599,21 +622,25 @@ export default function TrapAuction({
             <div key={p.id} className="ta-elimination-card">
               <AvatarImg player={p} className="ta-elimination-card__avatar" />
               <span className="ta-elimination-card__name">{p.name}</span>
-              <span className="ta-elimination-card__msg">Eliminated in Round {state.round}</span>
+              <span className="ta-elimination-card__msg">
+                {t('Eliminated in Round {round}', { round: state.round })}
+              </span>
               {/* TODO_SOUND: play eviction sound here */}
             </div>
           ))}
         </div>
 
         <div className="ta-elimination-remaining">
-          {alivePlayers.length} player{alivePlayers.length !== 1 ? 's' : ''} remain
+          {t(alivePlayers.length === 1 ? '{count} player remains' : '{count} players remain', {
+            count: alivePlayers.length,
+          })}
         </div>
 
         {/* Spectate prompt for eliminated human */}
         {showSpectatePrompt && !state.spectating && (
           <div className="ta-spectate-prompt">
             <p className="ta-spectate-prompt__msg">
-              You've been eliminated! What would you like to do?
+              {t("You've been eliminated! What would you like to do?")}
             </p>
             <div className="ta-spectate-prompt__actions">
               <button
@@ -625,7 +652,7 @@ export default function TrapAuction({
                 }}
                 type="button"
               >
-                👁 Watch as Spectator
+                👁 {t('Watch as Spectator')}
               </button>
               <button
                 className="ta-btn ta-btn--danger"
@@ -635,14 +662,14 @@ export default function TrapAuction({
                 }}
                 type="button"
               >
-                ⏭ Skip to Results
+                ⏭ {t('Skip to Results')}
               </button>
             </div>
           </div>
         )}
 
         {!showSpectatePrompt && !(humanEliminatedThisRound && !state.spectating) && (
-          <div className="ta-reveal-auto-advance" aria-label="Advancing to the next round">
+          <div className="ta-reveal-auto-advance" aria-label={t('Advancing to the next round')}>
             <span className="ta-reveal-auto-advance__dot" />
             <span className="ta-reveal-auto-advance__dot" />
             <span className="ta-reveal-auto-advance__dot" />
@@ -658,6 +685,32 @@ export default function TrapAuction({
       (a, b) => (a.placement ?? 999) - (b.placement ?? 999)
     )
 
+    const [firstPlace, ...otherStandings] = sortedPlayers
+    const medals = ['🥇', '🥈', '🥉']
+
+    function renderPlacement(player: TrapAuctionPlayer, index: number) {
+      return (
+        <div
+          key={player.id}
+          className={`ta-complete-placement${index === 0 ? ' ta-complete-placement--winner' : ''}`}
+        >
+          <span className="ta-complete-placement__rank">
+            {medals[index] ?? '#' + (player.placement ?? index + 1)}
+          </span>
+          <AvatarImg player={player} className="ta-complete-placement__avatar" />
+          <span className="ta-complete-placement__name">{player.name}</span>
+          <span className="ta-complete-placement__bank">
+            {player.bank} {currency.symbol}
+          </span>
+          {player.eliminatedRound && (
+            <span className="ta-complete-placement__elim">
+              {t('Round {round}', { round: player.eliminatedRound })}
+            </span>
+          )}
+        </div>
+      )
+    }
+
     return (
       <div className="ta-complete-phase">
         {/* TODO_OVERLAY: mount winner celebration overlay */}
@@ -668,48 +721,38 @@ export default function TrapAuction({
             <h2 className="ta-complete-winner__name">{winner.name}</h2>
             <p className="ta-complete-winner__sub">
               {competitionTitle === 'Immunity'
-                ? 'wins immunity'
-                : `wins the ${competitionTitle ?? (state.prizeType === 'LOH' ? '👑 Leader of the House' : '🛡️ Power of Safety')}`}
+                ? t('wins immunity')
+                : t('wins the {prize}', {
+                    prize: t(
+                      competitionTitle ??
+                        (state.prizeType === 'LOH'
+                          ? '👑 Leader of the House'
+                          : '🛡️ Power of Safety')
+                    ),
+                  })}
             </p>
             <p className="ta-complete-winner__bank">
-              Ended with {winner.bank} {currency.symbol} {currencyName(winner.bank)}
+              {t('Ended with {bank} {symbol} {currency}', {
+                bank: winner.bank,
+                symbol: currency.symbol,
+                currency: currencyName(winner.bank),
+              })}
             </p>
             {/* TODO_SOUND: play winner fanfare sound */}
           </div>
         )}
 
         <div className="ta-complete-placements">
-          <h3 className="ta-complete-placements__title">Final Standings</h3>
-          <div className="ta-complete-placements__list">
-            {sortedPlayers.map((p, i) => (
-              <div
-                key={p.id}
-                className={`ta-complete-placement ${p.id === winner?.id ? 'ta-complete-placement--winner' : ''}`}
-              >
-                <span className="ta-complete-placement__rank">
-                  {i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `#${p.placement ?? i + 1}`}
-                </span>
-                <AvatarImg player={p} className="ta-complete-placement__avatar" />
-                <span className="ta-complete-placement__name">{p.name}</span>
-                <span className="ta-complete-placement__bank">
-                  {p.bank} {currency.symbol}
-                </span>
-                {p.eliminatedRound && (
-                  <span className="ta-complete-placement__elim">Round {p.eliminatedRound}</span>
-                )}
+          <h3 className="ta-complete-placements__title">{t('Final Standings')}</h3>
+          {firstPlace && renderPlacement(firstPlace, 0)}
+          {otherStandings.length > 0 && (
+            <details className="ta-complete-placements__other">
+              <summary>{t('Other standings ({count})', { count: otherStandings.length })}</summary>
+              <div className="ta-complete-placements__list">
+                {otherStandings.map((player, index) => renderPlacement(player, index + 1))}
               </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="ta-complete-actions">
-          <button
-            className="ta-btn ta-btn--primary ta-btn--lg"
-            onClick={handleGameComplete}
-            type="button"
-          >
-            Finish
-          </button>
+            </details>
+          )}
         </div>
       </div>
     )
@@ -722,14 +765,14 @@ export default function TrapAuction({
       <div
         className={`ta-player-grid ${compact ? 'ta-player-grid--compact' : ''}`}
         role="list"
-        aria-label="Players"
+        aria-label={t('Players')}
       >
         {players.map((p) => (
           <div
             key={p.id}
             className={`ta-player-card ${!p.isAlive ? 'ta-player-card--eliminated' : ''} ${p.isHuman ? 'ta-player-card--human' : ''}`}
             role="listitem"
-            aria-label={`${p.name}${!p.isAlive ? ' (eliminated)' : ''}`}
+            aria-label={`${p.name}${!p.isAlive ? t(' (eliminated)') : ''}`}
           >
             <AvatarImg player={p} className="ta-player-card__avatar" />
             <span className="ta-player-card__name">{p.name}</span>
@@ -738,10 +781,12 @@ export default function TrapAuction({
                 {p.bank} {currency.symbol}
               </span>
             ) : (
-              <span className="ta-player-card__bank ta-player-card__bank--hidden">Hidden</span>
+              <span className="ta-player-card__bank ta-player-card__bank--hidden">
+                {t('Hidden')}
+              </span>
             )}
-            {!p.isAlive && <span className="ta-player-card__eliminated-badge">OUT</span>}
-            {p.isHuman && p.isAlive && <span className="ta-player-card__you">YOU</span>}
+            {!p.isAlive && <span className="ta-player-card__eliminated-badge">{t('OUT')}</span>}
+            {p.isHuman && p.isAlive && <span className="ta-player-card__you">{t('YOU')}</span>}
           </div>
         ))}
       </div>
@@ -764,18 +809,24 @@ function PersonalityMapModal({
   currencySymbol,
   onClose,
 }: PersonalityMapModalProps) {
+  const { t } = useBetrayalsLanguage()
   const others = players.filter((p) => !p.isHuman)
 
   return (
-    <div className="ta-pm-backdrop" role="dialog" aria-label="Player Profiles" aria-modal="true">
+    <div
+      className="ta-pm-backdrop"
+      role="dialog"
+      aria-label={t('Player Profiles')}
+      aria-modal="true"
+    >
       <div className="ta-pm">
         <div className="ta-pm__header">
-          <h3 className="ta-pm__title">🗺️ Player Profiles</h3>
-          <p className="ta-pm__subtitle">Know your competition's tendencies</p>
+          <h3 className="ta-pm__title">🗺️ {t('Player Profiles')}</h3>
+          <p className="ta-pm__subtitle">{t("Know your competition's tendencies")}</p>
           <button
             className="ta-pm__close"
             onClick={onClose}
-            aria-label="Close personality map"
+            aria-label={t('Close personality map')}
             type="button"
           >
             ✕
@@ -791,12 +842,12 @@ function PersonalityMapModal({
                   <strong className="ta-pm-card__name">{p.name}</strong>
                   {!p.isAlive && (
                     <span className="ta-pm-card__status ta-pm-card__status--out">
-                      Eliminated R{p.eliminatedRound}
+                      {t('Eliminated in Round {round}', { round: p.eliminatedRound ?? round })}
                     </span>
                   )}
                   {p.isAlive && p.isExposed && (
                     <span className="ta-pm-card__status ta-pm-card__status--exposed">
-                      ⚠️ Exposed
+                      ⚠️ {t('Exposed')}
                     </span>
                   )}
                 </div>
@@ -807,16 +858,16 @@ function PersonalityMapModal({
                   {PERSONALITY_ICONS[p.personality]}
                 </span>
                 <span className="ta-pm-card__personality-label">
-                  {PERSONALITY_LABELS[p.personality]}
+                  {t(PERSONALITY_LABELS[p.personality])}
                 </span>
               </div>
 
-              <p className="ta-pm-card__desc">{PERSONALITY_DESCRIPTIONS[p.personality]}</p>
+              <p className="ta-pm-card__desc">{t(PERSONALITY_DESCRIPTIONS[p.personality])}</p>
 
               <div className="ta-pm-card__stats">
                 <span className="ta-pm-card__stats-item">
-                  💰 Bank:{' '}
-                  {shouldRevealPlayerBank(p, round) ? `${p.bank} ${currencySymbol}` : 'Hidden'}
+                  💰 {t('Bank')}:{' '}
+                  {shouldRevealPlayerBank(p, round) ? `${p.bank} ${currencySymbol}` : t('Hidden')}
                 </span>
               </div>
             </div>
@@ -824,7 +875,9 @@ function PersonalityMapModal({
         </div>
 
         <p className="ta-pm__note">
-          Profiles reflect each player's general tendencies — not a guarantee of their next bid.
+          {t(
+            "Profiles reflect each player's general tendencies - not a guarantee of their next bid."
+          )}
         </p>
       </div>
     </div>

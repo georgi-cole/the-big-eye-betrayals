@@ -18,6 +18,10 @@ import {
   type FigureRow,
 } from '../../games/famous-figures/model'
 import { isAcceptedGuess, normalizeForMatching } from '../../games/famous-figures/fuzzy'
+import {
+  isAcceptedFamousFiguresBgGuess,
+  normalizeFamousFiguresBgGuess,
+} from '../../games/famous-figures/bulgarian'
 import figuresData from '../../games/famous-figures/data/famous_figures.json'
 
 // â”€â”€â”€ Types â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -491,11 +495,12 @@ const famousFiguresSlice = createSlice({
         playerId: string
         guess: string
         targetRound?: number
+        language?: 'bg'
         timestamp?: number
       }>
     ) {
       if (state.status !== 'round_active') return
-      const { playerId, guess, timestamp } = action.payload
+      const { playerId, guess, timestamp, language } = action.payload
       const targetRound = action.payload.targetRound ?? state.currentRound
 
       // Bounds check
@@ -525,9 +530,10 @@ const famousFiguresSlice = createSlice({
       // playerGuesses is actively maintained; for ahead rounds skip to avoid
       // false positives from previous round's guess history.
       if (targetRound === state.currentRound) {
-        const normalizedGuess = normalizeForMatching(trimmed)
+        const normalize = language === 'bg' ? normalizeFamousFiguresBgGuess : normalizeForMatching
+        const normalizedGuess = normalize(trimmed)
         const already = state.playerGuesses[playerId]
-        if (already.some((g) => normalizeForMatching(g) === normalizedGuess)) return
+        if (already.some((g) => normalize(g) === normalizedGuess)) return
         state.playerGuesses[playerId] = [...already, trimmed]
       }
 
@@ -539,7 +545,10 @@ const famousFiguresSlice = createSlice({
       const figure = FAMOUS_FIGURES[figureIdx]
       if (!figure) return
 
-      const correct: boolean = isAcceptedGuess(trimmed, figure)
+      const correct =
+        language === 'bg'
+          ? isAcceptedFamousFiguresBgGuess(trimmed, figure)
+          : isAcceptedGuess(trimmed, figure)
 
       if (correct) {
         const points = getPointsForHintsUsed(state.hintsRevealed)

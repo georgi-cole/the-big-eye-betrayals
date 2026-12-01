@@ -1,3 +1,4 @@
+import { useBetrayalsLanguage } from '../../betrayals/localization/useBetrayalsLanguage'
 /**
  * Crystal Path: Infinity — lightweight DOM/CSS rework.
  *
@@ -173,6 +174,8 @@ export default function CrystalPathShatteredGame({
   onComplete,
   premium = false,
 }: Props) {
+  const { t: localize } = useBetrayalsLanguage()
+
   const dispatch = useAppDispatch()
   const { playSafeStep, playDeath, playWinner, playNewTurn } = useGlassBridgeAudio(true)
 
@@ -896,7 +899,7 @@ export default function CrystalPathShatteredGame({
     return (
       <div
         className={`cps-shell cps-shell--complete${premium ? ' cps-shell--premium' : ''}`}
-        aria-label="Crystal Path: Infinity — complete"
+        aria-label={localize('Crystal Path: Infinity — complete')}
       >
         {/* Environment */}
         {premium && (
@@ -941,24 +944,28 @@ export default function CrystalPathShatteredGame({
               return (
                 <div key={p.id} className="cps-placement" role="listitem">
                   <span className="cps-medal">{medal}</span>
-                  <span className="cps-name">{p.id === humanId ? 'You' : p.name}</span>
-                  <span className="cps-detail">{detail}</span>
+                  <span className="cps-name">{p.id === humanId ? localize('You') : p.name}</span>
+                  <span className="cps-detail">{localize(detail)}</span>
                 </div>
               )
             })}
           >
             <div className="cps-complete-hero">
-              <p className="cps-kicker">Crystal Path · Infinity</p>
-              <h2>{secretWinBanner ? 'Hidden Path Discovered!' : `${prizeLabel} decided`}</h2>
+              <p className="cps-kicker">{localize('Crystal Path · Infinity')}</p>
+              <h2>
+                {secretWinBanner
+                  ? localize('Hidden Path Discovered!')
+                  : localize(`${prizeLabel} decided`)}
+              </h2>
               <div className="cps-trophy" aria-hidden="true">
                 {secretWinBanner ? '🏆' : '💠'}
               </div>
               {ranked[0] && (
                 <p>
-                  {ranked[0].id === humanId ? 'You' : ranked[0].name}
+                  {ranked[0].id === humanId ? localize('You') : ranked[0].name}
                   {secretWinBanner
-                    ? ' crossed the entire bridge and uncovered a secret relic.'
-                    : ' endured the longest.'}
+                    ? localize(' crossed the entire bridge and uncovered a secret relic.')
+                    : localize(' endured the longest.')}
                 </p>
               )}
             </div>
@@ -976,7 +983,7 @@ export default function CrystalPathShatteredGame({
   return (
     <div
       className={`cps-shell${premium ? ' cps-shell--premium' : ''}${isCatastropheAnimating ? ' is-catastrophe' : ''}`}
-      aria-label="Crystal Path: Infinity"
+      aria-label={localize('Crystal Path: Infinity')}
     >
       {/* ── Environment (background, not decoration) ─────────────────────── */}
       {premium && (
@@ -1014,15 +1021,24 @@ export default function CrystalPathShatteredGame({
         {/* Header — simplified left/right split */}
         <header className="cps-header">
           <div className="cps-header-left">
-            {premium && <span className="cps-protocol-label">∞ Infinity Protocol</span>}
+            {premium && (
+              <span className="cps-protocol-label">{localize('∞ Infinity Protocol')}</span>
+            )}
             <span className="cps-player-name">
-              {activePlayer ? (activePlayer.id === humanId ? 'You' : activePlayer.name) : '—'}
+              {activePlayer
+                ? activePlayer.id === humanId
+                  ? localize('You')
+                  : activePlayer.name
+                : '—'}
             </span>
-            <span className="cps-row-display">Row {(activePlayer?.furthestRow ?? 0) + 1}</span>
+            <span className="cps-row-display">
+              {localize('Row') + ' '}
+              {(activePlayer?.furthestRow ?? 0) + 1}
+            </span>
           </div>
           <div className="cps-header-right">
             <div className="cps-sp-display">
-              <span className="cps-sp-label">SP</span>
+              <span className="cps-sp-label">{localize('SP')}</span>
               <span className={`cps-sp-value ${currentSpLevel}`}>{currentSp}</span>
             </div>
             <span className="cps-hints-display">{activePlayer?.hints ?? 0}💡</span>
@@ -1032,7 +1048,7 @@ export default function CrystalPathShatteredGame({
         {/* SP bar — color-shifting shimmer */}
         <div
           className={`cps-sp-bar-main${currentSp <= STARTING_SP * 0.2 ? ' is-low' : ''}`}
-          aria-label={`${currentSp} SP`}
+          aria-label={localize(`${currentSp} SP`)}
         >
           <div
             className={`cps-sp-bar-fill ${currentSpLevel}`}
@@ -1042,7 +1058,7 @@ export default function CrystalPathShatteredGame({
 
         {/* Active effects — countdown chips */}
         {activeEffects.length > 0 && (
-          <div className="cps-effects" aria-label="Active effects">
+          <div className="cps-effects" aria-label={localize('Active effects')}>
             {activeEffects.map((e, idx) => {
               const remaining = Math.max(0, e.expiresAt - Date.now())
               const pct = Math.min(100, Math.round((remaining / EFFECT_DURATION_MS) * 100))
@@ -1051,7 +1067,7 @@ export default function CrystalPathShatteredGame({
                   key={`${e.kind}-${idx}`}
                   className={`cps-effect ${isPositiveEffect(e.kind) ? 'is-pos' : 'is-neg'}`}
                 >
-                  <span className="cps-effect-name">{formatEffectName(e.kind)}</span>
+                  <span className="cps-effect-name">{localize(formatEffectName(e.kind))}</span>
                   <span className="cps-effect-timer">{Math.ceil(remaining / 1000)}s</span>
                   <span
                     className="cps-effect-bar"
@@ -1067,10 +1083,13 @@ export default function CrystalPathShatteredGame({
         {/* Board — 3D perspective runway */}
         {hintRowIndex !== null && isHumanTurn && (
           <p className="cps-hint-status" role="status">
-            Hint: choose the {currentRowRecord?.safeSide} tile on row {hintRowIndex + 1}.
+            {localize('Hint: choose the {side} tile on row {row}.', {
+              side: localize(currentRowRecord?.safeSide ?? 'left'),
+              row: hintRowIndex + 1,
+            })}
           </p>
         )}
-        <section className="cps-board" aria-label="Bridge">
+        <section className="cps-board" aria-label={localize('Bridge')}>
           <div className="cps-bridge-track">
             {displayRows.map((row) => {
               const rowToneClass = `tone-${row.index % 3}`
@@ -1091,7 +1110,9 @@ export default function CrystalPathShatteredGame({
                     className={`cps-tile cps-tile-left${showHint && row.safeSide === 'left' ? ' is-hinted' : ''}${resolved?.side === 'left' ? (resolved.wrong ? ' is-cracked' : ' is-cleared') : ''}${anim && anim.side === 'left' ? (anim.kind === 'wrong' ? ' is-wrong' : ' is-safe') : ''}`}
                     onClick={() => handleSelect('left')}
                     disabled={!isCurrent || !inputEnabled || blockForMystery}
-                    aria-label={`Row ${row.index + 1} left tile${showHint && row.safeSide === 'left' ? ' — hinted safe tile' : ''}`}
+                    aria-label={localize(
+                      `Row ${row.index + 1} left tile${showHint && row.safeSide === 'left' ? ' — hinted safe tile' : ''}`
+                    )}
                   >
                     {showHint && row.safeSide === 'left' && (
                       <span className="cps-hint-marker" aria-hidden="true">
@@ -1112,7 +1133,7 @@ export default function CrystalPathShatteredGame({
                         className={`cps-tile cps-tile-center${anim && anim.side === 'center' ? ' is-mystery' : ''}`}
                         onClick={() => handleSelect('center')}
                         disabled={!isCurrent || !inputEnabled}
-                        aria-label={`Row ${row.index + 1} mystery tile`}
+                        aria-label={localize(`Row ${row.index + 1} mystery tile`)}
                       >
                         <span aria-hidden="true">?</span>
                       </button>
@@ -1123,7 +1144,9 @@ export default function CrystalPathShatteredGame({
                     className={`cps-tile cps-tile-right${showHint && row.safeSide === 'right' ? ' is-hinted' : ''}${resolved?.side === 'right' ? (resolved.wrong ? ' is-cracked' : ' is-cleared') : ''}${anim && anim.side === 'right' ? (anim.kind === 'wrong' ? ' is-wrong' : ' is-safe') : ''}`}
                     onClick={() => handleSelect('right')}
                     disabled={!isCurrent || !inputEnabled || blockForMystery}
-                    aria-label={`Row ${row.index + 1} right tile${showHint && row.safeSide === 'right' ? ' — hinted safe tile' : ''}`}
+                    aria-label={localize(
+                      `Row ${row.index + 1} right tile${showHint && row.safeSide === 'right' ? ' — hinted safe tile' : ''}`
+                    )}
                   >
                     {showHint && row.safeSide === 'right' && (
                       <span className="cps-hint-marker" aria-hidden="true">
@@ -1161,19 +1184,19 @@ export default function CrystalPathShatteredGame({
         <div className="cps-controls">
           <div className="cps-status" role="status">
             {mysteryPendingStep
-              ? 'Wrong tiles only cost SP now — choose LEFT or RIGHT to move on.'
+              ? localize('Wrong tiles only cost SP now — choose LEFT or RIGHT to move on.')
               : isHumanTurn
                 ? currentRowRecord?.hasMystery
-                  ? 'Choose LEFT, RIGHT, or risk the ❓ mystery tile.'
-                  : 'Choose LEFT or RIGHT — cracked tiles stay behind you.'
-                : `${activePlayer?.name ?? '—'} keeps climbing…`}
+                  ? localize('Choose LEFT, RIGHT, or risk the ❓ mystery tile.')
+                  : localize('Choose LEFT or RIGHT — cracked tiles stay behind you.')
+                : localize(`${activePlayer?.name ?? '—'} keeps climbing…`)}
           </div>
           <button
             type="button"
             className="cps-hint-btn"
             onClick={handleHint}
             disabled={!inputEnabled || (activePlayer?.hints ?? 0) <= 0}
-            aria-label={`Use hint (${activePlayer?.hints ?? 0} remaining)`}
+            aria-label={localize(`Use hint (${activePlayer?.hints ?? 0} remaining)`)}
           >
             👁
             <span className="cps-hint-count">{activePlayer?.hints ?? 0}</span>
@@ -1184,23 +1207,25 @@ export default function CrystalPathShatteredGame({
         {messageLog.length > 0 && (
           <div className="cps-log" aria-live="polite">
             {messageLog.map((m, idx) => (
-              <p key={idx}>{m}</p>
+              <p key={idx}>{localize(m)}</p>
             ))}
           </div>
         )}
 
-        <section className="cps-live-feed" aria-label="Live feed">
+        <section className="cps-live-feed" aria-label={localize('Live feed')}>
           <div className="cps-live-feed-bar" role="status" aria-live="polite">
-            <span className="cps-live-feed-label">Live feed</span>
-            <strong>{liveFeedHeadline}</strong>
+            <span className="cps-live-feed-label">{localize('Live feed')}</span>
+            <strong>{localize(liveFeedHeadline)}</strong>
             {ranked[0] && (
-              <span className="cps-live-feed-meta">More sounds carry from beyond the bridge.</span>
+              <span className="cps-live-feed-meta">
+                {localize('More sounds carry from beyond the bridge.')}
+              </span>
             )}
           </div>
           {liveFeedCopy.length > 1 && (
             <div className="cps-live-feed-list" aria-hidden="true">
               {liveFeedCopy.slice(1).map((entry, idx) => (
-                <p key={`${idx}:${entry}`}>{entry}</p>
+                <p key={`${idx}:${entry}`}>{localize(entry)}</p>
               ))}
             </div>
           )}
@@ -1209,13 +1234,18 @@ export default function CrystalPathShatteredGame({
 
       {/* Mystery reveal modal (brief) */}
       {mysteryModal && (
-        <div className="cps-modal" role="dialog" aria-modal="true" aria-label="Mystery result">
+        <div
+          className="cps-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label={localize('Mystery result')}
+        >
           <div className={`cps-modal-card ${mysteryModal.positive ? 'is-pos' : 'is-neg'}`}>
             <div className="cps-modal-icon" aria-hidden="true">
               {mysteryModal.positive ? '✨' : '⚠️'}
             </div>
-            <h3>{mysteryModal.effectLabel}</h3>
-            <p>{mysteryModal.detail}</p>
+            <h3>{localize(mysteryModal.effectLabel)}</h3>
+            <p>{localize(mysteryModal.detail)}</p>
           </div>
         </div>
       )}
@@ -1223,7 +1253,7 @@ export default function CrystalPathShatteredGame({
       {/* Secret win banner */}
       {secretWinBanner && (
         <div className="cps-secret-banner" role="status">
-          🏆 Hidden path discovered! Season immunity unlocked.
+          {localize('🏆 Hidden path discovered! Season immunity unlocked.') + ' '}
         </div>
       )}
     </div>

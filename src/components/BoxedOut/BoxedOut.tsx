@@ -1,3 +1,4 @@
+import { useBetrayalsLanguage } from '../../betrayals/localization/useBetrayalsLanguage'
 import { useSeasonAiCapability } from '../../ai/competition/SeasonAiContext'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
@@ -61,6 +62,7 @@ const BOX_NAMES = ['A', 'B', 'C'] as const
 const SELECTION_SECONDS = 15
 
 export default function BoxedOut({ seed = 0, participants, participantIds, onFinish }: Props) {
+  const { t } = useBetrayalsLanguage()
   const aiCapability = useSeasonAiCapability()
   const players = useMemo<BoxedOutPlayer[]>(() => {
     if (participants?.length)
@@ -375,8 +377,8 @@ export default function BoxedOut({ seed = 0, participants, participantIds, onFin
   if (!game) {
     return (
       <div className="boxed-out boxed-out--error" role="alert">
-        <h2>BOXPOCALYPSE</h2>
-        <p>This competition needs at least two valid contestants.</p>
+        <h2>{t('BOXPOCALYPSE')}</h2>
+        <p>{t('This competition needs at least two valid contestants.')}</p>
       </div>
     )
   }
@@ -443,20 +445,21 @@ export default function BoxedOut({ seed = 0, participants, participantIds, onFin
     >
       <header className="boxed-out__topbar">
         <span className="boxed-out__logo">
-          THE BIG EYE <span>·</span> BOXPOCALYPSE
+          THE BIG EYE <span>·</span> {' ' + t('BOXPOCALYPSE')}
         </span>
         <span className="boxed-out__round">
-          ROUND {game.round} / {BOXED_OUT_ROUNDS}
+          {t('ROUND') + ' '} {game.round} / {BOXED_OUT_ROUNDS}
         </span>
       </header>
       <div className="boxed-out__status">
         <div>
-          <span className="boxed-out__stat-label">YOUR LIVES</span>
+          <span className="boxed-out__stat-label">{t('YOUR LIVES')}</span>
           <div
             className="boxed-out__lives"
-            aria-label={
-              (human ? shownLives[human.id] : 0) + ' of ' + BOXED_OUT_LIVES + ' lives remaining'
-            }
+            aria-label={t('{count} of {total} lives remaining', {
+              count: human ? shownLives[human.id] : 0,
+              total: BOXED_OUT_LIVES,
+            })}
           >
             {Array.from({ length: BOXED_OUT_LIVES }, (_, i) => (
               <span
@@ -480,11 +483,13 @@ export default function BoxedOut({ seed = 0, participants, participantIds, onFin
           </div>
         </div>
         <div className="boxed-out__status-center">
-          <span className="boxed-out__stat-label">{allOutFinish ? 'FINAL GROUP' : 'STILL IN'}</span>
+          <span className="boxed-out__stat-label">
+            {allOutFinish ? t('FINAL GROUP') : t('STILL IN')}
+          </span>
           <strong>{allOutFinish ? (latest?.participants.length ?? 0) : shownActive}</strong>
         </div>
         <div className="boxed-out__status-right">
-          <span className="boxed-out__stat-label">YOUR SCORE</span>
+          <span className="boxed-out__stat-label">{t('YOUR SCORE')}</span>
           <strong>
             <ScoreCounter value={human ? shownScores[human.id] : 0} />
           </strong>
@@ -496,26 +501,31 @@ export default function BoxedOut({ seed = 0, participants, participantIds, onFin
           <div className={`boxed-out__instruction${!reveal && remaining <= 5 ? ' is-urgent' : ''}`}>
             {reveal
               ? revealBeat === 'sealing'
-                ? 'CHOICE SEALED'
+                ? t('CHOICE SEALED')
                 : revealBeat.startsWith('crowd-')
-                  ? 'WHERE DID EVERYONE GO?'
+                  ? t('WHERE DID EVERYONE GO?')
                   : revealBeat === 'danger'
-                    ? 'THE CROWD HAS A PRICE'
+                    ? t('THE CROWD HAS A PRICE')
                     : revealBeat === 'impact'
-                      ? 'JUDGMENT'
+                      ? t('JUDGMENT')
                       : revealBeat === 'consequence'
                         ? humanWasHit
-                          ? 'ONE LIGHT LOST'
-                          : 'FORTUNE FAVOURS YOU'
+                          ? t('ONE LIGHT LOST')
+                          : t('FORTUNE FAVOURS YOU')
                         : revealBeat === 'elimination'
-                          ? 'THE FALLEN'
-                          : 'ROUND COMPLETE'
+                          ? t('THE FALLEN')
+                          : t('ROUND COMPLETE')
               : humanLocked
-                ? 'Your choice is sealed.'
+                ? t('Your choice is sealed.')
                 : humanAlive
-                  ? 'Pick a box. Avoid the crowd.'
-                  : 'The contestants are choosing…'}
-            {!reveal && awaitingHuman && <span className="boxed-out__timer">{remaining}s</span>}
+                  ? t('Pick a box. Avoid the crowd.')
+                  : t('The contestants are choosing…')}
+            {!reveal && awaitingHuman && (
+              <span className="boxed-out__timer">
+                {remaining}
+                {t('s')}
+              </span>
+            )}
           </div>
           <motion.div
             layout="size"
@@ -595,25 +605,25 @@ export default function BoxedOut({ seed = 0, participants, participantIds, onFin
             <div className="boxed-out__reveal" role="status" aria-live="polite">
               <strong>
                 {latest.exploded === null
-                  ? 'EVERY BOX SURVIVES'
-                  : 'BOX ' + BOX_NAMES[latest.exploded] + ' EXPLODES'}
+                  ? t('EVERY BOX SURVIVES')
+                  : t('BOX {box} EXPLODES', { box: BOX_NAMES[latest.exploded] })}
               </strong>
               <p>
                 {humanWasHit
                   ? humanWasEliminated
-                    ? 'That was your last life. You are eliminated.'
-                    : 'You lose one life. Your points stay banked.'
+                    ? t('That was your last life. You are eliminated.')
+                    : t('You lose one life. Your points stay banked.')
                   : human && latest.picks[human.id] !== undefined
                     ? latest.exploded === latest.picks[human.id]
-                      ? 'No points this round.'
-                      : '+' +
-                        latest.rewards[latest.picks[human.id]].toLocaleString('en-US') +
-                        ' points banked.'
-                    : 'The decisions have been counted.'}
+                      ? t('No points this round.')
+                      : t('+{points} points banked.', {
+                          points: latest.rewards[latest.picks[human.id]].toLocaleString(),
+                        })
+                    : t('The decisions have been counted.')}
               </p>
               {latest.eliminated.length > 0 && (
                 <small>
-                  Eliminated:{' '}
+                  {t('Eliminated:')}{' '}
                   {latest.eliminated
                     .map((id) => players.find((player) => player.id === id)?.name ?? id)
                     .join(', ')}
@@ -623,12 +633,12 @@ export default function BoxedOut({ seed = 0, participants, participantIds, onFin
           )}
           {awaitingHuman && selected !== null && (
             <button className="boxed-out__cta boxed-out__cta--lock" type="button" onClick={lock}>
-              LOCK MY BOX
+              {t('LOCK MY BOX')}
             </button>
           )}
           {game.phase === 'select' && humanLocked && (
             <p className="bo-locked-note" role="status">
-              Waiting for the other choices to be sealed…
+              {t('Waiting for the other choices to be sealed…')}
             </p>
           )}
           {game.phase === 'select' && (
@@ -644,8 +654,8 @@ export default function BoxedOut({ seed = 0, participants, participantIds, onFin
               onClick={nextRound}
             >
               {game.round === BOXED_OUT_ROUNDS || totalActive <= 1
-                ? 'SEE VERDICT'
-                : 'ROUND ' + (game.round + 1)}
+                ? t('SEE VERDICT')
+                : t('ROUND {p1}', { p1: game.round + 1 })}
             </button>
           )}
         </>
@@ -654,10 +664,10 @@ export default function BoxedOut({ seed = 0, participants, participantIds, onFin
       {game.phase === 'tiebreak' && question && (
         <section className="boxed-out__panel">
           <span className="boxed-out__eyebrow">
-            SUDDEN DEATH · QUESTION {game.questionIndex + 1}
+            {t('SUDDEN DEATH · QUESTION') + ' '} {game.questionIndex + 1}
           </span>
           <h2>{question.prompt}</h2>
-          <p>Closest without going over wins. Equal answers are decided by response time.</p>
+          <p>{t('Closest without going over wins. Equal answers are decided by response time.')}</p>
           {awaitingTiebreak ? (
             <form
               onSubmit={(event) => {
@@ -665,7 +675,7 @@ export default function BoxedOut({ seed = 0, participants, participantIds, onFin
                 submitTiebreak()
               }}
             >
-              <label htmlFor="boxed-out-number">Your answer</label>
+              <label htmlFor="boxed-out-number">{t('Your answer')}</label>
               <input
                 id="boxed-out-number"
                 type="number"
@@ -676,11 +686,11 @@ export default function BoxedOut({ seed = 0, participants, participantIds, onFin
                 onChange={(event) => setNumericAnswer(event.target.value)}
               />
               <button className="boxed-out__cta" type="submit" disabled={!numericAnswer.trim()}>
-                LOCK ANSWER
+                {t('LOCK ANSWER')}
               </button>
             </form>
           ) : (
-            <p>The finalists are answering…</p>
+            <p>{t('The finalists are answering…')}</p>
           )}
         </section>
       )}
@@ -706,8 +716,8 @@ export default function BoxedOut({ seed = 0, participants, participantIds, onFin
                 exit={{ opacity: 0, scale: 0.92, filter: 'blur(6px)' }}
                 transition={{ duration: reducedMotion ? 0 : 0.6, ease: [0.16, 1, 0.3, 1] }}
               >
-                <span>THE LAST BOXES FALL</span>
-                <strong>BOXPOCALYPSE</strong>
+                <span>{t('THE LAST BOXES FALL')}</span>
+                <strong>{t('BOXPOCALYPSE')}</strong>
               </motion.div>
             )}
           </AnimatePresence>
@@ -724,16 +734,19 @@ export default function BoxedOut({ seed = 0, participants, participantIds, onFin
                 aria-live="assertive"
               >
                 <span className="boxed-out__eyebrow">
-                  {allOutFinish ? 'THE LAST GROUP HAS FALLEN' : 'THE EYE WEIGHS THE SCORES'}
+                  {allOutFinish ? t('THE LAST GROUP HAS FALLEN') : t('THE EYE WEIGHS THE SCORES')}
                 </span>
                 <span className="boxed-out__judgment-eye" aria-hidden="true">
                   <EyeGlyph />
                 </span>
-                <h2>{allOutFinish ? 'Every life is gone.' : 'The verdict is sealed.'}</h2>
+                <h2>{allOutFinish ? t('Every life is gone.') : t('The verdict is sealed.')}</h2>
                 <p>
                   {allOutFinish
-                    ? `The final group fell in Round ${latest?.round ?? game.round}. Banked score decides the last stand.`
-                    : 'The Eye has counted every life and every point.'}
+                    ? t(
+                        'The final group fell in Round {p1}. Banked score decides the last stand.',
+                        { p1: latest?.round ?? game.round }
+                      )
+                    : t('The Eye has counted every life and every point.')}
                 </p>
               </motion.section>
             )}
@@ -749,12 +762,12 @@ export default function BoxedOut({ seed = 0, participants, participantIds, onFin
                 role="status"
               >
                 <span className="boxed-out__eyebrow">
-                  {allOutFinish ? 'THE LAST STAND SCORE VERDICT' : 'THE BIG EYE DECLARES'}
+                  {allOutFinish ? t('THE LAST STAND SCORE VERDICT') : t('THE BIG EYE DECLARES')}
                 </span>
                 <span className="boxed-out__winner-seal" aria-hidden="true">
                   <img src={`${BOX_ASSET_BASE}champion-crest.webp`} alt="" draggable={false} />
                 </span>
-                <h2 aria-label={winner?.name ?? 'Winner'}>
+                <h2 aria-label={winner?.name ?? t('Winner')}>
                   {Array.from(winner?.name ?? 'Winner').map((letter, i) => (
                     <span aria-hidden="true" key={i} style={{ '--letter': i } as CSSProperties}>
                       {letter === ' ' ? ' ' : letter}
@@ -762,14 +775,14 @@ export default function BoxedOut({ seed = 0, participants, participantIds, onFin
                   ))}
                 </h2>
                 <p>
-                  {allOutFinish ? 'LAST STAND CHAMPION' : 'BOXPOCALYPSE CHAMPION'}
+                  {allOutFinish ? t('LAST STAND CHAMPION') : t('BOXPOCALYPSE CHAMPION')}
                   {allOutFinish && (
                     <span className="boxed-out__winner-detail">
-                      Everyone in the final group lost their last life in Round{' '}
-                      {latest?.round ?? game.round}. {winner?.name ?? 'The winner'} had the highest
-                      banked score with{' '}
+                      {t('Everyone in the final group lost their last life in Round')}{' '}
+                      {latest?.round ?? game.round}. {winner?.name ?? t('The winner')}{' '}
+                      {' ' + t('had the highest banked score with')}{' '}
                       {game.winnerId ? game.scores[game.winnerId].toLocaleString('en-US') : 0}{' '}
-                      points.
+                      {t('points.')}
                     </span>
                   )}
                 </p>
@@ -782,7 +795,7 @@ export default function BoxedOut({ seed = 0, participants, participantIds, onFin
                     complete()
                   }}
                 >
-                  CONTINUE
+                  {t('CONTINUE')}
                 </button>
               </motion.section>
             )}
@@ -797,10 +810,13 @@ export default function BoxedOut({ seed = 0, participants, participantIds, onFin
           layout="position"
           transition={{ duration: reducedMotion ? 0 : 0.5 }}
           className="boxed-out__leaderboard"
-          aria-label="Contestant standings"
+          aria-label={t('Contestant standings')}
         >
           <div className="boxed-out__leaderboard-title">
-            STANDINGS <span>{game.players.length} CONTESTANTS</span>
+            {t('STANDINGS') + ' '}{' '}
+            <span>
+              {game.players.length} {' ' + t('CONTESTANTS')}
+            </span>
           </div>
           <div className="boxed-out__rankings">
             {rank.map((id, i) => {
@@ -841,10 +857,10 @@ export default function BoxedOut({ seed = 0, participants, participantIds, onFin
                       (!reveal ||
                         !latest?.eliminated.includes(id) ||
                         reached(revealBeat, 'elimination')) && (
-                        <span className="boxed-out__eliminated-stamp">OUT</span>
+                        <span className="boxed-out__eliminated-stamp">{t('OUT')}</span>
                       )}
                     {ended && finaleBeat === 'winner' && game.winnerId === id && (
-                      <span className="boxed-out__champion-stamp">WIN</span>
+                      <span className="boxed-out__champion-stamp">{t('WIN')}</span>
                     )}
                   </span>
                   <span className="boxed-out__rank-lives">
@@ -866,7 +882,7 @@ export default function BoxedOut({ seed = 0, participants, participantIds, onFin
           type="button"
           onClick={() => setGame((current) => (current ? autoFinishBoxedOut(current) : current))}
         >
-          SKIP TO FINAL VERDICT
+          {t('SKIP TO FINAL VERDICT')}
         </button>
       )}
       {handoff && (

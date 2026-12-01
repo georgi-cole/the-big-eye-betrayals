@@ -1,3 +1,4 @@
+import { useBetrayalsLanguage } from '../../betrayals/localization/useBetrayalsLanguage'
 import { runtimeCompetitionProfile } from '../../ai/competition/seasonAiDifficulty'
 import { useMinigamePortalTarget } from '../../components/MinigameHost/minigamePortal'
 /**
@@ -110,6 +111,7 @@ export default function QuickTapRaceCanvasGame({
   autoStart = false,
   experimental,
 }: Props) {
+  const { t } = useBetrayalsLanguage()
   const portalTarget = useMinigamePortalTarget()
   useCoveredGameScreen()
   const dispatch = useAppDispatch()
@@ -284,6 +286,7 @@ export default function QuickTapRaceCanvasGame({
     try {
       engine = new QuickTapRaceCanvasEngine(canvas, {
         seed: resolvedSeed,
+        translate: t,
         duration: resolvedDuration,
         autoStart: resolvedAutoStart,
         strictWallClock: Boolean(import.meta.env.DEV && experimental),
@@ -351,7 +354,7 @@ export default function QuickTapRaceCanvasGame({
       engine?.destroy()
       return undefined
     }
-  }, [experimental, handleEngineFinish, resolvedAutoStart, resolvedDuration, resolvedSeed])
+  }, [experimental, handleEngineFinish, resolvedAutoStart, resolvedDuration, resolvedSeed, t])
 
   // ── Pointer forwarding to engine ───────────────────────────────────────────
 
@@ -393,17 +396,18 @@ export default function QuickTapRaceCanvasGame({
         className="qtr-canvas"
         role="dialog"
         aria-modal="true"
-        aria-label="Quick Tap Race Results"
+        aria-label={t('Quick Tap Race Results')}
       >
         <div className="qtr-canvas__card">
           <header className="qtr-canvas__header">
-            <h2 className="qtr-canvas__title">⚡ Quick Tap Race</h2>
-            <p className="qtr-canvas__subtitle">Results</p>
+            <h2 className="qtr-canvas__title">{t('⚡ Quick Tap Race')}</h2>
+            <p className="qtr-canvas__subtitle">{t('Results')}</p>
           </header>
 
           <div className="qtr-canvas__results">
             <p className="qtr-canvas__winner-line">
-              🏆 {scores[0].name} wins with {scores[0].effectiveScore} taps!
+              🏆 {scores[0].name} {' ' + t('wins with') + ' '} {scores[0].effectiveScore}{' '}
+              {' ' + t('taps!')}
             </p>
             <ol className="qtr-canvas__leaderboard">
               {scores.map((entry, i) => (
@@ -423,13 +427,17 @@ export default function QuickTapRaceCanvasGame({
                   </span>
                   <span className="qtr-canvas__entry-name">
                     {entry.name}
-                    {entry.isHuman && <span className="qtr-canvas__you-tag"> (You)</span>}
+                    {entry.isHuman && (
+                      <span className="qtr-canvas__you-tag"> {' ' + t('(You)')}</span>
+                    )}
                   </span>
-                  <span className="qtr-canvas__entry-score">{entry.effectiveScore} taps</span>
+                  <span className="qtr-canvas__entry-score">
+                    {entry.effectiveScore} {' ' + t('taps')}
+                  </span>
                   {entry.modifiersApplied.length > 0 && (
                     <span
                       className="qtr-canvas__entry-mods"
-                      title={entry.modifiersApplied.join(', ')}
+                      title={entry.modifiersApplied.map((modifier) => t(modifier)).join(', ')}
                     >
                       ✨
                     </span>
@@ -438,12 +446,12 @@ export default function QuickTapRaceCanvasGame({
               ))}
             </ol>
             {appliedModifiers.length > 0 && (
-              <p className="qtr-canvas__mod-summary" aria-label="Active modifiers this game">
-                Modifiers: {appliedModifiers.join(' → ')}
+              <p className="qtr-canvas__mod-summary" aria-label={t('Active modifiers this game')}>
+                {t('Modifiers:') + ' '} {appliedModifiers.join(' → ')}
               </p>
             )}
             <button className="qtr-canvas__continue-btn" onClick={handleDone} type="button">
-              Continue ▶
+              {t('Continue ▶')}
             </button>
           </div>
         </div>
@@ -464,12 +472,12 @@ export default function QuickTapRaceCanvasGame({
         .join(' ')}
       role="dialog"
       aria-modal="true"
-      aria-label="Quick Tap Race Competition"
+      aria-label={t('Quick Tap Race Competition')}
     >
       <div className="qtr-canvas__card">
         <header className="qtr-canvas__header">
-          <h2 className="qtr-canvas__title">⚡ Quick Tap Race</h2>
-          <p className="qtr-canvas__subtitle">Tap as fast as you can for 30 seconds!</p>
+          <h2 className="qtr-canvas__title">{t('⚡ Quick Tap Race')}</h2>
+          <p className="qtr-canvas__subtitle">{t('Tap as fast as you can for 30 seconds!')}</p>
         </header>
 
         {/* HUD — score + timer shown above canvas during playing phase */}
@@ -491,10 +499,10 @@ export default function QuickTapRaceCanvasGame({
                 </span>
                 {currentMultiplier !== 1 && (
                   <span className="qtr-canvas__raw-taps" aria-hidden="true">
-                    {snapshot.tapCount} raw
+                    {snapshot.tapCount} {' ' + t('raw')}
                   </span>
                 )}
-                <span className="qtr-canvas__score-label">taps</span>
+                <span className="qtr-canvas__score-label">{t('taps')}</span>
               </div>
               <span
                 className={['qtr-canvas__time', isUrgent ? 'qtr-canvas__time--urgent' : '']
@@ -503,7 +511,8 @@ export default function QuickTapRaceCanvasGame({
                 aria-live={isUrgent ? 'assertive' : 'off'}
                 aria-atomic="true"
               >
-                {timeLeft.toFixed(1)}s
+                {timeLeft.toFixed(1)}
+                {t('s')}
               </span>
             </div>
 
@@ -532,16 +541,16 @@ export default function QuickTapRaceCanvasGame({
                   aria-live="polite"
                 >
                   {snapshot.activeMultiplier < 0
-                    ? `${snapshot.activeMultiplier}× DRAIN`
+                    ? t('{p1}× DRAIN', { p1: snapshot.activeMultiplier })
                     : `${snapshot.activeMultiplier}×`}{' '}
-                  active
+                  {t('active')}
                 </div>
               ) : (
                 <div
                   className="qtr-canvas__multiplier-badge qtr-canvas__multiplier-badge--placeholder"
                   aria-hidden="true"
                 >
-                  1× active
+                  {t('1× active')}
                 </div>
               )}
             </div>
@@ -555,23 +564,23 @@ export default function QuickTapRaceCanvasGame({
               ref={canvasRef}
               className="qtr-canvas__canvas"
               data-testid="quick-tap-race-canvas"
-              aria-label="Quick Tap Race canvas — tap the button as fast as possible"
+              aria-label={t('Quick Tap Race canvas — tap the button as fast as possible')}
               onPointerDown={handlePointerDown}
               onPointerUp={handlePointerUp}
               onPointerCancel={handlePointerUp}
             />
             {uiPhase === 'fallback' && (
               <div className="qtr-canvas__fallback" role="alert">
-                <p className="qtr-canvas__fallback-title">Game arena unavailable</p>
+                <p className="qtr-canvas__fallback-title">{t('Game arena unavailable')}</p>
                 <p className="qtr-canvas__fallback-copy">
-                  {canvasError ?? 'Could not start the canvas game.'}
+                  {t(canvasError ?? 'Could not start the canvas game.')}
                 </p>
                 <button
                   className="qtr-canvas__continue-btn"
                   onClick={handleFallbackContinue}
                   type="button"
                 >
-                  Continue
+                  {t('Continue')}
                 </button>
               </div>
             )}

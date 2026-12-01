@@ -4,6 +4,7 @@ import { SoundManager } from '../services/sound/SoundManager'
 import { DarkForestFilm } from './DarkForestFilm'
 import { ForestCaption } from './ForestCinema'
 import { useForestCinema } from './forestCinemaContext'
+import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import {
   forestHeatAfter,
   forestVoteTiming,
@@ -44,6 +45,7 @@ type CeremonyProps = {
 )
 
 export function DarkForestCeremony(props: CeremonyProps) {
+  const { t } = useBetrayalsLanguage()
   const { guests, images, votes, rules = 'standard' } = props
   const titleId = useId()
   const dialog = useRef<HTMLDialogElement>(null)
@@ -166,7 +168,7 @@ export function DarkForestCeremony(props: CeremonyProps) {
     <Window
       ref={inCinema ? undefined : dialog}
       className="dark-forest"
-      aria-label={complete ? undefined : 'Fire ceremony'}
+      aria-label={complete ? undefined : t('Fire ceremony')}
       aria-labelledby={complete ? titleId : undefined}
       data-arriving={arriving || undefined}
       data-performance={Boolean(performance) || undefined}
@@ -194,7 +196,7 @@ export function DarkForestCeremony(props: CeremonyProps) {
         />
         {complete && (
           <header className="dark-forest__header">
-            <h2 id={titleId}>{verdict.title}</h2>
+            <h2 id={titleId}>{t(verdict.title)}</h2>
           </header>
         )}
         {!('onVote' in props) || !arriving || arrivalSettled ? (
@@ -207,34 +209,34 @@ export function DarkForestCeremony(props: CeremonyProps) {
                     className="dark-forest__continue"
                     onClick={() => props.onVote('end')}
                   >
-                    Watch the ceremony
+                    {t('Watch the ceremony')}
                   </button>
                 ) : (
                   <>
                     <ForestCaption>
-                      <p>{fireInstructions(rules)}</p>
+                      <p>{t(fireInstructions(rules))}</p>
                     </ForestCaption>
                     <div className="dark-forest__choices">
                       <button
                         type="button"
                         className="betrayals-ceremony-action--secondary"
                         data-choice="water"
-                        aria-label={choices.water}
+                        aria-label={t(choices.water)}
                         onClick={() => props.onVote('end')}
                       >
-                        <strong>Water</strong>
-                        <small>{choices.waterHint}</small>
+                        <strong>{t('Water')}</strong>
+                        <small>{t(choices.waterHint)}</small>
                       </button>
                       {rules !== 'loyal-sweep' && (
                         <button
                           type="button"
                           className="betrayals-ceremony-action--secondary"
                           data-choice="gasoline"
-                          aria-label={choices.gasoline}
+                          aria-label={t(choices.gasoline)}
                           onClick={() => props.onVote('banish')}
                         >
-                          <strong>Gasoline</strong>
-                          <small>{choices.gasolineHint}</small>
+                          <strong>{t('Gasoline')}</strong>
+                          <small>{t(choices.gasolineHint)}</small>
                         </button>
                       )}
                     </div>
@@ -242,7 +244,7 @@ export function DarkForestCeremony(props: CeremonyProps) {
                 )}
                 {!inCinema && (
                   <button type="button" className="dark-forest__back" onClick={props.onBack}>
-                    Back
+                    {t('Back')}
                   </button>
                 )}
               </>
@@ -250,18 +252,14 @@ export function DarkForestCeremony(props: CeremonyProps) {
               <>
                 <ForestCaption announce>
                   <p>
-                    {continued ? (
-                      <>
-                        Gasoline poured by{' '}
-                        {gasolineVotes
-                          .map(({ voterId }) => guests.find(({ id }) => id === voterId)?.name)
-                          .filter(Boolean)
-                          .join(', ')}
-                        .
-                      </>
-                    ) : (
-                      verdict.detail
-                    )}
+                    {continued
+                      ? t('Gasoline poured by {names}.', {
+                          names: gasolineVotes
+                            .map(({ voterId }) => guests.find(({ id }) => id === voterId)?.name)
+                            .filter(Boolean)
+                            .join(', '),
+                        })
+                      : t(verdict.detail)}
                   </p>
                 </ForestCaption>
                 <button
@@ -269,7 +267,7 @@ export function DarkForestCeremony(props: CeremonyProps) {
                   className="betrayals-ceremony-action--primary"
                   onClick={props.onContinue}
                 >
-                  {verdict.action}
+                  {t(verdict.action)}
                 </button>
               </>
             ) : guest && current && announced === shown ? (
@@ -277,7 +275,7 @@ export function DarkForestCeremony(props: CeremonyProps) {
                 <p>
                   {guest.name} <span aria-hidden="true">·</span>{' '}
                   <small data-pour={current.choice}>
-                    {current.choice === 'end' ? 'Water' : 'Gasoline'}
+                    {t(current.choice === 'end' ? 'Water' : 'Gasoline')}
                   </small>
                 </p>
               </ForestCaption>
@@ -286,7 +284,8 @@ export function DarkForestCeremony(props: CeremonyProps) {
         ) : null}
         {votes && !complete && (
           <CinematicSkipButton
-            ariaLabel="Skip to the result"
+            ariaLabel={t('Skip to the result')}
+            label={t('Skip')}
             onClick={() => setBeat({ shown: total + 1 })}
           />
         )}

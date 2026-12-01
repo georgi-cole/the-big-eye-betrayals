@@ -496,7 +496,7 @@ export default function MinigameHost({
                 ? 'Play three 28-second rounds. The season changes every seven seconds, with no preview of what comes next.'
                 : 'Tap the Eye through three 25-second rounds. Your points carry over; short breaks separate the rounds.',
               resolved.key === 'quickTapSeasons'
-                ? 'Spring taps score 1.25, summer 0.5, autumn 1, and winter −1. Stop tapping in winter. Once per round, Change Season randomly selects another season.'
+                ? 'Spring taps score 1.25, summer 0.5, autumn 1, and winter −1. Stop tapping in winter. Once per round, Change Season switches to one of the other seasons.'
                 : 'Grab a mystery box or keep tapping. Contents stay hidden until claimed and can include rewards or handicaps.',
               'All contestants get the same mystery windows and odds. Effects activate immediately; Backfire means stop tapping briefly. Timed effects reset between rounds.',
               ...(resolved.key === 'quickTapSeasons'

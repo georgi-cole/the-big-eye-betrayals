@@ -1,6 +1,7 @@
 import { getVoiceProfile, pickVariantText } from '../social/interactionVariantBank.ts'
 import type { VariantFamily, VoiceTag } from '../social/interactionVariantBank.ts'
 import { mulberry32 } from '../store/rng.ts'
+import { formatInvestigationMessage } from './investigationRecords.ts'
 import { hashId } from './run.ts'
 import type { Run, TableArgument } from './run.ts'
 
@@ -171,7 +172,11 @@ const forcefulEndings = [
   'I want us to settle this while we can still talk.',
 ] as const
 
-export function tableDialogue(run: Run, argumentsAtTable: readonly TableArgument[]) {
+export function tableDialogue(
+  run: Run,
+  argumentsAtTable: readonly TableArgument[],
+  t = formatInvestigationMessage
+) {
   const usedFamilies = new Set<string>()
   const usedLines = new Set<string>()
   const names = new Map(run.seats.map(({ id, name }) => [id, name]))
@@ -225,8 +230,8 @@ export function tableDialogue(run: Run, argumentsAtTable: readonly TableArgument
                 ? 'presses the case against'
                 : 'names',
         argument: [
-          line.text.replaceAll('{target}', () => names.get(targetId) ?? 'that guest'),
-          ending,
+          t(line.text, { target: names.get(targetId) ?? t('that guest') }),
+          ending && t(ending),
         ]
           .filter(Boolean)
           .join(' '),

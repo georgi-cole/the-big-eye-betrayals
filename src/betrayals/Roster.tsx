@@ -1,4 +1,5 @@
 import { CastSigil } from './CastSigil'
+import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import { SleepMask } from './SleepMask'
 import { sadBetrayalsPortrait } from './betrayalsAppearance'
 import houseguestGridStyles from '../components/HouseguestGrid/HouseguestGrid.module.css'
@@ -33,8 +34,9 @@ export function Roster({
   mourning,
   onSelect,
 }: Props) {
+  const { t } = useBetrayalsLanguage()
   return (
-    <ul className="betrayals-roster" aria-label="Contestant roster">
+    <ul className="betrayals-roster" aria-label={t('Contestant roster')}>
       {view.seats.map((seat) => {
         const cause = seat.exit?.cause ?? (seat.id === announcedNightId ? 'night' : undefined)
         const compactExit = seat.id === compactExitId
@@ -64,7 +66,7 @@ export function Roster({
           exitLabel,
           roleLabel,
         ].filter(Boolean)
-        const label = [seat.name, ...status].join(', ')
+        const label = [seat.name, ...status.map((value) => t(String(value)))].join(', ')
         return (
           <li key={seat.id}>
             <button
@@ -124,7 +126,7 @@ export function Roster({
                   <span
                     className="betrayals-roster__seal"
                     data-seal={cause}
-                    title={exitLabel || undefined}
+                    title={exitLabel ? t(exitLabel) : undefined}
                   >
                     <CastSigil kind={cause === 'ultimatum' ? 'night' : cause} />
                   </span>
@@ -133,7 +135,7 @@ export function Roster({
               </span>
               {tied && (
                 <span className="betrayals-roster__runoff-mark" aria-hidden="true">
-                  Tied
+                  {t('Tied')}
                 </span>
               )}
               {confirmedRole && (
@@ -141,7 +143,7 @@ export function Roster({
                   className="betrayals-roster__role"
                   data-role-sigil={confirmedRole}
                   aria-hidden="true"
-                  title={roleLabel || undefined}
+                  title={roleLabel ? t(roleLabel) : undefined}
                 >
                   <CastSigil kind={confirmedRole === 'betrayer' ? 'betrayer' : 'loyal'} />
                 </span>
@@ -149,17 +151,17 @@ export function Roster({
               {(seat.fullImmunity || seat.publicShield || nightShield) && (
                 <span className="betrayals-roster__protections" aria-hidden="true">
                   {seat.fullImmunity && (
-                    <span title="Full Immunity" data-protection="immunity">
+                    <span title={t('Full Immunity')} data-protection="immunity">
                       <CastSigil kind="immunity" />
                     </span>
                   )}
                   {seat.publicShield && (
-                    <span title="Public Shield" data-protection="public">
+                    <span title={t('Public Shield')} data-protection="public">
                       <CastSigil kind="public" />
                     </span>
                   )}
                   {nightShield && (
-                    <span title={nightShield} data-protection="night">
+                    <span title={t(nightShield)} data-protection="night">
                       <CastSigil kind="shield-night" />
                     </span>
                   )}

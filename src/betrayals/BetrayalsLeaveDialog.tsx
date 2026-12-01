@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 
 export function BetrayalsLeaveDialog({
   onClose,
@@ -9,6 +10,7 @@ export function BetrayalsLeaveDialog({
   onLeave: (abandon: boolean) => Promise<string | undefined>
   motion?: 'reduced'
 }) {
+  const { t } = useBetrayalsLanguage()
   const dialog = useRef<HTMLDialogElement>(null)
   const save = useRef<HTMLButtonElement>(null)
   const [busy, setBusy] = useState(false)
@@ -45,11 +47,11 @@ export function BetrayalsLeaveDialog({
     >
       <div className="betrayals-utility-dialog__inner">
         <header className="betrayals-utility-dialog__header">
-          <h2 id="betrayals-leave-title">Leave the castle?</h2>
+          <h2 id="betrayals-leave-title">{t('Leave the castle?')}</h2>
           <button
             type="button"
             className="betrayals-utility-dialog__close"
-            aria-label="Stay in the castle"
+            aria-label={t('Stay in the castle')}
             disabled={busy}
             onClick={onClose}
           >
@@ -57,10 +59,11 @@ export function BetrayalsLeaveDialog({
           </button>
         </header>
         <p id="betrayals-leave-description">
-          Save to pick up where you left off. Abandoning ends this season and sends you back to Day
-          1 in a new season.
+          {t(
+            'Save to pick up where you left off. Abandoning ends this season and sends you back to Day 1 in a new season.'
+          )}
         </p>
-        {issue && <p role="alert">{issue}</p>}
+        {issue && <p role="alert">{t(issue)}</p>}
         <div className="betrayals-leave__actions betrayals-leave__actions--stacked">
           <button
             ref={save}
@@ -69,7 +72,7 @@ export function BetrayalsLeaveDialog({
             disabled={busy}
             onClick={() => void leave(false)}
           >
-            Save for later
+            {t('Save for later')}
           </button>
           <button
             type="button"
@@ -77,7 +80,7 @@ export function BetrayalsLeaveDialog({
             disabled={busy}
             onClick={() => void leave(true)}
           >
-            Abandon the castle
+            {t('Abandon the castle')}
           </button>
         </div>
       </div>

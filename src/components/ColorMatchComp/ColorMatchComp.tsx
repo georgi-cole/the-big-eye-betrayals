@@ -1,3 +1,4 @@
+import { useBetrayalsLanguage } from '../../betrayals/localization/useBetrayalsLanguage'
 import { useSeasonAiCapability } from '../../ai/competition/SeasonAiContext'
 /**
  * ColorMatchComp — React minigame component for Color Match.
@@ -119,6 +120,7 @@ export default function ColorMatchComp({
   participantIds = [],
   participants,
 }: Props) {
+  const { t } = useBetrayalsLanguage()
   const aiCapability = useSeasonAiCapability()
   // Only use an explicitly non-zero prop seed (dev/test pages).
   // In normal hosted play MinigameHost omits the seed prop so ColorMatchComp
@@ -602,11 +604,11 @@ export default function ColorMatchComp({
   const roundLabelContent =
     roundIndex < MAX_ROUNDS ? (
       <>
-        Round <strong>{roundIndex + 1}</strong>/{MAX_ROUNDS}
+        {t('Round') + ' '} <strong>{roundIndex + 1}</strong>/{MAX_ROUNDS}
       </>
     ) : (
       <>
-        Final Rematch <strong>{rematchNumber}</strong>
+        {t('Final Rematch') + ' '} <strong>{rematchNumber}</strong>
       </>
     )
 
@@ -698,35 +700,38 @@ export default function ColorMatchComp({
           <div className="cm__card cm__card--results">
             <header className="cm__header cm__header--results">
               <div>
-                <span className="cm__eyebrow">Color studio</span>
-                <span className="cm__round-label">Competition results</span>
+                <span className="cm__eyebrow">{t('Color studio')}</span>
+                <span className="cm__round-label">{t('Competition results')}</span>
               </div>
               <span className="cm__result-mark" aria-hidden="true">
                 ✦
               </span>
             </header>
-            <div className="cm__title">🎨 Color Match</div>
-            <div className="cm__subtitle">Competition Results</div>
+            <div className="cm__title">{t('🎨 Color Match')}</div>
+            <div className="cm__subtitle">{t('Competition Results')}</div>
             <div className="cm__final-score">
-              {competitionWinner ? `${competitionWinner.participantName}` : 'No Winner'}
+              {competitionWinner ? `${competitionWinner.participantName}` : t('No Winner')}
             </div>
             <p className="cm__final-label">
               {humanPlacement > 0
-                ? `You finished ${fmtOrdinal(humanPlacement)}.`
-                : 'Closest match in the finale wins.'}
+                ? t('You finished {p1}.', { p1: fmtOrdinal(humanPlacement) })
+                : t('Closest match in the finale wins.')}
             </p>
             <div className="cm__summary-grid">
               <div className="cm__summary-chip">
-                <span className="cm__summary-label">Finalists</span>
+                <span className="cm__summary-label">{t('Finalists')}</span>
                 <strong>{activeCompetitionStandings.length}</strong>
               </div>
               <div className="cm__summary-chip">
-                <span className="cm__summary-label">Hints Used</span>
+                <span className="cm__summary-label">{t('Hints Used')}</span>
                 <strong>{hintsUsedTotal}</strong>
               </div>
               <div className="cm__summary-chip">
-                <span className="cm__summary-label">Time</span>
-                <strong>{(totalElapsedMsRef.current / 1000).toFixed(1)}s</strong>
+                <span className="cm__summary-label">{t('Time')}</span>
+                <strong>
+                  {(totalElapsedMsRef.current / 1000).toFixed(1)}
+                  {t('s')}
+                </strong>
               </div>
             </div>
             <ol className="cm__round-list">
@@ -743,11 +748,13 @@ export default function ColorMatchComp({
                   </span>
                   <span className="cm__round-score">
                     {standing.eliminatedRound === null
-                      ? `${formatColorMatchScore(
-                          standing.roundScores[standing.roundScores.length - 1] ?? 0,
-                          rankedScorePrecision
-                        )} finale`
-                      : `Out in R${standing.eliminatedRound}`}
+                      ? t('{p1} finale', {
+                          p1: formatColorMatchScore(
+                            standing.roundScores[standing.roundScores.length - 1] ?? 0,
+                            rankedScorePrecision
+                          ),
+                        })
+                      : t('Out in R{p1}', { p1: standing.eliminatedRound })}
                   </span>
                 </li>
               ))}
@@ -758,7 +765,7 @@ export default function ColorMatchComp({
               onClick={handleResultsContinue}
               autoFocus
             >
-              Continue
+              {t('Continue')}
             </button>
           </div>
         </div>
@@ -773,47 +780,52 @@ export default function ColorMatchComp({
         <div className="cm__card cm__card--results">
           <header className="cm__header cm__header--results">
             <div>
-              <span className="cm__eyebrow">Color studio</span>
-              <span className="cm__round-label">Final results</span>
+              <span className="cm__eyebrow">{t('Color studio')}</span>
+              <span className="cm__round-label">{t('Final results')}</span>
             </div>
             <span className="cm__result-mark" aria-hidden="true">
               ✦
             </span>
           </header>
-          <div className="cm__title">🎨 Color Match</div>
-          <div className="cm__subtitle">Final Results</div>
+          <div className="cm__title">{t('🎨 Color Match')}</div>
+          <div className="cm__subtitle">{t('Final Results')}</div>
           <div className="cm__final-score">
             {finalScore}
             <span className="cm__final-unit">%</span>
           </div>
-          <p className="cm__final-label">Final Accuracy After Hint Penalties</p>
+          <p className="cm__final-label">{t('Final Accuracy After Hint Penalties')}</p>
           <div className="cm__summary-grid">
             <div className="cm__summary-chip">
-              <span className="cm__summary-label">Raw Avg</span>
+              <span className="cm__summary-label">{t('Raw Avg')}</span>
               <strong>{rawAverage}%</strong>
             </div>
             <div className="cm__summary-chip">
-              <span className="cm__summary-label">Time</span>
-              <strong>{totalSecs}s</strong>
+              <span className="cm__summary-label">{t('Time')}</span>
+              <strong>
+                {totalSecs}
+                {t('s')}
+              </strong>
             </div>
             <div className="cm__summary-chip cm__summary-chip--penalty">
-              <span className="cm__summary-label">Hint Penalty</span>
+              <span className="cm__summary-label">{t('Hint Penalty')}</span>
               <strong>-{hintsUsedTotal * HINT_PENALTY_POINTS}%</strong>
             </div>
           </div>
           <ol className="cm__round-list">
             {results.map((r, i) => (
               <li key={i} className="cm__round-item">
-                <span className="cm__round-num">Round {i + 1}</span>
+                <span className="cm__round-num">
+                  {t('Round') + ' '} {i + 1}
+                </span>
                 <span
                   className="cm__round-swatch"
                   style={{ background: rgbToHex(r.targetColor) }}
-                  title={rounds[i].name}
+                  title={t(rounds[i].name)}
                 />
                 <span
                   className="cm__round-swatch"
                   style={{ background: rgbToHex(r.playerColor) }}
-                  title="Your color"
+                  title={t('Your color')}
                 />
                 {r.hintCount > 0 && <span className="cm__round-hints">💡×{r.hintCount}</span>}
                 <span
@@ -837,7 +849,7 @@ export default function ColorMatchComp({
             onClick={handleResultsContinue}
             autoFocus
           >
-            Continue
+            {t('Continue')}
           </button>
         </div>
       </div>
@@ -851,13 +863,13 @@ export default function ColorMatchComp({
         <div className="cm__card cm__card--mixing">
           <header className="cm__header">
             <div>
-              <span className="cm__eyebrow">Color studio</span>
+              <span className="cm__eyebrow">{t('Color studio')}</span>
               <span className="cm__round-label">{roundLabelContent}</span>
             </div>
             <span className="cm__timer" />
           </header>
-          <div className="cm__mixing-stage" aria-label="Color mixing animation">
-            <div className="cm__mixing-label">Mixing your color…</div>
+          <div className="cm__mixing-stage" aria-label={t('Color mixing animation')}>
+            <div className="cm__mixing-label">{t('Mixing your color…')}</div>
             <div className="cm__mixing-blobs">
               <div className="cm__mix-blob cm__mix-blob--1" style={{ background: mixColors[0] }} />
               <div className="cm__mix-blob cm__mix-blob--2" style={{ background: mixColors[1] }} />
@@ -867,12 +879,12 @@ export default function ColorMatchComp({
                 style={{ background: targetHex }}
               />
             </div>
-            <div className="cm__mixing-name">{currentRound.name}</div>
+            <div className="cm__mixing-name">{t(currentRound.name)}</div>
             {competitionMode && (
               <div className="cm__mixing-name">
                 {humanStillActive
-                  ? `${activeCompetitionStandings.length} players remain`
-                  : 'Spectating remaining players'}
+                  ? t('{p1} players remain', { p1: activeCompetitionStandings.length })
+                  : t('Spectating remaining players')}
               </div>
             )}
           </div>
@@ -888,7 +900,7 @@ export default function ColorMatchComp({
       <div className="cm__card cm__card--play">
         <header className="cm__header">
           <div>
-            <span className="cm__eyebrow">Color studio</span>
+            <span className="cm__eyebrow">{t('Color studio')}</span>
             <span className="cm__round-label">{roundLabelContent}</span>
           </div>
           <span
@@ -896,7 +908,8 @@ export default function ColorMatchComp({
             aria-live={isUrgent ? 'assertive' : 'off'}
             aria-atomic="true"
           >
-            {timeLeft}s
+            {timeLeft}
+            {t('s')}
           </span>
         </header>
 
@@ -916,18 +929,21 @@ export default function ColorMatchComp({
             />
           </div>
 
-          <div className="cm__color-name" aria-label="Target color name">
-            {currentRound.name}
+          <div className="cm__color-name" aria-label={t('Target color name')}>
+            {t(currentRound.name)}
           </div>
 
           <div className="cm__meta-row">
             <div className="cm__hint-stock">
-              💡 {hintsRemaining} hint{hintsRemaining === 1 ? '' : 's'} left
+              💡{' '}
+              {t(hintsRemaining === 1 ? '1 hint left' : '{count} hints left', {
+                count: hintsRemaining,
+              })}
             </div>
             <div className="cm__penalty-chip">
               {competitionMode
-                ? `${activeCompetitionStandings.length} players remain`
-                : `-${hintsUsedTotal * HINT_PENALTY_POINTS}% final score`}
+                ? t('{p1} players remain', { p1: activeCompetitionStandings.length })
+                : t('-{p1}% final score', { p1: hintsUsedTotal * HINT_PENALTY_POINTS })}
             </div>
           </div>
 
@@ -936,9 +952,9 @@ export default function ColorMatchComp({
               <div
                 className="cm__swatch cm__swatch--target"
                 style={{ background: targetHex }}
-                aria-label={`Target: ${currentRound.name}`}
+                aria-label={t('Target: {p1}', { p1: t(currentRound.name) })}
               />
-              <span className="cm__swatch-label">Target</span>
+              <span className="cm__swatch-label">{t('Target')}</span>
             </div>
             <div className="cm__accuracy-meter" aria-live="polite" aria-atomic="true">
               {accuracyRevealed ? (
@@ -955,12 +971,12 @@ export default function ColorMatchComp({
                   >
                     {phase === 'playing' ? liveAccuracy : (lastScore ?? liveAccuracy)}%
                   </span>
-                  <span className="cm__accuracy-sub">match</span>
+                  <span className="cm__accuracy-sub">{t('match')}</span>
                 </>
               ) : (
                 <>
                   <span className="cm__accuracy-val cm__accuracy-val--hidden">?</span>
-                  <span className="cm__accuracy-sub">buy hint to reveal</span>
+                  <span className="cm__accuracy-sub">{t('buy hint to reveal')}</span>
                 </>
               )}
             </div>
@@ -968,9 +984,9 @@ export default function ColorMatchComp({
               <div
                 className="cm__swatch cm__swatch--player"
                 style={{ background: playerHex }}
-                aria-label="Your color"
+                aria-label={t('Your color')}
               />
-              <span className="cm__swatch-label">Yours</span>
+              <span className="cm__swatch-label">{t('Yours')}</span>
             </div>
           </div>
 
@@ -980,7 +996,9 @@ export default function ColorMatchComp({
           >
             {hintMessage && phase === 'playing' && (
               <div className="cm__hint-panel" data-testid="hint-panel">
-                <div className="cm__hint-panel-title">💡 Hint {hintsUsedThisRound}</div>
+                <div className="cm__hint-panel-title">
+                  {t('💡 Hint') + ' '} {hintsUsedThisRound}
+                </div>
                 <div className="cm__hint-panel-body">{hintMessage}</div>
               </div>
             )}
@@ -989,7 +1007,7 @@ export default function ColorMatchComp({
               <div className="cm__feedback" aria-live="assertive">
                 {timedOut ? (
                   <span className="cm__feedback-text cm__feedback-text--timeout">
-                    ⏱ Time's up! +0
+                    {t("⏱ Time's up! +0")}
                   </span>
                 ) : (
                   <span className="cm__feedback-text">
@@ -1002,22 +1020,22 @@ export default function ColorMatchComp({
             {competitionMode && phase === 'feedback' && roundScoreboard.length > 0 && (
               <div className="cm__hint-panel cm__round-standings" aria-live="polite">
                 <div className="cm__hint-panel-title">
-                  Round {roundIndex + 1} standings
+                  {t('Round') + ' '} {roundIndex + 1} {' ' + t('standings')}
                   {roundEliminatedIds.length > 0
-                    ? ` — ${roundEliminatedIds.length} eliminated`
+                    ? t(' — {p1} eliminated', { p1: roundEliminatedIds.length })
                     : ''}
                 </div>
                 <div className="cm__round-standings-priority">
                   <div>
-                    <strong>You</strong>
+                    <strong>{t('You')}</strong>
                     <span>
                       {humanRoundStanding
                         ? `${formatColorMatchScore(humanRoundStanding.score, roundScorePrecision)}${roundEliminatedIds.includes(humanRoundStanding.participantId) ? ' · eliminated' : ''}`
-                        : 'Not active this round'}
+                        : t('Not active this round')}
                     </span>
                   </div>
                   <div>
-                    <strong>Top</strong>
+                    <strong>{t('Top')}</strong>
                     <span>
                       {topRoundStanding
                         ? `${topRoundStanding.participantName}: ${formatColorMatchScore(topRoundStanding.score, roundScorePrecision)}`
@@ -1025,23 +1043,23 @@ export default function ColorMatchComp({
                     </span>
                   </div>
                   <div>
-                    <strong>Eliminated</strong>
+                    <strong>{t('Eliminated')}</strong>
                     <span>
                       {eliminatedRoundStandings.length > 0
                         ? `${eliminatedRoundStandings[0].participantName}: ${formatColorMatchScore(eliminatedRoundStandings[0].score, roundScorePrecision)}`
-                        : 'None'}
+                        : t('None')}
                     </span>
                   </div>
                 </div>
                 <details className="cm__round-standings-details">
-                  <summary>Show all round scores</summary>
+                  <summary>{t('Show all round scores')}</summary>
                   <div className="cm__round-standings-all">
                     {roundScoreboard.map((entry) => (
                       <div key={entry.participantId}>
                         {entry.participantName}
                         {entry.isHuman ? ' (You)' : ''}:{' '}
                         {formatColorMatchScore(entry.score, roundScorePrecision)}
-                        {roundEliminatedIds.includes(entry.participantId) ? ' — eliminated' : ''}
+                        {roundEliminatedIds.includes(entry.participantId) ? t(' — eliminated') : ''}
                       </div>
                     ))}
                   </div>
@@ -1052,7 +1070,7 @@ export default function ColorMatchComp({
             {phase === 'playing' && competitionMode && !humanStillActive && (
               <div className="cm__feedback">
                 <span className="cm__feedback-text">
-                  You were eliminated. Resolving the rest of the round…
+                  {t('You were eliminated. Resolving the rest of the round…')}
                 </span>
               </div>
             )}
@@ -1060,7 +1078,7 @@ export default function ColorMatchComp({
         </div>
 
         {(!competitionMode || humanStillActive) && (
-          <div className="cm__sliders" aria-label="RGB color controls">
+          <div className="cm__sliders" aria-label={t('RGB color controls')}>
             {(['r', 'g', 'b'] as const).map((ch) => {
               const labels: Record<typeof ch, string> = { r: 'Red', g: 'Green', b: 'Blue' }
               return (
@@ -1078,7 +1096,7 @@ export default function ColorMatchComp({
                     onChange={(e) => handleSliderChange(ch, Number(e.target.value))}
                     disabled={phase !== 'playing'}
                     className="cm__slider"
-                    aria-label={`${labels[ch]} channel: ${playerColor[ch]}`}
+                    aria-label={t('{p1} channel: {p2}', { p1: labels[ch], p2: playerColor[ch] })}
                   />
                 </div>
               )
@@ -1095,10 +1113,10 @@ export default function ColorMatchComp({
                 type="button"
                 disabled={hintsRemaining <= 0}
               >
-                Buy Hint (-5%)
+                {t('Buy Hint (-5%)')}
               </button>
               <button className="cm__btn cm__btn--submit" onClick={handleSubmit} type="button">
-                Submit Match
+                {t('Submit Match')}
               </button>
             </div>
           )}
@@ -1109,11 +1127,11 @@ export default function ColorMatchComp({
           )}
           {competitionMode && phase === 'feedback' && !humanStillActive && !competitionOver && (
             <button className="cm__btn cm__btn--secondary" onClick={skipToResults} type="button">
-              Skip to Results
+              {t('Skip to Results')}
             </button>
           )}
           {phase === 'playing' && competitionMode && !humanStillActive && (
-            <div className="cm__footer-status">Spectating the remaining players</div>
+            <div className="cm__footer-status">{t('Spectating the remaining players')}</div>
           )}
         </footer>
       </div>
@@ -1124,23 +1142,29 @@ export default function ColorMatchComp({
             className="cm__modal"
             role="dialog"
             aria-modal="true"
-            aria-label="Hint purchase warning"
+            aria-label={t('Hint purchase warning')}
           >
-            <h3 className="cm__modal-title">Buy Hint {hintWarning.nextHintNumber}?</h3>
+            <h3 className="cm__modal-title">
+              {t('Buy Hint') + ' '} {hintWarning.nextHintNumber}?
+            </h3>
             <p className="cm__modal-copy">
-              This hint will reduce your {competitionMode ? 'round score' : 'final score'} by{' '}
-              <strong>{HINT_PENALTY_POINTS}%</strong>. It will also{' '}
-              <strong>reveal your % match</strong> for this round.
+              {t(
+                'This hint will reduce your {score} by {penalty}%. It will also reveal your % match for this round.',
+                {
+                  score: competitionMode ? t('round score') : t('final score'),
+                  penalty: HINT_PENALTY_POINTS,
+                }
+              )}
             </p>
             <p className="cm__modal-copy cm__modal-copy--muted">
-              You can use both hints in one round or save one for later.
+              {t('You can use both hints in one round or save one for later.')}
             </p>
             <div className="cm__modal-actions">
               <button className="cm__btn cm__btn--ghost" type="button" onClick={cancelHintPurchase}>
-                Cancel
+                {t('Cancel')}
               </button>
               <button className="cm__btn cm__btn--hint" type="button" onClick={confirmHintPurchase}>
-                Buy Hint
+                {t('Buy Hint')}
               </button>
             </div>
           </div>

@@ -8,7 +8,13 @@ import {
   compareReportAccounts,
   investigationPressure,
 } from '../src/betrayals/investigationEvidence.ts'
-import { investigationFor, isVoteClaim } from '../src/betrayals/investigationRecords.ts'
+import {
+  formatInvestigationMessage,
+  investigationFor,
+  isVoteClaim,
+} from '../src/betrayals/investigationRecords.ts'
+import { betrayalsNarrativeBg } from '../src/betrayals/localization/narrativeBg.ts'
+import { betrayalsSocialBg } from '../src/betrayals/localization/socialBg.ts'
 import { restoreRun, saveRun } from '../src/betrayals/persistence.ts'
 import { profileForGuest, pulseView } from '../src/betrayals/pulseView.ts'
 import { commandToken, startRun } from '../src/betrayals/run.ts'
@@ -149,6 +155,18 @@ test('a corroborated observation can reach the table as testimony and influence 
     )
   )
   assert.ok(tableSwayResponse(ready).includes(run.seats.find(({ id }) => id === witnessId).name))
+  const catalog = { ...betrayalsNarrativeBg, ...betrayalsSocialBg }
+  const t = (source, params) => formatInvestigationMessage(catalog[source] ?? source, params)
+  const localized = tableDiscussion(ready, t)
+  const localizedTestimony = localized.find(
+    ({ speakerId, argument }) => speakerId === witnessId && argument.startsWith('Бях там.')
+  )
+  assert.ok(localizedTestimony)
+  assert.match(localizedTestimony.argument, /глас|защити/)
+  assert.deepEqual(
+    localized.map(({ speakerId, targetId }) => ({ speakerId, targetId })),
+    tableDiscussion(ready).map(({ speakerId, targetId }) => ({ speakerId, targetId }))
+  )
   assert.ok(
     !tableDiscussion(withoutWitness).some(({ argument }) => argument.includes('I was there'))
   )

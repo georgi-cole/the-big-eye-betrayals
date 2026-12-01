@@ -68,6 +68,7 @@ import {
 import type { SocialResources } from './socialResources'
 import '../components/SocialPanelV2/SocialPanelV2.css'
 import '../components/SocialPanelV2/RecentActivity.css'
+import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import './betrayals-social.css'
 
 const actions = [
@@ -342,184 +343,274 @@ type Props = {
 
 type NameLookup = (id: string | undefined) => string
 
-function exchangeText(entry: SocialEntry, actorId: string, label: NameLookup) {
+function exchangeText(
+  entry: SocialEntry,
+  actorId: string,
+  label: NameLookup,
+  t: ReturnType<typeof useBetrayalsLanguage>['t']
+) {
   const outgoing = entry.actorId === actorId
   const person = label(outgoing ? entry.recipientId : entry.actorId)
   const subject = label(entry.suspectId)
   switch (entry.kind) {
     case 'reveal-castle-role': {
-      const role = entry.disclosedRole && CASTLE_ROLE_CATALOG[entry.disclosedRole].title
+      const role = entry.disclosedRole ? t(CASTLE_ROLE_CATALOG[entry.disclosedRole].title) : ''
       return outgoing
-        ? `You told ${person} your Castle Role is ${role}.`
-        : `${person} revealed their Castle Role.`
+        ? t('You told {person} your Castle Role is {role}.', { person, role })
+        : t('{person} revealed their Castle Role.', { person })
     }
     case 'end-pact':
       return outgoing
-        ? `You ended your pact with ${person}.`
-        : `${person} ended their pact with you.`
+        ? t('You ended your pact with {person}.', { person })
+        : t('{person} ended their pact with you.', { person })
     case 'eavesdrop':
       return entry.suspectId
-        ? `You caught part of a private conversation. ${subject}'s name came up. +${EAVESDROP_INFO} Info.`
-        : `You heard fragments, but no clear lead. +${CASTLE_EXPLORATION_INFO} Info.`
+        ? t("You caught part of a private conversation. {subject}'s name came up. +{info} Info.", {
+            subject,
+            info: EAVESDROP_INFO,
+          })
+        : t('You heard fragments, but no clear lead. +{info} Info.', {
+            info: CASTLE_EXPLORATION_INFO,
+          })
     case 'found-alliance':
       return entry.accepted
-        ? `The group agreed to form ${entry.alliance?.name}.`
-        : `${entry.declinedIds?.map(label).join(', ') || 'An invitee'} declined. The alliance did not form.`
+        ? t('The group agreed to form {alliance}.', {
+            alliance: entry.alliance?.name ?? t('the alliance'),
+          })
+        : t('{guests} declined. The alliance did not form.', {
+            guests: entry.declinedIds?.map(label).join(', ') || t('An invitee'),
+          })
     case 'consult-alliance':
       return entry.reaction === 'trusts'
-        ? `${person} says they trust ${subject}.`
+        ? t('{person} says they trust {subject}.', { person, subject })
         : entry.reaction === 'wary'
-          ? `${person} is wary of ${subject} after the last vote.`
+          ? t('{person} is wary of {subject} after the last vote.', { person, subject })
           : entry.reaction === 'held-back'
-            ? `${person} was reluctant to give you a read.`
-            : `${person} is still undecided about ${subject}.`
+            ? t('{person} was reluctant to give you a read.', { person })
+            : t('{person} is still undecided about {subject}.', { person, subject })
     case 'alliance-update': {
-      const name = entry.alliance?.name ?? 'the alliance'
+      const name = entry.alliance?.name ?? t('the alliance')
       switch (entry.allianceChange) {
         case 'invite':
           return entry.accepted
-            ? `${subject} joined ${name}.`
-            : `${subject}'s invitation to ${name} fell through.`
+            ? t('{subject} joined {name}.', { subject, name })
+            : t("{subject}'s invitation to {name} fell through.", { subject, name })
         case 'leave':
-          return `${outgoing ? 'You' : label(entry.actorId)} left ${name}.`
+          return outgoing
+            ? t('You left {name}.', { name })
+            : t('{person} left {name}.', { person: label(entry.actorId), name })
         case 'remove':
-          return `${label(entry.recipientId)} was removed from ${name}.`
+          return t('{person} was removed from {name}.', { person: label(entry.recipientId), name })
         case 'rename':
-          return `The alliance is now called ${name}.`
+          return t('The alliance is now called {name}.', { name })
         case 'dissolve':
-          return `${name} was dissolved.`
+          return t('{name} was dissolved.', { name })
         default:
-          return `The membership of ${name} changed.`
+          return t('The membership of {name} changed.', { name })
       }
     }
     case 'group-chat':
       return outgoing
-        ? `You caught up with ${person} in a group chat.`
-        : `${person} included you in a group chat.`
+        ? t('You caught up with {person} in a group chat.', { person })
+        : t('{person} included you in a group chat.', { person })
     case 'lay-low':
-      return 'You kept to yourself and saved your Energy.'
+      return t('You kept to yourself and saved your Energy.')
     case 'explore-castle':
       return entry.suspectId
-        ? `You overheard guests still talking about ${subject} after the last vote. +${CASTLE_EXPLORATION_INFO} Info.`
-        : `You listened around the castle. +${CASTLE_EXPLORATION_INFO} Info.`
+        ? t(
+            'You overheard guests still talking about {subject} after the last vote. +{info} Info.',
+            { subject, info: CASTLE_EXPLORATION_INFO }
+          )
+        : t('You listened around the castle. +{info} Info.', { info: CASTLE_EXPLORATION_INFO })
     case 'rapport':
-      return `You built trust with ${person}.`
+      return t('You built trust with {person}.', { person })
     case 'question':
-      return `${person} wanted to compare notes about ${subject}.`
+      return t('{person} wanted to compare notes about {subject}.', { person, subject })
     case 'alliance':
-      if (entry.accepted) return `You formed an alliance with ${person}.`
+      if (entry.accepted) return t('You formed an alliance with {person}.', { person })
       return outgoing
-        ? `${person} needs more trust to form an alliance.`
-        : `You declined an alliance with ${person}.`
+        ? t('{person} needs more trust to form an alliance.', { person })
+        : t('You declined an alliance with {person}.', { person })
     case 'vote-plan':
-      if (entry.pledgeResult === 'void') return `The pact with ${person} no longer applied.`
+      if (entry.pledgeResult === 'void')
+        return t('The pact with {person} no longer applied.', { person })
       if (entry.pledgeResult) {
         const { actor, recipient } = entry.pledgeResult
         const yourVote = outgoing ? actor : recipient
         const theirVote = outgoing ? recipient : actor
-        if (yourVote && theirVote) return `You and ${person} kept your pact to vote for ${subject}.`
+        if (yourVote && theirVote)
+          return t('You and {person} kept your pact to vote for {subject}.', { person, subject })
         if (!yourVote && !theirVote)
-          return `You and ${person} both broke your pact to vote for ${subject}.`
+          return t('You and {person} both broke your pact to vote for {subject}.', {
+            person,
+            subject,
+          })
         return yourVote
-          ? `${person} broke the pact to vote for ${subject}.`
-          : `You broke your pact with ${person} to vote for ${subject}.`
+          ? t('{person} broke the pact to vote for {subject}.', { person, subject })
+          : t('You broke your pact with {person} to vote for {subject}.', { person, subject })
       }
       if (entry.accepted)
-        return `You and ${person} pledged to vote for ${subject}${entry.witnessReportId ? ' if the witness speaks' : ''}.`
+        return t(
+          entry.witnessReportId
+            ? 'You and {person} pledged to vote for {subject} if the witness speaks.'
+            : 'You and {person} pledged to vote for {subject}.',
+          { person, subject }
+        )
       return outgoing
-        ? `${person} declined your plan. Build trust to make a pact.`
-        : `You declined a vote plan from ${person}.`
+        ? t('{person} declined your plan. Build trust to make a pact.', { person })
+        : t('You declined a vote plan from {person}.', { person })
     case 'ask-about':
-      if (entry.reaction === 'trusts') return `${person} says they trust ${subject}.`
-      if (entry.reaction === 'wary') return `${person} admits they’re wary of ${subject}.`
+      if (entry.reaction === 'trusts')
+        return t('{person} says they trust {subject}.', { person, subject })
+      if (entry.reaction === 'wary')
+        return t("{person} admits they're wary of {subject}.", { person, subject })
       if (entry.reaction === 'held-back')
-        return `${person} kept their opinion of ${subject} private.`
-      return `${person} says they haven’t made up their mind about ${subject}.`
+        return t('{person} kept their opinion of {subject} private.', { person, subject })
+      return t("{person} says they haven't made up their mind about {subject}.", {
+        person,
+        subject,
+      })
     case 'share-suspicion':
-      if (entry.reaction === 'landed') return `${person} will take a closer look at ${subject}.`
+      if (entry.reaction === 'landed')
+        return t('{person} will take a closer look at {subject}.', { person, subject })
       if (entry.reaction === 'backfired')
-        return `${person} pushed back on your theory about ${subject}. The conversation strained your rapport.`
-      return `${person} heard you out and kept their doubts about ${subject} to themselves.`
+        return t(
+          '{person} pushed back on your theory about {subject}. The conversation strained your rapport.',
+          { person, subject }
+        )
+      return t('{person} heard you out and kept their doubts about {subject} to themselves.', {
+        person,
+        subject,
+      })
     case 'defend-guest':
       if (entry.reaction === 'landed')
-        return `${person} is reconsidering their doubts about ${subject}.`
+        return t('{person} is reconsidering their doubts about {subject}.', { person, subject })
       if (entry.reaction === 'backfired')
-        return `${person} thought you were covering for ${subject}. They questioned your motives.`
-      return `${person} still has the same read on ${subject}.`
+        return t(
+          '{person} thought you were covering for {subject}. They questioned your motives.',
+          { person, subject }
+        )
+      return t('{person} still has the same read on {subject}.', { person, subject })
     case 'mend-fences':
       return entry.reaction === 'repaired'
-        ? `You cleared the air with ${person} and earned back some trust.`
-        : `${person} needs more time before they’re ready to clear the air.`
+        ? t('You cleared the air with {person} and earned back some trust.', { person })
+        : t("{person} needs more time before they're ready to clear the air.", { person })
     case 'debrief':
       if (entry.reaction === 'held-back')
-        return `${person} kept their thoughts on the vote private.`
+        return t('{person} kept their thoughts on the vote private.', { person })
       if (entry.reaction === 'wary')
-        return `${person} says the tie showed how divided the castle is.`
+        return t('{person} says the tie showed how divided the castle is.', { person })
       if (entry.suspectId)
-        return `${person} talked through their vote for ${subject} and what they might do differently tomorrow.`
-      return `${person} opened up about how the banishment changed the mood in the castle.`
+        return t(
+          '{person} talked through their vote for {subject} and what they might do differently tomorrow.',
+          { person, subject }
+        )
+      return t('{person} opened up about how the banishment changed the mood in the castle.', {
+        person,
+      })
     case 'ask-end':
-      if (entry.reaction === 'end') return `${person} says they’re leaning toward ending the game.`
-      if (entry.reaction === 'banish') return `${person} says they want another banishment.`
-      return `${person} kept their plans for the final vote to themselves.`
+      if (entry.reaction === 'end')
+        return t("{person} says they're leaning toward ending the game.", { person })
+      if (entry.reaction === 'banish')
+        return t('{person} says they want another banishment.', { person })
+      return t('{person} kept their plans for the final vote to themselves.', { person })
     case 'shield-gift':
       if (entry.reaction === 'uncertain' || entry.reaction === 'backfired') {
-        if (!outgoing) return `${person} gave you a Night Shield after saying they didn't have one.`
+        if (!outgoing)
+          return t("{person} gave you a Night Shield after saying they didn't have one.", {
+            person,
+          })
         const reaction =
           entry.reaction === 'uncertain'
-            ? `“Wait, I thought you didn't have one. Did something change?”`
-            : `“I'll take it. But why did you tell me you didn't have one?”`
-        return `You gave ${person} a Night Shield. ${reaction}`
+            ? t('"Wait, I thought you didn\'t have one. Did something change?"')
+            : t('"I\'ll take it. But why did you tell me you didn\'t have one?"')
+        return t('You gave {person} a Night Shield. {reaction}', { person, reaction })
       }
-      return outgoing ? `You gave ${person} a Night Shield.` : `${person} gave you a Night Shield.`
+      return outgoing
+        ? t('You gave {person} a Night Shield.', { person })
+        : t('{person} gave you a Night Shield.', { person })
     case 'shield-claim':
     case 'shield-deny': {
-      const claim = entry.kind === 'shield-claim' ? 'a Night Shield' : 'no Night Shield'
-      if (!outgoing) return `${person} told you they have ${claim}.`
-      const said = `You told ${person} you have ${claim}.`
+      if (!outgoing)
+        return t(
+          entry.kind === 'shield-claim'
+            ? '{person} told you they have a Night Shield.'
+            : '{person} told you they have no Night Shield.',
+          { person }
+        )
+      const said = t(
+        entry.kind === 'shield-claim'
+          ? 'You told {person} you have a Night Shield.'
+          : 'You told {person} you have no Night Shield.',
+        { person }
+      )
       return entry.reaction === 'backfired'
-        ? `${said} They questioned why your story changed.`
+        ? t('{said} They questioned why your story changed.', { said })
         : said
     }
     case 'ask-shield':
       if (entry.shieldReply === 'private') {
-        return outgoing
-          ? `${person} kept their shield status private.`
-          : `You kept your shield status private with ${person}.`
+        return t(
+          outgoing
+            ? '{person} kept their shield status private.'
+            : 'You kept your shield status private with {person}.',
+          { person }
+        )
       }
-      return outgoing
-        ? `${person} told you they have ${entry.shieldReply === 'has' ? 'a' : 'no'} Night Shield.`
-        : `You told ${person} you have ${entry.shieldReply === 'has' ? 'a' : 'no'} Night Shield.`
+      return t(
+        outgoing
+          ? entry.shieldReply === 'has'
+            ? '{person} told you they have a Night Shield.'
+            : '{person} told you they have no Night Shield.'
+          : entry.shieldReply === 'has'
+            ? 'You told {person} you have a Night Shield.'
+            : 'You told {person} you have no Night Shield.',
+        { person }
+      )
     case 'shield-request':
       return entry.accepted
-        ? `${person} accepted your request and gave you a Night Shield.`
-        : `${person} declined your request for a Night Shield.`
+        ? t('{person} accepted your request and gave you a Night Shield.', { person })
+        : t('{person} declined your request for a Night Shield.', { person })
     case 'shield-plans':
-      if (entry.shieldPlan === 'keep') return `${person} plans to keep the Night Shield.`
-      if (entry.shieldPlan === 'open-to-gift') return `${person} might give the Night Shield away.`
-      return `${person} kept their shield plans private.`
+      if (entry.shieldPlan === 'keep')
+        return t('{person} plans to keep the Night Shield.', { person })
+      if (entry.shieldPlan === 'open-to-gift')
+        return t('{person} might give the Night Shield away.', { person })
+      return t('{person} kept their shield plans private.', { person })
     case 'promise-shield':
       if (entry.reaction === 'backfired')
-        return `You kept the Night Shield you had promised to ${person}.`
+        return t('You kept the Night Shield you had promised to {person}.', { person })
       if (entry.reaction === 'repaired')
-        return `You kept your promise and gave ${person} a Night Shield.`
-      return `You promised ${person} your shield if you win Safety.`
+        return t('You kept your promise and gave {person} a Night Shield.', { person })
+      return t('You promised {person} your shield if you win Safety.', { person })
     case 'ask-to-cover':
       return entry.accepted
-        ? `${person} agreed to cover you if they win Safety.`
-        : `${person} did not agree to give away their shield.`
+        ? t('{person} agreed to cover you if they win Safety.', { person })
+        : t('{person} did not agree to give away their shield.', { person })
     case 'broker-shield':
       return entry.accepted
-        ? `${person} passed a Night Shield to ${entry.suspectId === actorId ? 'you' : subject}.`
-        : `${person} did not agree to the transfer.`
+        ? t(
+            entry.suspectId === actorId
+              ? '{person} passed a Night Shield to you.'
+              : '{person} passed a Night Shield to {subject}.',
+            { person, subject }
+          )
+        : t('{person} did not agree to the transfer.', { person })
     case 'arrange-breakfast':
-      return `You arranged to see ${person} at breakfast.`
+      return t('You arranged to see {person} at breakfast.', { person })
     case 'leave-account':
-      return `You left ${person} a sealed account.`
-    case 'shield-tip': {
-      const claim = `${subject} might ${entry.shieldReply === 'has' ? 'have' : 'be without'} a Night Shield.`
-      return outgoing ? `You told ${person} that ${claim}` : `${person} told you that ${claim}`
-    }
+      return t('You left {person} a sealed account.', { person })
+    case 'shield-tip':
+      return t(
+        outgoing
+          ? entry.shieldReply === 'has'
+            ? 'You told {person} that {subject} might have a Night Shield.'
+            : 'You told {person} that {subject} might be without a Night Shield.'
+          : entry.shieldReply === 'has'
+            ? '{person} told you that {subject} might have a Night Shield.'
+            : '{person} told you that {subject} might be without a Night Shield.',
+        { person, subject }
+      )
   }
 }
 
@@ -534,6 +625,7 @@ function CastleWire({
   actorId: string
   label: NameLookup
 }) {
+  const { t } = useBetrayalsLanguage()
   const [showHistory, setShowHistory] = useState(false)
   const [dismissedResult, setDismissedResult] = useState<string>()
   const resultKey =
@@ -556,24 +648,28 @@ function CastleWire({
   return (
     <section
       className={'ra-container' + (showHistory ? ' ra-container--expanded' : '')}
-      aria-label="Private notes"
+      aria-label={t('Private notes')}
     >
       <div className="ra-header">
-        <span className="ra-title">Castle wire</span>
+        <span className="ra-title">{t('Castle wire')}</span>
         <span className="ra-header__actions">
           {notes.length > 0 && (
             <button
               type="button"
               className="ra-history-btn"
-              aria-label={showHistory ? 'Show latest activity' : `History · ${notes.length}`}
+              aria-label={
+                showHistory
+                  ? t('Show latest activity')
+                  : t('History · {count}', { count: notes.length })
+              }
               aria-expanded={showHistory}
               onClick={() => setShowHistory(!showHistory)}
             >
               {showHistory ? (
-                'Latest'
+                t('Latest')
               ) : (
                 <>
-                  <span>History</span>
+                  <span>{t('History')}</span>
                   <span className="ra-history-btn__count" aria-hidden="true">
                     {notes.length}
                   </span>
@@ -613,19 +709,19 @@ function CastleWire({
                     {action?.icon}
                   </span>
                   <span className="ra-entry__body">
-                    <span className="ra-entry__action-tag">{action?.title}</span>
+                    <span className="ra-entry__action-tag">{action && t(action.title)}</span>
                     <span className="ra-entry__narrative">
                       {group.length
-                        ? `You hosted a group chat with ${group.join(', ')}.`
-                        : exchangeText(entry, actorId, label)}
+                        ? t('You hosted a group chat with {guests}.', { guests: group.join(', ') })
+                        : exchangeText(entry, actorId, label, t)}
                     </span>
                   </span>
-                  <span className="ra-entry__time">Day {entry.day}</span>
+                  <span className="ra-entry__time">{t('Day {day}', { day: entry.day })}</span>
                   {!showHistory && (
                     <button
                       className="ra-entry__dismiss"
                       type="button"
-                      aria-label="Dismiss current result"
+                      aria-label={t('Dismiss current result')}
                       onClick={() => setDismissedResult(resultKey)}
                     >
                       ×
@@ -637,7 +733,7 @@ function CastleWire({
           </ul>
         ) : (
           <span className="ra-empty">
-            {notes.length ? 'No current result.' : 'No private conversations yet.'}
+            {t(notes.length ? 'No current result.' : 'No private conversations yet.')}
           </span>
         )}
       </div>
@@ -676,7 +772,10 @@ export function BetrayalsSocialPanel({
   onGeneralMove,
   onAllianceChange,
 }: Props) {
+  const { t } = useBetrayalsLanguage()
   const dialog = useRef<HTMLDialogElement>(null)
+  const actionHeading = useRef<HTMLDivElement>(null)
+  const actionOptions = useRef<HTMLDivElement>(null)
   const [contactId, setContactId] = useState(initialContact)
   const [selectedAction, setSelectedAction] = useState<MoveId | undefined>(initialAction)
   const [investigationInput, setInvestigationInput] = useState<InvestigationInput>({})
@@ -705,7 +804,7 @@ export function BetrayalsSocialPanel({
   const latest = recent && isPrivate(recent) ? recent : notes.at(-1)
   const pact = peer && latestPact(notes, actorId, peer.id, day)
   const names = new Map(cast.map(({ id, name }) => [id, name]))
-  const label: NameLookup = (id) => (id ? names.get(id) : undefined) ?? 'another contestant'
+  const label: NameLookup = (id) => (id ? names.get(id) : undefined) ?? t('another contestant')
   const relationships: RelationshipsMap = {
     [actorId]: Object.fromEntries(
       contacts.map(({ id }) => {
@@ -796,7 +895,7 @@ export function BetrayalsSocialPanel({
       const you = prospects.find(({ id }) => id === actorId)
       return you && you.id !== dayContext?.immunityId
         ? [
-            { id: you.id, name: 'You', avatar: you.portrait ?? '', status: 'active' as const },
+            { id: you.id, name: t('You'), avatar: you.portrait ?? '', status: 'active' as const },
             ...recipients,
           ]
         : recipients
@@ -840,7 +939,11 @@ export function BetrayalsSocialPanel({
       return 'No new guests to discuss.'
     const cost = socialMoveCost(kind, realityMode)
     const missing = missingSocialResource(resources, cost)
-    if (missing) return `Requires ${cost[missing]} ${socialResourceNames[missing]}.`
+    if (missing)
+      return t('Requires {amount} {resource}.', {
+        amount: cost[missing],
+        resource: t(socialResourceNames[missing]),
+      })
   }
 
   const intelMove =
@@ -859,6 +962,22 @@ export function BetrayalsSocialPanel({
   const intelReason = intelCommand && investigation?.reason(intelCommand)
   const targetKind = socialMove && choosesSocialSubject(socialMove) ? socialMove : undefined
   const availableTargets = targetKind ? subjectsFor(targetKind) : []
+  const targetPrompt = t(
+    targetKind === 'vote-plan'
+      ? 'Vote target'
+      : targetKind === 'shield-tip'
+        ? 'Whose shield to discuss'
+        : targetKind === 'broker-shield'
+          ? 'Shield recipient'
+          : 'Guest to discuss'
+  )
+
+  useEffect(() => {
+    if (!canAct || !selectedAction) return
+    actionHeading.current?.scrollIntoView?.({ block: 'nearest' })
+    actionOptions.current?.focus({ preventScroll: true })
+  }, [canAct, selectedAction])
+
   const canExecute =
     canAct &&
     (intelMove
@@ -895,16 +1014,16 @@ export function BetrayalsSocialPanel({
 
   const condition =
     selectedAction === 'vote-plan' && witness
-      ? `Only if ${label(witness.witness)} testifies`
+      ? t('Only if {name} testifies', { name: label(witness.witness) })
       : selectedAction === 'broker-shield' && donor?.voteTargetId && target
-        ? `Offer to vote for ${label(donor.voteTargetId)} in return`
+        ? t('Offer to vote for {name} in return', { name: label(donor.voteTargetId) })
         : undefined
 
   return (
     <dialog
       ref={dialog}
       className="sp2-backdrop betrayals-social-dialog"
-      aria-label="Social"
+      aria-label={t('Social')}
       aria-modal="true"
       onCancel={(event) => {
         event.preventDefault()
@@ -915,13 +1034,13 @@ export function BetrayalsSocialPanel({
       }}
     >
       <a className="sp2-skip-link" href="#betrayals-social-body">
-        {canAct ? 'Skip to actions' : 'Skip to relationships'}
+        {t(canAct ? 'Skip to actions' : 'Skip to relationships')}
       </a>
       <div className="sp2-modal sp2-modal--normal">
         <header className="sp2-header">
           <span className="sp2-header__identity">
-            <span className="sp2-header__title">Social</span>
-            <span className="sp2-header__subtitle">Castle relationships</span>
+            <span className="sp2-header__title">{t('Social')}</span>
+            <span className="sp2-header__subtitle">{t('Castle relationships')}</span>
           </span>
           <div className="sp2-header__resources sp2-header__resources--normal">
             {canAct && (
@@ -929,24 +1048,24 @@ export function BetrayalsSocialPanel({
                 <span
                   className="sp2-energy-chip"
                   aria-live="polite"
-                  aria-label={`Energy: ${resources.energy}`}
-                  title="Energy"
+                  aria-label={t('Energy: {amount}', { amount: resources.energy })}
+                  title={t('Energy')}
                 >
                   {socialResourceIcons.energy} {resources.energy}
                 </span>
                 <span
                   className="sp2-resource-chip sp2-resource-chip--influence"
                   aria-live="polite"
-                  aria-label={`Influence: ${resources.influence}`}
-                  title="Influence"
+                  aria-label={t('Influence: {amount}', { amount: resources.influence })}
+                  title={t('Influence')}
                 >
                   {socialResourceIcons.influence} {resources.influence}
                 </span>
                 <span
                   className="sp2-resource-chip sp2-resource-chip--info"
                   aria-live="polite"
-                  aria-label={`Info: ${resources.info}`}
-                  title="Info"
+                  aria-label={t('Info: {amount}', { amount: resources.info })}
+                  title={t('Info')}
                 >
                   {socialResourceIcons.info} {resources.info}
                 </span>
@@ -955,7 +1074,7 @@ export function BetrayalsSocialPanel({
           </div>
           <GameBackButton
             className="sp2-header__close"
-            label="Close social panel"
+            label={t('Close social panel')}
             onClick={onClose}
           />
         </header>
@@ -968,9 +1087,9 @@ export function BetrayalsSocialPanel({
           className={'sp2-body' + (peer && canAct ? ' sp2-body--focused-target' : '')}
         >
           {!peer && contacts.length > 0 && (
-            <section className="sp2-hubmates" aria-label="Player roster">
+            <section className="sp2-hubmates" aria-label={t('Player roster')}>
               <div className="sp2-section-heading">
-                <span className="sp2-section-heading__title">Choose a guest</span>
+                <span className="sp2-section-heading__title">{t('Choose a guest')}</span>
               </div>
               <PlayerList
                 players={contacts}
@@ -986,9 +1105,9 @@ export function BetrayalsSocialPanel({
             </section>
           )}
           {!peer && (allies.length > 0 || groups.length > 0) && (
-            <section className="sp2-hubmates" aria-label="Your alliances">
+            <section className="sp2-hubmates" aria-label={t('Your alliances')}>
               <div className="sp2-section-heading">
-                <span className="sp2-section-heading__title">Your alliances</span>
+                <span className="sp2-section-heading__title">{t('Your alliances')}</span>
               </div>
               {groups.map((group) => (
                 <BetrayalsAllianceGroup
@@ -1019,8 +1138,8 @@ export function BetrayalsSocialPanel({
                 <button
                   className="sp2-focus__clear"
                   type="button"
-                  aria-label={`Deselect ${peer.name} and show roster`}
-                  title="Close guest profile"
+                  aria-label={t('Deselect {name} and show roster', { name: peer.name })}
+                  title={t('Close guest profile')}
                   onClick={() => chooseContact(undefined)}
                 >
                   ×
@@ -1031,7 +1150,7 @@ export function BetrayalsSocialPanel({
                   style={{ touchAction: 'pan-y' }}
                   tabIndex={0}
                   role="group"
-                  aria-label="Browse guests with left and right arrows"
+                  aria-label={t('Browse guests with left and right arrows')}
                   onKeyDown={(event) => {
                     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
                     event.preventDefault()
@@ -1046,49 +1165,60 @@ export function BetrayalsSocialPanel({
                   />
                 </div>
                 <div className="sp2-focus__copy sp2-focus__copy--clearable">
-                  <span className="sp2-focus__eyebrow">Your read on</span>
+                  <span className="sp2-focus__eyebrow">{t('Your read on')}</span>
                   <h2>{peer.name}</h2>
                   <div className="sp2-focus__status-line">
                     <span className="sp2-focus__relationship">
-                      {allied ? 'Alliance' : affinity ? 'Trust earned' : 'Uncertain'}
+                      {t(allied ? 'Alliance' : affinity ? 'Trust earned' : 'Uncertain')}
                     </span>
-                    <span className="sp2-focus__status">In the castle</span>
+                    <span className="sp2-focus__status">{t('In the castle')}</span>
                   </div>
                   {pact && (
-                    <div className="sp2-focus__commitments" aria-label="Shared commitments">
+                    <div className="sp2-focus__commitments" aria-label={t('Shared commitments')}>
                       <span>
-                        Vote pact · {label(pact.suspectId)}
-                        {pact.witnessReportId ? ' if the witness speaks' : ''}
+                        {t(
+                          pact.witnessReportId
+                            ? 'Vote pact · {name} if the witness speaks'
+                            : 'Vote pact · {name}',
+                          {
+                            name: label(pact.suspectId),
+                          }
+                        )}
                       </span>
                     </div>
                   )}
                   {needsCover && (
-                    <div className="sp2-focus__commitments" aria-label="Witness condition">
-                      <span>Will testify if protected at Night.</span>
+                    <div className="sp2-focus__commitments" aria-label={t('Witness condition')}>
+                      <span>{t('Will testify if protected at Night.')}</span>
                     </div>
                   )}
                   {moveKinds.includes('ask-shield') &&
                     publicNightShieldWinnerIds.includes(peer.id) && (
-                      <div className="sp2-focus__commitments" aria-label="Public Night Shield win">
-                        <span>Won a Night Shield. They may have passed it on.</span>
+                      <div
+                        className="sp2-focus__commitments"
+                        aria-label={t('Public Night Shield win')}
+                      >
+                        <span>{t('Won a Night Shield. They may have passed it on.')}</span>
                       </div>
                     )}
                   {peerShieldReport && moveKinds.includes('ask-shield') && (
-                    <div className="sp2-focus__commitments" aria-label="Night Shield report">
+                    <div className="sp2-focus__commitments" aria-label={t('Night Shield report')}>
                       <span>
-                        {peerShieldReport.changedStory
-                          ? 'Mixed messages about their shield'
-                          : peerShieldReport.witnessedGift
-                            ? 'You gave them a Night Shield'
-                            : peerShieldReport.claim === 'has'
-                              ? 'Says they have a Night Shield'
-                              : 'Says they have no Night Shield'}
+                        {t(
+                          peerShieldReport.changedStory
+                            ? 'Mixed messages about their shield'
+                            : peerShieldReport.witnessedGift
+                              ? 'You gave them a Night Shield'
+                              : peerShieldReport.claim === 'has'
+                                ? 'Says they have a Night Shield'
+                                : 'Says they have no Night Shield'
+                        )}
                       </span>
                     </div>
                   )}
                   <div
                     className="sp2-focus__meter"
-                    aria-label="Trust"
+                    aria-label={t('Trust')}
                     role="meter"
                     aria-valuemin={0}
                     aria-valuemax={100}
@@ -1096,7 +1226,7 @@ export function BetrayalsSocialPanel({
                   >
                     <span style={{ width: `${Math.max(6, affinity ?? 0)}%` }} />
                   </div>
-                  {!canAct && <p>{seasonEndedHint}</p>}
+                  {!canAct && <p>{t(seasonEndedHint)}</p>}
                 </div>
                 {profile && (
                   <BetrayalsGuestProfile
@@ -1111,18 +1241,22 @@ export function BetrayalsSocialPanel({
               <>
                 <span className="sp2-focus__empty-mark" aria-hidden="true" />
                 <div className="sp2-focus__copy">
-                  <span className="sp2-focus__eyebrow">The castle is listening</span>
+                  <span className="sp2-focus__eyebrow">{t('The castle is listening')}</span>
                   <h2>
-                    {canAct && contacts.length
-                      ? 'Who do you want to approach?'
-                      : 'Private conversations'}
+                    {t(
+                      canAct && contacts.length
+                        ? 'Who do you want to approach?'
+                        : 'Private conversations'
+                    )}
                   </h2>
                   <p>
-                    {!canAct
-                      ? seasonEndedHint
-                      : contacts.length
-                        ? 'Choose a guest to see your relationship and make a move.'
-                        : 'No guests are available to speak.'}
+                    {t(
+                      !canAct
+                        ? seasonEndedHint
+                        : contacts.length
+                          ? 'Choose a guest to see your relationship and make a move.'
+                          : 'No guests are available to speak.'
+                    )}
                   </p>
                 </div>
               </>
@@ -1133,7 +1267,7 @@ export function BetrayalsSocialPanel({
             <button
               className="house-pulse__summary betrayals-social-pulse"
               type="button"
-              aria-label={hasMyPulse ? 'Open My Pulse' : 'Open My Pulse, VIP feature'}
+              aria-label={t(hasMyPulse ? 'Open My Pulse' : 'Open My Pulse, VIP feature')}
               aria-haspopup="dialog"
               onClick={() => investigation.openPulse()}
             >
@@ -1144,11 +1278,11 @@ export function BetrayalsSocialPanel({
                 </svg>
               </span>
               <span>
-                <strong>My Pulse</strong>
-                <small>Day {day ?? '—'} · Your investigation log</small>
+                <strong>{t('My Pulse')}</strong>
+                <small>{t('Day {day} · Your investigation log', { day })}</small>
               </span>
-              <em>Track your story, gathered intel and commitments.</em>
-              <b>{hasMyPulse ? 'Open My Pulse' : 'VIP · Unlock'}</b>
+              <em>{t('Track your story, gathered intel and commitments.')}</em>
+              <b>{t(hasMyPulse ? 'Open My Pulse' : 'VIP · Unlock')}</b>
             </button>
           )}
           {!peer && intel}
@@ -1168,12 +1302,12 @@ export function BetrayalsSocialPanel({
           )}
 
           {canAct && peer && (
-            <section className="sp2-moves" aria-label="Social actions">
-              <div className="sp2-moves__top">
+            <section className="sp2-moves" aria-label={t('Social actions')}>
+              <div className="sp2-moves__top" ref={actionHeading}>
                 <div className="sp2-moves__heading">
                   <div>
-                    <span className="sp2-section-heading__eyebrow">Your move</span>
-                    <span className="sp2-section-heading__title">Set the tone</span>
+                    <span className="sp2-section-heading__eyebrow">{t('Your move')}</span>
+                    <span className="sp2-section-heading__title">{t('Set the tone')}</span>
                   </div>
                   <button
                     className="sp2-execute sp2-moves__execute"
@@ -1181,11 +1315,13 @@ export function BetrayalsSocialPanel({
                     disabled={!canExecute}
                     onClick={execute}
                   >
-                    {selectedAction === 'shield-gift'
-                      ? 'Give shield'
-                      : selectedAction === 'reveal-castle-role'
-                        ? 'Tell guest'
-                        : 'Execute'}
+                    {t(
+                      selectedAction === 'shield-gift'
+                        ? 'Give shield'
+                        : selectedAction === 'reveal-castle-role'
+                          ? 'Tell guest'
+                          : 'Execute'
+                    )}
                   </button>
                 </div>
                 {recruitmentClaim?.sharedWith === peer.id ? (
@@ -1203,12 +1339,19 @@ export function BetrayalsSocialPanel({
                 ) : null}
                 {nightShieldCount > 0 && moveKinds.includes('shield-gift') && (
                   <p className="betrayals-shield-count">
-                    You hold {nightShieldCount === 1 ? '1 Night Shield' : '2 Night Shields'}. You
-                    can give a shield away before voting.
+                    {t(
+                      nightShieldCount === 1
+                        ? 'You hold 1 Night Shield. You can give a shield away before voting.'
+                        : 'You hold 2 Night Shields. You can give a shield away before voting.'
+                    )}
                   </p>
                 )}
                 {phaseFilters.length > 1 && (
-                  <div className="sp2-move-filters" role="tablist" aria-label="Action categories">
+                  <div
+                    className="sp2-move-filters"
+                    role="tablist"
+                    aria-label={t('Action categories')}
+                  >
                     {phaseFilters.map(({ id, label: title }) => (
                       <button
                         key={id}
@@ -1221,25 +1364,20 @@ export function BetrayalsSocialPanel({
                           chooseAction()
                         }}
                       >
-                        {title}
+                        {t(title)}
                       </button>
                     ))}
                   </div>
                 )}
-                {peer && targetKind && (
+                {targetKind && (
                   <div
-                    className="sp2-consult-alliance-picker"
+                    ref={actionOptions}
+                    className="sp2-consult-alliance-picker betrayals-action-picker"
                     role="group"
-                    aria-label={
-                      targetKind === 'vote-plan'
-                        ? 'Vote target'
-                        : targetKind === 'shield-tip'
-                          ? 'Whose shield to discuss'
-                          : targetKind === 'broker-shield'
-                            ? 'Shield recipient'
-                            : 'Guest to discuss'
-                    }
+                    aria-label={targetPrompt}
+                    tabIndex={-1}
                   >
+                    <span className="betrayals-action-picker__label">{targetPrompt}</span>
                     <div className="sp2-consult-alliance-picker__chips">
                       {availableTargets.map((player) => (
                         <HubmateChoiceChip
@@ -1267,22 +1405,33 @@ export function BetrayalsSocialPanel({
                 )}
                 {selectedAction === 'leave-account' && account && (
                   <p className="betrayals-shield-count">
-                    {label(peer.id)} would receive your account about {label(account.guestId)}.
+                    {t('{guest} would receive your account about {subject}.', {
+                      guest: label(peer.id),
+                      subject: label(account.guestId),
+                    })}
                   </p>
                 )}
                 {intelMove && investigation && (
-                  <BetrayalsInvestigationOptions
-                    move={intelMove}
-                    choices={accountChoices}
-                    account={selectedAccount}
-                    contacts={eligible}
-                    remaining={investigation.remaining}
-                    input={investigationInput}
-                    onChange={setInvestigationInput}
-                    name={label}
-                  />
+                  <div
+                    ref={actionOptions}
+                    className="betrayals-investigation-pickers"
+                    role="group"
+                    aria-label={t('Investigation choices')}
+                    tabIndex={-1}
+                  >
+                    <BetrayalsInvestigationOptions
+                      move={intelMove}
+                      choices={accountChoices}
+                      account={selectedAccount}
+                      contacts={eligible}
+                      remaining={investigation.remaining}
+                      input={investigationInput}
+                      onChange={setInvestigationInput}
+                      name={label}
+                    />
+                  </div>
                 )}
-                {intelReason && <p className="betrayals-shield-count">{intelReason}</p>}
+                {intelReason && <p className="betrayals-shield-count">{t(intelReason)}</p>}
               </div>
               {hasRealityMode && profile && investigation && (
                 <BetrayalsInvestigationResult
@@ -1293,7 +1442,7 @@ export function BetrayalsSocialPanel({
                   day={day}
                 />
               )}
-              <div className="sp2-action-grid" role="tabpanel" aria-label="Available actions">
+              <div className="sp2-action-grid" role="tabpanel" aria-label={t('Available actions')}>
                 {phaseActions
                   .filter((action) => inFilter(action, activeFilter))
                   .map((action) => {
@@ -1310,7 +1459,7 @@ export function BetrayalsSocialPanel({
                         ? id === 'observe'
                           ? investigation?.reason({ kind: id, guestId: peer.id, focus: 'actions' })
                           : resources.energy < investigationCost.energy
-                            ? `Requires ${investigationCost.energy} Energy.`
+                            ? t('Requires {amount} Energy.', { amount: investigationCost.energy })
                             : undefined
                         : undefined
                       : unavailable(id)
@@ -1318,7 +1467,12 @@ export function BetrayalsSocialPanel({
                       <ActionCard
                         key={id}
                         resourceIcons={socialResourceIcons}
-                        action={{ ...action, baseCost: cost.energy }}
+                        action={{
+                          ...action,
+                          title: t(action.title),
+                          description: t(action.description),
+                          baseCost: cost.energy,
+                        }}
                         costs={cost}
                         selected={id === selectedAction}
                         premiumLocked={
@@ -1327,7 +1481,7 @@ export function BetrayalsSocialPanel({
                         }
                         onPremiumLockedClick={() => onUpgrade?.('realityMode')}
                         disabled={Boolean(reason)}
-                        disabledMessage={reason}
+                        disabledMessage={reason && t(reason)}
                         onClick={() => chooseAction(id === selectedAction ? undefined : id)}
                       />
                     )

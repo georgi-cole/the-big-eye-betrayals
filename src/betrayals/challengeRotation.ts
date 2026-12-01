@@ -1,3 +1,4 @@
+import { majorityRulesMinorityInstructions } from '../features/majorityRules/majorityRulesRules'
 import { simulateMinigameAiScore } from '../ai/competition'
 import { simulateColorMatchAiRoundScore } from '../components/ColorMatchComp/colorMatchUtils'
 import { getCompetitionProfile } from '../data/houseguests'
@@ -71,7 +72,8 @@ const rotation = [
   ]),
   sharedGame('majorityRules', 'simultaneous', 6, [
     'Everyone locks in an answer at the same time. Pick what you think most people will choose.',
-    'You get three hints, with one use per hint. A small, distinct minority is eliminated.',
+    'You get three hints, with one use per hint.',
+    ...majorityRulesMinorityInstructions,
     'When two players remain or twelve ballots have been played, the survivor with the most majority picks wins. Exact ties go to a draw.',
   ]),
   sharedGame('cardClash', 'parallel', 3900, [
@@ -181,7 +183,11 @@ export function challengeSeed(run: Run): number {
   return (run.publicSeed ^ Math.imul(run.day, 1193) ^ Math.imul(run.revision, 71)) >>> 0 || 1
 }
 
-export function challengePlayers(run: Run, game: ChallengeGame) {
+export function challengePlayers(
+  run: Run,
+  game: ChallengeGame,
+  anonymousName = (alias: number) => `Guest ${alias}`
+) {
   const field = challengeContestantIds(run)
   const seed = challengeSeed(run)
   const seats = new Map(run.seats.map((seat) => [seat.id, seat]))
@@ -217,7 +223,7 @@ export function challengePlayers(run: Run, game: ChallengeGame) {
     return {
       contestantId,
       id: alias === null ? contestantId : `safety-guest-${alias}`,
-      name: alias === null ? seat.name : `Guest ${alias}`,
+      name: alias === null ? seat.name : anonymousName(alias),
       avatar: alias === null ? seat.portrait : undefined,
       isHuman,
       competitionProfile,

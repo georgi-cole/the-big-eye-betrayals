@@ -612,6 +612,44 @@ describe('Betrayals season review', () => {
     expect(broadcast.getByText('Doctor · Ready')).toBeVisible()
   })
 
+  it.each([
+    ['loyal', 'Loyal'],
+    ['betrayer', 'Betrayer'],
+  ] as const)('keeps the own %s role visible after the reveal', (role, roleTitle) => {
+    const run = startCastleRoleNight(role)
+    saveRun(localStorage, 'edition-local', { ...run, phase: 'dawn' })
+    const { container } = render(<BetrayalsScreen />)
+    const shortcut = screen.getByRole('button', { name: 'View your Castle Role' })
+    expect(shortcut).toHaveAttribute('data-role-shortcut', role)
+    expect(container.querySelectorAll('[data-role-shortcut]')).toHaveLength(1)
+    expect(container.querySelectorAll('[data-role-sigil]')).toHaveLength(0)
+    fireEvent.click(shortcut)
+    const card = within(screen.getByRole('dialog', { name: 'Your Castle Role' }))
+    expect(card.getByText(roleTitle)).toBeVisible()
+    fireEvent.click(card.getByRole('button', { name: 'Close Castle Role' }))
+    expect(screen.queryByRole('dialog', { name: 'Your Castle Role' })).not.toBeInTheDocument()
+  })
+
+  it('identifies a recruited player by current allegiance while keeping the retired role', () => {
+    const run = startCastleRoleNight('extrasense')
+    saveRun(localStorage, 'edition-local', {
+      ...run,
+      phase: 'dawn',
+      private: {
+        ...run.private,
+        betrayers: [...run.private.betrayers, run.humanId],
+        castleRoles: run.private.castleRoles?.map((card) =>
+          card.guestId === run.humanId ? { ...card, status: 'retired' } : card
+        ),
+      },
+    })
+    render(<BetrayalsScreen />)
+    fireEvent.click(screen.getByRole('button', { name: 'View your Castle Role' }))
+    const card = within(screen.getByRole('dialog', { name: 'Your Castle Role' }))
+    expect(card.getByText('Current allegiance: Betrayer')).toBeVisible()
+    expect(card.getByText('Extrasense · Retired')).toBeVisible()
+  })
+
   it('uses Extrasense through the roster, retains its private result, and offers it next night', async () => {
     const run = startCastleRoleNight('extrasense')
     const target = run.seats[1]
@@ -631,6 +669,7 @@ describe('Betrayals season review', () => {
     expect(screen.queryByRole('button', { name: 'Skip Extrasense and advance' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'View your Castle Role' }))
     const card = within(screen.getByRole('dialog', { name: 'Your Castle Role' }))
+    expect(card.getByText('Current allegiance: Loyal')).toBeVisible()
     expect(card.getByText('Extrasense · Used tonight')).toBeVisible()
     expect(card.getByText(`Night 2. ${target.name} ${result}.`)).toBeVisible()
     sameNight.unmount()
@@ -891,23 +930,28 @@ describe('Betrayals season review', () => {
     expect(rules.getByRole('heading', { name: 'The Castle Handbook' })).toBeVisible()
     const bookmarks = within(rules.getByRole('navigation', { name: 'Handbook chapters' }))
     expect(bookmarks.getByRole('button', { name: 'Loyals', pressed: true })).toBeVisible()
-    expect(rules.getByRole('article', { name: 'The Loyal' })).toHaveTextContent(
-      'Stay in the castle until the season ends with only Loyals remaining.'
+    const loyal = rules.getByRole('article', { name: 'The Loyal' })
+    expect(loyal).toHaveTextContent('Survive until every Betrayer is out of the castle.')
+    expect(loyal).toHaveTextContent(
+      'An anonymous invitation lets you join the Betrayers or stay Loyal.'
     )
     fireEvent.click(bookmarks.getByRole('button', { name: 'Betrayers' }))
     const betrayer = rules.getByRole('article', { name: 'The Betrayer' })
     expect(betrayer).toHaveTextContent('The season starts with at least 3 Betrayers')
     expect(betrayer).toHaveTextContent('meet in the secret Conclave')
-    expect(betrayer).toHaveTextContent('recruit an eligible Loyal')
+    expect(betrayer).toHaveTextContent('both can agree to send an anonymous invitation')
+    expect(betrayer).toHaveTextContent('Recruitment closes at the Final Five.')
     expect(betrayer).not.toHaveTextContent(/\b4\b|\bfour\b/i)
     fireEvent.click(bookmarks.getByRole('button', { name: 'The Season' }))
     expect(rules.getByRole('article', { name: 'A Day in the Castle' })).toHaveTextContent(
       'Safety Challenge'
     )
-    fireEvent.click(bookmarks.getByRole('button', { name: 'Castle Notes' }))
-    expect(rules.getByRole('article', { name: 'Notes for Your Stay' })).toHaveTextContent(
-      'Public Shield'
-    )
+    fireEvent.click(bookmarks.getByRole('button', { name: 'Specials' }))
+    const specials = within(rules.getByRole('article', { name: 'Specials' }))
+    expect(specials.getByRole('heading', { name: 'Drama Mode' })).toBeVisible()
+    expect(specials.getByText(/assigned afresh at the start/)).toBeVisible()
+    expect(specials.getByText('85%')).toBeVisible()
+    expect(specials.getByText('Public Shield', { exact: false })).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: 'Close rules' }))
 
     fireEvent.click(screen.getByRole('button', { name: 'Store' }))
@@ -1089,7 +1133,7 @@ describe('Betrayals season review', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open My Pulse' }))
     expect(screen.queryByRole('dialog', { name: 'My Pulse' })).toBeNull()
     const store = within(screen.getByRole('dialog', { name: 'Store' }))
-    expect(store.getByRole('heading', { name: 'My Pulse' })).toBeVisible()
+    expect(store.getByRole('button', { name: 'Explore My Pulse' })).toBeVisible()
     fireEvent.click(store.getByRole('button', { name: 'Close store' }))
     fireEvent.click(screen.getByRole('button', { name: /^Social/ }))
     const social = within(screen.getByRole('dialog', { name: 'Social' }))
@@ -1115,7 +1159,7 @@ describe('Betrayals season review', () => {
     expect(social.getByRole('button', { name: /Build trust/ })).toBeVisible()
     fireEvent.click(profile.getByRole('button', { name: 'Unlock with Reality Mode or VIP' }))
     expect(screen.getByRole('dialog', { name: 'Store' })).toBeVisible()
-    expect(screen.getByRole('heading', { name: 'Reality Mode' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Explore Reality Mode' })).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: 'Close store' }))
 
     fireEvent.click(screen.getByRole('button', { name: 'Open Store' }))
@@ -1126,7 +1170,7 @@ describe('Betrayals season review', () => {
     )
     const wallet = within(screen.getByRole('dialog', { name: 'Wallet' }))
     expect(wallet.getByRole('button', { name: 'Top up Eyeros' })).toBeVisible()
-    expect(wallet.queryByRole('heading', { name: 'Reality Mode' })).toBeNull()
+    expect(wallet.queryByRole('button', { name: 'Explore Reality Mode' })).toBeNull()
     fireEvent.click(wallet.getByRole('button', { name: 'Close wallet' }))
 
     fireEvent.click(screen.getByRole('button', { name: 'Home' }))
@@ -1135,13 +1179,16 @@ describe('Betrayals season review', () => {
     expect(screen.getByRole('main')).not.toHaveTextContent(/Day\s+1\s*·\s*Social/)
     fireEvent.click(screen.getByRole('button', { name: 'Store' }))
     expect(screen.getByRole('button', { name: 'Explore VIP' })).toBeVisible()
-    expect(screen.queryByRole('heading', { name: 'My Pulse' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Explore My Pulse' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Close store' }))
 
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
-    fireEvent.click(screen.getByRole('button', { name: /Unlock Reality Mode/ }))
-    expect(screen.getByRole('heading', { name: 'Reality Mode' })).toBeVisible()
-    expect(screen.queryByRole('button', { name: 'Explore VIP' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Explore Reality Mode in the Store' }))
+    const reality = screen.getByRole('button', { name: 'Explore Reality Mode' })
+    expect(reality.closest('article')).toHaveClass('is-targeted')
+    fireEvent.click(reality)
+    const realityDetails = within(screen.getByRole('dialog', { name: 'Reality Mode' }))
+    expect(realityDetails.queryByRole('button', { name: 'Explore VIP' })).toBeNull()
   })
 
   it('recovers a pending shield by saving one wallet debit before granting protection', async () => {
@@ -2018,6 +2065,8 @@ describe('Betrayals season review', () => {
       room.getByRole('button', { name: 'Ask ' + witness.name + ' privately \u00b7 1 energy' })
     )
     expect(room.getByRole('status')).toHaveTextContent(witness.name + ' will confirm')
+    fireEvent.click(room.getByRole('button', { name: 'Previous action' }))
+    fireEvent.click(room.getByRole('button', { name: 'Previous action' }))
     await clickAndSave(room.getByRole('button', { name: 'Call ' + witness.name }))
     expect(screen.queryByRole('dialog', { name: 'Round Table' })).not.toBeInTheDocument()
     expect(

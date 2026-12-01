@@ -1,0 +1,16 @@
+[data-betrayals-game-surface] {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+[data-betrayals-game-surface]
+  :is(input, textarea, [contenteditable]:not([contenteditable='false'])) {
+  -webkit-touch-callout: default;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+[data-betrayals-game-surface] :is(img, picture, video) {
+  -webkit-user-drag: none;
+}

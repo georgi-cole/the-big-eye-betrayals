@@ -987,6 +987,21 @@
   pointer-events: none;
 }
 
+.betrayals-cine__verdict-stamp--text {
+  display: grid;
+  aspect-ratio: 3.35;
+  place-items: center;
+  border: 3px double #cfbc8d;
+  border-radius: 0.18rem;
+  background: radial-gradient(ellipse, #160c23 50%, #2b2132);
+  color: #ecdfbf;
+  font:
+    800 clamp(0.95rem, 5cqw, 2.5rem) / 1 Georgia,
+    serif;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+}
+
 .betrayals-cine[data-handoff] {
   background: transparent;
 }

@@ -1,3 +1,4 @@
+import { useBetrayalsProfileText } from '../betrayals/localization/profileBg'
 import { useEffect, useRef } from 'react'
 import type { CSSProperties, ReactNode, Ref } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
@@ -50,6 +51,7 @@ export default function AppearanceCarousel({
   backdrop = 'assets/dressing-room/dressing-room-mobile.webp',
   figureRole = 'casual',
 }: AppearanceCarouselProps) {
+  const t = useBetrayalsProfileText()
   const reducedMotion = useReducedMotion()
   const touchStartX = useRef<number | null>(null)
   const currentIndex = Math.max(
@@ -71,7 +73,8 @@ export default function AppearanceCarousel({
     }
   }, [current, next, previous, figureRole])
 
-  if (!current) return <p className="appearance-carousel__empty">No looks are available yet.</p>
+  if (!current)
+    return <p className="appearance-carousel__empty">{t('No looks are available yet.')}</p>
 
   function move(offset: number) {
     const target = lookAt(looks, currentIndex + offset)
@@ -83,7 +86,7 @@ export default function AppearanceCarousel({
       className="appearance-carousel"
       tabIndex={0}
       role="group"
-      aria-label="Choose your character look"
+      aria-label={t('Choose your character look')}
       onKeyDown={(event) => {
         if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
           event.preventDefault()
@@ -112,7 +115,7 @@ export default function AppearanceCarousel({
           key={current.id}
           className="appearance-carousel__figure"
           src={figureUrl(current, figureRole)}
-          alt={current.label}
+          alt={t(current.label)}
           style={
             {
               '--appearance-center-offset': `${current.footCenterXPercent}%`,
@@ -128,7 +131,7 @@ export default function AppearanceCarousel({
           type="button"
           className="appearance-carousel__arrow appearance-carousel__arrow--left"
           onClick={() => move(-1)}
-          aria-label="Previous look"
+          aria-label={t('Previous look')}
         >
           <img className="appearance-carousel__arrow-icon" src={arrowLeft} alt="" />
         </button>
@@ -136,19 +139,19 @@ export default function AppearanceCarousel({
           type="button"
           className="appearance-carousel__arrow appearance-carousel__arrow--right"
           onClick={() => move(1)}
-          aria-label="Next look"
+          aria-label={t('Next look')}
         >
           <img className="appearance-carousel__arrow-icon" src={arrowRight} alt="" />
         </button>
       </div>
       <div className="appearance-carousel__caption" aria-live="polite">
-        <strong>{current.label}</strong>
+        <strong>{t(current.label)}</strong>
         {accessText && <span className="appearance-carousel__access">{accessText}</span>}
         {accessContent}
       </div>
       {onConfirm && (
         <button type="button" className="appearance-carousel__confirm" onClick={onConfirm}>
-          {confirmLabel}
+          {t(confirmLabel)}
         </button>
       )}
     </div>

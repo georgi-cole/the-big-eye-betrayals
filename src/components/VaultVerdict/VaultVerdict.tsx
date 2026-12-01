@@ -1,3 +1,4 @@
+import { useBetrayalsGameplayText } from '../../betrayals/localization/challengeGameplayBg'
 import { useSeasonAiCapability } from '../../ai/competition/SeasonAiContext'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useCompetitionResultCheckpoint } from '../../minigames/competitionResultContext'
@@ -188,14 +189,15 @@ function BatteryTile({
   disabled: boolean
   onClick: (batteryId: string, eventTimeMs: number) => void
 }) {
+  const bt = useBetrayalsGameplayText()
   const isOpened = battery.status === 'opened'
   const isReserve = battery.status === 'personal'
   const isFinalWall = battery.status === 'remainingFinalWallVault'
   const specialTitle =
     battery.specialEffect === 'doubleVote'
-      ? 'POWER'
+      ? bt('POWER')
       : battery.specialEffect === 'skipVote'
-        ? 'BLACKOUT'
+        ? bt('BLACKOUT')
         : null
   const toneClass = isOpened ? ` is-charge-${getChargeTone(battery.amount)}` : ''
   const specialCellClass =
@@ -205,13 +207,20 @@ function BatteryTile({
     : undefined
   const ariaLabel = isOpened
     ? battery.specialEffect
-      ? `Battery ${battery.displayNumber}, opened, ${specialTitle} cell, ranks as ${formatVaultAmount(battery.amount)}`
-      : `Battery ${battery.displayNumber}, opened, ${formatVaultAmount(battery.amount)}`
+      ? bt('Battery {p0}, opened, {p1} cell, ranks as {p2}', {
+          p0: battery.displayNumber,
+          p1: String(specialTitle),
+          p2: formatVaultAmount(battery.amount),
+        })
+      : bt('Battery {p0}, opened, {p1}', {
+          p0: battery.displayNumber,
+          p1: formatVaultAmount(battery.amount),
+        })
     : isReserve
-      ? `Reserve battery ${battery.displayNumber}`
+      ? bt('Reserve battery {p0}', { p0: battery.displayNumber })
       : isFinalWall
-        ? `Battery ${battery.displayNumber}, final wall battery`
-        : `Battery ${battery.displayNumber}`
+        ? bt('Battery {p0}, final wall battery', { p0: battery.displayNumber })
+        : bt('Battery {p0}', { p0: battery.displayNumber })
 
   return (
     <button
@@ -230,7 +239,7 @@ function BatteryTile({
           <span className="vault-verdict__pod-number">#{battery.displayNumber}</span>
           {battery.specialEffect && (
             <em className="vault-verdict__pod-special">
-              Ranks {formatVaultAmount(battery.amount)}
+              {bt('Ranks')} {formatVaultAmount(battery.amount)}
             </em>
           )}
         </>
@@ -238,12 +247,12 @@ function BatteryTile({
         <>
           <ReserveIcon />
           <strong className="vault-verdict__pod-value">{battery.displayNumber}</strong>
-          <span className="vault-verdict__pod-label">Reserve</span>
+          <span className="vault-verdict__pod-label">{bt('Reserve')}</span>
         </>
       ) : (
         <>
           <strong className="vault-verdict__pod-value">{battery.displayNumber}</strong>
-          {isFinalWall && <span className="vault-verdict__pod-label">Final</span>}
+          {isFinalWall && <span className="vault-verdict__pod-label">{bt('Final')}</span>}
         </>
       )}
     </button>
@@ -251,6 +260,7 @@ function BatteryTile({
 }
 
 export default function BatteryLow(props: GenericMinigameProps) {
+  const bt = useBetrayalsGameplayText()
   const aiCapability = useSeasonAiCapability()
   const { seed: seedProp = 0, onFinish, voteEffectsEnabled = true } = props
   const [sessionSeed] = useState(() => createVaultVerdictRng(seedProp).seed)
@@ -348,8 +358,12 @@ export default function BatteryLow(props: GenericMinigameProps) {
     : offerVisible
       ? human.currentRound >= VAULT_VERDICT_ROUND_SCHEDULE.length
         ? 'Final decision · Bank Offer ready'
-        : `Round ${human.currentRound} · Bank Offer ready`
-      : `Round ${human.currentRound} · ${vaultsLeft} pick${vaultsLeft === 1 ? '' : 's'} left`
+        : bt('Round {p0} · Bank Offer ready', { p0: human.currentRound })
+      : bt('Round {p0} · {p1} pick{p2} left', {
+          p0: human.currentRound,
+          p1: vaultsLeft,
+          p2: vaultsLeft === 1 ? '' : 's',
+        })
   const commentaryMessage = offerVisible
     ? human.currentRound >= VAULT_VERDICT_ROUND_SCHEDULE.length
       ? 'The final Bank Offer is ready.'
@@ -357,7 +371,10 @@ export default function BatteryLow(props: GenericMinigameProps) {
     : revealCommentary
       ? revealCommentary
       : latestRevealLabel
-        ? `${latestRevealLabel} · ${formatVaultAmount(latestReveal ?? 0)} revealed`
+        ? bt('{p0} · {p1} revealed', {
+            p0: bt(latestRevealLabel),
+            p1: formatVaultAmount(latestReveal ?? 0),
+          })
         : (feed[0]?.message ??
           (human.personalVaultId
             ? 'Choose the next battery to reveal.'
@@ -599,7 +616,7 @@ export default function BatteryLow(props: GenericMinigameProps) {
         <i className="vault-verdict__spotlight is-right" />
         <i className="vault-verdict__led-rail is-left" />
         <i className="vault-verdict__led-rail is-right" />
-        <span>THE EYE BANK · LIVE</span>
+        <span>{bt('THE EYE BANK · LIVE')}</span>
       </div>
       <div className="vault-verdict__stage">
         {gameActive && (
@@ -609,33 +626,35 @@ export default function BatteryLow(props: GenericMinigameProps) {
                 <BatteryIcon />
               </span>
               <div className="vault-verdict__brand-copy">
-                <h1>Battery Low</h1>
-                <p>{roundProgress}</p>
+                <h1>{bt('Battery Low')}</h1>
+                <p>{bt(roundProgress)}</p>
               </div>
             </div>
             <div className="vault-verdict__header-actions">
               <div
                 className="vault-verdict__header-bank"
-                aria-label={`The Eye Bank is ${bankProfile.label.toLowerCase()}`}
+                aria-label={bt('The Eye Bank is {p0}', { p0: bt(bankProfile.label).toLowerCase() })}
               >
                 <img src={EYE_BANK_CREST} alt="" decoding="async" />
                 <div>
-                  <span>The Eye Bank</span>
-                  <strong>{bankProfile.label}</strong>
+                  <span>{bt('The Eye Bank')}</span>
+                  <strong>{bt(bankProfile.label)}</strong>
                 </div>
               </div>
               <div
                 className="vault-verdict__timer"
-                aria-label={`Elapsed time ${formatTime(human.finishTimeMs ?? elapsedMs)}`}
+                aria-label={bt('Elapsed time {p0}', {
+                  p0: String(formatTime(human.finishTimeMs ?? elapsedMs)),
+                })}
               >
-                <span>Time</span>
+                <span>{bt('Time')}</span>
                 <strong>{formatTime(human.finishTimeMs ?? elapsedMs)}</strong>
               </div>
               <button
                 type="button"
                 className="vault-verdict__info-button"
                 onClick={() => setAmountInfoOpen(true)}
-                aria-label="Show battery values"
+                aria-label={bt('Show battery values')}
               >
                 i
               </button>
@@ -645,21 +664,24 @@ export default function BatteryLow(props: GenericMinigameProps) {
 
         {gameActive ? (
           <main className="vault-verdict__game-grid" aria-hidden={offerVisible || undefined}>
-            <section className={`vault-verdict__board ${eventTone}`} aria-label="Battery Low board">
+            <section
+              className={`vault-verdict__board ${eventTone}`}
+              aria-label={bt('Battery Low board')}
+            >
               <section
                 className={`vault-verdict__hero-stage ${
                   activeHeroProfile ? `is-event is-${activeHeroProfile.key}` : 'is-idle'
                 }`}
-                aria-label="Battery Low broadcast stage"
+                aria-label={bt('Battery Low broadcast stage')}
               >
                 <div className="vault-verdict__hero-idle">
                   <div className="vault-verdict__hero-metric">
-                    <span>Max charge remaining</span>
+                    <span>{bt('Max charge remaining')}</span>
                     <strong>{formatVaultAmount(highestRemaining)}</strong>
                     <small>
                       {personalVaultNumber
-                        ? `Reserve battery ${personalVaultNumber}`
-                        : 'Reserve not selected'}
+                        ? bt('Reserve battery {p0}', { p0: String(personalVaultNumber) })
+                        : bt('Reserve not selected')}
                     </small>
                   </div>
                   <div
@@ -667,14 +689,16 @@ export default function BatteryLow(props: GenericMinigameProps) {
                     className={`vault-verdict__charge-meter ${coreMood} is-charge-${getChargeTone(highestRemaining)}`}
                     style={{ '--charge-ratio': `${highestRemaining}%` } as CSSProperties}
                     role="img"
-                    aria-label={`Maximum charge remaining ${formatVaultAmount(highestRemaining)}`}
+                    aria-label={bt('Maximum charge remaining {p0}', {
+                      p0: String(formatVaultAmount(highestRemaining)),
+                    })}
                   >
                     <div className="vault-verdict__charge-fill" />
                     <BatteryIcon compact />
                   </div>
                   <div className="vault-verdict__hero-bank-read">
-                    <span>{bankProfile.label}</span>
-                    <small>{bankProfile.short}</small>
+                    <span>{bt(bankProfile.label)}</span>
+                    <small>{bt(bankProfile.short)}</small>
                   </div>
                 </div>
 
@@ -689,9 +713,14 @@ export default function BatteryLow(props: GenericMinigameProps) {
                       <RevealSigil effectKey={activeHeroProfile.key} />
                     </div>
                     <div className="vault-verdict__hero-event-copy">
-                      <span>{activeHeroProfile.eyebrow}</span>
-                      <strong>{activeHeroProfile.title}</strong>
-                      <small>{activeHeroProfile.strapline}</small>
+                      <span>{bt(activeHeroProfile.eyebrow)}</span>
+                      <strong>
+                        {activeHeroProfile.title ===
+                        `${formatVaultAmount(latestReveal ?? 0)} REVEALED`
+                          ? bt('{value} REVEALED', { value: formatVaultAmount(latestReveal ?? 0) })
+                          : bt(activeHeroProfile.title)}
+                      </strong>
+                      <small>{bt(activeHeroProfile.strapline)}</small>
                     </div>
                     <div className="vault-verdict__hero-event-particles" aria-hidden="true">
                       {Array.from({ length: 8 }, (_, index) => (
@@ -702,11 +731,11 @@ export default function BatteryLow(props: GenericMinigameProps) {
                 )}
 
                 <div
-                  key={commentaryMessage}
+                  key={bt(commentaryMessage)}
                   className="vault-verdict__hero-commentary"
                   aria-live="polite"
                 >
-                  {commentaryMessage}
+                  {bt(commentaryMessage)}
                 </div>
               </section>
 
@@ -725,11 +754,13 @@ export default function BatteryLow(props: GenericMinigameProps) {
         ) : showFinale && finaleReveal ? (
           <main className="vault-verdict__finale" aria-live="polite">
             <section className={`vault-verdict__finale-panel is-${finaleReveal.step}`}>
-              <span>Grand finale</span>
-              <h2>Reserve Battery {finaleReveal.reserveNumber || ''}</h2>
+              <span>{bt('Grand finale')}</span>
+              <h2>
+                {bt('Reserve Battery')} {finaleReveal.reserveNumber || ''}
+              </h2>
               <div className="vault-verdict__finale-batteries">
                 <div className="vault-verdict__finale-battery is-offer">
-                  <small>Rejected Bank Offer</small>
+                  <small>{bt('Rejected Bank Offer')}</small>
                   <strong>{formatVaultAmount(finaleReveal.offerAmount)}</strong>
                 </div>
                 <div
@@ -740,20 +771,22 @@ export default function BatteryLow(props: GenericMinigameProps) {
                     } as CSSProperties
                   }
                 >
-                  <small>Reserve Battery</small>
+                  <small>{bt('Reserve Battery')}</small>
                   <strong>
                     {finaleReveal.step === 'revealed'
                       ? finaleReveal.reserveEffect === 'doubleVote'
-                        ? 'POWER CELL'
+                        ? bt('POWER CELL')
                         : finaleReveal.reserveEffect === 'skipVote'
-                          ? 'BLACKOUT CELL'
+                          ? bt('BLACKOUT CELL')
                           : formatVaultAmount(finaleReveal.reserveAmount)
-                      : 'Charging…'}
+                      : bt('Charging…')}
                   </strong>
                   {finaleReveal.step === 'revealed' &&
                     finaleReveal.insuranceFloor != null &&
                     finaleReveal.finalCharge > finaleReveal.reserveAmount && (
-                      <em>Insurance → {formatVaultAmount(finaleReveal.finalCharge)} final</em>
+                      <em>
+                        {bt('Insurance →')} {formatVaultAmount(finaleReveal.finalCharge)} final
+                      </em>
                     )}
                   {finaleReveal.step === 'revealed' &&
                     getSpecialRevealLabel(
@@ -762,11 +795,14 @@ export default function BatteryLow(props: GenericMinigameProps) {
                     ) && (
                       <em>
                         {finaleReveal.reserveEffect
-                          ? `Ranks ${formatVaultAmount(finaleReveal.reserveAmount)} · ${
-                              finaleReveal.reserveEffect === 'doubleVote'
-                                ? 'Double Vote'
-                                : 'Skip Vote'
-                            }`
+                          ? bt('Ranks {p0} · {p1}', {
+                              p0: String(formatVaultAmount(finaleReveal.reserveAmount)),
+                              p1: String(
+                                finaleReveal.reserveEffect === 'doubleVote'
+                                  ? 'Double Vote'
+                                  : 'Skip Vote'
+                              ),
+                            })
                           : getSpecialRevealLabel(
                               finaleReveal.reserveAmount,
                               finaleReveal.reserveEffect
@@ -775,12 +811,12 @@ export default function BatteryLow(props: GenericMinigameProps) {
                     )}
                 </div>
                 <div className="vault-verdict__finale-battery is-wall">
-                  <small>Final wall battery</small>
+                  <small>{bt('Final wall battery')}</small>
                   <strong>
                     {finaleReveal.step === 'revealed' && finaleReveal.wallAmount != null
                       ? formatVaultAmount(finaleReveal.wallAmount)
                       : finaleReveal.wallNumber != null
-                        ? `Battery ${finaleReveal.wallNumber}`
+                        ? bt('Battery {p0}', { p0: String(finaleReveal.wallNumber) })
                         : '--'}
                   </strong>
                 </div>
@@ -788,48 +824,62 @@ export default function BatteryLow(props: GenericMinigameProps) {
               <p>
                 {finaleReveal.step === 'revealed'
                   ? finaleReveal.reserveEffect === 'doubleVote'
-                    ? 'Power Cell secured. Your next eligible Hub elimination ballot will count twice.'
+                    ? bt(
+                        'Power Cell secured. Your next eligible Hub elimination ballot will count twice.'
+                      )
                     : finaleReveal.reserveEffect === 'skipVote'
-                      ? 'Blackout Cell. You will sit out your next eligible Hub elimination vote.'
+                      ? bt(
+                          'Blackout Cell. You will sit out your next eligible Hub elimination vote.'
+                        )
                       : finaleReveal.insuranceFloor != null &&
                           finaleReveal.finalCharge > finaleReveal.reserveAmount
-                        ? `Insurance catches the fall: ${formatVaultAmount(
-                            finaleReveal.reserveAmount
-                          )} becomes a ${formatVaultAmount(finaleReveal.finalCharge)} final charge.`
+                        ? bt('Insurance catches the fall: {p0} becomes a {p1} final charge.', {
+                            p0: String(formatVaultAmount(finaleReveal.reserveAmount)),
+                            p1: String(formatVaultAmount(finaleReveal.finalCharge)),
+                          })
                         : finaleReveal.reserveAmount >= finaleReveal.offerAmount
-                          ? 'The risk paid off. Your Reserve held more charge than the Bank offered.'
-                          : 'The Bank had the better read, but your Reserve is now locked as the final charge.'
-                  : 'Your protected battery is about to reveal its charge.'}
+                          ? bt(
+                              'The risk paid off. Your Reserve held more charge than the Bank offered.'
+                            )
+                          : bt(
+                              'The Bank had the better read, but your Reserve is now locked as the final charge.'
+                            )
+                  : bt('Your protected battery is about to reveal its charge.')}
               </p>
               <button
                 type="button"
                 disabled={finaleReveal.step !== 'revealed'}
                 onClick={() => setFinaleComplete(true)}
               >
-                Reveal results
+                {bt('Reveal results')}
               </button>
             </section>
           </main>
         ) : (
           <main className="vault-verdict__results">
             <section className="vault-verdict__result-hero">
-              <span>Final results</span>
-              <h2>{rankedResults?.[0]?.displayName} wins Battery Low</h2>
+              <span>{bt('Final results')}</span>
+              <h2>
+                {rankedResults?.[0]?.displayName} {bt('wins Battery Low')}
+              </h2>
               <p>
-                You finished with {formatVaultAmount(human.finalAmount ?? 0)} by{' '}
+                {bt('You finished with')} {formatVaultAmount(human.finalAmount ?? 0)} by{' '}
                 {human.outcomeType === 'signedVerdict'
-                  ? 'locking the Bank Offer'
-                  : 'opening the Reserve Battery'}
+                  ? bt('locking the Bank Offer')
+                  : bt('opening the Reserve Battery')}
                 .
               </p>
               {finalWallVault && (
                 <p className="vault-verdict__missed">
-                  Battery {finalWallVault.displayNumber} held{' '}
+                  {bt('Battery')} {finalWallVault.displayNumber} held{' '}
                   {formatVaultAmount(finalWallVault.amount)}.
                 </p>
               )}
             </section>
-            <section className="vault-verdict__result-list" aria-label="Battery Low standings">
+            <section
+              className="vault-verdict__result-list"
+              aria-label={bt('Battery Low standings')}
+            >
               {(rankedResults ?? []).map((result) => (
                 <article
                   key={result.contestantId}
@@ -840,8 +890,8 @@ export default function BatteryLow(props: GenericMinigameProps) {
                   <em>{formatVaultAmount(result.finalAmount ?? 0)}</em>
                   <small>
                     {result.outcomeType === 'signedVerdict'
-                      ? 'Locked Bank Offer'
-                      : 'Opened Reserve Battery'}{' '}
+                      ? bt('Locked Bank Offer')
+                      : bt('Opened Reserve Battery')}{' '}
                     {result.outcomeType === 'openedVault' &&
                     result.personalVaultId &&
                     result.vaults.find((battery) => battery.vaultId === result.personalVaultId)
@@ -850,8 +900,8 @@ export default function BatteryLow(props: GenericMinigameProps) {
                           result.vaults.find(
                             (battery) => battery.vaultId === result.personalVaultId
                           )?.specialEffect === 'doubleVote'
-                            ? 'Double Vote earned'
-                            : 'Next eligible vote skipped'
+                            ? bt('Double Vote earned')
+                            : bt('Next eligible vote skipped')
                         } `
                       : result.outcomeType === 'openedVault' &&
                           result.insuranceFloor != null &&
@@ -869,7 +919,7 @@ export default function BatteryLow(props: GenericMinigameProps) {
               disabled={committed}
               onClick={handleCommitResults}
             >
-              Lock result
+              {bt('Lock result')}
             </button>
           </main>
         )}
@@ -882,30 +932,30 @@ export default function BatteryLow(props: GenericMinigameProps) {
               }`}
               role="dialog"
               aria-modal="true"
-              aria-label="Bank Offer"
+              aria-label={bt('Bank Offer')}
             >
               <div className="vault-verdict__offer-bank-mark">
                 <img src={EYE_BANK_CREST} alt="" loading="lazy" decoding="async" />
                 <div>
-                  <span>The Eye Bank</span>
-                  <strong>{bankProfile.label}</strong>
+                  <span>{bt('The Eye Bank')}</span>
+                  <strong>{bt(bankProfile.label)}</strong>
                 </div>
               </div>
               <div className="vault-verdict__bank-heading">
-                <span className="vault-verdict__offer-kicker">Bank Offer</span>
+                <span className="vault-verdict__offer-kicker">{bt('Bank Offer')}</span>
                 <span className={`vault-verdict__mood-badge is-${human.bankMood}`}>
                   <b>{bankProfile.symbol}</b>
-                  {bankProfile.label}
+                  {bt(bankProfile.label)}
                 </span>
               </div>
-              <small className="vault-verdict__bank-mood">{bankProfile.short}</small>
+              <small className="vault-verdict__bank-mood">{bt(bankProfile.short)}</small>
               <div className="vault-verdict__offer-value">
                 {formatVaultAmount(human.currentOffer)}
               </div>
               <p>
                 {human.currentRound >= VAULT_VERDICT_ROUND_SCHEDULE.length
-                  ? 'Lock this charge now, or reveal your Reserve Battery for the final result.'
-                  : 'Lock this charge now, or keep playing and risk losing a stronger value.'}
+                  ? bt('Lock this charge now, or reveal your Reserve Battery for the final result.')
+                  : bt('Lock this charge now, or keep playing and risk losing a stronger value.')}
               </p>
 
               {human.counterofferResult && (
@@ -914,14 +964,16 @@ export default function BatteryLow(props: GenericMinigameProps) {
                   aria-live="polite"
                 >
                   {human.counterofferResult.outcome === 'raised'
-                    ? `The Bank blinked: ${formatVaultAmount(
-                        human.counterofferResult.previousOffer
-                      )} → ${formatVaultAmount(human.counterofferResult.newOffer)}`
+                    ? bt('The Bank blinked: {p0} → {p1}', {
+                        p0: String(formatVaultAmount(human.counterofferResult.previousOffer)),
+                        p1: String(formatVaultAmount(human.counterofferResult.newOffer)),
+                      })
                     : human.counterofferResult.outcome === 'cut'
-                      ? `The Bank punished the push: ${formatVaultAmount(
-                          human.counterofferResult.previousOffer
-                        )} → ${formatVaultAmount(human.counterofferResult.newOffer)}`
-                      : 'The Bank refuses to move.'}
+                      ? bt('The Bank punished the push: {p0} → {p1}', {
+                          p0: String(formatVaultAmount(human.counterofferResult.previousOffer)),
+                          p1: String(formatVaultAmount(human.counterofferResult.newOffer)),
+                        })
+                      : bt('The Bank refuses to move.')}
                 </div>
               )}
 
@@ -929,28 +981,34 @@ export default function BatteryLow(props: GenericMinigameProps) {
                 <div className={`vault-verdict__deal-card is-${human.currentDeal.type}`}>
                   <span>
                     {human.currentDeal.type === 'insurance'
-                      ? 'BANK CONDITION · INSURANCE'
+                      ? bt('BANK CONDITION · INSURANCE')
                       : human.currentDeal.type === 'swap'
-                        ? 'BANK CONDITION · BLIND SWAP'
-                        : 'PRESSURE OFFER · NON-NEGOTIABLE'}
+                        ? bt('BANK CONDITION · BLIND SWAP')
+                        : bt('PRESSURE OFFER · NON-NEGOTIABLE')}
                   </span>
                   <strong>
                     {human.currentDeal.type === 'insurance'
-                      ? 'Protect a 25% floor'
+                      ? bt('Protect a 25% floor')
                       : human.currentDeal.type === 'swap'
                         ? human.currentDeal.resolved
-                          ? 'Reserve swapped'
-                          : 'Trade your Reserve blind'
-                        : `+${human.currentDeal.premiumPct ?? 0}% premium`}
+                          ? bt('Reserve swapped')
+                          : bt('Trade your Reserve blind')
+                        : bt('+{p0}% premium', { p0: String(human.currentDeal.premiumPct ?? 0) })}
                   </strong>
                   <small>
                     {human.currentDeal.type === 'insurance'
-                      ? 'Continue with a 25% minimum if you reach your Reserve. Future Bank offers are 10% lower.'
+                      ? bt(
+                          'Continue with a 25% minimum if you reach your Reserve. Future Bank offers are 10% lower.'
+                        )
                       : human.currentDeal.type === 'swap'
                         ? human.currentDeal.resolved
-                          ? 'The new Reserve is sealed. The Bank offer is unchanged.'
-                          : 'The Bank randomly exchanges your Reserve with one unopened battery. Irreversible.'
-                        : 'This offer is already boosted. Counteroffers are disabled for this decision.'}
+                          ? bt('The new Reserve is sealed. The Bank offer is unchanged.')
+                          : bt(
+                              'The Bank exchanges your Reserve for one unopened battery in a blind swap. The swap is final.'
+                            )
+                        : bt(
+                            'This offer is already boosted. Counteroffers are disabled for this decision.'
+                          )}
                   </small>
                   {human.currentDeal.type === 'insurance' && !human.currentDeal.resolved && (
                     <button
@@ -959,7 +1017,7 @@ export default function BatteryLow(props: GenericMinigameProps) {
                       disabled={decisionPending}
                       onClick={(event) => handleInsuranceClick(event.timeStamp)}
                     >
-                      Insure &amp; continue
+                      {bt('Insure & continue')}
                     </button>
                   )}
                   {human.currentDeal.type === 'swap' && !human.currentDeal.resolved && (
@@ -969,7 +1027,7 @@ export default function BatteryLow(props: GenericMinigameProps) {
                       disabled={decisionPending}
                       onClick={handleSwapClick}
                     >
-                      Blind swap
+                      {bt('Blind swap')}
                     </button>
                   )}
                 </div>
@@ -982,8 +1040,8 @@ export default function BatteryLow(props: GenericMinigameProps) {
                   disabled={decisionPending}
                   onClick={handleCounterofferClick}
                 >
-                  <span>Counteroffer</span>
-                  <small>One shot · the Bank may raise, hold, or cut</small>
+                  <span>{bt('Counteroffer')}</span>
+                  <small>{bt('One shot · the Bank may raise, hold, or cut')}</small>
                 </button>
               )}
 
@@ -995,7 +1053,7 @@ export default function BatteryLow(props: GenericMinigameProps) {
                   autoFocus
                   onClick={(event) => handleAcceptOfferClick(event.timeStamp)}
                 >
-                  Accept offer
+                  {bt('Accept offer')}
                 </button>
                 <button
                   type="button"
@@ -1003,12 +1061,12 @@ export default function BatteryLow(props: GenericMinigameProps) {
                   disabled={decisionPending}
                   onClick={(event) => handleRejectOfferClick(event.timeStamp)}
                 >
-                  Keep playing
+                  {bt('Keep playing')}
                 </button>
               </div>
               {decisionPending && (
                 <small className="vault-verdict__offer-pending" aria-live="polite">
-                  Locking decision…
+                  {bt('Locking decision…')}
                 </small>
               )}
             </section>
@@ -1020,19 +1078,19 @@ export default function BatteryLow(props: GenericMinigameProps) {
             className="vault-verdict__amount-modal"
             role="dialog"
             aria-modal="true"
-            aria-label="Battery values"
+            aria-label={bt('Battery values')}
           >
             <div className="vault-verdict__amount-panel">
               <div className="vault-verdict__amount-header">
                 <div>
-                  <span>Battery values</span>
-                  <small>Revealed charges are crossed out.</small>
+                  <span>{bt('Battery values')}</span>
+                  <small>{bt('Revealed charges are crossed out.')}</small>
                 </div>
                 <button
                   type="button"
                   autoFocus
                   onClick={() => setAmountInfoOpen(false)}
-                  aria-label="Close battery values"
+                  aria-label={bt('Close battery values')}
                 >
                   ×
                 </button>
@@ -1050,8 +1108,8 @@ export default function BatteryLow(props: GenericMinigameProps) {
                   ))}
                 {voteEffectsEnabled && (
                   <>
-                    <span className="is-charge-medium">Power Cell · ranks 50%</span>
-                    <span className="is-charge-medium">Blackout Cell · ranks 50%</span>
+                    <span className="is-charge-medium">{bt('Power Cell · ranks 50%')}</span>
+                    <span className="is-charge-medium">{bt('Blackout Cell · ranks 50%')}</span>
                   </>
                 )}
               </div>

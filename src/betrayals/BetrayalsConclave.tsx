@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import CinematicSkipButton from '../components/CinematicSkipButton/CinematicSkipButton'
+import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import GameBackButton from '../components/ui/GameBackButton/GameBackButton'
 import type { CinematicCastMember } from './CinematicScene'
 import { ConclaveFilm } from './ConclaveFilm'
@@ -27,8 +28,9 @@ export function BetrayalsConclave({
   vote: ConclaveView
   selectedName?: string
 }) {
+  const { t } = useBetrayalsLanguage()
   return (
-    <section className="betrayals-conclave" aria-label="Private Conclave" aria-live="polite">
+    <section className="betrayals-conclave" aria-label={t('Private Conclave')} aria-live="polite">
       {line ? (
         <div className="betrayals-conclave__voice">
           {line.portrait ? <img src={line.portrait} alt="" /> : <span aria-hidden="true" />}
@@ -41,17 +43,23 @@ export function BetrayalsConclave({
         </div>
       ) : (
         <>
-          {vote.runoff && <p className="betrayals-conclave__count">First ballot · {vote.runoff}</p>}
-          {vote.nominationBlocked && <p>A ward blocked your nomination. Choose another guest.</p>}
+          {vote.runoff && (
+            <p className="betrayals-conclave__count">
+              {t('First ballot · {tally}', { tally: vote.runoff })}
+            </p>
+          )}
+          {vote.nominationBlocked && (
+            <p>{t('A ward blocked your nomination. Choose another guest.')}</p>
+          )}
           <p className="betrayals-conclave__choice">
             {selectedName ? (
               <>
-                Your vote is for <strong>{selectedName}</strong>.
+                {t('Your vote is for')} <strong>{selectedName}</strong>.
               </>
             ) : vote.runoff ? (
-              'No majority. Highest count decides the runoff.'
+              t('No majority. Highest count decides the runoff.')
             ) : (
-              'Choose your nominee from the roster.'
+              t('Choose your nominee from the roster.')
             )}
           </p>
           {selectedName && vote.ownArgument && <p>{vote.ownArgument}</p>}
@@ -110,6 +118,7 @@ export function ConclaveDiscussion({
   playEffect?: (key: string, volume?: number) => void
   onFinishFilm: (completion: 'played' | 'skipped') => void
 }) {
+  const { t } = useBetrayalsLanguage()
   const reducedMotion = usePresentationReducedMotion()
   const dialog = useRef<HTMLDialogElement>(null)
   const [openingStep, setOpeningStep] = useState(0)
@@ -170,7 +179,7 @@ export function ConclaveDiscussion({
     <dialog
       ref={dialog}
       className="betrayals-conclave-dialog"
-      aria-label={sealed ? 'The Sealed Ballot' : 'The Conclave'}
+      aria-label={t(sealed ? 'The Sealed Ballot' : 'The Conclave')}
       data-sealed={sealed || undefined}
       data-motion={reducedMotion || !showFilm ? 'reduced' : undefined}
       data-ballot={filmStage === 'ballot' || undefined}
@@ -196,20 +205,23 @@ export function ConclaveDiscussion({
       )}
       <header className="betrayals-conclave-dialog__navigation">
         {!opening && !verdict && step > 0 && !vote?.runoff && (
-          <GameBackButton label="Back" onClick={onBack} />
+          <GameBackButton label={t('Back')} onClick={onBack} />
         )}
         <h1>
-          {sealed
-            ? 'The Sealed Ballot'
-            : opening
-              ? 'The Descent'
-              : verdict
-                ? 'The Wax Seal'
-                : (subphase ?? 'The Conclave')}
+          {t(
+            sealed
+              ? 'The Sealed Ballot'
+              : opening
+                ? 'The Descent'
+                : verdict
+                  ? 'The Wax Seal'
+                  : (subphase ?? 'The Conclave')
+          )}
         </h1>
         {(opening || sealedVerdict || (line && !verdict)) && (
           <CinematicSkipButton
-            ariaLabel={opening || sealedVerdict ? 'Skip cinematic' : 'Skip to ballot'}
+            ariaLabel={t(opening || sealedVerdict ? 'Skip cinematic' : 'Skip to ballot')}
+            label={t('Skip')}
             onClick={skip}
           />
         )}
@@ -217,9 +229,12 @@ export function ConclaveDiscussion({
       {opening || verdict ? (
         <div className="betrayals-conclave-dialog__ceremony" aria-live="polite">
           {verdict ? (
-            <h2>Sealed</h2>
+            <h2>{t('Sealed')}</h2>
           ) : (
-            (sealed || cameraBeat?.focusId) && cameraBeat?.title && <h2>{cameraBeat.title}</h2>
+            (sealed || cameraBeat?.focusId) &&
+            cameraBeat?.title && (
+              <h2>{cameraBeat.focusId ? cameraBeat.title : t(cameraBeat.title)}</h2>
+            )
           )}
           {verdict && <p>{verdict}</p>}
         </div>
@@ -234,7 +249,7 @@ export function ConclaveDiscussion({
         (vote || recruitmentTargets) && (
           <section
             className="betrayals-conclave-dialog__ballot"
-            aria-label={
+            aria-label={t(
               sealed
                 ? 'Murder shortlist'
                 : recruitmentTargets
@@ -242,22 +257,30 @@ export function ConclaveDiscussion({
                   : vote?.runoff
                     ? 'Runoff ballot'
                     : 'Night ballot'
-            }
+            )}
           >
             <h2>
-              {sealed
-                ? 'Who receives the letter?'
-                : recruitmentTargets
-                  ? recruitmentKind === 'ultimatum'
-                    ? 'Who receives the ultimatum?'
-                    : 'Who will you invite?'
-                  : vote?.runoff
-                    ? 'Runoff ballot'
-                    : 'Who do you nominate?'}
+              {t(
+                sealed
+                  ? 'Who receives the letter?'
+                  : recruitmentTargets
+                    ? recruitmentKind === 'ultimatum'
+                      ? 'Who receives the ultimatum?'
+                      : 'Who will you invite?'
+                    : vote?.runoff
+                      ? 'Runoff ballot'
+                      : 'Who do you nominate?'
+              )}
             </h2>
-            {vote?.runoff && <p>First ballot · {vote.runoff}. Highest count decides the runoff.</p>}
+            {vote?.runoff && (
+              <p>
+                {t('First ballot · {tally}. Highest count decides the runoff.', {
+                  tally: vote.runoff,
+                })}
+              </p>
+            )}
             {vote?.nominationBlocked && (
-              <p>A ward blocked your nomination. Choose another guest.</p>
+              <p>{t('A ward blocked your nomination. Choose another guest.')}</p>
             )}
             <PortraitGallery
               variant="conclave"
@@ -282,7 +305,7 @@ export function ConclaveDiscussion({
               className="betrayals-ceremony-action--primary"
               onClick={() => onFinishFilm('played')}
             >
-              Continue
+              {t('Continue')}
             </button>
           ) : (
             <button
@@ -291,21 +314,23 @@ export function ConclaveDiscussion({
               disabled={!line && candidates.length > 0 && !selected}
               onClick={onAdvance}
             >
-              {sealed
-                ? 'Cast sealed vote'
-                : line
-                  ? step + 1 < total
-                    ? 'Continue'
-                    : 'Open ballot'
-                  : recruitmentTargets
-                    ? recruitmentKind === 'ultimatum'
-                      ? 'Send ultimatum'
-                      : 'Send invitation'
-                    : vote?.runoff
-                      ? 'Lock runoff vote'
-                      : doubleVote
-                        ? 'Lock double nomination'
-                        : 'Lock Night choice'}
+              {t(
+                sealed
+                  ? 'Cast sealed vote'
+                  : line
+                    ? step + 1 < total
+                      ? 'Continue'
+                      : 'Open ballot'
+                    : recruitmentTargets
+                      ? recruitmentKind === 'ultimatum'
+                        ? 'Send ultimatum'
+                        : 'Send invitation'
+                      : vote?.runoff
+                        ? 'Lock runoff vote'
+                        : doubleVote
+                          ? 'Lock double nomination'
+                          : 'Lock Night choice'
+              )}
             </button>
           ))}
         {(import.meta.env.DEV || import.meta.env.MODE === 'betrayals-qa') &&

@@ -126,8 +126,8 @@ test('Clairvoyant automatically spends three private readings and keeps public-r
       assert.equal(shield, hasReading ? true : undefined)
       assert.equal(Boolean(clairvoyant), hasReading)
     }
-    const spectatorRows = safetyResultsFor(results, null).slice(0, NIGHT_SHIELD_COUNT)
-    assert.equal(spectatorRows.length, NIGHT_SHIELD_COUNT)
+    const spectatorRows = safetyResultsFor(results, null)
+    assert.ok(spectatorRows.length >= NIGHT_SHIELD_COUNT)
     assert.ok(spectatorRows.every(({ name, shield }) => name === null && shield === undefined))
     run = { ...results, day: run.day + 1, phase: 'safety' }
   }

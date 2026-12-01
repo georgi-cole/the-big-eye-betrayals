@@ -2,6 +2,7 @@ import { useState, type CSSProperties } from 'react'
 import type { CinematicCastMember } from './CinematicScene'
 import { BETRAYALS_REWARD_AMOUNTS } from './economy'
 import { FINALE_CAST_SIZE } from './seasonPhases'
+import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import './BetrayalsFinale.css'
 
 export const finaleBackdrop = import.meta.env.BASE_URL + 'assets/betrayals/finale-gallery.jpg'
@@ -60,6 +61,7 @@ export function BetrayalsFinale({
   reducedMotion: boolean
   onEnd: () => void
 }) {
+  const { t } = useBetrayalsLanguage()
   const [page, setPage] = useState(0)
   const pageCount = Math.max(1, Math.ceil(winners.length / FINALE_CAST_SIZE))
   const largePageCount = winners.length % pageCount
@@ -101,7 +103,7 @@ export function BetrayalsFinale({
               key={page}
               className="betrayals-finale__portraits"
               role="list"
-              aria-label="Winners"
+              aria-label={t('Winners')}
               data-count={spread.length}
             >
               {spread.map((winner, index) => (
@@ -114,10 +116,10 @@ export function BetrayalsFinale({
               ))}
             </ul>
             {pageCount > 1 && (
-              <nav className="betrayals-finale__pages" aria-label="Winner portraits">
+              <nav className="betrayals-finale__pages" aria-label={t('Winner portraits')}>
                 <button
                   type="button"
-                  aria-label="Previous winners"
+                  aria-label={t('Previous winners')}
                   onClick={() => setPage((current) => (current + pageCount - 1) % pageCount)}
                 />
                 <span aria-live="polite">
@@ -125,7 +127,7 @@ export function BetrayalsFinale({
                 </span>
                 <button
                   type="button"
-                  aria-label="Next winners"
+                  aria-label={t('Next winners')}
                   onClick={() => setPage((current) => (current + 1) % pageCount)}
                 />
               </nav>
@@ -134,8 +136,8 @@ export function BetrayalsFinale({
           <div className="betrayals-finale__reveal-slot">
             {revealedBetrayers.length > 0 && (
               <div className="betrayals-finale__reveal">
-                <p>Betrayers revealed</p>
-                <ul role="list" aria-label="Betrayers revealed">
+                <p>{t('Betrayers revealed')}</p>
+                <ul role="list" aria-label={t('Betrayers revealed')}>
                   {revealedBetrayers.map(({ id, name }) => (
                     <li key={id}>{name}</li>
                   ))}
@@ -145,7 +147,7 @@ export function BetrayalsFinale({
           </div>
           <footer className="betrayals-finale__footer">
             <button type="button" className="betrayals-finale__end" onClick={onEnd}>
-              The End
+              {t('The End')}
             </button>
           </footer>
         </>

@@ -119,7 +119,7 @@ describe('Betrayals Store and Wallet routes', () => {
 
   it('updates section deep links through the persistent category tabs', () => {
     const { router } = setup('/store/features')
-    expect(screen.getByRole('heading', { name: 'My Pulse' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Explore My Pulse' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Feature unlocks' })).toHaveAttribute(
       'aria-pressed',
       'true'

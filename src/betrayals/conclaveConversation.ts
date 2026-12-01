@@ -4,7 +4,8 @@ export type ConclaveReport = ConclaveLine & { aboutId: string }
 
 export function composeConclaveConversation(
   proposals: readonly ConclaveProposal[],
-  reports: readonly ConclaveReport[]
+  reports: readonly ConclaveReport[],
+  translate: (source: string) => string = (source) => source
 ): ConclaveLine[] {
   // Let a nomination with a reply open the scene when the room has one.
   const opening = proposals.find((proposal) =>
@@ -25,11 +26,11 @@ export function composeConclaveConversation(
       const last = lines.at(-1)
       const continues = last?.speakerId === proposal.speakerId && !last.nomineeName
       const lead = continues
-        ? `I'd go with ${nomineeName}.`
+        ? translate(`I'd go with ${nomineeName}.`)
         : cases.size
-          ? `I'd keep ${nomineeName} on the table.`
+          ? translate(`I'd keep ${nomineeName} on the table.`)
           : lines.length
-            ? `What about ${nomineeName}?`
+            ? translate(`What about ${nomineeName}?`)
             : `${nomineeName}.`
       const argument = lead + ' ' + proposal.argument
       if (continues && last.argument.length + argument.length < 164) {

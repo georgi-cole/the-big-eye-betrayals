@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import { accountLabel, accountText } from './pulseView'
 import type { PlayerAccount } from './pulseView'
 
@@ -13,6 +14,7 @@ export function InvestigationAccountCard({
   children?: ReactNode
   inPulse?: boolean
 }) {
+  const { t } = useBetrayalsLanguage()
   return (
     <article
       className={
@@ -25,7 +27,7 @@ export function InvestigationAccountCard({
       <header className={inPulse ? 'house-pulse__card-top' : undefined}>
         <span>{accountLabel(account)}</span>
         <span>
-          Day {account.claim?.day ?? account.day}
+          {t('Day')} {account.claim?.day ?? account.day}
           {account.claim?.period === 'afternoon' ? ' · Afternoon' : ''}
         </span>
       </header>
@@ -38,7 +40,11 @@ export function InvestigationAccountCard({
               {account.sourceId ? `, via ${name(account.sourceId)}` : ''}
             </span>
           )}
-          {account.nearbyId && <span>{name(account.nearbyId)} was nearby.</span>}
+          {account.nearbyId && (
+            <span>
+              {name(account.nearbyId)} {t('was nearby.')}
+            </span>
+          )}
         </small>
       )}
       {children && <div className="investigation-account__actions">{children}</div>}
