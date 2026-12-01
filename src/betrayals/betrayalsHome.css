@@ -216,7 +216,7 @@
 }
 
 .betrayals-home__identity h1:lang(bg) {
-  font-size: clamp(1.9rem, min(12.6vw, 10vh), 4.45rem);
+  font-size: clamp(1.7rem, min(9.5vw, 10vh), 4.45rem);
 }
 
 .betrayals-home__qa-label {
