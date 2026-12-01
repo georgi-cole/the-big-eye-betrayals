@@ -1,7 +1,6 @@
 import {
   CASTLE_ROLE_CATALOG,
   CHANGE_OF_HEART_CAST,
-  CLAIRVOYANT_MAX_USES,
   INFLUENCE_ROLE_MAX_USES,
   MAYOR_LAST_DAY,
   MAYOR_MAX_USES,
@@ -37,13 +36,6 @@ export function castleRoleDescription(
       return t(
         'Receive a private offer at dawn to join the Betrayers when {cast} or fewer guests remain.',
         { cast: CHANGE_OF_HEART_CAST }
-      )
-    case 'clairvoyant':
-      return t(
-        'Privately see who won Night Shields on up to {uses} hidden Shield Trial results screens.',
-        {
-          uses: CLAIRVOYANT_MAX_USES,
-        }
       )
     default:
       return t(CASTLE_ROLE_CATALOG[id].description)

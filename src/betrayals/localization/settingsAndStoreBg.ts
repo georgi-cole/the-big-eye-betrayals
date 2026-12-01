@@ -83,8 +83,11 @@ export const settingsAndStoreBg: Readonly<Record<string, string>> = {
   Owned: 'Закупено',
   'Opening checkout…': 'Отваряне на плащането…',
   'No Ads': 'Без реклами',
-  'Your season story, saved evidence and investigation notes, brought together.':
-    'Историята на твоя сезон, запазените доказателства и бележките ти на едно място.',
+  'Your private conversations, vote agreements, evidence and notes in one place.':
+    'Личните ти разговори, уговорки за гласуване, доказателства и бележки на едно място.',
+  'Private conversations in your day-by-day journal': 'Личните ти разговори в дневника по дни',
+  'Review vote agreements, witnesses and ballot history':
+    'Преглед на уговорките, свидетелите и предишните гласувания',
   'Full guest profiles and advanced ways to investigate, negotiate and influence the room.':
     'Пълни профили на участниците и повече начини да разследваш, преговаряш и влияеш на останалите.',
   'Start a season with secret Castle Roles and decide whom to trust with yours.':
@@ -92,12 +95,12 @@ export const settingsAndStoreBg: Readonly<Record<string, string>> = {
   'Keep the atmosphere. Remove automatic advertising breaks.':
     'Играй без автоматични рекламни паузи.',
   'Close feature details': 'Затвори подробностите за функцията',
-  'Follow your relationships and see the decisions that changed your position in the castle.':
-    'Проследи отношенията си и виж кои решения са променили позицията ти в замъка.',
+  'Add your private conversations to the day-by-day season log.':
+    'Добави личните си разговори към дневника на сезона.',
   'Keep witness accounts, commitments and votes together. Save evidence and write private notes to revisit before voting.':
     'Пази разказите на свидетелите, уговорките и гласовете на едно място. Запазвай доказателства и лични бележки, които да прегледаш преди гласуване.',
-  'Open My Pulse from Social during a season.':
-    'Отвори „Моят пулс“ от менюто за общуване по време на сезон.',
+  'Open My Pulse from the book icon or Social during a season.':
+    'По време на сезон отвори „Моят пулс“ с иконата на книга или от менюто за общуване.',
   'Read full guest profiles to see personality traits and decide how to approach each guest.':
     'Разгледай пълните профили и чертите на характера, за да решиш как да подходиш към всеки участник.',
   'Use advanced moves to investigate, enlist help and negotiate. At the Round Table you can defend a guest or bring evidence into the discussion.':

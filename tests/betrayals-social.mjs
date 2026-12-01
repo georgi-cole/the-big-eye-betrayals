@@ -39,7 +39,7 @@ function createRun(realityMode = 'tv') {
   const run = startRun(
     { id: 'human', name: 'Human' },
     Array.from({ length: 24 }, (_, index) => ({ id: 'ai-' + index, name: 'Player ' + index })),
-    { publicMode: false, realityMode },
+    { realityMode },
     { id: 'social', roleSeed: 514, publicSeed: 319 }
   )
   const dawn = acknowledgeRole(run, commandToken(run))
@@ -195,24 +195,8 @@ test('consultations follow the phase and only use confirmed public protections',
       'uncertain',
       /evidence/,
     ],
-    [
-      'after-immunity',
-      {
-        options: { ...run.options, publicMode: true },
-        publicShield: { id: subject, day: run.day },
-      },
-      'waiting-for-shield',
-      undefined,
-      /reveal/,
-    ],
+    ['after-immunity', {}, 'banishment', 'wary', /Round Table/],
     ['after-immunity', { immunityId: subject }, 'full-immunity', undefined, /Full Immunity/],
-    [
-      'social',
-      { publicShield: { id: subject, day: run.day } },
-      'public-shield',
-      undefined,
-      /off today/,
-    ],
     ['safety', { immunityId: subject }, 'full-immunity', undefined, /Full Immunity/],
     ['safety', {}, 'safety-challenge', 'uncertain', /Safety Challenge/],
     [
@@ -345,19 +329,17 @@ test('private check-ins use the same Energy balance and stay closed at the Round
 
 test('private vote plans close at the Round Table and only target publicly eligible guests', () => {
   const original = createRun()
-  const [actor, peer, immune, shielded, hiddenShield, other] = original.seats.map(({ id }) => id)
+  const [actor, peer, immune, hiddenShield, other] = original.seats.map(({ id }) => id)
   const first = exchange(original, actor, peer, 'rapport')
   const table = {
     ...first,
     phase: 'safety',
     immunityId: immune,
-    publicShield: { id: shielded, day: first.day },
     private: { ...first.private, nightShieldIds: [hiddenShield] },
     socialWallets: recordSocialWallet(first, actor, { influence: 40, info: 100, energy: 3 }),
   }
   assert.strictEqual(exchange(first, actor, peer, 'vote-plan', other), first)
   assert.strictEqual(exchange(table, actor, peer, 'vote-plan', immune), table)
-  assert.strictEqual(exchange(table, actor, peer, 'vote-plan', shielded), table)
   const planned = exchange(table, actor, peer, 'vote-plan', hiddenShield)
   assert.equal(latestPact(planned.social, actor, peer, table.day)?.suspectId, hiddenShield)
   assert.equal(socialWalletFor(planned, actor).influence, 31)

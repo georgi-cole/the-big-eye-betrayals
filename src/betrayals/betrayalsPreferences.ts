@@ -19,7 +19,6 @@ type Preferences = {
   highContrast: boolean
   tutorialOn: boolean
   lookId: BetrayalsLookId | null
-  seasonPublicMode?: boolean
   seasonDramaMode?: boolean
   seasonRealityMode?: RealityPreset
 }
@@ -78,8 +77,6 @@ function readPreferences(): Preferences {
       highContrast: saved.highContrast === true,
       tutorialOn: saved.tutorialOn !== false,
       lookId: saved.lookId && isBetrayalsLook(saved.lookId) ? saved.lookId : null,
-      seasonPublicMode:
-        typeof saved.seasonPublicMode === 'boolean' ? saved.seasonPublicMode : undefined,
       seasonDramaMode: saved.seasonDramaMode === true,
       seasonRealityMode: isSeasonRealityMode(saved.seasonRealityMode)
         ? saved.seasonRealityMode
@@ -103,7 +100,6 @@ export function useBetrayalsUtilities(phase?: Phase, suspended = false, lastSeas
   const track = phase ? PHASE_MUSIC[phase] : 'nominations'
   const { musicOn, musicVolume, soundOn, soundVolume, reducedMotion, highContrast } = preferences
   const seasonOptions: RunOptions = {
-    publicMode: preferences.seasonPublicMode ?? lastSeason?.publicMode ?? false,
     castleRoles: preferences.seasonDramaMode === true,
     realityMode:
       preferences.seasonRealityMode ??

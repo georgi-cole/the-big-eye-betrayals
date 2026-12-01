@@ -90,15 +90,15 @@ describe('Betrayals premium action boundaries', () => {
     }
   })
 
-  it('always allows voting and a careful basic contribution while gating advanced table tactics', () => {
+  it('allows all ordinary Round Table contributions while gating evidence', () => {
     const ordinary: Array<TableSway | null> = [
       null,
       { targetId: 'guest', tone: 'careful' },
       { targetId: 'guest', tone: 'careful', stance: 'question' },
-    ]
-    const advanced: TableSway[] = [
       { targetId: 'guest', tone: 'forceful' },
       { targetId: 'guest', tone: 'careful', stance: 'defend' },
+    ]
+    const advanced: TableSway[] = [
       { targetId: 'guest', tone: 'careful', evidence: 'name-source' },
       { targetId: 'guest', tone: 'careful', evidence: 'call-witness' },
       { targetId: 'guest', tone: 'careful', investigation: { reportId: 'intel:1' } },

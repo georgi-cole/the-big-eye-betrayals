@@ -41,7 +41,6 @@ export function BetrayalsQaDialog({
   const role = castleRoleFor(run, run.humanId)
   const player = run.seats.find(({ id }) => id === run.humanId)
   const resources = socialWalletFor(run, run.humanId)
-  const publicShieldId = run.publicShield?.day === run.day ? run.publicShield.id : undefined
   const recruiterId = requiredRecruiterId(run)
   const nameOf = (id: string) => run.seats.find((seat) => seat.id === id)?.name ?? id
 
@@ -181,8 +180,6 @@ export function BetrayalsQaDialog({
             <dd>{run.pot.toLocaleString()}</dd>
             <dt>Immunity</dt>
             <dd>{run.immunityId ? nameOf(run.immunityId) : 'None'}</dd>
-            <dt>Public Shield</dt>
-            <dd>{publicShieldId ? nameOf(publicShieldId) : 'None'}</dd>
             <dt>Night Shields</dt>
             <dd>{run.private.nightShieldIds.map(nameOf).join(', ') || 'None'}</dd>
             <dt>Recruiter</dt>

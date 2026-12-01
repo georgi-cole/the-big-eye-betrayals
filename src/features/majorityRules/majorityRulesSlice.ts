@@ -22,6 +22,7 @@ import {
   type MajorityRulesQuestion,
   type MajorityRulesThreeWayDiceState,
 } from './helpers'
+import { BETRAYALS_MAJORITY_ROUND_LIMIT } from './majorityRulesRules'
 
 export type MajorityRulesCompetitionType = 'LOH' | 'POS'
 
@@ -246,7 +247,12 @@ function prepareOpeningPhase(state: MajorityRulesState) {
 
 function finishSimultaneousBallots(state: MajorityRulesState): boolean {
   const picks = state.majorityPicks
-  if (!picks || (state.activeIds.length > 2 && state.roundNumber < 12)) return false
+  if (
+    !picks ||
+    (state.activeIds.length > 2 && state.roundNumber < BETRAYALS_MAJORITY_ROUND_LIMIT)
+  ) {
+    return false
+  }
   state.activeIds.sort(
     (a, b) =>
       (picks[b] ?? 0) - (picks[a] ?? 0) ||
@@ -480,6 +486,7 @@ const majorityRulesSlice = createSlice({
         answers: simulation.answers,
         question: state.currentQuestion,
         eliminationCount: 1,
+        betrayals: state.majorityPicks !== undefined,
       })
       if (state.majorityPicks) {
         for (const id of state.activeIds) {
@@ -511,7 +518,7 @@ const majorityRulesSlice = createSlice({
       const { result } = state.revealState
       state.previousDistribution = result.distribution
 
-      // No unique, small minority means no elimination and no re-vote.
+      // No clear minority means no elimination and no re-vote.
       // 'revote' is accepted here only to migrate reveal states saved under
       // the older rules. New ballots always report such ties as 'split'.
       if (result.kind === 'revote' || result.kind === 'split' || result.kind === 'unanimous') {

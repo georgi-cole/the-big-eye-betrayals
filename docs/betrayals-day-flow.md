@@ -12,6 +12,8 @@
 | Cocktails        | Review the public ballot, compare stories and work on alliances. Loyal guests can arrange breakfast or leave a sealed account.                                           | Vote ledger, Social and Inbox     |
 | Night            | The Conclave decides whom to target. Loyals see the meeting in shadow. The murder scene precedes Dawn.                                                                   | Conclave                          |
 
+When Shield Trial results are hidden, the player can watch an optional ad to see who originally earned the Night Shields. Choosing Continue leaves unrevealed winners hidden. Shield transfers are handled separately in Social.
+
 Castle scenes are authored in `src/betrayals/castleLifeBank.ts`. The cast, relationships, public results, recent scenes, and actual conversations affect which moment appears. A witness may share a firsthand account, relay a secondhand one, or hold back. An observation records what the player saw and keeps its time of day in Intel. An unanswered conversation can continue among other guests.
 
 The Faux TV carries brief observations and results. Guests start castle conversations in Incoming Social, and My Pulse keeps accounts. Agreed breakfast meetings, replacement vote offers and direct Night Shield requests need a reply before the relevant phase can advance. Players can always decline them.

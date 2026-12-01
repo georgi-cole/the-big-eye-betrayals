@@ -19,7 +19,7 @@ function table() {
   const run = startRun(
     human,
     guests,
-    { publicMode: false, realityMode: 'off', castleRoles: true },
+    { realityMode: 'off', castleRoles: true },
     { id: 'castle-roles-table', publicSeed: 1, roleSeed: 8, previewCastleRole: 'mayor' }
   )
   return {

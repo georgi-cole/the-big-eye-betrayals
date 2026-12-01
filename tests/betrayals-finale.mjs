@@ -10,7 +10,6 @@ import { fireBallots, resolveEndVote } from '../src/betrayals/settlement.ts'
 import { fireRulesFor } from '../src/betrayals/fireRules.ts'
 import { resolveChallenge } from '../src/betrayals/challenges.ts'
 import { restoreRun, saveRun } from '../src/betrayals/persistence.ts'
-import { awardPublicShield } from '../src/betrayals/publicShield.ts'
 import { applySocialMove, getSocialView } from '../src/betrayals/social.ts'
 import { recordSocialWallet, socialWalletFor } from '../src/betrayals/socialResources.ts'
 import { revealTable, tableTargets } from '../src/betrayals/table.ts'
@@ -19,7 +18,7 @@ function createRun() {
   const run = startRun(
     { id: 'human', name: 'Human' },
     Array.from({ length: 24 }, (_, i) => ({ id: 'ai-' + i, name: 'Player ' + i })),
-    { publicMode: true, realityMode: 'tv' },
+    { realityMode: 'tv' },
     { id: 'endgame', roleSeed: 133, publicSeed: 1142 }
   )
   const dawn = acknowledgeRole(run, commandToken(run))
@@ -40,27 +39,6 @@ test('private social activity has a budget and accepted deals require rapport', 
   assert.deepEqual(getSocialView(run, bystander.id), [])
   assert.equal(socialWalletFor(run, actor.id).energy, 0)
   assert.strictEqual(applySocialMove(run, commandToken(run), deal), run)
-})
-
-test('full immunity and yesterday’s Public Shield both advance the award down the approval ranking', () => {
-  const base = createRun()
-  const [immune, priorWinner, nextWinner, other] = base.seats
-  const run = {
-    ...base,
-    day: 2,
-    phase: 'round-table',
-    immunityId: immune.id,
-    publicShield: { id: priorWinner.id, day: 1 },
-  }
-  const settled = awardPublicShield(run, commandToken(run), {
-    [immune.id]: 100,
-    [priorWinner.id]: 99,
-    [nextWinner.id]: 98,
-  })
-  assert.equal(settled.publicShield.id, nextWinner.id)
-  assert.ok(!tableTargets(settled, other.id).includes(nextWinner.id))
-  assert.ok(tableTargets(settled, nextWinner.id).includes(other.id))
-  assert.strictEqual(awardPublicShield(settled, commandToken(settled), {}), settled)
 })
 
 test('one banish vote continues and a unanimous mixed finish pays only the surviving Betrayers', () => {

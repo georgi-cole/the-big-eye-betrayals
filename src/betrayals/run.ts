@@ -8,12 +8,14 @@ import {
   CASTLE_ROLE_PLAYTEST,
   DRAMA_ROLE_ODDS,
   dealCastleRoles,
+  isCastleRoleId,
   isConcealedSecretBetrayer,
 } from './castleRoles.ts'
 import type { CastleRoleCard, CastleRoleId, CastleRolePreview } from './castleRoles.ts'
 
 export const CAST_SIZE = 25
 export const MAX_TABLE_ROUNDS = 3
+export const MAX_TABLE_INTERACTIONS = 3
 export const RULES_VERSION = 1
 export const PHASES = [
   'role-reveal',
@@ -47,7 +49,7 @@ export type Seat = Contestant & {
   exit?: { cause: 'banished' | 'night' | 'ultimatum'; day: number; revealedRole?: Role }
 }
 
-export type RunOptions = { publicMode: boolean; realityMode: RealityPreset; castleRoles?: boolean }
+export type RunOptions = { realityMode: RealityPreset; castleRoles?: boolean }
 export const INCOMING_ANSWERS = ['engage', 'listen', 'dismiss'] as const
 export type IncomingAnswer = (typeof INCOMING_ANSWERS)[number]
 export const NIGHT_SHIELD_MOVES = [
@@ -183,6 +185,7 @@ export type TableSway = {
 export type TableArgument = TableSway & {
   speakerId: string
   basis: 'impression' | 'conversation' | 'record'
+  exchange?: true
 }
 
 export type CaseReview = {
@@ -212,6 +215,7 @@ export type Run = {
       protectedIds: string[]
     }
     hiddenBetrayerIds?: string[]
+    humanConclaveGuestIds?: string[]
     // One owner per awarded shield. Two shields may be held by the same guest.
     nightShieldIds: string[]
     nightShieldAwardIds?: string[]
@@ -219,6 +223,7 @@ export type Run = {
     safetyStandings?: {
       day: number
       publicResults?: boolean
+      rewardedReveal?: true
       rows: SafetyStanding[]
       requestId?: string
       dealsClosed?: true
@@ -257,10 +262,7 @@ export type Run = {
   incomingResponses?: Record<string, IncomingAnswer>
   presentation?: PresentationCue[]
   immunityId?: string
-  publicShield?: { id: string; day: number }
-  publicShieldDecisionDay?: number
   votePlans?: import('./votePlans.ts').VotePlans
-  audienceApproval?: Record<string, number>
   dayFlow?: import('./dayFlowState.ts').DayFlow
   castleMoments?: import('./castleLifeBank.ts').CastleMoment[]
   runoffIds?: string[]
@@ -290,26 +292,15 @@ export function hashId(id: string): number {
 }
 
 export function eligibleBanishmentTargets(run: Run, voterId: string): string[] {
-  const shieldId = run.publicShield?.day === run.day ? run.publicShield.id : undefined
   return run.seats
     .filter(
       ({ id, exit }) =>
         !exit &&
         id !== voterId &&
-        (run.phase === 'final-banishment' || (id !== run.immunityId && id !== shieldId)) &&
+        (run.phase === 'final-banishment' || id !== run.immunityId) &&
         (!run.runoffIds || run.runoffIds.includes(id))
     )
     .map(({ id }) => id)
-}
-
-export function publicShieldPending(
-  run: Pick<Run, 'phase' | 'day' | 'options' | 'publicShieldDecisionDay'>
-) {
-  return (
-    (run.phase === 'after-immunity' || run.phase === 'round-table') &&
-    run.options.publicMode &&
-    run.publicShieldDecisionDay !== run.day
-  )
 }
 
 export function commandToken(run: Run): CommandToken {
@@ -360,12 +351,12 @@ export function startRun(
     const { previewCastleRole } = entropy
     const guestIds = seats.map(({ id }) => id)
     const { special, betrayer } = DRAMA_ROLE_ODDS
-    const roll = previewCastleRole ? 0 : roleRandom() * 100
     const standardRole = previewCastleRole === 'loyal' || previewCastleRole === 'betrayer'
+    const previewRole = isCastleRoleId(previewCastleRole) ? previewCastleRole : undefined
+    const roll = standardRole || previewRole ? 0 : roleRandom() * 100
     const roleId = standardRole
       ? undefined
-      : (previewCastleRole ??
-        (roll < special ? seededPick(roleRandom, CASTLE_ROLE_PLAYTEST) : undefined))
+      : (previewRole ?? (roll < special ? seededPick(roleRandom, CASTLE_ROLE_PLAYTEST) : undefined))
     const wantsBetrayer = standardRole
       ? previewCastleRole === 'betrayer'
       : roleId
@@ -392,7 +383,10 @@ export function startRun(
     phase: 'role-reveal',
     day: 1,
     humanId: human.id,
-    options: { ...options },
+    options: {
+      realityMode: options.realityMode,
+      ...(options.castleRoles !== undefined ? { castleRoles: options.castleRoles } : {}),
+    },
     seats,
     private: {
       betrayers,
@@ -476,6 +470,15 @@ export function viewFor(run: Run, actorId: string | null) {
     : null
   const activeActor = actor && !actor.exit
   const teammateIds = knownTeammateIds(run, actorId)
+  const knownConclaveBetrayerIds =
+    actorId === run.humanId &&
+    activeActor &&
+    role === 'betrayer' &&
+    !isConcealedSecretBetrayer(run, actorId)
+      ? (run.private.humanConclaveGuestIds ?? []).filter(
+          (id) => id === actorId || teammateIds.includes(id)
+        )
+      : []
   const nightShieldCount = activeActor
     ? run.private.nightShieldIds.filter((id) => id === actor.id).length
     : 0
@@ -503,6 +506,7 @@ export function viewFor(run: Run, actorId: string | null) {
     day: run.day,
     role,
     teammateIds,
+    knownConclaveBetrayerIds,
     knownNightShieldIds: [...knownNightShieldIds],
     publicNightShieldWinnerIds,
     hasNightShield: nightShieldCount > 0 || purchasedNightShieldActive,
@@ -525,15 +529,6 @@ export function viewFor(run: Run, actorId: string | null) {
             : 'loyal'
           : undefined,
       fullImmunity: !exit && id === run.immunityId,
-      publicShield:
-        !exit &&
-        (run.phase === 'after-immunity' ||
-          run.phase === 'safety' ||
-          run.phase === 'shield-deals' ||
-          run.phase === 'round-table' ||
-          (run.phase === 'table-reveal' && !run.private.pendingTable?.blind)) &&
-        run.day === run.publicShield?.day &&
-        id === run.publicShield.id,
     })),
   }
 }

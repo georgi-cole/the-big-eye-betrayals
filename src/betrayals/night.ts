@@ -372,6 +372,18 @@ export function conclaveGuests(run: Run, actorId: string | null) {
     })
 }
 
+export function rememberHumanConclave(run: Run): Run {
+  if (run.phase !== 'night') return run
+  const met = new Set(run.private.humanConclaveGuestIds)
+  const knownCount = met.size
+  for (const guest of conclaveGuests(run, run.humanId)) {
+    if (!guest.concealed) met.add(guest.id)
+  }
+  return met.size === knownCount
+    ? run
+    : { ...run, private: { ...run.private, humanConclaveGuestIds: [...met] } }
+}
+
 export function resolveNight(
   run: Run,
   token: CommandToken,
@@ -786,6 +798,19 @@ export function getConclaveView(
     ]
   })
   const discussion = composeConclaveConversation(proposals, shieldBriefing, translate)
+  const actor = seats.get(actorId)
+  if (actor && targetIds.length) {
+    discussion.push({
+      speakerId: actor.id,
+      speakerName: actor.name,
+      portrait: actor.portrait,
+      argument: translate(
+        discussion.length
+          ? 'I’ve heard the cases. Let me make my choice.'
+          : 'I’ll have to make this choice alone tonight.'
+      ),
+    })
+  }
   return {
     targetIds,
     proposals,

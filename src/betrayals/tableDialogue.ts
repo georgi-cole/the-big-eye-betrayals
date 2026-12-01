@@ -238,3 +238,84 @@ export function tableDialogue(
       }
     })
 }
+
+export function tableExchangeDialogue(
+  run: Run,
+  { speakerId, targetId, stance, tone, basis }: TableArgument,
+  previous: readonly TableArgument[],
+  t = formatInvestigationMessage
+) {
+  const name = (id: string) => run.seats.find((seat) => seat.id === id)?.name ?? t('that guest')
+  const target = name(targetId)
+  const recent = [...previous].reverse()
+  const accusation = recent.find(
+    (argument) =>
+      argument.targetId === targetId &&
+      argument.speakerId !== speakerId &&
+      argument.stance === undefined
+  )
+  const responder = stance === 'question' && accusation ? accusation.speakerId : targetId
+  let question: string
+  let reply: string
+  if (stance === 'question') {
+    question = accusation
+      ? t('{accuser}, what makes you suspect {target}?', { accuser: name(responder), target })
+      : t('{target}, what are you weighing before you vote?', { target })
+    if (accusation?.evidence || accusation?.investigation) {
+      reply = t('I put the account before the room. Ask me which part you want to go over.')
+    } else if (accusation?.basis === 'record') {
+      reply = t('I was looking back at the last ballot. That vote is where my doubts started.')
+    } else if (accusation?.basis === 'conversation') {
+      reply = t(
+        'Their name came up in a conversation I had. I want a second account before I decide.'
+      )
+    } else if (accusation) {
+      reply = t('It’s my read of them so far. I don’t have anything firmer to offer the room.')
+    } else {
+      const theirCase = recent.find(
+        (argument) => argument.speakerId === targetId && argument.stance === undefined
+      )
+      reply = theirCase
+        ? t('I’m still weighing the case I raised against {target}.', {
+            target: name(theirCase.targetId),
+          })
+        : t('I’m still listening. I’d like to hear a specific case before I put a name down.')
+    }
+  } else if (stance === 'defend') {
+    question = t('I think we should hear {target} out before putting their name down.', { target })
+    reply = accusation
+      ? t('I appreciate that. Ask me directly about what you heard and I’ll answer.')
+      : t('Thanks. I’m still weighing my own vote, and I want to hear what the others think.')
+  } else {
+    question = t(
+      tone === 'forceful'
+        ? '{target}, I want a direct answer. Why should the room keep you?'
+        : '{target}, I have some doubts. I’d like to hear your side.',
+      { target }
+    )
+    reply =
+      tone === 'forceful'
+        ? t(
+            'I’ll answer a charge if you make one. Pressing me harder doesn’t give the room a reason.'
+          )
+        : basis === 'record'
+          ? t('I can talk about my ballot. If a particular vote bothers you, say which one.')
+          : basis === 'conversation'
+            ? t(
+                'If there’s a conversation you want me to explain, tell me which one you heard about.'
+              )
+            : t(
+                'I’m weighing the cases like everyone else. Tell me what you think I’ve done wrong.'
+              )
+  }
+
+  return [
+    {
+      speakerId,
+      targetId: stance === 'question' ? responder : targetId,
+      verb: stance === 'defend' ? 'defends' : 'questions',
+      argument: question,
+    },
+    { speakerId: responder, targetId: speakerId, verb: 'replies to', argument: reply },
+  ]
+}

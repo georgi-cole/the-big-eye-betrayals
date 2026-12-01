@@ -61,7 +61,7 @@ function family(
 const lines: Record<
   | OrdinaryEncounter
   | 'shield-question'
-  | 'public-shield-question'
+  | 'visible-night-shield-question'
   | 'vote-change'
   | 'shield-request',
   VariantFamily[]
@@ -188,9 +188,9 @@ const lines: Record<
       ]
     ),
   ],
-  'public-shield-question': [
+  'visible-night-shield-question': [
     family(
-      'public-shield-direct',
+      'visible-night-shield-direct',
       ['direct', 'strategic'],
       [
         'I saw you win a Night Shield. Are you keeping it for tonight?',
@@ -198,7 +198,7 @@ const lines: Record<
       ]
     ),
     family(
-      'public-shield-private',
+      'visible-night-shield-private',
       ['sincere', 'indirect'],
       [
         'Can I ask you something in private? Did you keep the Night Shield you won?',
@@ -298,7 +298,7 @@ function shieldInteractions(run: Run): IncomingInteraction[] {
   if (!contact || (!response && gaveNightShieldToday(run.social, run.humanId, contact.id, run.day)))
     return messages
   const question = publicNightShieldWinners(run).includes(run.humanId)
-    ? 'public-shield-question'
+    ? 'visible-night-shield-question'
     : 'shield-question'
   const { text } = pickVariantText(
     lines[question],

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { simulateCastleQa } from '../src/betrayals/castleQa.ts'
 import {
+  CASTLE_ROLE_PLAYTEST,
   castleRoleFor,
   eligibleCastleRole,
   influenceUsesRemaining,
@@ -22,7 +23,7 @@ import {
 import { getConclaveView, resolveConclave, revealDawn } from '../src/betrayals/night.ts'
 import { restoreRun, saveRun } from '../src/betrayals/persistence.ts'
 import { revealableCastleRole } from '../src/betrayals/roleDisclosure.ts'
-import { recordSeasonCheckpoints, rewindSeason } from '../src/betrayals/seasonRewards.ts'
+import { recordSeasonCheckpoints } from '../src/betrayals/seasonRewards.ts'
 import { commandToken, startRun, viewFor } from '../src/betrayals/run.ts'
 import { NIGHT_SHIELD_COUNT } from '../src/betrayals/seasonPhases.ts'
 import { applySocialMove } from '../src/betrayals/social.ts'
@@ -42,7 +43,7 @@ function fixture(roleId, phase, day = 5) {
   const run = startRun(
     { id: 'human', name: 'Player' },
     guests,
-    { publicMode: false, realityMode: 'off', castleRoles: true },
+    { realityMode: 'off', castleRoles: true },
     { id: 'role-events', roleSeed: 18, publicSeed: 728, previewCastleRole: roleId }
   )
   const human = castleRoleFor(run, 'human')
@@ -111,43 +112,55 @@ function narrowCast(run, size, keep = []) {
   }
 }
 
-test('Clairvoyant automatically spends three private readings and keeps public-result charges', () => {
-  let run = fixture('clairvoyant', 'safety')
-  assert.equal(castleRoleFor(score(run, true), 'human').used, undefined)
-  for (let use = 1; use <= 4; use++) {
-    const results = reload(score(run))
-    const holder = castleRoleFor(results, 'human')
-    assert.equal(holder.clairvoyantUses, Math.min(use, 3))
-    const hasReading = use <= 3
-    const winningRows = safetyResultsFor(results, 'human').slice(0, NIGHT_SHIELD_COUNT)
-    assert.equal(winningRows.length, NIGHT_SHIELD_COUNT)
-    for (const { name, shield, clairvoyant } of winningRows) {
-      assert.equal(Boolean(name), hasReading)
-      assert.equal(shield, hasReading ? true : undefined)
-      assert.equal(Boolean(clairvoyant), hasReading)
-    }
-    const spectatorRows = safetyResultsFor(results, null)
-    assert.ok(spectatorRows.length >= NIGHT_SHIELD_COUNT)
-    assert.ok(spectatorRows.every(({ name, shield }) => name === null && shield === undefined))
-    run = { ...results, day: run.day + 1, phase: 'safety' }
-  }
-  assert.equal(
-    eligibleCastleRole(narrowCast(fixture('clairvoyant', 'dawn'), 5), 'human', 'clairvoyant'),
-    false
-  )
-})
+test('legacy Clairvoyant cards and readings are removed from seasons and rewind snapshots', () => {
+  const dawn = fixture('diva', 'dawn')
+  const [former, witness, doctor] = dawn.private.castleRoles
+  dawn.private.castleRoles = [
+    {
+      ...former,
+      roleId: 'clairvoyant',
+      status: 'used',
+      clairvoyantUses: 1,
+      used: { roleId: 'clairvoyant', day: dawn.day, shieldIds: [witness.guestId] },
+    },
+    {
+      ...witness,
+      roleId: 'last-will',
+      status: 'used',
+      used: {
+        roleId: 'last-will',
+        day: dawn.day,
+        targetId: 'human',
+        allegiance: 'loyal',
+        revealedRole: 'clairvoyant',
+      },
+    },
+    doctor,
+  ]
+  dawn.activity = [
+    {
+      day: dawn.day,
+      kind: 'season',
+      text: 'Last Will revealed Player as a Loyal with the Clairvoyant role.',
+    },
+  ]
 
-test('a Clairvoyant reading still counts after a rewind to before the Shield Trial', () => {
-  const dawn = recordSeasonCheckpoints(null, fixture('clairvoyant', 'dawn'))
-  const read = score({ ...dawn, phase: 'safety' })
-  const rewind = rewindSeason({
-    ...read,
-    phase: 'night-resolved',
-    private: { ...read.private, pendingNight: { targetId: 'human', blocked: false } },
-  })
-  assert.ok(rewind)
-  assert.equal(castleRoleFor(reload(rewind), 'human').clairvoyantUses, 1)
-  assert.equal(castleRoleFor(score({ ...rewind, phase: 'safety' }), 'human').clairvoyantUses, 2)
+  const restored = reload(recordSeasonCheckpoints(null, dawn))
+  for (const saved of [restored, restored.seasonRewards.day]) {
+    assert.equal(castleRoleFor(saved, 'human'), undefined)
+    assert.deepEqual(
+      saved.private.castleRoles.map(({ roleId }) => roleId),
+      ['last-will', 'doctor']
+    )
+    assert.equal(castleRoleFor(saved, witness.guestId).used.revealedRole, undefined)
+    assert.equal(saved.activity[0].text, 'Last Will revealed Player as a Loyal.')
+  }
+  assert.equal(CASTLE_ROLE_PLAYTEST.includes('clairvoyant'), false)
+
+  const shieldResults = reload(score({ ...restored, phase: 'safety' }))
+  const winners = safetyResultsFor(shieldResults, 'human').slice(0, NIGHT_SHIELD_COUNT)
+  assert.equal(winners.length, NIGHT_SHIELD_COUNT)
+  assert.ok(winners.every(({ name, shield }) => name === null && shield === undefined))
 })
 
 test('Secret Betrayer is sealed until dawn with seventeen guests', () => {
@@ -392,17 +405,16 @@ test('Diva receives one truthful private answer each day', () => {
 
 test('Castle QA advances complete days using the game rules and preserves the wallet', () => {
   const run = fixture('politician', 'role-reveal', 1)
-  const noAudience = () => ({})
-  const firstPhase = simulateCastleQa(run, 'phase', noAudience)
+  const firstPhase = simulateCastleQa(run, 'phase')
   assert.equal(firstPhase.day, 1)
   assert.equal(firstPhase.phase, 'dawn')
-  const nextDay = reload(simulateCastleQa(run, 'day', noAudience))
+  const nextDay = reload(simulateCastleQa(run, 'day'))
   assert.equal(nextDay.day, 2)
   assert.equal(nextDay.phase, 'dawn')
   assert.deepEqual(nextDay.economy, run.economy)
   assert.ok(nextDay.seats.some(({ exit }) => exit))
   assert.ok(!castleRoleFor(nextDay, 'human').used)
-  const followingDay = simulateCastleQa(nextDay, 'day', noAudience)
+  const followingDay = simulateCastleQa(nextDay, 'day')
   assert.equal(followingDay.day, 3)
   assert.deepEqual(followingDay.economy, run.economy)
 })

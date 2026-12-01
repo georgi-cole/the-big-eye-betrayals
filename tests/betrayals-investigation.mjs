@@ -37,7 +37,7 @@ function dawn() {
     ...startRun(
       { id: 'human', name: 'Player' },
       cast,
-      { publicMode: false, realityMode: 'off' },
+      { realityMode: 'off' },
       {
         id: 'social-investigation',
         publicSeed: 823,

@@ -9,7 +9,6 @@ import {
   MAYOR_LAST_DAY,
   ROLE_IMPACT_MIN_CAST,
   mayorUsesRemaining,
-  clairvoyantUsesRemaining,
   influenceUsesRemaining,
 } from './castleRoles'
 import './betrayals-castle-role.css'
@@ -32,8 +31,6 @@ const roleGuide: Partial<Record<RoleCard['roleId'], string>> = {
     'The curse triggers automatically. You start Loyal. A shield, ward, or redirected letter can change whether the curse triggers. After you turn, your new teammates learn you joined them.',
   columbus:
     'During Night, select exactly five other portraits and press Check group. Try grouping a suspect with guests you already trust. A clear result clears all five for the moment of the check.',
-  clairvoyant:
-    'The first three hidden Shield Trial results reveal the winners to you automatically. Public results use no charge. Players can still give shields away afterward. Keep your power secret.',
   'secret-betrayer':
     'While hidden, you receive an anonymous shortlist at Night. Select a guest and cast the deciding murder vote. When seventeen guests remain, you join the Conclave and meet your teammates.',
   'alpha-betrayer':
@@ -146,17 +143,14 @@ export function CastleRoleCard({
   const lastsToFinalFive =
     role.roleId === 'extrasense' ||
     role.roleId === 'columbus' ||
-    role.roleId === 'clairvoyant' ||
     role.roleId === 'diva' ||
     role.roleId === 'introvert' ||
     role.roleId === 'fatigued'
   const remaining = isMayor
     ? mayorUsesRemaining(role)
-    : role.roleId === 'clairvoyant'
-      ? clairvoyantUsesRemaining(role)
-      : role.roleId === 'alpha-betrayer' || role.roleId === 'politician'
-        ? influenceUsesRemaining(role)
-        : undefined
+    : role.roleId === 'alpha-betrayer' || role.roleId === 'politician'
+      ? influenceUsesRemaining(role)
+      : undefined
   let state = t('Expired')
   if (role.status === 'retired') state = t('Retired')
   else if (remaining === 0 || (role.status === 'used' && remaining === undefined && !renews))

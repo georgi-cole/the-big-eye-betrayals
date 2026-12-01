@@ -85,6 +85,11 @@
   font-size: 0.65rem;
 }
 
+.betrayals-safety-results footer {
+  display: grid;
+  gap: 0.6rem;
+}
+
 .betrayals-safety-results footer button {
   width: 100%;
 }

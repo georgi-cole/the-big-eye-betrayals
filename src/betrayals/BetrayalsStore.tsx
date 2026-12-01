@@ -46,14 +46,14 @@ export interface BetrayalsStoreProps {
 }
 
 const STORE_TABS = [
-  { section: 'home', label: 'Featured', icon: 'publicMode', tone: 'featured' },
+  { section: 'home', label: 'Featured', icon: 'tribunalHouse', tone: 'featured' },
   { section: 'vip', label: 'VIP', icon: 'vip', tone: 'vip' },
   { section: 'features', label: 'Feature unlocks', icon: 'dramaMode', tone: 'features' },
   { section: 'items', label: 'Season items', icon: 'survivalMode', tone: 'season' },
 ] as const
 
 const featureMarks = {
-  myPulse: { tone: 'pulse', icon: 'publicMode' },
+  myPulse: { tone: 'pulse', icon: 'vip' },
   realityMode: { tone: 'reality', icon: 'dramaMode' },
   dramaMode: { tone: 'reality', icon: 'dramaMode' },
   noAds: { tone: 'noAds', icon: 'noAds' },

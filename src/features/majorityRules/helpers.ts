@@ -1,4 +1,7 @@
-import { majorityRulesMinorityLimit } from './majorityRulesRules'
+import {
+  BETRAYALS_MAJORITY_MINORITY_GAP_PERCENT,
+  majorityRulesMinorityLimit,
+} from './majorityRulesRules'
 import { mulberry32 } from '../../store/rng'
 import type { AiGameIdentity } from '../../ai/aiGameIdentity'
 import { MAJORITY_RULES_QUESTION_BANK } from './majorityRulesQuestions'
@@ -842,8 +845,9 @@ export function resolveMajorityRulesBallot(params: {
   answers: Record<string, string>
   question: MajorityRulesQuestion
   eliminationCount: number
+  betrayals?: boolean
 }): MajorityRulesBallotResolution {
-  const { activeIds, answers, question, eliminationCount } = params
+  const { activeIds, answers, question, eliminationCount, betrayals = false } = params
   const distribution = countAnswerDistribution(answers, question.options)
   const populatedOptionIds = question.options
     .map((option) => option.id)
@@ -882,7 +886,11 @@ export function resolveMajorityRulesBallot(params: {
 
   const minorityOptionId = tiedOptionIds[0]
   const eliminatedIds = activeIds.filter((playerId) => answers[playerId] === minorityOptionId)
-  if (eliminatedIds.length > majorityRulesMinorityLimit(activeIds.length)) {
+  const highestCount = Math.max(...Object.values(distribution))
+  const clearMinority = betrayals
+    ? (highestCount - minCount) * 100 > highestCount * BETRAYALS_MAJORITY_MINORITY_GAP_PERCENT
+    : eliminatedIds.length <= majorityRulesMinorityLimit(activeIds.length)
+  if (!clearMinority) {
     return {
       kind: 'split',
       distribution,

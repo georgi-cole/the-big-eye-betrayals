@@ -16,6 +16,7 @@ interface Props {
   confirmLabel?: string
   /** Reference mode is used when the player reopens rules during a competition. */
   mode?: 'intro' | 'reference'
+  showMetadata?: boolean
   localize?: (source: string, params?: TranslationParams) => string
 }
 
@@ -52,6 +53,7 @@ export default function MinigameRules({
   onSkip,
   confirmLabel,
   mode = 'intro',
+  showMetadata = true,
   localize = localizeEnglish,
 }: Props) {
   const { t } = useI18n()
@@ -91,7 +93,7 @@ export default function MinigameRules({
         </h2>
         <p className="minigame-rules-description">{localize(description)}</p>
 
-        {!isReference && (
+        {!isReference && showMetadata && (
           <div className="minigame-rules-meta">
             {resolvedGame.key !== 'tetris' && (
               <span>⏱ {formatTime(resolvedGame.timeLimitMs, localize)}</span>

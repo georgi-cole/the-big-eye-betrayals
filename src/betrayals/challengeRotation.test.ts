@@ -15,7 +15,7 @@ function field(size: number, phase: Run['phase'] = 'immunity'): Run {
   const run = startRun(
     { id: 'human', name: 'Georgi' },
     BETRAYALS_AI_POOL,
-    { publicMode: false, realityMode: 'off' },
+    { realityMode: 'off' },
     { id: 'challenge-test', publicSeed: 28, roleSeed: 42 }
   )
   return {
@@ -272,6 +272,43 @@ it('settles Betrayals Majority Rules by ballots even with two players', () => {
   expect(parallel.phase).toBe('winner')
   expect(parallel.activeIds[0]).toBe(parallel.winnerId)
   expect(parallel.finalDuel).toBeNull()
+})
+
+it('ends Betrayals Majority Rules by the eighth ballot even across repeated ties', () => {
+  const participantIds = ['a', 'b', 'c']
+  let game = majorityRules(
+    undefined,
+    initMajorityRules({
+      participantIds,
+      competitionType: 'LOH',
+      seed: 28,
+      humanPlayerId: null,
+      simultaneousFinish: true,
+    })
+  )
+  game = majorityRules(game, advanceIntro())
+
+  for (let round = 1; round <= 8; round++) {
+    expect(game.phase).toBe('question')
+    game = majorityRules(game, lockRound())
+    const { result, revoteNumber } = game.revealState!
+    game = majorityRules(
+      {
+        ...game,
+        revealState: {
+          revoteNumber,
+          result: { ...result, kind: 'split', eliminatedIds: [] },
+        },
+      },
+      advanceReveal()
+    )
+  }
+
+  expect(game.phase).toBe('winner')
+  expect(game.roundNumber).toBe(8)
+  expect(game.activeIds[0]).toBe(game.winnerId)
+  expect(game.activeIds).toHaveLength(participantIds.length)
+  expect(game.finalDuel).toBeNull()
 })
 
 it('honors a reported last place when a game omits the middle placements', () => {

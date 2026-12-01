@@ -2,16 +2,76 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import houseguestGridStyles from '../components/HouseguestGrid/HouseguestGrid.module.css'
 import { BETRAYALS_AI_POOL } from './cast'
+import { rememberHumanConclave } from './night'
+import { restoreRun, saveRun } from './persistence'
 import { Roster } from './Roster'
 import { startRun, viewFor } from './run'
 import type { Run } from './run'
 
 describe('Betrayals roster', () => {
+  it('only badges the Betrayers the player has met at the Conclave', () => {
+    const opening = startRun(
+      { id: 'human', name: 'Georgi' },
+      BETRAYALS_AI_POOL,
+      { realityMode: 'off' },
+      { id: 'test', roleSeed: 81, publicSeed: 45 }
+    )
+    const [human, teammate, recruit, loyal, otherTeammate] = opening.seats
+    const night: Run = {
+      ...opening,
+      phase: 'night',
+      private: { ...opening.private, betrayers: [human.id, teammate.id, otherTeammate.id] },
+    }
+    const roster = render(
+      <Roster view={viewFor(night, human.id)} humanId={human.id} onSelect={vi.fn()} />
+    )
+    expect(roster.container.querySelector('[data-private-betrayer]')).toBeNull()
+
+    const met = rememberHumanConclave(night)
+    saveRun(localStorage, 'conclave-roster-test', met)
+    const restored = restoreRun(localStorage, 'conclave-roster-test')
+    expect(restored).toMatchObject({
+      status: 'ready',
+      run: { private: { humanConclaveGuestIds: [human.id, teammate.id, otherTeammate.id] } },
+    })
+    const later: Run = {
+      ...met,
+      day: 2,
+      phase: 'social',
+      private: { ...met.private, betrayers: [...met.private.betrayers, recruit.id] },
+    }
+    roster.rerender(
+      <Roster view={viewFor(later, human.id)} humanId={human.id} onSelect={vi.fn()} />
+    )
+    const teammateSeat = screen.getByRole('button', { name: teammate.name + ', Betrayer' })
+    expect(teammateSeat.querySelector('[data-private-betrayer]')).toBeInTheDocument()
+    expect(teammateSeat).not.toHaveAttribute('data-role')
+    expect(screen.getByRole('button', { name: recruit.name })).toBeInTheDocument()
+    expect(viewFor(later, loyal.id).knownConclaveBetrayerIds).toEqual([])
+    expect(viewFor(later, null).knownConclaveBetrayerIds).toEqual([])
+    expect(
+      viewFor(rememberHumanConclave({ ...later, phase: 'night' }), human.id)
+        .knownConclaveBetrayerIds
+    ).toContain(recruit.id)
+  })
+
+  it('keeps hoods secret from a concealed Secret Betrayer', () => {
+    const opening = startRun(
+      { id: 'human', name: 'Georgi' },
+      BETRAYALS_AI_POOL,
+      { realityMode: 'off', castleRoles: true },
+      { id: 'test', roleSeed: 81, publicSeed: 45, previewCastleRole: 'secret-betrayer' }
+    )
+    const night: Run = { ...opening, phase: 'night' }
+    expect(rememberHumanConclave(night)).toBe(night)
+    expect(viewFor(night, night.humanId).knownConclaveBetrayerIds).toEqual([])
+  })
+
   it('fits the canonical cast into 25 seats and displays a Night Shield privately', () => {
     const run = startRun(
       { id: 'human', name: 'Georgi' },
       BETRAYALS_AI_POOL,
-      { publicMode: true, realityMode: 'off' },
+      { realityMode: 'off' },
       { id: 'test', roleSeed: 81, publicSeed: 45 }
     )
     const recipient = run.seats[1]
@@ -19,7 +79,6 @@ describe('Betrayals roster', () => {
       ...run,
       phase: 'round-table',
       immunityId: run.seats[2].id,
-      publicShield: { id: run.seats[3].id, day: 1 },
       private: { ...run.private, nightShieldIds: [run.humanId, recipient.id] },
     }
     const onSelect = vi.fn()
@@ -32,7 +91,6 @@ describe('Betrayals roster', () => {
     expect(within(humanSeat).getByText('Georgi')).toHaveClass(houseguestGridStyles.nameOverlay)
     expect(within(grid).getByRole('button', { name: recipient.name })).toBeInTheDocument()
     expect(within(grid).getByRole('button', { name: /Full Immunity/ })).toBeInTheDocument()
-    expect(within(grid).getByRole('button', { name: /Public Shield/ })).toBeInTheDocument()
     roster.rerender(
       <Roster view={viewFor(roundTable, null)} humanId={run.humanId} onSelect={onSelect} />
     )
@@ -43,7 +101,7 @@ describe('Betrayals roster', () => {
     const run = startRun(
       { id: 'human', name: 'Georgi' },
       BETRAYALS_AI_POOL,
-      { publicMode: false, realityMode: 'off' },
+      { realityMode: 'off' },
       { id: 'test', roleSeed: 81, publicSeed: 45 }
     )
     const [, nightExit, blindBanishment, revealedBanishment] = run.seats

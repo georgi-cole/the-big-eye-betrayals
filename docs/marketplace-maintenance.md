@@ -52,6 +52,17 @@ store listings or change configured prices.
 
 ## Review log
 
+- 2026-12-02. Betrayals offers a voluntary rewarded ad when Shield Trial
+  winners are hidden. The reward shows the original winners privately. VIP
+  and No Ads still suppress automatic interstitials. The Clairvoyant role is
+  retired from Drama Mode, and saved seasons still open.
+
+- 2026-12-01. The Betrayals Season log is available to every player. My Pulse
+  remains a standalone unlock and a VIP benefit for private conversations,
+  intel, commitments, and notes. Every player can speak at the Round Table.
+  Reality Mode includes witness and evidence actions. The shorter challenge
+  briefings use the existing game access rules.
+
 - 2026-12-01. Reviewed the Risk Wheel: Abyss backdrop, mobile safe-area layout,
   and spin/audio lifecycle repair. Existing Betrayals sectors, odds, scoring,
   rules, rewards and Standard/premium presentation access remain unchanged.

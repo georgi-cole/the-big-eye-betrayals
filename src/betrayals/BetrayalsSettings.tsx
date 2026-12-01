@@ -140,11 +140,6 @@ export default function BetrayalsSettings({
       </div>
       <section className="betrayals-preference-group betrayals-preference-season">
         <h3>{t('Next season')}</h3>
-        <PreferenceSwitch
-          name={t('Public Mode')}
-          checked={seasonOptions.publicMode}
-          onToggle={() => updatePreferences({ seasonPublicMode: !seasonOptions.publicMode })}
-        />
         {commerce.dramaMode ? (
           <PreferenceSwitch
             name={t('Drama Mode')}

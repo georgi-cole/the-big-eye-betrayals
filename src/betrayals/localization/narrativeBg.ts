@@ -37,10 +37,8 @@ export const betrayalsNarrativeBg: Readonly<Record<string, string>> = {
   'This challenge': 'Това изпитание',
   'adds to the pot. In the finale, banished roles stay sealed until the season ends.':
     'увеличава наградния фонд. Във финала ролите на прогонените остават в тайна до края на сезона.',
-  'has the Public Shield. The floor is open.': 'има Щита на публиката. Думата е ваша.',
   'Your vote:': 'Твоят глас:',
   '. Choose among the tied contestants.': '. Избери между участниците с равен брой гласове.',
-  'has the Public Shield.': 'има Щита на публиката.',
   'Last Will revealed {name} as a Betrayer.': 'Завещанието разкри {name} като Предател.',
   'Last Will revealed {name} as a Loyal.': 'Завещанието разкри {name} като Лоялен.',
   'Last Will revealed {name} as a Betrayer with the {role} role.':

@@ -8,7 +8,7 @@ function season(overrides: Partial<Run> = {}): Run {
     ...startRun(
       { id: 'human', name: 'You' },
       BETRAYALS_AI_POOL,
-      { publicMode: false, realityMode: 'off' },
+      { realityMode: 'off' },
       { id: 'ad-season', roleSeed: 35, publicSeed: 23 }
     ),
     day: 3,

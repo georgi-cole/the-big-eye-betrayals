@@ -44,11 +44,6 @@ export const betrayalsTutorialLessons = {
     body: 'The crown marks the guest with Full Immunity. Use the time after the trial to talk to other guests before the vote.',
     target: tv,
   },
-  'audience-shield': {
-    title: 'The Public Shield',
-    body: 'Reveal whom the audience chose. This shield protects its holder from banishment at today’s Round Table.',
-    target: play,
-  },
   social: {
     title: 'Talk to the guests',
     body: 'Open Social to build trust, share suspicions or discuss a vote. Use Play when you are ready for the next event.',
@@ -86,7 +81,7 @@ export const betrayalsTutorialLessons = {
   },
   'safety-results': {
     title: 'Check the shield results',
-    body: 'Use Play to follow the results when you sit out. A Night Shield can protect a guest from a night attack.',
+    body: 'Use Play to follow the results when you sit out. If the winners are hidden, you can watch an optional ad to see who earned the Night Shields.',
     target: play,
   },
   'shield-deals': {
@@ -106,7 +101,7 @@ export const betrayalsTutorialLessons = {
   },
   'table-target': {
     title: 'Choose someone to banish',
-    body: 'Select an eligible portrait. Full Immunity and a Public Shield keep guests off the Round Table ballot.',
+    body: 'Select an eligible portrait. Guests with Full Immunity are safe from the Round Table vote.',
     target: cast,
   },
   'open-runoff': {
@@ -130,7 +125,7 @@ export const betrayalsTutorialLessons = {
     target: play,
   },
   cocktails: {
-    title: 'Review the public votes',
+    title: 'Review the votes',
     body: 'Use All votes in the TV to review who voted for whom. You can talk to guests before moving on to Night.',
     target: tv,
   },
@@ -146,7 +141,7 @@ export const betrayalsTutorialLessons = {
   },
   'conclave-discussion': {
     title: 'Listen to your teammates',
-    body: 'Hear who the other Betrayers want to target. Continue through the discussion to open your private ballot.',
+    body: 'Hear who the other Betrayers want to target. Dark red hoods will mark the Betrayers you meet here. Continue through the discussion to open your private ballot.',
     target: conclaveAdvance + ', ' + play,
   },
   'conclave-target': {

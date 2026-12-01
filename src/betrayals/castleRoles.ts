@@ -9,7 +9,6 @@ export const INFLUENCE_ROLE_MAX_USES = 2
 export const MAYOR_LAST_DAY = 10
 export const COLUMBUS_GROUP_SIZE = 5
 export const ROLE_IMPACT_MIN_CAST = 8
-export const CLAIRVOYANT_MAX_USES = 3
 export const SECRET_BETRAYER_CAST = 17
 export const CHANGE_OF_HEART_CAST = 13
 export const DRAMA_ROLE_ODDS = { special: 85, betrayer: 10, loyal: 5 } as const
@@ -119,12 +118,6 @@ export const CASTLE_ROLE_CATALOG = {
     description: 'Receive a private offer to turn after the cast reaches thirteen guests.',
     faction: 'loyal',
   },
-  clairvoyant: {
-    title: 'Clairvoyant',
-    description:
-      'Privately see who won Night Shields on up to three Shield Trial results screens before the Final Five.',
-    faction: 'loyal',
-  },
 } as const satisfies Record<string, CastleRoleDetails>
 
 export type CastleRoleId = keyof typeof CASTLE_ROLE_CATALOG
@@ -136,7 +129,6 @@ export type CastleRoleUse =
   | { roleId: 'doctor'; day: number; targetId: string }
   | { roleId: 'extrasense'; day: number; targetId: string; hasRole: boolean }
   | { roleId: 'columbus'; day: number; guestIds: readonly string[]; hasBetrayer: boolean }
-  | { roleId: 'clairvoyant'; day: number; shieldIds: readonly string[] }
   | { roleId: 'mayor' | 'cursed' | NightPower; day: number }
   | { roleId: 'secret-betrayer' | 'alpha-betrayer' | 'bad-witch' | 'change-of-heart'; day: number }
   | { roleId: 'fatigued'; day: number; challenge: 'immunity' | 'safety' }
@@ -173,7 +165,6 @@ export type CastleRoleCard = {
   selfWardUsed?: true
   mayorUses?: number
   influenceUses?: number
-  clairvoyantUses?: number
   boundBetrayerId?: string
 }
 
@@ -202,21 +193,25 @@ const lateEffects: ReadonlySet<CastleRoleId> = new Set([
   'introvert',
   'fatigued',
   'diva',
-  'clairvoyant',
 ])
 
 export function isCastleRoleId(roleId: unknown): roleId is CastleRoleId {
   return typeof roleId === 'string' && Object.hasOwn(CASTLE_ROLE_CATALOG, roleId)
 }
 
-export function compatibleCastleRoleTrio(roles: readonly CastleRoleId[]): boolean {
+// Older seasons may have a pair after removing the Clairvoyant card.
+export function compatibleCastleRoleLineup(roles: readonly CastleRoleId[]): boolean {
   return (
-    roles.length === CASTLE_ROLE_COUNT &&
-    new Set(roles).size === CASTLE_ROLE_COUNT &&
+    (roles.length === CASTLE_ROLE_COUNT || roles.length === CASTLE_ROLE_COUNT - 1) &&
+    new Set(roles).size === roles.length &&
     roles.filter((roleId) => CASTLE_ROLE_CATALOG[roleId].faction === 'betrayer').length <= 1 &&
     roles.some((roleId) => visibleEffects.has(roleId)) &&
     incompatible.every(([left, right]) => !roles.includes(left) || !roles.includes(right))
   )
+}
+
+export function compatibleCastleRoleTrio(roles: readonly CastleRoleId[]): boolean {
+  return roles.length === CASTLE_ROLE_COUNT && compatibleCastleRoleLineup(roles)
 }
 
 export function castleRoleTrios(
@@ -276,12 +271,6 @@ export function mayorUsesRemaining(card: CastleRoleCard): number {
   return MAYOR_MAX_USES - (card.mayorUses ?? (card.used?.roleId === 'mayor' ? 1 : 0))
 }
 
-export function clairvoyantUsesRemaining(card: CastleRoleCard): number {
-  return (
-    CLAIRVOYANT_MAX_USES - (card.clairvoyantUses ?? (card.used?.roleId === 'clairvoyant' ? 1 : 0))
-  )
-}
-
 export function influenceUsesRemaining(card: CastleRoleCard): number {
   return (
     INFLUENCE_ROLE_MAX_USES - (card.influenceUses ?? (card.used?.roleId === card.roleId ? 1 : 0))
@@ -291,7 +280,6 @@ export function influenceUsesRemaining(card: CastleRoleCard): number {
 function hasRoleUseAvailable(card: CastleRoleCard, day: number): boolean {
   if (card.status === 'retired' || card.used?.day === day) return false
   if (card.roleId === 'mayor') return day <= MAYOR_LAST_DAY && mayorUsesRemaining(card) > 0
-  if (card.roleId === 'clairvoyant') return clairvoyantUsesRemaining(card) > 0
   if (card.roleId === 'alpha-betrayer' || card.roleId === 'politician')
     return influenceUsesRemaining(card) > 0
   return (
@@ -353,24 +341,6 @@ export function recordCastleRoleUse(run: Run, card: CastleRoleCard, used: Castle
     used,
     ...(influence && { influenceUses: INFLUENCE_ROLE_MAX_USES - influenceUsesRemaining(card) + 1 }),
   })
-}
-
-export function recordClairvoyantResults(
-  run: Run,
-  shieldIds: readonly string[],
-  publicResults: boolean
-): Run {
-  if (publicResults || shieldIds.length === 0) return run
-  const card = run.private.castleRoles?.find(({ roleId }) => roleId === 'clairvoyant')
-  if (!card || !eligibleCastleRole(run, card.guestId, 'clairvoyant')) return run
-  return recordCastleRoleUse(
-    run,
-    {
-      ...card,
-      clairvoyantUses: CLAIRVOYANT_MAX_USES - clairvoyantUsesRemaining(card) + 1,
-    },
-    { roleId: 'clairvoyant', day: run.day, shieldIds: [...shieldIds] }
-  )
 }
 
 export function introvertDay(run: Run, id: string): boolean {

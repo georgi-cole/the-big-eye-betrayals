@@ -137,15 +137,19 @@ export function recordGameActivity(previous: Run | null, next: Run): Run {
   if (next.immunityId && next.immunityId !== previous.immunityId) {
     add(`${guestName(next, next.immunityId)} won immunity.`)
   }
-  if (next.publicShield && next.publicShield.day !== previous.publicShield?.day) {
-    add(`${guestName(next, next.publicShield.id)} received the Public Shield.`)
-  }
   if (next.pot > previous.pot) {
     add(`${(next.pot - previous.pot).toLocaleString()} was added to the pot.`)
   }
-  if (next.tableSway?.investigation && next.tableSway !== previous.tableSway) {
+  const lastArgument = next.tableArguments?.at(-1)
+  const tableCase =
+    next.tableSway !== previous.tableSway
+      ? next.tableSway
+      : next.tableArguments !== previous.tableArguments && lastArgument?.exchange
+        ? lastArgument
+        : undefined
+  if (tableCase?.investigation) {
     add(
-      `You brought an account about ${guestName(next, next.tableSway.targetId)} to the Round Table.`,
+      `You brought an account about ${guestName(next, tableCase.targetId)} to the Round Table.`,
       'conversation'
     )
   }

@@ -55,12 +55,13 @@ export function Roster({
         const selectable = !selectableIds || selectableIds.includes(seat.id)
         const tied = runoffIds?.includes(seat.id)
         const confirmedRole = seat.exit?.revealedRole ?? seat.finaleRole
-        const roleLabel = confirmedRole && (confirmedRole === 'betrayer' ? 'Betrayer' : 'Loyal')
+        const knownBetrayer = !cause && view.knownConclaveBetrayerIds.includes(seat.id)
+        const sigilRole = confirmedRole ?? (knownBetrayer ? 'betrayer' : undefined)
+        const roleLabel = sigilRole && (sigilRole === 'betrayer' ? 'Betrayer' : 'Loyal')
         const exitLabel = cause && (cause === 'banished' ? 'Banished' : 'Eliminated at Night')
         const status = [
           tied && 'Tied in the runoff',
           seat.fullImmunity && 'Full Immunity',
-          seat.publicShield && 'Public Shield',
           nightShield,
           asleep && 'Asleep',
           exitLabel,
@@ -138,26 +139,22 @@ export function Roster({
                   {t('Tied')}
                 </span>
               )}
-              {confirmedRole && (
+              {sigilRole && (
                 <span
                   className="betrayals-roster__role"
-                  data-role-sigil={confirmedRole}
+                  data-role-sigil={sigilRole}
+                  data-private-betrayer={!confirmedRole && knownBetrayer ? true : undefined}
                   aria-hidden="true"
                   title={roleLabel ? t(roleLabel) : undefined}
                 >
-                  <CastSigil kind={confirmedRole === 'betrayer' ? 'betrayer' : 'loyal'} />
+                  <CastSigil kind={sigilRole === 'betrayer' ? 'betrayer' : 'loyal'} />
                 </span>
               )}
-              {(seat.fullImmunity || seat.publicShield || nightShield) && (
+              {(seat.fullImmunity || nightShield) && (
                 <span className="betrayals-roster__protections" aria-hidden="true">
                   {seat.fullImmunity && (
                     <span title={t('Full Immunity')} data-protection="immunity">
                       <CastSigil kind="immunity" />
-                    </span>
-                  )}
-                  {seat.publicShield && (
-                    <span title={t('Public Shield')} data-protection="public">
-                      <CastSigil kind="public" />
                     </span>
                   )}
                   {nightShield && (

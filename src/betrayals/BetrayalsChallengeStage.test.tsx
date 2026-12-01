@@ -17,6 +17,21 @@ function Experience() {
 }
 
 describe('Betrayals premium challenge briefing', () => {
+  it.each(['majorityRules', 'percentagePanic'])(
+    'gives the %s rules more room by hiding the metadata chips',
+    (key) => {
+      render(
+        <BetrayalsChallengeStage title="Immunity" game={getGame(key)!} onForfeit={vi.fn()}>
+          <Experience />
+        </BetrayalsChallengeStage>
+      )
+
+      expect(screen.queryByText(/No limit/)).not.toBeInTheDocument()
+      expect(screen.getByText('How to Play')).toBeVisible()
+      expect(screen.getByRole('button', { name: 'Start competition' })).toBeVisible()
+    }
+  )
+
   it('uses the actual VIP duration/instructions even if standard localization metadata is present', () => {
     const game = {
       ...getGame('quickTapSeasons')!,

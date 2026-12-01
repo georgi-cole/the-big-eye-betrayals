@@ -71,6 +71,7 @@ export function BetrayalsChallengeStage({
         <MinigameRules
           game={rulesGame}
           localize={t}
+          showMetadata={rulesGame.key !== 'majorityRules' && rulesGame.instructions.length <= 4}
           onConfirm={() => {
             setCommittedAccess(premiumGames)
             setPhase('countdown')

@@ -13,7 +13,7 @@ function start() {
       id: 'guest-' + index,
       name: 'Guest ' + index,
     })),
-    { publicMode: false, realityMode: 'off' },
+    { realityMode: 'off' },
     { id: 'season-rewards', publicSeed: 28, roleSeed: 42 }
   )
 }

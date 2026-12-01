@@ -20,7 +20,7 @@ function atNight(publicSeed = 1320) {
       name: 'Contestant ' + index,
       portrait: 'portrait-' + index,
     })),
-    { publicMode: false, realityMode: 'off' },
+    { realityMode: 'off' },
     { id: 'night', roleSeed: 4, publicSeed }
   )
   run.phase = 'night'
@@ -165,6 +165,34 @@ test('the Conclave puts a reply beside the nomination and avoids repeating the s
   assert.match(lines[0].argument, /^Ivy\./)
   assert.equal(lines[1].argument, reply.argument)
   assert.match(lines[2].argument, /Aria/)
+})
+
+test('every speaker gets a turn even when everyone makes the same case', () => {
+  const proposals = ['ash', 'finn', 'rune', 'ivy'].map((speakerId) => ({
+    speakerId,
+    speakerName: speakerId,
+    nomineeId: 'aria',
+    nomineeName: 'Aria',
+    argument: 'Aria is building a case against us.',
+  }))
+  const lines = composeConclaveConversation(proposals, [])
+  assert.deepEqual(
+    lines.map(({ speakerId }) => speakerId),
+    proposals.map(({ speakerId }) => speakerId)
+  )
+  assert.equal(lines.filter(({ argument }) => argument.includes(proposals[0].argument)).length, 1)
+  assert.ok(lines.slice(1).every(({ argument }) => argument === 'I agree about Aria.'))
+})
+
+test('the Conclave gives each attending Betrayer a turn before the player makes their choice', () => {
+  const run = atNight()
+  run.private.betrayers = run.seats.slice(0, 5).map(({ id }) => id)
+  const { discussion } = getConclaveView(run, run.humanId)
+  assert.deepEqual(
+    [...new Set(discussion.map(({ speakerId }) => speakerId))].sort(),
+    [...run.private.betrayers].sort()
+  )
+  assert.equal(discussion.at(-1).speakerId, run.humanId)
 })
 
 test('a 2–2 first ballot pauses for a saved runoff and the verdict states what decided it', () => {

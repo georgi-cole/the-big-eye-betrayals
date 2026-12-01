@@ -23,7 +23,6 @@ export function revealableCastleRole(run: Run) {
   const card = castleRoleFor(run, run.humanId)
   if (
     card &&
-    card.roleId !== 'clairvoyant' &&
     card.roleId !== 'diva' &&
     card.status !== 'retired' &&
     CASTLE_ROLE_CATALOG[card.roleId].faction === 'loyal'

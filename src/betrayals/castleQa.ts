@@ -13,14 +13,13 @@ import {
   resolveNightCastleRole,
   revealDawn,
 } from './night.ts'
-import { awardPublicShield } from './publicShield.ts'
 import {
   answerRecruitment,
   recruitmentFor,
   recruitmentPending,
   requiredRecruiterId,
 } from './recruitment.ts'
-import { acknowledgeRole, commandToken, publicShieldPending, type Run } from './run.ts'
+import { acknowledgeRole, commandToken, type Run } from './run.ts'
 import { recordSeasonCheckpoints } from './seasonRewards.ts'
 import { fireBallots, resolveEndVote } from './settlement.ts'
 import {
@@ -58,20 +57,13 @@ export function qaDestinationReached(run: Run, destination: QaDestination): bool
     : run.phase === destination
 }
 
-type AudienceApproval = (run: Run) => Record<string, number>
-
-function simulateBeat(run: Run, getAudienceApproval: AudienceApproval): Run {
+function simulateBeat(run: Run): Run {
   const token = commandToken(run)
   if (run.private.departurePower) return resolveDeparturePower(run, token)
   const required = getIncomingInteractions(run).find(
     ({ required, response }) => required && !response
   )
   if (required) return respondToIncomingInteraction(run, token, required.id, 'dismiss')
-  if (publicShieldPending(run)) {
-    const approval = getAudienceApproval(run)
-    const awarded = awardPublicShield(run, token, approval)
-    return awarded === run ? run : { ...awarded, audienceApproval: approval }
-  }
 
   const human = run.humanId
   const random = mulberry32(run.publicSeed ^ Math.imul(run.day, 4187) ^ run.revision)
@@ -133,7 +125,6 @@ function simulateBeat(run: Run, getAudienceApproval: AudienceApproval): Run {
 export function simulateCastleQa(
   run: Run,
   advance: QaAdvance,
-  getAudienceApproval: AudienceApproval,
   landingPresentation?: (before: Run, after: Run) => Run['presentation']
 ) {
   const quickAdvance = advance === 'phase' || advance === 'day' || advance === 'season'
@@ -141,7 +132,7 @@ export function simulateCastleQa(
   let current: Run = { ...run, presentation: undefined, pendingAdBreak: undefined }
   const limit = advance === 'phase' || advance === 'day' ? 160 : 1024
   for (let step = 0; step < limit; step++) {
-    let next = simulateBeat(current, getAudienceApproval)
+    let next = simulateBeat(current)
     if (next === current) return
     if (next.phase !== current.phase && (next.phase === 'dawn' || next.phase === 'final-challenge'))
       next = openDayFlow(next)

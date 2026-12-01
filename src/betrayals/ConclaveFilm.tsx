@@ -60,7 +60,7 @@ function stageGuest(member: CinematicCastMember, index: number): StageGuest {
   if (member.concealed) return guest
   const look = cinematicLookId(member)
   return look && filmedLooks.has(look)
-    ? { ...guest, art: directory + 'full/' + look + '.webp' }
+    ? { ...guest, art: directory + 'full/' + look + '.webp', portrait: member.portrait }
     : { ...guest, portrait: member.portrait }
 }
 
@@ -300,7 +300,7 @@ export function ConclaveFilm({
       if (key !== shotKey) {
         orbit.current = 0
         pan = 0
-        from = camera
+        from = shot.frame === 'portrait' ? getCamera(shot, cast, -0.07) : camera
         shotStart = ms
         shotKey = key
       }

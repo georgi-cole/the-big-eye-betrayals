@@ -1,6 +1,7 @@
 import {
   CAST_SIZE,
   INCOMING_ANSWERS,
+  MAX_TABLE_INTERACTIONS,
   MAX_TABLE_ROUNDS,
   NIGHT_SHIELD_MOVES,
   PHASES,
@@ -13,12 +14,11 @@ import { isAllianceConsultationTopic } from './allianceConsultation.ts'
 import {
   CASTLE_ROLE_CATALOG,
   COLUMBUS_GROUP_SIZE,
-  CLAIRVOYANT_MAX_USES,
   INFLUENCE_ROLE_MAX_USES,
   MAYOR_LAST_DAY,
   MAYOR_MAX_USES,
   castleRoleFor,
-  compatibleCastleRoleTrio,
+  compatibleCastleRoleLineup,
   isCastleRoleId,
   isConcealedSecretBetrayer,
   eligibleCastleRole,
@@ -33,12 +33,12 @@ import { validBetrayalsEconomy } from './economy.ts'
 import { LEGACY_RECRUITMENT_END_DAY, recruitmentAnswerFor, recruitmentFor } from './recruitment.ts'
 import { activeBetrayerIds } from './run.ts'
 import { fireRulesFor } from './fireRules.ts'
+import { prepareVotePlans } from './votePlans.ts'
 import {
   FINALE_CAST_SIZE,
   FINAL_SURVIVOR_COUNT,
   MAX_BETRAYERS,
   MIN_BETRAYERS,
-  NIGHT_SHIELD_COUNT,
 } from './seasonPhases.ts'
 import {
   CASTLE_ROOMS,
@@ -208,6 +208,8 @@ function validSafetyStandings(value: unknown, ids: Set<string>, day: number): bo
     standings.day < 1 ||
     standings.day > day ||
     (standings.publicResults !== undefined && typeof standings.publicResults !== 'boolean') ||
+    (standings.rewardedReveal !== undefined &&
+      (standings.rewardedReveal !== true || standings.publicResults === true)) ||
     (standings.dealsClosed !== undefined && standings.dealsClosed !== true) ||
     (standings.requestId !== undefined && !validIds([standings.requestId], ids, 1, 1)) ||
     !Array.isArray(standings.rows)
@@ -632,17 +634,27 @@ function validInvestigationChoice(value: unknown, targetId: string, reports: unk
   )
 }
 
-function validTableArguments(value: unknown, ids: Set<string>, reports?: unknown): boolean {
+function validTableArguments(
+  value: unknown,
+  ids: Set<string>,
+  humanId: string,
+  reports?: unknown
+): boolean {
   if (value === undefined) return true
-  if (!Array.isArray(value) || value.length > 5) return false
+  if (!Array.isArray(value) || value.length > CAST_SIZE - 1 + MAX_TABLE_INTERACTIONS) return false
   const speakers = new Set<string>()
+  let humanTurns = 0
   return value.every((entry: unknown) => {
     const argument = asObject(entry)
     if (
       !argument ||
       typeof argument.speakerId !== 'string' ||
       typeof argument.targetId !== 'string' ||
-      speakers.has(argument.speakerId) ||
+      (argument.speakerId !== humanId && speakers.has(argument.speakerId)) ||
+      (argument.exchange !== undefined &&
+        (argument.exchange !== true || argument.speakerId !== humanId)) ||
+      (argument.speakerId === humanId &&
+        ++humanTurns > (argument.exchange ? MAX_TABLE_INTERACTIONS : 1)) ||
       !validIds([argument.speakerId, argument.targetId], ids, 2, 2) ||
       (argument.tone !== 'careful' && argument.tone !== 'forceful') ||
       (argument.stance !== undefined &&
@@ -881,7 +893,6 @@ function validCastleRoleUse(
       !(item.guestIds as string[]).includes(guestId) &&
       typeof item.hasBetrayer === 'boolean'
     )
-  if (roleId === 'clairvoyant') return validIds(item.shieldIds, seats, 0, NIGHT_SHIELD_COUNT + 1)
   if (roleId === 'fatigued') return item.challenge === 'immunity' || item.challenge === 'safety'
   if (
     roleId === 'mayor' ||
@@ -965,12 +976,6 @@ function validCastleRoles(
         (card.roleId !== 'dark-angel' ||
           typeof card.boundBetrayerId !== 'string' ||
           !betrayers.has(card.boundBetrayerId))) ||
-      (card.clairvoyantUses !== undefined &&
-        (card.roleId !== 'clairvoyant' ||
-          typeof card.clairvoyantUses !== 'number' ||
-          !Number.isInteger(card.clairvoyantUses) ||
-          card.clairvoyantUses < 1 ||
-          card.clairvoyantUses > CLAIRVOYANT_MAX_USES)) ||
       (card.selfWardUsed !== undefined &&
         (card.roleId !== 'doctor' || card.selfWardUsed !== true)) ||
       (card.mayorUses !== undefined &&
@@ -998,7 +1003,7 @@ function validCastleRoles(
     roles.push(card.roleId)
     guests.add(card.guestId)
   }
-  return compatibleCastleRoleTrio(roles)
+  return compatibleCastleRoleLineup(roles)
 }
 
 function validNightCastleEffect(run: Run): boolean {
@@ -1190,7 +1195,6 @@ function isRun(value: unknown): value is Run {
   const ids = new Set(item.seats.map(({ id }) => id))
   const options = asObject(item.options)
   const hidden = asObject(item.private)
-  const shield = asObject(item.publicShield)
   const pendingTable = asObject(hidden?.pendingTable)
   const pendingNight = asObject(hidden?.pendingNight)
   const departurePower = asObject(hidden?.departurePower)
@@ -1216,7 +1220,6 @@ function isRun(value: unknown): value is Run {
         adBreak.day <= item.day &&
         ['banishment', 'murder', 'final-vote'].includes(adBreak.kind as string))) &&
     options &&
-    typeof options.publicMode === 'boolean' &&
     (options.castleRoles === undefined || typeof options.castleRoles === 'boolean') &&
     ['off', 'casual', 'tv', 'adult'].some((preset) => preset === options.realityMode) &&
     hidden &&
@@ -1227,6 +1230,14 @@ function isRun(value: unknown): value is Run {
       MIN_BETRAYERS,
       MAX_BETRAYERS + LEGACY_RECRUITMENT_END_DAY + 2
     ) &&
+    (hidden.humanConclaveGuestIds === undefined ||
+      (validIds(
+        hidden.humanConclaveGuestIds,
+        new Set(hidden.betrayers as string[]),
+        1,
+        CAST_SIZE
+      ) &&
+        (hidden.humanConclaveGuestIds as string[]).includes(item.humanId))) &&
     validRecruitment(value as Run, hidden.recruitment, ids) &&
     validLoyalSweep(value as Run, item.loyalSweep) &&
     (options.castleRoles === true
@@ -1276,8 +1287,8 @@ function isRun(value: unknown): value is Run {
         validTableCount({ round: 1, ballots: lastTable.revealedBallots, tiedIds: [] }, ids))) &&
     validInvestigation(item.investigation, ids, item.humanId, item.day) &&
     validCastleMoments(item.castleMoments, ids, item.humanId, item.day, item.investigation) &&
-    validTableArguments(item.tableArguments, ids, reports) &&
-    validTableArguments(lastTable?.campaigns, ids, reports) &&
+    validTableArguments(item.tableArguments, ids, item.humanId, reports) &&
+    validTableArguments(lastTable?.campaigns, ids, item.humanId, reports) &&
     validCaseReviews(item.caseReviews, ids, item.day) &&
     validWitnessLead(item.witnessLead, ids, item.day) &&
     (item.tableSway == null ||
@@ -1383,15 +1394,7 @@ function isRun(value: unknown): value is Run {
         validSealedBallot(value as Run, ids)
       : hidden.pendingNight === undefined) &&
     (item.immunityId === undefined ||
-      (typeof item.immunityId === 'string' && ids.has(item.immunityId))) &&
-    (item.publicShield === undefined ||
-      (shield &&
-        typeof shield.id === 'string' &&
-        ids.has(shield.id) &&
-        typeof shield.day === 'number' &&
-        Number.isSafeInteger(shield.day) &&
-        shield.day >= 1 &&
-        shield.day <= item.day))
+      (typeof item.immunityId === 'string' && ids.has(item.immunityId)))
   )
 }
 
@@ -1406,11 +1409,95 @@ export function abandonRun(storage: StorageAdapter, profileId: string, run: Run)
   )
 }
 
+function removeLegacyAudienceState(savedRun: Run): Run {
+  const legacy = savedRun as Run & {
+    options: Run['options'] & { publicMode?: boolean }
+    publicShield?: unknown
+    publicShieldDecisionDay?: unknown
+    audienceApproval?: unknown
+  }
+  if (
+    !('publicMode' in legacy.options) &&
+    !('publicShield' in legacy) &&
+    !('publicShieldDecisionDay' in legacy) &&
+    !('audienceApproval' in legacy)
+  ) {
+    return savedRun
+  }
+  const run = { ...legacy, options: { ...legacy.options } }
+  const needsVotePlans = run.phase === 'after-immunity' && run.options.publicMode === true
+  delete run.options.publicMode
+  delete run.publicShield
+  delete run.publicShieldDecisionDay
+  delete run.audienceApproval
+  const plans = run.votePlans
+  if (plans?.kind === 'change' && plans.previousTargetId !== run.immunityId) {
+    run.votePlans = { day: plans.day, kind: 'check-in', contacts: plans.contacts }
+  }
+  if (run.activity) {
+    run.activity = run.activity.filter(
+      ({ kind, text }) => kind !== 'season' || !text.endsWith(' received the Public Shield.')
+    )
+  }
+  return needsVotePlans ? prepareVotePlans(run) : run
+}
+
+function removeLegacyClairvoyant(value: unknown): unknown {
+  const saved = asObject(value)
+  const hidden = asObject(saved?.private)
+  if (!saved || !hidden || !Array.isArray(hidden.castleRoles)) return value
+
+  const activeRoles = hidden.castleRoles.filter(
+    (entry: unknown) => asObject(entry)?.roleId !== 'clairvoyant'
+  )
+  // Only one Clairvoyant could be dealt in a valid older season.
+  if (hidden.castleRoles.length - activeRoles.length > 1) return value
+  hidden.castleRoles = activeRoles
+  for (const entry of activeRoles) {
+    const card = asObject(entry)
+    const used = asObject(card?.used)
+    if (card?.roleId === 'last-will' && used?.revealedRole === 'clairvoyant') {
+      delete used.revealedRole
+    }
+  }
+
+  if (Array.isArray(saved.activity)) {
+    for (const entry of saved.activity) {
+      const row = asObject(entry)
+      if (
+        row?.kind === 'season' &&
+        typeof row.text === 'string' &&
+        row.text.startsWith('Last Will revealed ') &&
+        row.text.endsWith(' with the Clairvoyant role.')
+      ) {
+        row.text = row.text.replace(/ with the Clairvoyant role\.$/, '.')
+      }
+    }
+  }
+  return value
+}
+
+function normalizeLegacyRun(value: unknown): unknown {
+  const saved = asObject(value)
+  if (Array.isArray(saved?.social)) {
+    for (const note of saved.social) {
+      const entry = asObject(note)
+      if (
+        entry?.kind === 'consult-alliance' &&
+        (entry.consultation === 'public-shield' || entry.consultation === 'waiting-for-shield')
+      ) {
+        entry.consultation = 'banishment'
+      }
+    }
+  }
+  return removeLegacyClairvoyant(value)
+}
+
 function restoreSeasonRewards(run: Run): SeasonRewards | undefined {
   const saved = asObject(run.seasonRewards)
   if (!saved) return
   function restoreCheckpoint(type: 'day' | 'table') {
-    const candidate = saved?.[type]
+    const candidate = normalizeLegacyRun(saved?.[type])
     if (
       isRun(candidate) &&
       candidate.seasonRewards === undefined &&
@@ -1418,7 +1505,7 @@ function restoreSeasonRewards(run: Run): SeasonRewards | undefined {
       candidate.pendingAdBreak === undefined &&
       validSeasonCheckpoint(candidate, run, type)
     ) {
-      return candidate
+      return removeLegacyAudienceState(candidate)
     }
   }
   return {
@@ -1438,21 +1525,21 @@ export function restoreRun(storage: StorageAdapter, profileId: string): Restore 
   }
   if (value === null) return { status: 'empty' }
   try {
-    const candidate: unknown = JSON.parse(value)
+    const candidate = normalizeLegacyRun(JSON.parse(value))
     const record = asObject(candidate)
     if (record?.edition === 'betrayals' && validSeasonNumber(record.abandonedSeasonNumber)) {
       return { status: 'empty', lastSeasonNumber: record.abandonedSeasonNumber }
     }
     if (!isRun(candidate)) return { status: 'incompatible' }
-    const seasonRewards = restoreSeasonRewards(candidate)
+    const run = removeLegacyAudienceState(candidate)
+    const seasonRewards = restoreSeasonRewards(run)
     return {
       status: 'ready',
       run: {
-        ...candidate,
-        ...(candidate.seasonRewards !== undefined ? { seasonRewards } : {}),
+        ...run,
+        ...(run.seasonRewards !== undefined ? { seasonRewards } : {}),
         socialWallets:
-          candidate.socialWallets ??
-          initializeSocialWallets(candidate.seats, candidate.day, candidate.options.realityMode),
+          run.socialWallets ?? initializeSocialWallets(run.seats, run.day, run.options.realityMode),
       },
     }
   } catch {

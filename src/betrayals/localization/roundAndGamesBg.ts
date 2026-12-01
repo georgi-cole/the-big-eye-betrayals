@@ -25,9 +25,7 @@ export const betrayalsRoundAndGamesBg: Readonly<Record<string, string>> = {
   'Present an account ({count})': 'Представи свидетелство ({count})',
   'Cite account anonymously': 'Цитирай свидетелството анонимно',
   'Cite account': 'Цитирай свидетелството',
-  'Bring evidence, call witnesses, and defend your allies.':
-    'Представяй доказателства, призовавай свидетели и защитавай съюзниците си.',
-  '{name} holds the Public Shield.': 'Публичният щит е у {name}.',
+  'Bring evidence and call witnesses.': 'Представяй доказателства и призовавай свидетели.',
   'Bad Witch · Cancel one Round Table before voting.':
     'Злата вещица може да отмени едно заседание на Кръглата маса преди гласуването.',
   'Cast sleep spell': 'Направи приспивателна магия',
@@ -35,7 +33,42 @@ export const betrayalsRoundAndGamesBg: Readonly<Record<string, string>> = {
   'Next action': 'Следващо действие',
   'Read all': 'Прочети всичко',
   Latest: 'Последни реплики',
-  'Take the floor': 'Вземи думата',
+  'Ask at the table': 'Вземи думата',
+  'Listen to more': 'Изслушай още',
+  '{remaining} of {total} questions or statements left': 'Остават {remaining} от {total} реплики',
+  'replies to': 'отговаря на',
+  '{accuser}, what makes you suspect {target}?': '{accuser}, защо подозираш {target}?',
+  '{target}, what are you weighing before you vote?': '{target}, какво обмисляш преди гласуването?',
+  'I put the account before the room. Ask me which part you want to go over.':
+    'Изложих свидетелството пред всички. Кажи коя част искаш да обсъдим.',
+  'I was looking back at the last ballot. That vote is where my doubts started.':
+    'Мислех за последното гласуване. Оттам тръгнаха съмненията ми.',
+  'Their name came up in a conversation I had. I want a second account before I decide.':
+    'Чух това име в един разговор. Искам да чуя и друга версия, преди да реша.',
+  'It’s my read of them so far. I don’t have anything firmer to offer the room.':
+    'Това е впечатлението ми засега. Нямам по-солидни основания.',
+  'I’m still weighing the case I raised against {target}.':
+    'Още обмислям аргументите, които изложих срещу {target}.',
+  'I’m still listening. I’d like to hear a specific case before I put a name down.':
+    'Още слушам. Искам да чуя конкретен аргумент, преди да запиша име.',
+  'I think we should hear {target} out before putting their name down.':
+    'Мисля, че трябва да изслушаме {target}, преди да запишем това име.',
+  'I appreciate that. Ask me directly about what you heard and I’ll answer.':
+    'Оценявам го. Попитай ме направо за това, което си чул, и ще отговоря.',
+  'Thanks. I’m still weighing my own vote, and I want to hear what the others think.':
+    'Благодаря. Още обмислям гласа си и искам да чуя какво мислят другите.',
+  '{target}, I want a direct answer. Why should the room keep you?':
+    '{target}, искам директен отговор. Защо да те оставим в играта?',
+  '{target}, I have some doubts. I’d like to hear your side.':
+    '{target}, имам съмнения. Искам да чуя твоята гледна точка.',
+  'I’ll answer a charge if you make one. Pressing me harder doesn’t give the room a reason.':
+    'Ако имаш конкретно обвинение, ще отговоря. Самият натиск не е аргумент.',
+  'I can talk about my ballot. If a particular vote bothers you, say which one.':
+    'Мога да обясня гласа си. Кажи кое гласуване те притеснява.',
+  'If there’s a conversation you want me to explain, tell me which one you heard about.':
+    'Ако искаш да обясня някой разговор, кажи за кой точно си чул.',
+  'I’m weighing the cases like everyone else. Tell me what you think I’ve done wrong.':
+    'Обмислям аргументите като всички останали. Кажи в какво точно ме обвиняваш.',
   Voting: 'Гласуване',
   'Majority Rules': 'Мнозинството решава',
   'The minority is the answer with the fewest votes. Answers with zero votes do not count.':
@@ -341,12 +374,12 @@ export const betrayalsRoundAndGamesBg: Readonly<Record<string, string>> = {
     'Имаш три подсказки. Всяка струва пет точки и показва три близки процента, един от които е верният.',
   'Pick the answer you think the crowd will choose. Fall into the minority and you are out.':
     'Избери отговора, който според теб ще предпочетат повечето. Ако попаднеш в ясно малцинство, отпадаш.',
-  'Everyone locks in an answer at the same time. Pick what you think most people will choose.':
-    'Всички потвърждават отговор едновременно. Избери този, който според теб ще предпочетат повечето.',
   'You get three hints, with one use per hint.':
     'Имаш три подсказки, всяка за еднократна употреба.',
-  'When two players remain or twelve ballots have been played, the survivor with the most majority picks wins. Exact ties go to a draw.':
-    'Когато останат двама участници или приключат дванадесет гласувания, печели оцелелият, познал мнозинството най-често. При точно равенство няма едноличен победител.',
+  'Only answers with votes count. A single last-place group goes out if it gets over 20% fewer votes than the leading answer.':
+    'Броят се само отговорите с гласове. Най-малката група отпада, ако е единствена на последно място и има над 20% по-малко гласове от водещия отговор.',
+  'At two survivors or after 8 rounds, the survivor with the most majority picks wins. A draw breaks ties.':
+    'Когато останат двама или след 8 кръга, печели оцелелият с най-много познати водещи отговори. При равенство решава жребий.',
   'Pressure Plank': 'Дъска под напрежение',
   'Keep your balance needle inside the safe zone as long as possible':
     'Задръж стрелката за равновесие в безопасната зона възможно най-дълго.',
@@ -636,7 +669,6 @@ export const betrayalsRoundAndGamesBg: Readonly<Record<string, string>> = {
   'Majority Rules intel': 'Подсказки за „Мнозинството решава“',
   'LIVE INTEL': 'ПОДСКАЗКА НА ЖИВО',
   'Back to answer': 'Обратно към отговора',
-  'Audience signal': 'Нагласи в залата',
   'The crowd is leaning…': 'Ето накъде клонят гласовете…',
   'Camera leak': 'Запис от камерите',
   'Two votes caught on camera': 'Два гласа, уловени от камерите',

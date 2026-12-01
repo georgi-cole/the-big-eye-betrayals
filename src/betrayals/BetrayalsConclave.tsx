@@ -240,10 +240,13 @@ export function ConclaveDiscussion({
         </div>
       ) : line ? (
         <div className="betrayals-conclave-dialog__caption" aria-live="polite">
-          <p>
-            <strong>{line.speakerName}</strong>
-          </p>
-          <blockquote>{line.argument}</blockquote>
+          {line.portrait && <img src={line.portrait} alt="" />}
+          <div>
+            <p>
+              <strong>{line.speakerName}</strong>
+            </p>
+            <blockquote>{line.argument}</blockquote>
+          </div>
         </div>
       ) : (
         (vote || recruitmentTargets) && (

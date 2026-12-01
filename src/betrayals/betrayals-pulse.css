@@ -9,26 +9,167 @@
   color: var(--journal-ink);
 }
 
-.betrayals-pulse.house-pulse__sheet {
+.betrayals-pulse {
+  --journal-inset: #1c1714;
+  --journal-muted: #cbb8a4;
   position: fixed;
-  inset: auto 0 0;
-  max-width: none;
+  inset: 0;
+  box-sizing: border-box;
+  width: min(calc(100% - 32px), 660px);
+  max-height: min(86dvh, 760px);
+  margin: auto;
   padding: 0;
+  overflow: hidden;
+  border: 1px solid #8e6d49;
+  border-radius: 20px;
+  background:
+    radial-gradient(ellipse at 18% 0, #6e402b65, transparent 60%),
+    linear-gradient(160deg, #261e1a, #110f11 74%);
+  box-shadow:
+    inset 0 1px #ebc78e35,
+    0 24px 70px #080604bb;
 }
 
-.betrayals-pulse:not([open]) {
-  display: none;
+.betrayals-pulse[open] {
+  display: flex;
+  flex-direction: column;
 }
 
 .betrayals-pulse::backdrop {
-  background: rgb(5 4 12 / 72%);
-  backdrop-filter: blur(8px);
+  background: #080605b8;
+  backdrop-filter: blur(6px);
 }
 
-.betrayals-pulse .house-pulse__content {
+.betrayals-pulse__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 24px 20px 16px;
+  border-bottom: 1px solid var(--journal-line);
+}
+
+.betrayals-pulse__day {
+  color: var(--journal-accent);
+  font-size: 0.69rem;
+  font-weight: 750;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+
+.betrayals-pulse__header h2 {
+  margin: 4px 0 0;
+  font:
+    600 clamp(1.6rem, 6vw, 2rem) / 1.15 'Palatino Linotype',
+    Palatino,
+    Georgia,
+    serif;
+  color: var(--journal-ink);
+}
+
+.betrayals-pulse__header .betrayals-pulse__back {
+  flex: 0 0 44px !important;
+  width: 44px !important;
+  height: 44px !important;
+  border-color: #9c7a55 !important;
+  color: var(--journal-ink) !important;
+  background: linear-gradient(145deg, #624934, #2a211d) !important;
+  box-shadow: inset 0 1px #efc7923b !important;
+}
+
+.betrayals-pulse__tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding-inline: 12px;
+  border-bottom: 1px solid var(--journal-line);
+  background: #120e0c58;
+}
+
+.betrayals-pulse__tabs button {
+  min-height: 44px;
+  min-width: 0;
+  padding: 6px 2px;
+  border: 0;
+  color: var(--journal-muted);
+  background: transparent;
+  font: inherit;
+  font-size: clamp(0.7rem, 3.2vw, 0.85rem);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.betrayals-pulse__tabs button[aria-pressed='true'] {
+  color: var(--journal-accent);
+  background: linear-gradient(0deg, #b47c4733, transparent 78%);
+  box-shadow: inset 0 -2px var(--journal-accent);
+}
+
+.betrayals-pulse__content {
   min-height: 0;
+  padding: 14px 16px 24px;
+  display: grid;
+  gap: 12px;
   align-content: start;
+  overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+.betrayals-pulse .investigation-account.house-pulse__card {
+  border-color: var(--journal-line);
+  border-left-color: #a77a4b;
+  background: var(--journal-inset);
+}
+
+.betrayals-pulse .investigation-account.house-pulse__card p {
+  color: var(--journal-ink);
+}
+
+.betrayals-pulse__unlock {
+  padding: 12px 0 0;
+  border-top: 1px solid var(--journal-line);
+  color: var(--journal-muted);
+  font-size: 0.82rem;
+}
+
+.betrayals-pulse__unlock p {
+  margin: 0 0 8px;
+}
+
+.betrayals-pulse__unlock button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid #92714d;
+  border-radius: 8px;
+  color: var(--journal-accent);
+  background: linear-gradient(155deg, #4a3326, #261e1b);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+@media (max-width: 699px) {
+  .betrayals-pulse {
+    width: 100%;
+    height: 100dvh;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .betrayals-pulse__header {
+    padding: calc(16px + env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 14px
+      max(14px, env(safe-area-inset-left));
+  }
+
+  .betrayals-pulse__tabs {
+    padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
+  }
+
+  .betrayals-pulse__content {
+    padding: 12px max(12px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom))
+      max(12px, env(safe-area-inset-left));
+  }
 }
 
 .pulse-new > header,
@@ -64,6 +205,11 @@
   cursor: pointer;
 }
 
+.betrayals-pulse :is(.pulse-new, .pulse-comparison) > header button,
+.betrayals-pulse .investigation-account__actions button {
+  background: #32251e;
+}
+
 .betrayals-pulse button:disabled,
 .guest-profile button:disabled,
 .round-table-accounts button:disabled {
@@ -71,7 +217,7 @@
   cursor: default;
 }
 
-.betrayals-pulse button:focus-visible,
+.betrayals-pulse :is(button, summary):focus-visible,
 .guest-profile :is(button, summary):focus-visible,
 .round-table-accounts :is(button, summary):focus-visible {
   outline: 2px solid var(--journal-accent);
@@ -79,7 +225,12 @@
 }
 
 .betrayals-pulse
-  :is(.house-pulse__link, .investigation-account__actions button)[aria-pressed='true'],
+  :is(.house-pulse__link, .investigation-account__actions button)[aria-pressed='true'] {
+  color: var(--journal-accent);
+  border-color: #987547;
+  background: #4a3428;
+}
+
 .investigation-choices .hubmate-choice-chip[aria-pressed='true'] {
   color: var(--journal-accent);
   border-color: #987547;
@@ -107,6 +258,15 @@
   min-width: 0;
 }
 
+.pulse-timeline details {
+  padding: 0 12px;
+  background: linear-gradient(120deg, #2c201a, var(--journal-inset) 76%);
+}
+
+.pulse-timeline details[open] {
+  border-color: #a07a4d75;
+}
+
 .pulse-timeline summary,
 .pulse-ballots summary,
 .round-table-accounts summary {
@@ -122,6 +282,10 @@
   font-weight: 500;
 }
 
+.pulse-timeline summary {
+  padding-block: 12px;
+}
+
 .pulse-timeline ol,
 .pulse-ballots ul,
 .pulse-commitments {
@@ -131,9 +295,9 @@
 }
 
 .pulse-timeline ol {
-  margin: 7px 0 0 3px;
-  padding: 0 0 0 12px;
-  border-left: 1px solid var(--journal-line);
+  margin: 0 0 12px 5px;
+  padding: 0 0 0 14px;
+  border-inline-start: 1px solid #98754780;
 }
 
 .pulse-timeline li,
@@ -146,6 +310,21 @@
 
 .pulse-timeline li[data-kind='departure'] {
   color: #efcab5;
+}
+
+.pulse-timeline li {
+  position: relative;
+}
+
+.pulse-timeline li::before {
+  position: absolute;
+  inset-inline-start: -17px;
+  top: 0.8rem;
+  width: 5px;
+  height: 5px;
+  rotate: 45deg;
+  background: #ab875c;
+  content: '';
 }
 
 .pulse-commitments li {

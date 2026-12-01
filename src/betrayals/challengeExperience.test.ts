@@ -52,7 +52,7 @@ describe('Betrayals premium competition adapters', () => {
       ...startRun(
         { id: 'human', name: 'You' },
         BETRAYALS_AI_POOL,
-        { publicMode: false, realityMode: 'off' },
+        { realityMode: 'off' },
         { id: 'premium-race', publicSeed: 14, roleSeed: 35 }
       ),
       phase: 'immunity' as const,

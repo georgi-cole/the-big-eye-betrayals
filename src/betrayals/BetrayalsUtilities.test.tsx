@@ -152,7 +152,6 @@ describe('Betrayals game controls', () => {
     fireEvent.click(screen.getByRole('switch', { name: 'Drama Mode' }))
     expect(screen.getByRole('switch', { name: 'Drama Mode' })).toBeChecked()
     expect(screen.getByRole('combobox', { name: 'Reality Mode' })).toBeEnabled()
-    fireEvent.click(screen.getByRole('switch', { name: 'Public Mode' }))
-    expect(screen.getByRole('switch', { name: 'Public Mode' })).toBeChecked()
+    expect(screen.queryByRole('switch', { name: 'Public Mode' })).not.toBeInTheDocument()
   })
 })

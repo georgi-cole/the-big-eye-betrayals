@@ -23,8 +23,6 @@ export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
     'Новият получател може да е предател. Имунитетът, щитовете и защитата на Лекаря продължават да действат.',
   'The guest’s allegiance and role name remain private.':
     'Страната на госта и името на ролята му остават тайна.',
-  'Public results do not spend a charge. Shields may change hands afterward.':
-    'Публичните резултати не изразходват употреба. След това щитовете могат да сменят притежателя си.',
   'Your vote counts once during a runoff.': 'При балотаж гласът ти се брои веднъж.',
   'The guest votes freely during a runoff.': 'При балотаж гостът сам избира за кого да гласува.',
   'Immunity, shields and the Doctor’s ward still protect the target.':
@@ -39,8 +37,8 @@ export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
     'Повечето способности отпадат, щом останат по-малко от {cast} гости. Останалите спират да действат, когато започне етапът „Последните петима“.',
   'When the game offers your power, select the portraits or ready the power on screen, then confirm with Play. Tap a selected portrait again to clear it. Press Play with no selection to skip an optional power. The Castle Role icon opens your role card.':
     'Когато можеш да използваш способността си, избери портретите или подготви хода на екрана, после потвърди с „Играй“. Докосни избран портрет отново, за да го отмаркираш. Ако ходът е по избор, натисни „Играй“ без селекция, за да го пропуснеш. Иконата на ролята отваря картата ти.',
-  'Most guests with a Loyal Castle Role can tell a guest privately using Reveal role in Social. That guest may tell others. The Clairvoyant and Diva keep their roles secret.':
-    'Повечето лоялни със специална роля могат да я разкрият насаме на друг гост чрез „Разкрий ролята си“ в „Общуване“. Той може да сподели наученото. Ясновидецът и Дивата пазят ролите си в тайна.',
+  'Most guests with a Loyal Castle Role can tell a guest privately using Reveal role in Social. That guest may tell others. The Diva’s role stays secret.':
+    'Повечето лоялни със специална роля могат да я разкрият насаме на друг гост чрез „Разкрий ролята си“ в „Общуване“. Той може да сподели наученото. Ролята на Дивата остава в тайна.',
   'Reality Mode and My Pulse': 'Режим „Риалити“ и „Моят пулс“',
   'In Reality Mode, choose a guest in Social to observe them, ask around or set a lookout. My Pulse keeps your accounts, commitments and votes together.':
     'В режим „Риалити“ избери гост в „Общуване“, за да го наблюдаваш, да разпиташ за него или да поставиш наблюдател. В „Моят пулс“ са събрани сведенията, уговорките и гласовете ти.',
@@ -52,10 +50,12 @@ export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
   'Everyone hears the Round Table discussion. Arrange witnesses, consult allies and trade Night Shields before the Table opens. You can call a prepared witness during the public discussion.':
     'Всички чуват обсъждането на Кръглата маса. Уговори свидетелите, посъветвай се със съюзниците си и размени Нощни щитове преди началото. По време на публичното обсъждане можеш да повикаш предварително уговорен свидетел.',
   'Shields and immunity': 'Щитове и имунитет',
-  'A Public Shield protects you at the Round Table. A Night Shield protects you from the Conclave. Full Immunity protects you from both. The game shows which protection you hold.':
-    'Публичният щит те пази на Кръглата маса, а Нощният щит те пази от Конклава. Пълният имунитет те защитава и в двата случая. Играта показва с каква защита разполагаш.',
-  'In a private Shield Trial, you see your own result. Your Castle Role may reveal other winners. A guest who gives you a Night Shield will not ask you for one that evening.':
-    'При изпитание за щит със скрити резултати виждаш собствения си резултат. Специалната ти роля може да разкрие и други победители. Гост, който ти е дал Нощен щит, няма да ти поиска такъв същата вечер.',
+  'Full Immunity makes you safe at the Round Table and at night. A Night Shield protects against the Conclave’s attack.':
+    'Пълният имунитет те пази на Кръглата маса и през нощта. Нощният щит те пази от нападението на Конклава.',
+  'When Shield Trial winners are hidden, you can watch an ad on the results screen to see privately who earned them. If you skip, any unrevealed winners stay hidden. Guests can pass shields to someone else afterward.':
+    'Ако победителите в изпитанието за щит са скрити, можеш да гледаш реклама на екрана с резултатите, за да разбереш насаме кой е спечелил щитовете. Ако я пропуснеш, неразкритите победители остават в тайна. След това гостите могат да предадат щитовете си на друг.',
+  'A guest who gives you a Night Shield will not ask you for one that evening.':
+    'Гост, който ти е дал нощен щит, няма да ти поиска такъв същата вечер.',
   'Social resources': 'Ресурси за общуване',
   'Social cards show each move’s cost. Every morning restores some Energy. Check in for Influence. Hear a suspicion or explore the castle for Info. You can still vote when your reserves are empty.':
     'Картите за общуване показват цената на всеки ход. Всяка сутрин възстановяваш част от енергията си. Разговорът за това как е някой носи влияние, а изслушването на подозрение или обиколката на замъка носи информация. Можеш да гласуваш и с изчерпани ресурси.',
@@ -109,7 +109,6 @@ export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
   'The Politician': 'Политикът',
   'The Dark Angel': 'Тъмният ангел',
   'Change of Heart': 'Смяна на страната',
-  Clairvoyant: 'Ясновидец',
   'Double your first ballot at up to {uses} Round Tables through Day {day}.':
     'Удвои първия си глас на най-много {uses} Кръгли маси до Ден {day} включително.',
   'Double your opening nomination at up to {uses} separate Conclaves.':
@@ -120,8 +119,6 @@ export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
     'Докато самоличността ти е скрита, избираш жертвата от таен списък. Присъединяваш се към Конклава, когато останат {cast} гости.',
   'Receive a private offer at dawn to join the Betrayers when {cast} or fewer guests remain.':
     'Когато останат {cast} или по-малко гости, на разсъмване получаваш тайно предложение да се присъединиш към предателите.',
-  'Privately see who won Night Shields on up to {uses} hidden Shield Trial results screens.':
-    'Само ти виждаш кой е спечелил Нощен щит в до {uses} изпитания за щит със скрити резултати.',
   'Protect one guest per night. You can protect yourself once per season.':
     'Пази по един гост всяка нощ. Веднъж на сезон можеш да защитиш себе си.',
   'At dawn, speak to one murdered guest and bring them back once per season.':
@@ -209,8 +206,6 @@ export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
     'Проклятието действа автоматично. Започваш като лоялен. Щит, защита или пренасочено писмо могат да попречат на проклятието да се задейства. След като смениш страната, новите ти съотборници научават за това.',
   'During Night, select exactly five other portraits and press Check group. Try grouping a suspect with guests you already trust. A clear result clears all five for the moment of the check.':
     'Нощем избери точно пет портрета на други гости и натисни „Провери групата“. Можеш да включиш заподозрян заедно с хора, на които имаш доверие. Чистият резултат означава, че в момента на проверката никой от петимата не е предател.',
-  'The first three hidden Shield Trial results reveal the winners to you automatically. Public results use no charge. Players can still give shields away afterward. Keep your power secret.':
-    'В първите три изпитания за щит със скрити резултати автоматично виждаш победителите. Публичните резултати не изразходват употреба. Гостите могат да преотстъпят щитовете си след това. Пази способността си в тайна.',
   'While hidden, you receive an anonymous shortlist at Night. Select a guest and cast the deciding murder vote. When seventeen guests remain, you join the Conclave and meet your teammates.':
     'Докато си под прикритие, нощем получаваш списък, без да знаеш кой го е съставил. Избери гост и дай решаващия глас за убийството. Когато останат седемнадесет гости, се присъединяваш към Конклава и научаваш кои са съотборниците ти.',
   'Ready your double vote on the opening Conclave ballot. You have two uses per season, and runoff votes are single.':
