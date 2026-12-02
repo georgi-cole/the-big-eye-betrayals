@@ -18,6 +18,7 @@ on:
       - 'src/hooks/useGameMode.ts'
       - 'src/betrayals/**'
       - 'public/assets/betrayals/**'
+      - 'public/legal/privacy-policy.html'
 
 permissions:
   actions: read

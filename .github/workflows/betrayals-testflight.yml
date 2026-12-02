@@ -1,9 +1,17 @@
-name: Build Betrayals QA for TestFlight
+name: Build Betrayals for TestFlight or App Store
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      distribution:
+        description: Distribution
+        type: choice
+        default: internal-qa
+        options:
+          - internal-qa
+          - app-store
 
 permissions:
   contents: read
@@ -14,7 +22,7 @@ concurrency:
 
 jobs:
   quality:
-    if: github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/release/testflight-'))
+    if: github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && inputs.distribution == 'internal-qa' && startsWith(github.ref, 'refs/heads/release/testflight-'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -30,13 +38,14 @@ jobs:
       - run: node --test tests/betrayals-qa.mjs tests/betrayals-branding.mjs
 
   upload:
-    name: Sign and upload internal QA
+    name: Sign and upload to App Store Connect
     needs: quality
     runs-on: xcode-27
     timeout-minutes: 55
     env:
       IOS_BUILD_NUMBER: ${{ github.run_id }}.${{ github.run_attempt }}
       BETRAYALS_BUNDLE_ID: com.georgicole.thebigeye.betrayals
+      BETRAYALS_APP_STORE: ${{ github.event_name == 'workflow_dispatch' && inputs.distribution == 'app-store' }}
     steps:
       - uses: actions/checkout@v4
       - uses: maxim-lobanov/setup-xcode@v1
@@ -71,10 +80,11 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Validate the approved Betrayals encryption baseline
-        if: hashFiles('scripts/betrayals-testflight-readiness-policy.json') != ''
+        if: env.BETRAYALS_APP_STORE != 'true' && hashFiles('scripts/betrayals-testflight-readiness-policy.json') != ''
         run: node scripts/complete-testflight.mjs --betrayals --check-policy
 
       - name: Build and sync the isolated QA web bundle
+        if: env.BETRAYALS_APP_STORE != 'true'
         env:
           BETRAYALS_NATIVE_BUILD: 'true'
           VITE_ADMOB_MODE: 'off'
@@ -83,6 +93,39 @@ jobs:
           npm run generate:after-eye
           npx vite build --mode betrayals-qa --base ./ --outDir dist
           test -n "$(find dist/assets -maxdepth 1 -name 'BetrayalsQaDialog-*.js' -print -quit)"
+          node scripts/configure-admob.mjs ios
+          npx cap sync ios
+          node scripts/normalize-capacitor-swift-path.mjs
+
+      - name: Build and sync the App Store bundle
+        if: env.BETRAYALS_APP_STORE == 'true'
+        env:
+          VITE_BETRAYALS_EDITION: 'true'
+          VITE_SUPABASE_ENABLED: 'true'
+          VITE_SUPABASE_URL: https://cdmimfqlytkdqiryzeat.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.BETRAYALS_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_APP_ENVIRONMENT: production
+          VITE_PLAYER_ACCOUNTS_ENABLED: 'false'
+          VITE_PLAYER_SIGN_IN_ENABLED: 'false'
+          VITE_ADMOB_MODE: ${{ vars.BETRAYALS_IOS_ADMOB_MODE || 'off' }}
+          VITE_ADMOB_APP_ID: ${{ vars.BETRAYALS_IOS_ADMOB_APP_ID }}
+          VITE_ADMOB_INTERSTITIAL_ID: ${{ vars.BETRAYALS_IOS_ADMOB_INTERSTITIAL_ID }}
+          VITE_ADMOB_REWARDED_ID: ${{ vars.BETRAYALS_IOS_ADMOB_REWARDED_ID }}
+          VITE_ADMOB_CONTEXTUAL_INTERSTITIAL_ID: ${{ vars.BETRAYALS_IOS_ADMOB_CONTEXTUAL_INTERSTITIAL_ID }}
+        run: |
+          if ! [[ "$VITE_SUPABASE_PUBLISHABLE_KEY" =~ ^sb_publishable_[A-Za-z0-9_-]+$ ]]; then
+            echo '::error::Set the dedicated Betrayals Supabase publishable key in repository variables.'
+            exit 1
+          fi
+          if [[ "$VITE_ADMOB_MODE" != 'off' && "$VITE_ADMOB_MODE" != 'live' ]]; then
+            echo '::error::App Store builds require AdMob mode off or live.'
+            exit 1
+          fi
+          npm run generate:audio
+          npm run generate:after-eye
+          npx vite build --mode ios --base ./ --outDir dist
+          test -z "$(find dist/assets -maxdepth 1 -name 'BetrayalsQaDialog-*.js' -print -quit)"
+          npm run check:production-debug-globals
           node scripts/configure-admob.mjs ios
           npx cap sync ios
           node scripts/normalize-capacitor-swift-path.mjs
@@ -149,7 +192,7 @@ jobs:
             echo "IOS_TEAM_ID=$team"
           } >> "$GITHUB_ENV"
 
-      - name: Archive, sign, and upload to TestFlight Internal Only
+      - name: Archive, sign, and upload selected distribution
         env:
           ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
           ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
@@ -158,7 +201,13 @@ jobs:
           umask 077
           api_key="$RUNNER_TEMP/AuthKey_${ASC_API_KEY_ID}.p8"
           printf '%s' "$ASC_API_KEY_P8_BASE64" | base64 --decode > "$api_key"
-          archive="$RUNNER_TEMP/BetrayalsQA.xcarchive"
+          archive="$RUNNER_TEMP/Betrayals.xcarchive"
+          internal_only=true
+          distribution='TestFlight Internal Only'
+          if [[ "$BETRAYALS_APP_STORE" == 'true' ]]; then
+            internal_only=false
+            distribution='App Store review eligible'
+          fi
           xcodebuild archive \
             -project ios/App/App.xcodeproj \
             -scheme App \
@@ -200,7 +249,7 @@ jobs:
             <key>manageAppVersionAndBuildNumber</key>
             <false/>
             <key>testFlightInternalTestingOnly</key>
-            <true/>
+            <$internal_only/>
           </dict>
           </plist>
           EOF
@@ -211,11 +260,11 @@ jobs:
             -authenticationKeyPath "$api_key" \
             -authenticationKeyID "$ASC_API_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_API_ISSUER_ID"
-          printf '## TestFlight upload accepted\n\n- Build: %s\n- Source: %s\n- Apple processing and internal group assignment are still pending.\n' \
-            "$IOS_BUILD_NUMBER" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          printf '## App Store Connect upload accepted\n\n- Build: %s\n- Source: %s\n- Distribution: %s\n- Apple processing is pending.\n' \
+            "$IOS_BUILD_NUMBER" "$GITHUB_SHA" "$distribution" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Verify processing and add the build to Betrayals QA
-        if: hashFiles('scripts/betrayals-testflight-readiness-policy.json') != ''
+        if: env.BETRAYALS_APP_STORE != 'true' && hashFiles('scripts/betrayals-testflight-readiness-policy.json') != ''
         timeout-minutes: 25
         env:
           ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
