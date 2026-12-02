@@ -31,6 +31,7 @@ import {
   discussedToday,
   getSocialView,
   hasSocialStrain,
+  isKnownConclaveTeammate,
   rapport,
   socialMoveKinds,
 } from './social.ts'
@@ -57,6 +58,17 @@ const momentLabels = {
   supper: 'Before the Table',
   cocktail: 'Over cocktails',
 } as const
+const teammateOpening: Record<CastlePeriod, string> = {
+  breakfast:
+    'I want to hear what the others are saying about last night before we decide how to act at breakfast.',
+  lunch: 'Let’s compare what we heard during the challenge. Did anyone get close to our names?',
+  afternoon:
+    'I have been listening for anyone getting close to us. Come tell me what you have heard.',
+  supper:
+    'Let’s compare plans before the bell. If either of us is named, we need a reason the others will buy.',
+  cocktail:
+    'That vote showed who is watching our side. Walk with me and let’s go over what happened.',
+}
 const sceneIds = Object.keys(CASTLE_SCENES) as CastleSceneId[]
 
 function storyRandom(run: Run, context: string) {
@@ -431,16 +443,29 @@ export function castleSocialMoment(run: Run, t?: CastleMomentTranslate) {
   const callbackReport =
     prior?.response?.reportId && state.reports.find(({ id }) => id === prior.response?.reportId)
   const incident = moment.incidentId && state.incidents.find(({ id }) => id === moment.incidentId)
-  const opening =
+  const sceneOpening =
     incident && !firsthandAt(incident, moment.contactId)
       ? 'Someone told me they saw {subject} near the {room}. You would have to ask them what was said.'
       : scene.opening
+  const teammates = isKnownConclaveTeammate(run, moment.contactId)
+  const useTeammateOpening =
+    teammates && ['routine', 'familiar', 'full-house'].includes(scene.context)
+  const opening = copyFor(
+    run,
+    moment,
+    useTeammateOpening ? teammateOpening[scene.period] : sceneOpening,
+    t
+  )
+  const privatePreface = 'We can speak freely about the Conclave here.'
   return {
     id: `${moment.day}:castle:${moment.scene}`,
     required: scene.context === 'meeting' && run.dayFlow?.breakfast?.guestId !== moment.contactId,
     guestId: moment.contactId,
     title: t?.(momentLabels[scene.period]) ?? momentLabels[scene.period],
-    opening: copyFor(run, moment, opening, t),
+    opening:
+      teammates && !useTeammateOpening
+        ? `${t?.(privatePreface) ?? privatePreface} ${opening}`
+        : opening,
     callback: prior && priorChoice ? copyFor(run, prior, priorChoice.remembered, t) : undefined,
     callbackGuestId: callbackReport ? callbackReport.guestId : undefined,
     options: response

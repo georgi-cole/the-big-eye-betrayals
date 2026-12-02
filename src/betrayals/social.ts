@@ -1,6 +1,7 @@
 import {
   eligibleBanishmentTargets,
   isCurrentCommand,
+  knownTeammateIds,
   NIGHT_SHIELD_MOVES,
   nightShieldWinners,
 } from './run.ts'
@@ -34,6 +35,14 @@ import {
 } from './socialResources.ts'
 
 export { getSocialView, hasAlliance, rapport } from './perception.ts'
+
+export function isKnownConclaveTeammate(run: Run, guestId: string): boolean {
+  return (
+    run.private.humanConclaveGuestIds?.includes(guestId) === true &&
+    knownTeammateIds(run, run.humanId).includes(guestId) &&
+    knownTeammateIds(run, guestId).includes(run.humanId)
+  )
+}
 
 export type SocialMove = Omit<
   SocialEntry,

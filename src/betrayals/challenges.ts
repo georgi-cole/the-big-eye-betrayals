@@ -190,13 +190,17 @@ export function resolveChallenge(
   )
 }
 
-export function safetyResultsFor(run: Run, actorId: string | null) {
+export function safetyResultsFor(
+  run: Run,
+  actorId: string | null,
+  displayName: (id: string, fallback: string) => string = (_, name) => name
+) {
   const standings = run.private.safetyStandings
   if (!standings || standings.day !== run.day) return []
   const view = viewFor(run, actorId)
   const activeViewer = view.seats.some(({ id, exit }) => id === actorId && !exit)
   const rewardedReveal = activeViewer && actorId === run.humanId && standings.rewardedReveal
-  const names = new Map(view.seats.map(({ id, name }) => [id, name]))
+  const names = new Map(view.seats.map(({ id, name }) => [id, displayName(id, name)]))
   return standings.rows.map(({ contestantId, score, forfeited }, index) => {
     const own = activeViewer && contestantId === actorId
     const shield = index < NIGHT_SHIELD_COUNT

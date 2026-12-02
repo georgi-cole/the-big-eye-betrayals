@@ -21,7 +21,14 @@ import {
 import type { CommandToken, Contestant, IncomingAnswer, Run, SocialEntry } from './run.ts'
 import { respondToShieldFollowUp, shieldFollowUpFor } from './shieldSocial.ts'
 import type { ShieldFollowUpAction } from './shieldSocial.ts'
-import { applySocialMove, getSocialView, hasAlliance, latestPact, rapport } from './social.ts'
+import {
+  applySocialMove,
+  getSocialView,
+  hasAlliance,
+  isKnownConclaveTeammate,
+  latestPact,
+  rapport,
+} from './social.ts'
 import { recordSocialWallet } from './socialResources.ts'
 import { chooseTarget, resolutionPerspective } from './strategy.ts'
 import { voteOfferId } from './votePlans.ts'
@@ -208,6 +215,77 @@ const lines: Record<
   ],
 }
 
+const conclaveTeammateLines: Record<keyof typeof lines, VariantFamily[]> = {
+  confidence: [
+    family(
+      'conclave-check-in',
+      ['composed', 'strategic'],
+      [
+        'The others are starting to compare stories. Walk with me. I want to know what they think they know about us.',
+        'We can talk freely here. Have you heard anyone getting close to our names?',
+      ]
+    ),
+  ],
+  alliance: [
+    family(
+      'conclave-alliance',
+      ['direct', 'strategic'],
+      [
+        'We already share a secret. I want us to make a separate pact about how we cover for each other in the daytime.',
+        'Let’s make a pact for when we leave the Conclave. We need to know how far we will go to back each other in front of the others.',
+      ]
+    ),
+  ],
+  'vote-plan': [
+    family(
+      'conclave-vote',
+      ['composed', 'strategic'],
+      [
+        'I am leaning toward {target}. If we both vote that way, let’s give separate reasons so no one links us.',
+        'I want to vote for {target}. Can you make your own case for it without drawing attention to us?',
+      ]
+    ),
+  ],
+  'vote-change': [
+    family(
+      'conclave-vote-change',
+      ['direct', 'strategic'],
+      [
+        '{previous} is safe. Let’s switch to {target} and make sure no one hears the same reason from both of us.',
+      ]
+    ),
+  ],
+  'shield-request': [
+    family(
+      'conclave-shield-request',
+      ['direct', 'strategic'],
+      [
+        'Could you pass me your Night Shield? I could offer it to someone who might back us at the Table.',
+      ]
+    ),
+  ],
+  'shield-question': [
+    family(
+      'conclave-shield-question',
+      ['composed', 'strategic'],
+      ['Do you have a Night Shield we can use to win someone over? Let’s keep the handoff quiet.']
+    ),
+  ],
+  'visible-night-shield-question': [
+    family(
+      'conclave-visible-shield-question',
+      ['composed', 'strategic'],
+      [
+        'Everyone saw you win a Night Shield. Do you still have it? It could buy us a little trust if you pass it on.',
+      ]
+    ),
+  ],
+}
+
+function linesFor(run: Run, guestId: string, kind: keyof typeof lines) {
+  return (isKnownConclaveTeammate(run, guestId) ? conclaveTeammateLines : lines)[kind]
+}
+
 function shieldInteractions(run: Run): IncomingInteraction[] {
   if (
     ![
@@ -301,7 +379,7 @@ function shieldInteractions(run: Run): IncomingInteraction[] {
     ? 'visible-night-shield-question'
     : 'shield-question'
   const { text } = pickVariantText(
-    lines[question],
+    linesFor(run, contact.id, question),
     getVoiceProfile(contact.id),
     new Set(),
     0,
@@ -321,7 +399,7 @@ function shieldInteractions(run: Run): IncomingInteraction[] {
 
 function phaseLine(run: Run, id: string, kind: keyof typeof lines) {
   return pickVariantText(
-    lines[kind],
+    linesFor(run, id, kind),
     getVoiceProfile(id),
     new Set(),
     0,
@@ -425,7 +503,13 @@ function ordinaryIncomingInteractions(run: Run): IncomingInteraction[] {
     const target = candidates.find(({ id }) => id === targetId)
     if (kind === 'vote-plan' && !target) kind = 'confidence'
     const voice = getVoiceProfile(speaker.id)
-    const { text } = pickVariantText(lines[kind], voice, new Set(), Number(hasTalked), random)
+    const { text } = pickVariantText(
+      linesFor(run, speaker.id, kind),
+      voice,
+      new Set(),
+      Number(hasTalked),
+      random
+    )
     return {
       id,
       kind,

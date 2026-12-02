@@ -24,6 +24,10 @@ it('keeps the Drama odds, recruitment and finale rules in the Bulgarian handbook
   const chapters = within(screen.getByRole('navigation', { name: 'Раздели на наръчника' }))
   fireEvent.click(chapters.getByRole('button', { name: 'Специални правила' }))
   const specials = within(screen.getByRole('article', { name: 'Специални правила' }))
+  const resources = specials.getByRole('heading', { name: 'Ресурси за общуване' }).parentElement
+  expect(resources).toHaveTextContent('Всяка сутрин възстановяваш енергия.')
+  expect(resources).toHaveTextContent('„Спечели доверие“, за да натрупаш влияние.')
+  expect(resources).toHaveTextContent('„Чуй подозрение“ или „Разгледай замъка“')
   expect(specials.getByRole('heading', { name: 'Режим „Драма“' })).toBeVisible()
   const odds = [
     ['Специална роля', DRAMA_ROLE_ODDS.special],

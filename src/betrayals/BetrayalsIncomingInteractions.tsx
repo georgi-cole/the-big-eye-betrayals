@@ -12,7 +12,11 @@ import { BetrayalsResourceCosts } from './BetrayalsResourceCosts'
 import type { IncomingAction, IncomingInteraction } from './incoming'
 import { isPremiumCastleChoice } from './premiumAccess'
 import type { IncomingAnswer } from './run'
-import { BETRAYALS_RESOURCE_ICONS, BETRAYALS_RESOURCE_NAMES } from './socialResourcePresentation'
+import {
+  BETRAYALS_RESOURCE_HELP,
+  BETRAYALS_RESOURCE_ICONS,
+  BETRAYALS_RESOURCE_NAMES,
+} from './socialResourcePresentation'
 import { INBOX_RECHARGE_ENERGY, type SocialResources } from './socialResources'
 import '../components/SocialPanelV2/ActionCard.css'
 import './betrayals-incoming.css'
@@ -48,6 +52,7 @@ function InboxReplyDialog({
   const { t } = useBetrayalsLanguage()
   const ref = useRef<HTMLDialogElement>(null)
   const resource = 'resource' in block ? BETRAYALS_RESOURCE_NAMES[block.resource] : undefined
+  const help = 'resource' in block ? BETRAYALS_RESOURCE_HELP[block.resource] : undefined
   const title =
     resource === 'Energy' && availableEnergy === 0
       ? 'Out of Energy'
@@ -71,7 +76,11 @@ function InboxReplyDialog({
       ref={ref}
       className="betrayals-utility-dialog betrayals-inbox__reply-dialog"
       aria-labelledby="betrayals-inbox-reply-title"
-      aria-describedby="betrayals-inbox-reply-description"
+      aria-describedby={
+        help
+          ? 'betrayals-inbox-reply-description betrayals-inbox-reply-help'
+          : 'betrayals-inbox-reply-description'
+      }
       onCancel={(event) => {
         event.preventDefault()
         event.stopPropagation()
@@ -93,6 +102,7 @@ function InboxReplyDialog({
                 resource: t(resource ?? ''),
               })}
         </p>
+        {help && <p id="betrayals-inbox-reply-help">{t(help)}</p>}
         {resource === 'Energy' && energyRecharge && (
           <BetrayalsEnergyRecharge
             amount={INBOX_RECHARGE_ENERGY}
@@ -249,7 +259,7 @@ function InboxMessage({
   hasRealityMode: boolean
   hasMyPulse: boolean
 }) {
-  const { t } = useBetrayalsLanguage()
+  const { t, castName } = useBetrayalsLanguage()
   const cardRef = useRef<HTMLDivElement>(null)
   const { id, kind, speaker, response, text, shieldFollowUp } = interaction
   const moment = interaction.castleMoment
@@ -345,7 +355,7 @@ function InboxMessage({
               showEvictedStyle={false}
             />
           }
-          sender={speaker.name}
+          sender={castName(speaker.id, speaker.name)}
           icon={icon}
           typeLabel={t(interaction.title ?? label)}
           status={

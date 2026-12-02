@@ -48,7 +48,7 @@ function CountFeed({
   onComplete?: () => void
   recap?: string
 }) {
-  const { t } = useBetrayalsLanguage()
+  const { t, castName } = useBetrayalsLanguage()
   const { ballots, round, tiedIds } = count
   const perShot = Math.ceil(ballots.length / 4)
   const shots = Math.ceil(ballots.length / Math.max(1, perShot))
@@ -61,7 +61,9 @@ function CountFeed({
   const { rows: leaders, hiddenTie } = tableLeaderboard(revealed, visibleLeaders)
   const totals = reviewOpen ? tableLeaderboard(ballots, Infinity).rows : []
 
-  const cast = new Map(seats.map((seat) => [seat.id, seat]))
+  const cast = new Map(
+    seats.map((seat) => [seat.id, { ...seat, name: castName(seat.id, seat.name) }])
+  )
   const featured = Array.from({ length: shots }, (_, index) =>
     featuredBallot(ballots, index * perShot, Math.min((index + 1) * perShot, ballots.length))
   )

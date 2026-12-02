@@ -207,17 +207,19 @@ export function ConclaveDiscussion({
         {!opening && !verdict && step > 0 && !vote?.runoff && (
           <GameBackButton label={t('Back')} onClick={onBack} />
         )}
-        <h1>
-          {t(
-            sealed
-              ? 'The Sealed Ballot'
-              : opening
-                ? 'The Descent'
-                : verdict
-                  ? 'The Wax Seal'
-                  : (subphase ?? 'The Conclave')
-          )}
-        </h1>
+        {filmStage !== 'discussion' && (
+          <h1>
+            {t(
+              sealed
+                ? 'The Sealed Ballot'
+                : opening
+                  ? 'The Descent'
+                  : verdict
+                    ? 'The Wax Seal'
+                    : (subphase ?? 'The Conclave')
+            )}
+          </h1>
+        )}
         {(opening || sealedVerdict || (line && !verdict)) && (
           <CinematicSkipButton
             ariaLabel={t(opening || sealedVerdict ? 'Skip cinematic' : 'Skip to ballot')}

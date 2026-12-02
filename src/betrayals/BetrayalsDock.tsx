@@ -10,6 +10,7 @@ type DockAction = {
   disabled?: boolean
   count?: number
   unread?: number
+  replyRequired?: boolean
   attentionKey?: string
 }
 
@@ -97,7 +98,7 @@ function DockButton({
   action: DockAction
 }) {
   const { t } = useBetrayalsLanguage()
-  const { onClick, active, disabled, count = 0, unread = 0, attentionKey } = action
+  const { onClick, active, disabled, count = 0, unread = 0, replyRequired, attentionKey } = action
 
   return (
     <button
@@ -106,14 +107,21 @@ function DockButton({
       onClick={onClick}
       aria-label={count > 0 ? `${t(label)} (${count})` : t(label)}
       title={t(label)}
-      aria-description={unread > 0 ? t('{count} unread', { count: unread }) : undefined}
+      aria-description={
+        replyRequired
+          ? t('Reply in the Inbox to continue')
+          : unread > 0
+            ? t('{count} unread', { count: unread })
+            : undefined
+      }
       aria-expanded={active}
       aria-haspopup={target !== 'home' ? 'dialog' : undefined}
       disabled={disabled}
       data-target={target}
       data-unread={unread > 0 || undefined}
+      data-reply-required={replyRequired || undefined}
     >
-      {unread > 0 && (
+      {(unread > 0 || replyRequired) && (
         <span key={attentionKey} className="betrayals-dock__spotlight" aria-hidden="true" />
       )}
       <span className="betrayals-dock__icon-frame" aria-hidden="true">

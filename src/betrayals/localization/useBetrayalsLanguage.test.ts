@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { betrayalsBg } from './betrayalsBg'
+import { betrayalsCastNames } from './castNamesBg'
 import { translateBetrayals } from './useBetrayalsLanguage'
 
 describe('Betrayals localization', () => {
@@ -14,6 +15,35 @@ describe('Betrayals localization', () => {
       'Гостите се събраха по изгрев. Столът на D’Arcy остана празен.'
     )
     expect(translateBetrayals('en', source)).toBe(source)
+  })
+
+  it('localizes only known cast names in saved sentences and display templates', () => {
+    const seats = [
+      { id: 'human', name: 'Finn' },
+      { id: 'finn', name: 'Finn' },
+      { id: 'mimi', name: 'Mimi' },
+    ]
+    const cast = betrayalsCastNames(seats, 'human')
+    const source = "The guests gathered at dawn. Mimi's chair stayed empty."
+    expect(translateBetrayals('bg', source, undefined, cast)).toContain('Столът на Мими')
+    expect(translateBetrayals('en', source, undefined, cast)).toBe(source)
+    expect(translateBetrayals('bg', 'What about {name}?', { name: 'Mimi' }, cast)).toBe(
+      'А какво ще кажете за Мими?'
+    )
+    expect(translateBetrayals('bg', 'What about Finn?', undefined, cast)).toContain('Finn')
+    expect(translateBetrayals('bg', 'Mimi is my custom note.', undefined, cast)).toBe(
+      'Mimi is my custom note.'
+    )
+    expect(cast.byId.get('finn')).toBe('Фин')
+    expect(cast.byId.has('human')).toBe(false)
+    expect(seats.map(({ name }) => name)).toEqual(['Finn', 'Finn', 'Mimi'])
+  })
+
+  it('uses Bulgarian Conclave wording without assigning a masculine pronoun', () => {
+    const source = "The table let them through. I'd take the opportunity while we still have it."
+    expect(translateBetrayals('bg', source)).toBe(
+      'Остана в играта след Кръглата маса. Да използваме възможността, докато я имаме.'
+    )
   })
 
   it('fills placeholders in both languages and preserves uncatalogued text', () => {

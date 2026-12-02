@@ -1,12 +1,13 @@
 import { useBetrayalsLanguage } from '../../../betrayals/localization/useBetrayalsLanguage'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { MAX_SPINS_PER_TURN, WHEEL_SECTORS } from '../../../features/riskWheel/riskWheelSlice'
+import { MAX_SPINS_PER_TURN } from '../../../features/riskWheel/riskWheelSlice'
 import { useCompetitionResultCheckpoint } from '../../competitionResultContext'
 import type { GenericMinigameProps } from '../../reactComponents'
 import { ChallengePortrait, ChallengeStage } from '../ChallengeStage'
 import { getSocialChallengeArtwork } from '../cinematicArtwork'
 import { buildChallengeCompletion, getChallengePlayers, socialPreference } from '../shared'
 import { useChallengeAudio } from '../useChallengeAudio'
+import { AbyssWheel, SECTOR_ANGLE } from './AbyssWheel'
 import {
   abyssStandings,
   advanceVerdict,
@@ -33,25 +34,6 @@ const format = new Intl.NumberFormat(undefined, {
   maximumFractionDigits: 2,
   signDisplay: 'exceptZero',
 })
-const sectorLabel = ({ type, value, label }: (typeof WHEEL_SECTORS)[number]) =>
-  type === 'bankrupt'
-    ? 'VOID'
-    : type === 'skip'
-      ? 'STOP'
-      : value === undefined
-        ? label
-        : format.format(value)
-const sectorColors = ['#4b5662', '#554132', '#394a4b', '#645044', '#343846', '#713f37']
-const wheelPaint =
-  'conic-gradient(' +
-  WHEEL_SECTORS.map((_, i) => {
-    const width = 360 / WHEEL_SECTORS.length
-    return (
-      sectorColors[i % sectorColors.length] + ' ' + i * width + 'deg ' + (i + 1) * width + 'deg'
-    )
-  }).join(', ') +
-  ')'
-
 interface PendingSpin {
   next: Abyss
   audio: AbortController
@@ -113,8 +95,7 @@ export default function RiskWheelAbyss(props: GenericMinigameProps) {
     (current: Abyss) => {
       if (pendingSpin.current || current.phase !== 'spin') return
       const next = spinAbyss(current)
-      const segment = 360 / WHEEL_SECTORS.length
-      const angle = -((next.landed?.sector ?? 0) + 0.5) * segment
+      const angle = -((next.landed?.sector ?? 0) + 0.5) * SECTOR_ANGLE
       setRotation((previous) => angle + 360 * Math.ceil((previous + 720 - angle) / 360))
       if (document.hidden || appPaused.current) {
         setGame(next)
@@ -201,6 +182,8 @@ export default function RiskWheelAbyss(props: GenericMinigameProps) {
   useCompetitionResultCheckpoint(result)
 
   const standings = game.phase === 'results' ? abyssStandings(game) : game.active
+  const spinLabel = spinning ? t('Spinning…') : game.spins ? t('Spin again') : t('Spin the wheel')
+  const spinCaption = !spinning && game.spins === 0 ? t('Tap the eye to spin') : spinLabel
   return (
     <ChallengeStage
       game="abyss"
@@ -221,22 +204,15 @@ export default function RiskWheelAbyss(props: GenericMinigameProps) {
       )}
       {game.phase === 'spin' && (
         <div className="abyss-spin">
-          <div className="abyss-wheel-box" aria-hidden="true">
-            <div
-              className="abyss-wheel"
-              style={{ background: wheelPaint, transform: `rotate(${rotation}deg)` }}
-            >
-              {WHEEL_SECTORS.map((sector, i) => (
-                <span
-                  key={i}
-                  style={{ transform: `rotate(${((i + 0.5) * 360) / WHEEL_SECTORS.length}deg)` }}
-                >
-                  {t(sectorLabel(sector))}
-                </span>
-              ))}
-            </div>
-            <div className="abyss-wheel-hub" aria-hidden="true" />
-          </div>
+          <AbyssWheel
+            rotation={rotation}
+            duration={SPIN_MS}
+            spinning={spinning}
+            landedSector={game.landed?.sector}
+            canSpin={playing && !spinning}
+            spinLabel={spinLabel}
+            onSpin={() => spin(game)}
+          />
           {playing && (
             <>
               <p>
@@ -244,9 +220,7 @@ export default function RiskWheelAbyss(props: GenericMinigameProps) {
                 {format.format(game.roundScores[human!])}
               </p>
               <div className="abyss-actions">
-                <button type="button" disabled={spinning} onClick={() => spin(game)}>
-                  {spinning ? t('Spinning…') : game.spins ? t('Spin again') : t('Spin the wheel')}
-                </button>
+                <p aria-hidden="true">{spinCaption}</p>
                 {game.spins > 0 && (
                   <button
                     type="button"

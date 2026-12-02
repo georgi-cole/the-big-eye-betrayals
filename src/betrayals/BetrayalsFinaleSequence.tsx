@@ -10,6 +10,7 @@ import {
 import { forestOutcome, type FilmState, type FinaleFilmRequest } from './finaleFilmMedia'
 import type { EndVote, Run } from './run'
 import { fireRulesFor } from './fireRules'
+import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 
 export function BetrayalsFinaleSequence({
   run,
@@ -34,13 +35,14 @@ export function BetrayalsFinaleSequence({
   onContinue: () => void
   ballot?: ForestBallotControls
 }) {
+  const { castName } = useBetrayalsLanguage()
   if (state.kind !== 'ready' && state.kind !== 'broadcast') {
     return (
       <FinaleFilmGate state={state} onBack={request.kind === 'decision' ? onBack : undefined} />
     )
   }
   const images = state.kind === 'ready' ? state.images : undefined
-  const guests = request.cast
+  const guests = request.cast.map((guest) => ({ ...guest, name: castName(guest.id, guest.name) }))
   const rules = fireRulesFor(run)
   switch (request.kind) {
     case 'decision':
@@ -79,15 +81,24 @@ export function BetrayalsFinaleSequence({
       )
     case 'ballot':
       return <ForestBallot guests={guests} controls={ballot} />
-    case 'exile':
+    case 'exile': {
       if (!request.exile) return null
+      const guest = { ...request.exile, name: castName(request.exile.id, request.exile.name) }
       return images ? (
-        <ForestExile guest={request.exile} images={images} onContinue={onContinue} />
+        <ForestExile guest={guest} images={images} onContinue={onContinue} />
       ) : (
-        <FinaleBroadcast scene={{ kind: 'exile', guest: request.exile, onContinue }} />
+        <FinaleBroadcast scene={{ kind: 'exile', guest, onContinue }} />
       )
+    }
     case 'result': {
-      const outcome = forestOutcome(run, guests, playerPortrait)
+      const result = forestOutcome(run, guests, playerPortrait)
+      const outcome = {
+        ...result,
+        traitors: result.traitors.map((guest) => ({
+          ...guest,
+          name: castName(guest.id, guest.name),
+        })),
+      }
       return images ? (
         <ForestVictory outcome={outcome} images={images} onReveal={onReveal} onEnd={onContinue} />
       ) : (

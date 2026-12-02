@@ -270,6 +270,7 @@ export const castleChallengeGameplayBg = {
   '○ Zero — no change': '○ Нула · без промяна',
   'Take your tie-break spin': 'Завърти за решаващия кръг',
   'Spin the wheel': 'Завърти колелото',
+  'Tap the eye to spin': 'Натисни окото, за да завъртиш колелото',
   'Spinning…': 'Колелото се върти…',
   '⚖ Tie-break Spin': '⚖ Решаващо завъртане',
   '🎡 Spin': '🎡 Завърти',

@@ -1,23 +1,21 @@
 import { useBetrayalsLanguage } from '../../betrayals/localization/useBetrayalsLanguage'
 import { useSeasonAiCapability } from '../../ai/competition/SeasonAiContext'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { mulberry32 } from '../../store/rng'
 import type { GenericMinigameProps } from '../../minigames/reactComponents'
 import MinigameCompleteWrapper from '../MinigameHost/MinigameCompleteWrapper'
 import { useGlassBridgeAudio } from '../../hooks/useGlassBridgeAudio'
 import {
-  chooseAiDoor,
-  chooseRoundSeed,
   createInitialParticipants,
-  drawCollapsingDoor,
   GATES_OF_THE_EYE_LIVES,
   GATES_OF_THE_EYE_ROUNDS,
   getProfileForRound,
   getShuffledProfiles,
   getStreakBonusPercent,
   getStreakReward,
+  prepareGateRound,
   rankGateParticipants,
   resolveGateRound,
+  simulateRemainingGateRounds,
   type DoorProfile,
   type GateParticipant,
   type RoundResolution,
@@ -81,7 +79,7 @@ export default function GatesOfTheEye({
   participants: participantProps,
   participantIds,
 }: Props) {
-  const { t } = useBetrayalsLanguage()
+  const { t, castName } = useBetrayalsLanguage()
   const aiCapability = useSeasonAiCapability()
   const resolvedParticipants = useMemo(() => {
     const fromProps = participantProps?.length
@@ -196,35 +194,22 @@ export default function GatesOfTheEye({
 
   const beginRound = useCallback(
     (humanDoorId?: string) => {
-      const active = players.filter((player) => player.lives > 0)
-      if (active.length === 0) return
-      const nextProfile = getProfileForRound(profiles, roundOrdinal)
-      const nextChoices: Record<string, string> = {}
-      for (const player of active) {
-        if (player.isHuman) {
-          if (humanDoorId) nextChoices[player.id] = humanDoorId
-          continue
-        }
-        const aiRng = mulberry32(chooseRoundSeed(gameSeed, roundOrdinal, `ai-choice:${player.id}`))
-        nextChoices[player.id] = chooseAiDoor({
-          aiCapability,
-          participant: player,
-          activeParticipants: active,
-          profile: nextProfile,
-          roundOrdinal,
-          rng: aiRng,
-        })
-      }
       if (humanIsActive && !humanDoorId) return
-      const collapseRng = mulberry32(chooseRoundSeed(gameSeed, roundOrdinal, 'shared-collapse'))
-      const collapsed = drawCollapsingDoor(nextProfile, collapseRng)
-      setChoices(nextChoices)
+      const round = prepareGateRound({
+        participants: players,
+        profile,
+        roundOrdinal,
+        seed: gameSeed,
+        aiCapability,
+        humanDoorId,
+      })
+      setChoices(round.choices)
       setSelectedDoorId(humanDoorId ?? null)
-      setCollapsedDoorId(collapsed)
+      setCollapsedDoorId(round.collapsedDoorId)
       setRevealBeat('opening')
       setPhase('reveal')
     },
-    [aiCapability, gameSeed, humanIsActive, players, profiles, roundOrdinal]
+    [aiCapability, gameSeed, humanIsActive, players, profile, roundOrdinal]
   )
 
   const handleLockChoice = useCallback(() => {
@@ -242,6 +227,23 @@ export default function GatesOfTheEye({
     setPhase('choice')
     gameRootRef.current?.scrollTo({ top: 0, behavior: 'smooth' })
   }, [])
+
+  const handleSkipSpectating = useCallback(() => {
+    if (humanIsActive || (phase !== 'choice' && phase !== 'round-result')) return
+    const simulated = simulateRemainingGateRounds({
+      participants: players,
+      profiles,
+      startRound: phase === 'round-result' ? roundOrdinal + 1 : roundOrdinal,
+      seed: gameSeed,
+      aiCapability,
+    })
+    setPlayers(simulated.resolution.participants)
+    setRoundOrdinal(simulated.roundOrdinal)
+    setCollapsedDoorId(simulated.resolution.collapsedDoorId)
+    setLastResolution(simulated.resolution)
+    setWinnerId(simulated.resolution.winnerId)
+    setPhase('final')
+  }, [aiCapability, gameSeed, humanIsActive, phase, players, profiles, roundOrdinal])
 
   const handleFinish = useCallback(() => {
     if (!winnerId || resultSentRef.current) return
@@ -274,7 +276,7 @@ export default function GatesOfTheEye({
       <div className="gate-final-row" role="listitem" key={player.id}>
         <span className="gate-final-row__rank">{index + 1}</span>
         <span className="gate-final-row__name">
-          {player.name}
+          {castName(player.id, player.name)}
           {player.isHuman ? t(' · You') : ''}
         </span>
         <strong>{player.score}</strong>
@@ -332,7 +334,9 @@ export default function GatesOfTheEye({
             <h1>
               {winner?.isHuman
                 ? t('You survived the Eye')
-                : t('{p1} survived', { p1: winner?.name ?? 'A rival' })}
+                : t('{p1} survived', {
+                    p1: winner ? castName(winner.id, winner.name) : 'A rival',
+                  })}
             </h1>
             <p className="gate-final-subtitle">
               {winner?.score ?? 0} {' ' + t('points ·') + ' '} {winner?.lives ?? 0}{' '}
@@ -529,16 +533,18 @@ export default function GatesOfTheEye({
                             <img className="gate-door-card__art" src={DOOR_ART[index]} alt="" />
                             <span className="gate-door-card__roman">{ROMAN_NUMERALS[index]}</span>
                           </div>
-                          <div className="gate-door-card__details">
+                          <div
+                            className={`gate-door-card__details${humanNextBonusPercent > 0 ? ' gate-door-card__details--with-bonus' : ''}`}
+                          >
+                            {humanNextBonusPercent > 0 && (
+                              <span className="gate-door-card__bonus">
+                                +{humanNextBonusPercent}
+                                {t('% streak')}
+                              </span>
+                            )}
                             <div className="gate-door-card__offer">
                               <strong>+{getStreakReward(door.points, humanNextStreak)}</strong>
                               <span>{t('points')}</span>
-                              {humanNextBonusPercent > 0 && (
-                                <em>
-                                  +{humanNextBonusPercent}
-                                  {t('% streak')}
-                                </em>
-                              )}
                             </div>
                             <div className="gate-door-card__risk">
                               <span className="gate-door-card__risk-label">{t('RISK')}</span>
@@ -559,7 +565,7 @@ export default function GatesOfTheEye({
                     <div className="gate-action-dock">
                       <button
                         type="button"
-                        className="gate-secondary gate-secondary--change"
+                        className="gate-secondary"
                         onClick={() => setSelectedDoorId(null)}
                       >
                         {t('Change door')}
@@ -591,6 +597,9 @@ export default function GatesOfTheEye({
                   <button type="button" className="gate-primary" onClick={() => beginRound()}>
                     {t('Watch this round')}
                   </button>
+                  <button type="button" className="gate-secondary" onClick={handleSkipSpectating}>
+                    {t('Skip to results')}
+                  </button>
                 </div>
               )}
             </>
@@ -612,13 +621,15 @@ export default function GatesOfTheEye({
                       className={`gate-reveal-door gate-reveal-door--${index + 1}${isCollapsing ? ' is-collapsing' : ''}`}
                       key={door.id}
                     >
-                      <img src={DOOR_ART[index]} alt="" />
-                      <span className="gate-reveal-door__cracks" aria-hidden="true">
-                        <svg viewBox="0 0 100 150" preserveAspectRatio="none">
-                          <path d="M51 3 45 20 54 28 42 42 48 52 36 64 43 76 31 91 37 101 25 116 30 128 20 148" />
-                          <path d="m45 20-13-6-8-12m30 26 14-4 9-12m-35 30-14 4-10 13m19 14 15-3 13 9m-18 8-15 1-11 11m14 6 13 6 8 13" />
-                        </svg>
-                      </span>
+                      <div className="gate-reveal-door__artwork" aria-hidden="true">
+                        <img src={DOOR_ART[index]} alt="" />
+                        <span className="gate-reveal-door__cracks">
+                          <svg viewBox="0 0 100 150" preserveAspectRatio="none">
+                            <path d="M51 3 45 20 54 28 42 42 48 52 36 64 43 76 31 91 37 101 25 116 30 128 20 148" />
+                            <path d="m45 20-13-6-8-12m30 26 14-4 9-12m-35 30-14 4-10 13m19 14 15-3 13 9m-18 8-15 1-11 11m14 6 13 6 8 13" />
+                          </svg>
+                        </span>
+                      </div>
                       <span className="gate-reveal-door__number">{ROMAN_NUMERALS[index]}</span>
                       <span className="gate-reveal-door__offer">+{door.points}</span>
                       {choosers.length > 0 && (
@@ -626,11 +637,14 @@ export default function GatesOfTheEye({
                           className="gate-reveal-door__players"
                           aria-label={t('{p1} chose this door', { p1: choosers.length })}
                         >
-                          {choosers.slice(0, 5).map((player) => (
-                            <span key={player.id} title={player.isHuman ? t('You') : player.name}>
-                              {player.name.slice(0, 1).toUpperCase()}
-                            </span>
-                          ))}
+                          {choosers.slice(0, 5).map((player) => {
+                            const name = castName(player.id, player.name)
+                            return (
+                              <span key={player.id} title={player.isHuman ? t('You') : name}>
+                                {name.slice(0, 1).toUpperCase()}
+                              </span>
+                            )
+                          })}
                           {choosers.length > 5 && <i>+{choosers.length - 5}</i>}
                         </span>
                       )}
@@ -642,12 +656,13 @@ export default function GatesOfTheEye({
                 {activePlayers.map((player) => {
                   const doorId = choices[player.id]
                   const index = getDoorIndex(profile, doorId)
+                  const name = castName(player.id, player.name)
                   return (
                     <div className="gate-reveal-player" key={player.id}>
                       <span className="gate-reveal-player__avatar">
-                        {player.name.slice(0, 1).toUpperCase()}
+                        {name.slice(0, 1).toUpperCase()}
                       </span>
-                      <span>{player.isHuman ? t('You') : player.name}</span>
+                      <span>{player.isHuman ? t('You') : name}</span>
                       <span className={`gate-mini-door gate-mini-door--${index + 1}`}>
                         {ROMAN_NUMERALS[index]}
                       </span>
@@ -696,7 +711,7 @@ export default function GatesOfTheEye({
                       role="listitem"
                     >
                       <span className="gate-result-player__name">
-                        {player.isHuman ? t('You') : player.name}
+                        {player.isHuman ? t('You') : castName(player.id, player.name)}
                       </span>
                       <span className="gate-result-player__standing">
                         {player.score} {' ' + t('pts') + ' '} <i>{player.lives} ♥</i>
@@ -735,6 +750,11 @@ export default function GatesOfTheEye({
               >
                 {t('Round') + ' '} {roundOrdinal + 1}
               </button>
+              {!humanIsActive && (
+                <button type="button" className="gate-secondary" onClick={handleSkipSpectating}>
+                  {t('Skip to results')}
+                </button>
+              )}
             </section>
           )}
         </section>

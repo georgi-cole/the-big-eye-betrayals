@@ -58,6 +58,22 @@ describe('Risk Wheel: Abyss spin lifecycle', () => {
     expect(stage).not.toHaveAttribute('data-presentation', 'cinematic')
   })
 
+  it('renders the original rim, pointer, eye control and all wheel sectors in Betrayals', () => {
+    const seed = Array.from({ length: 100 }, (_, index) => index).find(
+      (candidate) => WHEEL_SECTORS[pickSectorIndex(candidate, 0)].type === 'points'
+    )
+    const { container } = render(<RiskWheelAbyss participants={contestants} seed={seed} />)
+    const rim = container.querySelector('.abyss-wheel-rim')
+    expect(rim).toContainElement(screen.getByRole('button', { name: 'Spin the wheel' }))
+    expect(rim?.querySelector('.abyss-pointer')).toBeInTheDocument()
+    expect(rim?.querySelectorAll('.abyss-wedge')).toHaveLength(WHEEL_SECTORS.length)
+
+    const playback = spin()
+    act(() => vi.advanceTimersByTime(playback.durationMs!))
+    expect(rim?.querySelector('.abyss-sector-hit')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Spin again' })).toBeEnabled()
+  })
+
   it('shows the last spin before the balance handoff and stops the looping sound', () => {
     expect(voidSeed).toBeDefined()
     render(<RiskWheelAbyss participants={contestants} seed={voidSeed} />)

@@ -50,8 +50,8 @@ export const betrayalsTutorialLessons = {
     target: social,
   },
   'social-actions': {
-    title: 'Spend your Energy wisely',
-    body: 'Choose a guest, then pick an action and press Execute. Social cards show their resource costs before you commit.',
+    title: 'Build your social resources',
+    body: 'Energy returns each morning and pays for most Social actions. A friendly check-in can earn Influence. Try Hear a suspicion or Explore the Castle for Info. The icons on each card show what you will spend when you press Execute.',
     target: '.betrayals-social-dialog[open] .sp2-hubmates',
   },
   'afternoon-next': {
@@ -71,7 +71,7 @@ export const betrayalsTutorialLessons = {
   },
   'inbox-reply': {
     title: 'Choose what to tell them',
-    body: 'Read the message and choose a reply. What you tell another guest can affect their plans and what they share.',
+    body: 'The Inbox shows the same Energy, Influence and Info balances as Social. Check the icons on a reply for its cost. If you are short, tap the reply to see how to get more or choose a free reply when one is available.',
     target: inboxReplies,
   },
   safety: {

@@ -58,13 +58,17 @@ export default function BetrayalsChallengeGame({
   premiumGames = false,
   onFinish,
 }: Props) {
-  const { t } = useBetrayalsLanguage()
+  const { t, castName } = useBetrayalsLanguage()
   const committedAccess = useContext(BetrayalsChallengeAccessContext)
   const [experience] = useState(() =>
     betrayalsChallengeExperience(game, committedAccess ?? premiumGames)
   )
   const [participants] = useState(() =>
-    challengePlayers(run, game, (alias) => t('Guest {alias}', { alias }))
+    challengePlayers(run, game, (alias) => t('Guest {alias}', { alias })).map((player) => {
+      if (game.reactComponentKey === 'GatesOfTheEye') return player
+      const name = castName(player.id, player.name)
+      return name === player.name ? player : { ...player, name, rankingName: player.name }
+    })
   )
   const [savingResults, setSavingResults] = useState(false)
   const pendingResult = useRef<Promise<boolean> | null>(null)
