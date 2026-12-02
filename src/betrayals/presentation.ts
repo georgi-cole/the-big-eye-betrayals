@@ -1,4 +1,5 @@
 import type { CinematicSceneData } from './CinematicScene'
+import { CASTLE_ROLE_CATALOG } from './castleRoles'
 import { aiGoodWitch, conclaveGuests, describeConclaveVerdict, hasActiveBetrayer } from './night'
 import { recruitmentAnswerFor, recruitmentFor } from './recruitment'
 import { activeBetrayerIds, type PresentationCue, type Run } from './run'
@@ -151,8 +152,68 @@ const nightLines = [
   'Most of the castle is asleep. Footsteps still echo below.',
 ]
 
-export function nightBroadcast(run: Pick<Run, 'day' | 'publicSeed'>) {
-  return nightLines[((run.publicSeed >>> 0) + run.day - 1) % nightLines.length]
+const lateNightLines = [
+  'The corridors are still. Dawn is close.',
+  'The night is almost over. The castle will gather at dawn.',
+  'The last hours of darkness pass in silence. Soon, the castle will wake.',
+]
+
+export function nightBroadcast(run: Pick<Run, 'day' | 'phase' | 'publicSeed'>) {
+  const nightLinesForPhase = run.phase === 'night-resolved' ? lateNightLines : nightLines
+  return nightLinesForPhase[((run.publicSeed >>> 0) + run.day - 1) % nightLinesForPhase.length]
+}
+
+export function departurePowerBroadcasts(
+  run: Run,
+  label: (id: string) => string,
+  t: (source: string, params?: Record<string, string>) => string
+) {
+  return (run.private.castleRoles ?? []).flatMap(({ guestId, used }) => {
+    if (used?.day !== run.day || (used.roleId !== 'last-will' && used.roleId !== 'kamikaze'))
+      return []
+
+    const exit = run.seats.find(({ id }) => id === guestId)?.exit
+    const owner = label(guestId)
+    const trigger = t(
+      exit?.cause === 'banished'
+        ? 'After being banished, {owner}'
+        : exit?.cause === 'night'
+          ? 'After being eliminated overnight, {owner}'
+          : 'On leaving the castle, {owner}',
+      { owner }
+    )
+    const target = label(used.targetId)
+    if (used.roleId === 'kamikaze') {
+      return [
+        {
+          guestId,
+          text: t(
+            used.blocked
+              ? '{trigger} used Kamikaze to try to take another guest along. {target} stayed in the game.'
+              : '{trigger} used Kamikaze to take another guest along. {target} was eliminated.',
+            { trigger, target }
+          ),
+        },
+      ]
+    }
+
+    const side = t(used.allegiance === 'betrayer' ? 'the Betrayers' : 'the Loyals')
+    return [
+      {
+        guestId,
+        text: used.revealedRole
+          ? t(
+              '{trigger} used Last Will to reveal one guest. {target} belongs to {side} and holds the {role} role.',
+              { trigger, target, side, role: t(CASTLE_ROLE_CATALOG[used.revealedRole].title) }
+            )
+          : t('{trigger} used Last Will to reveal one guest. {target} belongs to {side}.', {
+              trigger,
+              target,
+              side,
+            }),
+      },
+    ]
+  })
 }
 
 export function castleWeather(run: Run, day = run.day): CastleWeather {
@@ -168,7 +229,8 @@ export function cinematicFor(
   >,
   actorId: string | null,
   castleExterior: string,
-  translate?: (source: string) => string
+  translate?: (source: string) => string,
+  displayName?: (id: string, fallback: string) => string
 ): CinematicSceneData {
   const scene = { kind: cue, id: [run.id, run.day, run.revision, cue].join(':') }
   const seat = (id?: string | null) => run.seats.find((contestant) => contestant.id === id)
@@ -209,7 +271,7 @@ export function cinematicFor(
         ...scene,
         cast: conclaveGuests(run, actorId),
         subtitle:
-          describeConclaveVerdict(run, actorId, translate) ??
+          describeConclaveVerdict(run, actorId, translate, displayName) ??
           'The decision stays behind closed doors.',
       }
     }

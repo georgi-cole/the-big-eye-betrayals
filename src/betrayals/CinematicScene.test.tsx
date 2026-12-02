@@ -185,7 +185,8 @@ describe('Betrayals cinematic scenes', () => {
     fireEvent.click(openingSkip)
     expect(props.onFinishFilm).toHaveBeenCalledWith('skipped')
 
-    rerender(<ConclaveDiscussion {...props} line={line} />)
+    rerender(<ConclaveDiscussion {...props} line={line} subphase="Under the Hoods" />)
+    expect(screen.queryByRole('heading', { name: 'Under the Hoods' })).not.toBeInTheDocument()
     expect(screen.getByText(line.argument)).toBeVisible()
     expect(container.querySelector('.conclave-film')).toHaveAttribute('data-focus', line.speakerId)
     expect(container.querySelector('.betrayals-conclave-dialog__caption img')).toHaveAttribute(

@@ -143,14 +143,17 @@
   animation: betrayals-inbox-spotlight 1500ms ease-out both;
 }
 
-.betrayals-dock [data-unread='true'] .betrayals-dock__count {
+.betrayals-dock :is([data-unread='true'], [data-reply-required='true']) .betrayals-dock__count {
   border-color: #ffe2a8;
   background: linear-gradient(145deg, #f8dda0, #d79d5b);
   color: #28170d;
   box-shadow: 0 0 8px #ffbe6890;
 }
 
-.betrayals-dock [data-unread='true'] .betrayals-dock__icon-frame > svg {
+.betrayals-dock
+  :is([data-unread='true'], [data-reply-required='true'])
+  .betrayals-dock__icon-frame
+  > svg {
   stroke: #ffe2a8;
   filter: drop-shadow(0 0 6px #f5b7679e);
 }

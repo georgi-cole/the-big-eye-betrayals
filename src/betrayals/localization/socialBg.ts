@@ -1,4 +1,24 @@
 export const betrayalsSocialBg: Readonly<Record<string, string>> = {
+  'The others are starting to compare stories. Walk with me. I want to know what they think they know about us.':
+    'Другите започват да сравняват версиите си. Ела с мен. Искам да разбера какво си мислят, че знаят за нас.',
+  'We can talk freely here. Have you heard anyone getting close to our names?':
+    'Тук можем да говорим свободно. Някой спомена ли ни?',
+  'We already share a secret. I want us to make a separate pact about how we cover for each other in the daytime.':
+    'Вече ни свързва една тайна. Искам да се уговорим отделно как да си пазим гърба през деня.',
+  'Let’s make a pact for when we leave the Conclave. We need to know how far we will go to back each other in front of the others.':
+    'Да се уговорим какво ще правим извън Конклава. Трябва да знаем докъде ще стигнем, за да се подкрепим пред другите.',
+  'I am leaning toward {target}. If we both vote that way, let’s give separate reasons so no one links us.':
+    'Мисля да гласувам за {target}. Ако и двамата гласуваме така, нека посочим различни причини, за да не ни свържат.',
+  'I want to vote for {target}. Can you make your own case for it without drawing attention to us?':
+    'Искам да гласувам за {target}. Можеш ли да намериш свой довод, без да привличаш внимание към нас?',
+  '{previous} is safe. Let’s switch to {target} and make sure no one hears the same reason from both of us.':
+    '{previous} има защита. Да насочим вота към {target} и да се погрижим доводите ни да са различни.',
+  'Could you pass me your Night Shield? I could offer it to someone who might back us at the Table.':
+    'Ще ми дадеш ли Нощния си щит? Мога да го предложа на някого, който би ни подкрепил на Масата.',
+  'Do you have a Night Shield we can use to win someone over? Let’s keep the handoff quiet.':
+    'Имаш ли Нощен щит, с който да спечелим нечие доверие? Нека го предадем тайно.',
+  'Everyone saw you win a Night Shield. Do you still have it? It could buy us a little trust if you pass it on.':
+    'Всички видяха, че спечели Нощен щит. Още ли е у теб? Ако го предадеш, може да спечелим нечие доверие.',
   'Reveal role': 'Разкрий ролята си',
   'Tell this guest your Castle Role in private. They may pass it on.':
     'Разкрий насаме ролята си в замъка. Гостът може да я издаде.',
@@ -33,7 +53,7 @@ export const betrayalsSocialBg: Readonly<Record<string, string>> = {
   'Propose voting together at the Round Table.': 'Предложи да гласувате заедно на Кръглата маса.',
   'Gift a Night Shield': 'Подари Нощен щит',
   'Privately give this guest one of your shields. They can pass it on.':
-    'Дай насаме един от щитовете си на госта. Той може да го предаде нататък.',
+    'Дай насаме един от щитовете си. Получателят може да го предаде нататък.',
   'Say you have a shield': 'Кажи, че имаш щит',
   "Confide in this guest or bluff to make them think you're protected.":
     'Довери се на госта или блъфирай, за да повярва, че имаш защита.',
@@ -305,7 +325,7 @@ export const betrayalsSocialBg: Readonly<Record<string, string>> = {
   'Will testify if protected at Night.': 'Ще даде показания, ако получи защита през нощта.',
   'Public Night Shield win': 'Публично спечелен Нощен щит',
   'Won a Night Shield. They may have passed it on.':
-    'Спечели Нощен щит. Може да го е предал нататък.',
+    'Спечели Нощен щит. Възможно е щитът вече да е у друг гост.',
   'Night Shield report': 'Сведение за Нощен щит',
   'Mixed messages about their shield': 'Противоречиви сведения за щита',
   'You gave them a Night Shield': 'Даде Нощен щит на този гост',

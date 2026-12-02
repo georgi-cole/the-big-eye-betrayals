@@ -632,7 +632,7 @@ export const betrayalsRoundAndGamesBg: Readonly<Record<string, string>> = {
   'Show vote totals': 'Покажи резултатите от вота',
   'A draw decided the banishment.': 'Жребий реши кой да бъде прогонен.',
   '{count} votes decided the banishment.': '{count} гласа решиха прогонването.',
-  '{name} was banished.': 'Прогонен участник: {name}.',
+  '{name} was banished.': '{name} напусна замъка след гласуването.',
   'A guest': 'участник',
   'They were a {role}.': 'Ролята беше „{role}“.',
   'You defended {name}.': 'Защити {name}.',

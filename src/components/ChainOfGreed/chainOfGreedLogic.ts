@@ -29,6 +29,7 @@ export type ChainAction = 'higher' | 'equal' | 'lower' | 'bank'
 export interface ChainOfGreedResolvedParticipant {
   id: string
   name: string
+  rankingName?: string
   isHuman: boolean
   avatar: string
   precomputedScore: number
@@ -177,6 +178,7 @@ export function resolveChainOfGreedParticipants(
     return props.participants.slice(0, MAX_STANDARD_PLAYERS).map((participant, index) => ({
       id: participant.id,
       name: participant.name,
+      rankingName: participant.rankingName,
       isHuman: participant.isHuman,
       avatar: participant.avatar || AVATAR_TOKENS[index % AVATAR_TOKENS.length],
       precomputedScore: participant.precomputedScore,
@@ -472,7 +474,9 @@ export function rankPlayersByRoundPerformance(players: ChainOfGreedPlayerState[]
   return [...players]
     .filter((player) => !player.isEliminated)
     .sort(
-      (left, right) => performanceComparator(right, left) || left.name.localeCompare(right.name)
+      (left, right) =>
+        performanceComparator(right, left) ||
+        (left.rankingName ?? left.name).localeCompare(right.rankingName ?? right.name)
     )
 }
 
@@ -895,7 +899,8 @@ export function resolveVoteElimination(options: {
       rankPlayersByRoundPerformance(activePlayers)[0]
     const eliminationCountForTie = Math.min(sameVote.length - 1, eliminateCount - ordered.length)
     const sortedCandidates = [...sameVote].sort((left, right) => {
-      if (!decider || decider.isHuman) return left.name.localeCompare(right.name)
+      if (!decider || decider.isHuman)
+        return (left.rankingName ?? left.name).localeCompare(right.rankingName ?? right.name)
       const score = (candidate: ChainOfGreedPlayerState) => {
         const mistakes = candidate.roundWrongGuesses + candidate.roundBusts * 2
         const alliance = getChainVoteRelationship(seed, decider.id, candidate.id)
@@ -907,7 +912,10 @@ export function resolveVoteElimination(options: {
           decider.personality.aggression * candidate.roundContribution * 0.025
         )
       }
-      return score(right) - score(left) || left.name.localeCompare(right.name)
+      return (
+        score(right) - score(left) ||
+        (left.rankingName ?? left.name).localeCompare(right.rankingName ?? right.name)
+      )
     })
     const selectedForElimination = decider?.isHuman
       ? []

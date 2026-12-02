@@ -427,3 +427,81 @@ export function rankGateParticipants(
 export function chooseRoundSeed(seed: number, roundOrdinal: number, stream: string): number {
   return hashSeed(seed ^ Math.imul(roundOrdinal, 0x9e3779b1), stream)
 }
+
+export function prepareGateRound({
+  participants,
+  profile,
+  roundOrdinal,
+  seed,
+  aiCapability,
+  humanDoorId,
+}: {
+  participants: readonly GateParticipant[]
+  profile: DoorProfile
+  roundOrdinal: number
+  seed: number
+  aiCapability?: number
+  humanDoorId?: string
+}) {
+  const activeParticipants = participants.filter((player) => player.lives > 0)
+  const choices: Record<string, string> = {}
+  for (const player of activeParticipants) {
+    if (player.isHuman) {
+      if (!humanDoorId) throw new Error('An active player must choose a door')
+      choices[player.id] = humanDoorId
+    } else {
+      choices[player.id] = chooseAiDoor({
+        aiCapability,
+        participant: player,
+        activeParticipants,
+        profile,
+        roundOrdinal,
+        rng: mulberry32(chooseRoundSeed(seed, roundOrdinal, 'ai-choice:' + player.id)),
+      })
+    }
+  }
+  return {
+    choices,
+    collapsedDoorId: drawCollapsingDoor(
+      profile,
+      mulberry32(chooseRoundSeed(seed, roundOrdinal, 'shared-collapse'))
+    ),
+  }
+}
+
+export function simulateRemainingGateRounds({
+  participants,
+  profiles,
+  startRound,
+  seed,
+  aiCapability,
+}: {
+  participants: readonly GateParticipant[]
+  profiles: readonly DoorProfile[]
+  startRound: number
+  seed: number
+  aiCapability?: number
+}) {
+  let players = participants
+  let roundOrdinal = startRound
+  for (;;) {
+    const profile = getProfileForRound(profiles, roundOrdinal)
+    const round = prepareGateRound({
+      participants: players,
+      profile,
+      roundOrdinal,
+      seed,
+      aiCapability,
+    })
+    const resolution = resolveGateRound({
+      participants: players,
+      profile,
+      roundOrdinal,
+      isOvertime: roundOrdinal > GATES_OF_THE_EYE_ROUNDS,
+      ...round,
+    })
+    if (resolution.winnerId) return { resolution, roundOrdinal }
+    players = resolution.participants
+    roundOrdinal += 1
+  }
+}

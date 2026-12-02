@@ -136,8 +136,12 @@ describe('Betrayals incoming inbox', () => {
     expect(reply.getByRole('img', { name: '2 Influence' })).toHaveTextContent('🗣️ 2')
     expect(reply.queryByText(/Requires/)).not.toBeInTheDocument()
     fireEvent.click(replyButton)
-    const shortage = within(screen.getByRole('dialog', { name: 'Not enough Influence' }))
+    const shortageDialog = screen.getByRole('dialog', { name: 'Not enough Influence' })
+    const shortage = within(shortageDialog)
     expect(shortage.getByText('This reply costs 2 Influence.')).toBeVisible()
+    expect(shortageDialog).toHaveAccessibleDescription(
+      'This reply costs 2 Influence. In Social, pick a guest and try a friendly action like Build trust to earn Influence.'
+    )
     expect(shortage.queryByRole('button', { name: /Watch ad/ })).not.toBeInTheDocument()
     expect(props.onRespond).not.toHaveBeenCalled()
     fireEvent.click(shortage.getByRole('button', { name: 'Back to Inbox' }))

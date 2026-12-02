@@ -69,6 +69,7 @@ export interface GenericMinigameProps {
   participants?: Array<{
     id: string
     name: string
+    rankingName?: string
     isHuman: boolean
     avatar?: string
     precomputedScore: number

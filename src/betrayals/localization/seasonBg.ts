@@ -37,8 +37,8 @@ export const betrayalsSeasonBg: Readonly<Record<string, string>> = {
   'You are a Betrayer.': 'Ти си Предател.',
   'You are a Loyal.': 'Ти си Лоялен.',
   '{name} was banished.': '{name} напусна замъка след вота.',
-  'A Betrayer.': 'Предател.',
-  'A Loyal.': 'Лоялен.',
+  'A Betrayer.': 'На страната на Предателите.',
+  'A Loyal.': 'На страната на Лоялните.',
   'Betrayers:': 'Предатели:',
   'The last Betrayer was banished at the Round Table.':
     'Последният Предател беше прогонен на Кръглата маса.',
@@ -167,6 +167,11 @@ export const betrayalsSeasonBg: Readonly<Record<string, string>> = {
     'Светлините угаснаха. Зад една врата нощта тепърва започва.',
   'Most of the castle is asleep. Footsteps still echo below.':
     'Почти всички в замъка спят. Долу още отекват стъпки.',
+  'The corridors are still. Dawn is close.': 'Коридорите притихнаха. Зората наближава.',
+  'The night is almost over. The castle will gather at dawn.':
+    'Нощта е към своя край. Гостите ще се съберат на разсъмване.',
+  'The last hours of darkness pass in silence. Soon, the castle will wake.':
+    'Последните часове на мрака минават в тишина. Скоро замъкът ще се събуди.',
   'Behind closed doors': 'Зад затворени врати',
   'The Conclave': 'Конклавът',
   'The decision is made': 'Решението е взето',
@@ -268,11 +273,11 @@ export const betrayalsSeasonBg: Readonly<Record<string, string>> = {
   'They testified against one of us. What will they bring to the next Table if they are still here?':
     'Този гост свидетелства срещу един от нас. Ако остане, с какво ще дойде на следващата Кръгла маса?',
   'They won a Night Shield. They could have passed it on.':
-    'Спечели нощен щит. Може вече да го е дал на друг гост.',
+    'Спечели нощен щит. Може щитът вече да е у друг гост.',
   "The stories about their Night Shield don't agree.":
     'Чувам различни версии за нощния щит на този гост.',
   'You gave them a shield earlier. They could have passed it on.':
-    'По-рано даде щит на този гост. Може вече да го е предал нататък.',
+    'Даде щит по-рано. Може вече да е у друг гост.',
   "You've heard they might have a Night Shield.": 'Чу, че този гост може да има нощен щит.',
   "You've heard they might have no Night Shield.": 'Чу, че този гост може да е без нощен щит.',
   "I heard they might be unprotected tonight. I'd take that chance.":
@@ -292,13 +297,13 @@ export const betrayalsSeasonBg: Readonly<Record<string, string>> = {
   'Nobody wrote their name down. By daybreak the room will be guessing why we chose them.':
     'Никой не написа това име. На сутринта всички ще се чудят защо сме посегнали точно на този гост.',
   "The table let them through. I'd take the opportunity while we still have it.":
-    'Масата го остави в играта. Да използваме възможността, докато я имаме.',
+    'Остана в играта след Кръглата маса. Да използваме възможността, докато я имаме.',
   'Without a single vote against them, they could still be here on the last night.':
     'Няма нито един глас срещу този гост. Така може да стигне и до последната нощ.',
   "I heard two different stories about {name} and that shield. I'd keep a second name ready.":
     'Чух две различни версии за щита на {name}. Добре е да имаме и резервно име.',
   'I think {name} got a shield earlier. They might have passed it on.':
-    'Мисля, че по-рано {name} получи щит. Може вече да го е предал нататък.',
+    'Мисля, че по-рано {name} получи щит. Може щитът вече да е у друг гост.',
   '{name} told me they had a shield. Could be a bluff. Do we want to risk it?':
     '{name} ми каза, че има щит. Може да е блъф. Ще рискуваме ли?',
   "I heard {name} might have a shield. It's secondhand. Who else have we got?":
@@ -317,22 +322,22 @@ export const betrayalsSeasonBg: Readonly<Record<string, string>> = {
   'Skip to decision': 'Прескочи до избора',
   'Will you join us?': 'Ще се присъединиш ли към нас?',
   'I will join you.': 'Ще се присъединя.',
-  'I will stay Loyal.': 'Ще остана Лоялен.',
+  'I will stay Loyal.': 'Ще остана сред Лоялните.',
   'Your visitor': 'Твоят посетител',
   '{name} is the last Betrayer.': '{name} е последният Предател.',
   '{name} is the last Betrayer. Join them or leave the castle at dawn.':
     '{name} е последният Предател. Присъедини се или ще напуснеш замъка на разсъмване.',
   'Join them or leave the castle at dawn.': 'Присъедини се или ще напуснеш замъка на разсъмване.',
-  'Join the Betrayers or stay Loyal.': 'Присъедини се към Предателите или остани Лоялен.',
+  'Join the Betrayers or stay Loyal.': 'Присъедини се към Предателите или остани сред Лоялните.',
   'You joined the Betrayers': 'Вече си сред Предателите',
-  'You stayed Loyal': 'Остана Лоялен',
+  'You stayed Loyal': 'Остана сред Лоялните',
   'Your allegiance now lies with the Conclave.': 'Вече си на страната на Конклава.',
   'You will leave the castle at dawn.': 'Ще напуснеш замъка на разсъмване.',
-  'You stayed Loyal. You leave at dawn.': 'Остана Лоялен. Ще напуснеш замъка на разсъмване.',
+  'You stayed Loyal. You leave at dawn.': 'Остана сред Лоялните. Ще напуснеш замъка на разсъмване.',
   'You set the letter aside. Everyone stays in the castle tonight.':
     'Остави писмото настрана. Тази нощ всички остават в замъка.',
   'The Conclave invites you to join. You can decline and stay Loyal.':
-    'Конклавът те кани да се присъединиш. Можеш да откажеш и да останеш Лоялен.',
+    'Конклавът те кани да се присъединиш. Можеш да откажеш и да останеш сред Лоялните.',
   'The summons was blocked. Everyone stays.': 'Повикването беше осуетено. Всички остават.',
   'The Loyal refused the ultimatum and will leave at dawn.':
     'Лоялният отказа ултиматума и ще напусне на разсъмване.',

@@ -1,5 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { I18nContext } from '../i18n/I18nContext'
+import { translate } from '../i18n/messages'
 import { declarePlayerAge } from '../safety/playerSafety'
 import { SoundManager } from '../services/sound/SoundManager'
 import * as durablePersistence from '../store/durablePersistence'
@@ -200,6 +202,40 @@ function startCastleRoleNight(role: CastleRolePreview) {
 }
 
 describe('Betrayals season review', () => {
+  it('switches visible guest names without renaming anyone in the saved season', () => {
+    const run = startRun(
+      { id: 'human', name: 'Finn' },
+      BETRAYALS_AI_POOL.filter(({ id }) => id !== 'rey'),
+      { realityMode: 'off' },
+      { id: 'cast-localization', roleSeed: 32, publicSeed: 12 }
+    )
+    saveRun(localStorage, 'edition-local', run)
+    const saved = restoreRun(localStorage, 'edition-local')
+    const game = (language: 'en-US' | 'bg-BG') => (
+      <I18nContext.Provider
+        value={{
+          preference: language,
+          language,
+          systemLanguage: language,
+          t: (key, params) => translate(language, key, params),
+          formatNumber: (value) => value.toLocaleString(language),
+          formatDate: (value) => new Date(value).toLocaleDateString(language),
+        }}
+      >
+        <BetrayalsScreen />
+      </I18nContext.Provider>
+    )
+    const { rerender } = render(game('en-US'))
+    const englishRoster = within(screen.getByRole('list', { name: 'Contestant roster' }))
+    expect(englishRoster.getByRole('button', { name: /^Mimi(?:,|$)/ })).toBeVisible()
+    rerender(game('bg-BG'))
+    const bulgarianRoster = within(screen.getByRole('list', { name: 'Участници' }))
+    expect(bulgarianRoster.getByRole('button', { name: /^Мими(?:,|$)/ })).toBeVisible()
+    expect(bulgarianRoster.getByRole('button', { name: /^Фин(?:,|$)/ })).toBeVisible()
+    expect(bulgarianRoster.getByRole('button', { name: /^Finn(?:,|$)/ })).toBeVisible()
+    expect(restoreRun(localStorage, 'edition-local')).toEqual(saved)
+  })
+
   it('opens the private gallery only after Nightfall and the Sealed Ballot cinematic', async () => {
     const run = { ...startCastleRoleNight('secret-betrayer'), presentation: ['nightfall' as const] }
     saveRun(localStorage, 'edition-local', run)
@@ -358,13 +394,24 @@ describe('Betrayals season review', () => {
       })
     )
     render(<BetrayalsScreen />)
-    expect(screen.getByRole('button', { name: 'Reply in the Inbox to continue' })).toBeDisabled()
-    fireEvent.click(screen.getByRole('button', { name: /^Inbox/ }))
+    const play = screen.getByRole('button', { name: 'Reply in the Inbox to continue' })
+    const broadcast = within(screen.getByRole('region', { name: 'Faux TV' }))
+    const inboxButton = screen.getByRole('button', { name: /^Inbox/ })
+    expect(play).toBeDisabled()
+    expect(broadcast.getByText('Reply in the Inbox to continue')).toBeVisible()
+    fireEvent.click(inboxButton)
     const inbox = within(screen.getByRole('dialog', { name: 'Incoming interactions' }))
     expect(inbox.getByText('Reply required')).toBeVisible()
-    await clickAndSave(inbox.getByRole('button', { name: 'Pass' }))
-    expect(inbox.getByText('You let the moment pass.')).toBeVisible()
     fireEvent.click(inbox.getByRole('button', { name: 'Close inbox' }))
+    expect(play).toBeDisabled()
+    expect(inboxButton).toHaveAttribute('data-reply-required', 'true')
+
+    fireEvent.click(inboxButton)
+    const reopened = within(screen.getByRole('dialog', { name: 'Incoming interactions' }))
+    await clickAndSave(reopened.getByRole('button', { name: 'Pass' }))
+    expect(reopened.getByText('You let the moment pass.')).toBeVisible()
+    fireEvent.click(reopened.getByRole('button', { name: 'Close inbox' }))
+    expect(broadcast.queryByText('Reply in the Inbox to continue')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Go to Immunity Challenge' })).toBeEnabled()
   })
   beforeEach(() => {
@@ -2343,10 +2390,61 @@ describe('Betrayals season review', () => {
     await finishCinematic()
     expect(victimSeat).not.toHaveAttribute('data-asleep')
     expect(victimSeat?.querySelector('[data-seal="night"]')).toBeInTheDocument()
+    expect(tv.getByText('The corridors are still. Dawn is close.')).toBeVisible()
+    expect(tv.queryByText('Everyone is trying to sleep. However, evil never sleeps.')).toBeNull()
     await clickAndSave(screen.getByRole('button', { name: 'Open Dawn' }))
     expect(screen.getByRole('dialog')).toHaveAttribute('data-scene', 'castle-wakes')
     await finishCinematic()
     expect(screen.getByRole('heading', { name: 'Breakfast' })).toBeVisible()
+  })
+
+  it('explains whose banishment triggered Last Will and whose allegiance it revealed', () => {
+    const start = startCastleRoleNight('doctor')
+    const [owner, target] = start.seats.filter(
+      ({ id }) => id !== start.humanId && !start.private.betrayers.includes(id)
+    )
+    saveRun(localStorage, 'edition-local', {
+      ...start,
+      phase: 'cocktail',
+      dayFlow: { day: start.day, castleDay: true },
+      lastTable: {
+        banishedId: owner.id,
+        blind: false,
+        tally: { [owner.id]: 1 },
+        tiedByDraw: false,
+      },
+      seats: start.seats.map((seat) =>
+        seat.id === owner.id
+          ? { ...seat, exit: { cause: 'banished', day: start.day, revealedRole: 'loyal' } }
+          : seat
+      ),
+      private: {
+        ...start.private,
+        castleRoles: [
+          { guestId: start.humanId, roleId: 'doctor', status: 'ready' },
+          {
+            guestId: owner.id,
+            roleId: 'last-will',
+            status: 'used',
+            used: {
+              roleId: 'last-will',
+              day: start.day,
+              targetId: target.id,
+              allegiance: 'loyal',
+            },
+          },
+        ],
+      },
+    })
+    render(<BetrayalsScreen />)
+
+    const tv = within(screen.getByRole('region', { name: 'Faux TV' }))
+    expect(
+      tv.getByText(
+        `After being banished, ${owner.name} used Last Will to reveal one guest. ${target.name} belongs to the Loyals.`
+      )
+    ).toBeVisible()
+    expect(screen.getByRole('button', { name: target.name })).toBeVisible()
   })
 
   it('keeps a completed vote count visible after a private check-in', async () => {

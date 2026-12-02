@@ -346,10 +346,17 @@ function countVotes(ballots: readonly Ballot[]) {
   return tally
 }
 
-function ballotLine(run: Run, ballots: readonly Ballot[]) {
+function ballotLine(
+  run: Run,
+  ballots: readonly Ballot[],
+  displayName: (id: string, fallback: string) => string = (_, name) => name
+) {
   return [...countVotes(ballots)]
     .sort((a, b) => b[1] - a[1])
-    .map(([id, count]) => `${run.seats.find((seat) => seat.id === id)?.name ?? 'Guest'} ${count}`)
+    .map(
+      ([id, count]) =>
+        `${displayName(id, run.seats.find((seat) => seat.id === id)?.name ?? 'Guest')} ${count}`
+    )
     .join(' · ')
 }
 
@@ -704,7 +711,8 @@ export function getConclaveView(
   run: Run,
   actorId: string | null,
   selectedId?: string,
-  translate: (source: string) => string = (source) => source
+  translate: (source: string) => string = (source) => source,
+  displayName: (id: string, fallback: string) => string = (_, name) => name
 ): ConclaveView | null {
   if (
     run.phase !== 'night' ||
@@ -739,7 +747,7 @@ export function getConclaveView(
       targetIds,
       proposals: [],
       discussion: [],
-      runoff: ballotLine(run, vote.nominations),
+      runoff: ballotLine(run, vote.nominations, displayName),
       ...(ward && { nominationBlocked: true }),
       ownArgument:
         selectedId === unchanged(actorId)?.targetId
@@ -759,10 +767,10 @@ export function getConclaveView(
     return [
       {
         speakerId: speakerIdFor(voterId),
-        speakerName: speaker?.name ?? translate('Hooded voice'),
+        speakerName: speaker ? displayName(speaker.id, speaker.name) : translate('Hooded voice'),
         portrait: speaker?.portrait,
         nomineeId: targetId,
-        nomineeName: nominee.name,
+        nomineeName: displayName(nominee.id, nominee.name),
         argument: translate(caseFor(run, voterId, targetId)),
       },
     ]
@@ -774,8 +782,9 @@ export function getConclaveView(
   const shieldBriefing = briefing.flatMap(({ speakerId, subjectId, read }) => {
     if (speakerId === actorId) return []
     const speaker = known.has(speakerId) ? seats.get(speakerId) : undefined
-    const subject = seats.get(subjectId)?.name
-    if (!subject) return []
+    const seat = seats.get(subjectId)
+    if (!seat) return []
+    const subject = displayName(subjectId, seat.name)
     const argument = read.conflicting
       ? `I heard two different stories about ${subject} and that shield. I'd keep a second name ready.`
       : read.protected >= read.exposed
@@ -790,7 +799,7 @@ export function getConclaveView(
     return [
       {
         speakerId: speakerIdFor(speakerId),
-        speakerName: speaker?.name ?? translate('Hooded voice'),
+        speakerName: speaker ? displayName(speaker.id, speaker.name) : translate('Hooded voice'),
         portrait: speaker?.portrait,
         aboutId: subjectId,
         argument: translate(argument),
@@ -802,7 +811,7 @@ export function getConclaveView(
   if (actor && targetIds.length) {
     discussion.push({
       speakerId: actor.id,
-      speakerName: actor.name,
+      speakerName: displayName(actor.id, actor.name),
       portrait: actor.portrait,
       argument: translate(
         discussion.length
@@ -841,7 +850,8 @@ export function getConclaveVerdict(run: Run, actorId: string | null) {
 export function describeConclaveVerdict(
   run: Run,
   actorId: string | null,
-  translate: (source: string) => string = (source) => source
+  translate: (source: string) => string = (source) => source,
+  displayName: (id: string, fallback: string) => string = (_, name) => name
 ) {
   const verdict = getConclaveVerdict(run, actorId)
   if (!verdict) return
@@ -850,13 +860,15 @@ export function describeConclaveVerdict(
     const [teammateId] = knownTeammateIds(run, actorId)
     const teammate = run.seats.find(({ id }) => id === teammateId)
     return teammate
-      ? translate(`You joined the Betrayers. ${teammate.name} is your teammate.`)
+      ? translate(
+          `You joined the Betrayers. ${displayName(teammate.id, teammate.name)} is your teammate.`
+        )
       : translate('You joined the Betrayers.')
   }
   if (recruitedId) {
     const recruit = run.seats.find(({ id }) => id === recruitedId)
     return translate(
-      `${recruit?.name ?? translate('A guest')} accepted your invitation to join the Betrayers.`
+      `${recruit ? displayName(recruit.id, recruit.name) : translate('A guest')} accepted your invitation to join the Betrayers.`
     )
   }
   const pending = run.private.pendingNight
@@ -867,7 +879,8 @@ export function describeConclaveVerdict(
   if (pending?.recruitmentOutcome === 'declined')
     return translate('The invitation was refused. Everyone stays.')
   if (!verdict.targetId) return translate('The Conclave chose no one.')
-  const name = run.seats.find(({ id }) => id === verdict.targetId)?.name ?? translate('A guest')
+  const target = run.seats.find(({ id }) => id === verdict.targetId)
+  const name = target ? displayName(target.id, target.name) : translate('A guest')
   const sealedBallot = run.private.pendingNight?.sealedBallot
   if (sealedBallot)
     return sealedBallot.voterId === actorId
@@ -877,7 +890,9 @@ export function describeConclaveVerdict(
   const finalBallots = vote?.runoff ?? vote?.nominations
   const tally =
     finalBallots &&
-    translate(`${vote?.runoff ? 'Runoff' : 'Ballot'}: ${ballotLine(run, finalBallots)}.`)
+    translate(
+      `${vote?.runoff ? 'Runoff' : 'Ballot'}: ${ballotLine(run, finalBallots, displayName)}.`
+    )
   const changes = vote?.runoff?.filter(
     ({ voterId, targetId }) =>
       vote.nominations.find((ballot) => ballot.voterId === voterId)?.targetId !== targetId

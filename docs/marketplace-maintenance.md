@@ -52,6 +52,11 @@ store listings or change configured prices.
 
 ## Review log
 
+- 2026-12-02. Reviewed the restored Abyss wheel artwork and Bulgarian guest
+  labels in Betrayals challenges. The wheel uses the original design with the
+  existing Betrayals odds and rewards. The current catalog continues to govern
+  challenge access, premium rules, store benefits and prices.
+
 - 2026-12-02. Betrayals offers a voluntary rewarded ad when Shield Trial
   winners are hidden. The reward shows the original winners privately. VIP
   and No Ads still suppress automatic interstitials. The Clairvoyant role is

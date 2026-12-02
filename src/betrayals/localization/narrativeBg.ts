@@ -27,7 +27,6 @@ export const betrayalsNarrativeBg: Readonly<Record<string, string>> = {
   'The Ward': 'Закрилата',
   'Beyond the Veil': 'Отвъд завесата',
   'A Quiet Knock': 'Тихо почукване',
-  'Under the Hoods': 'Под качулките',
   'The Last Name': 'Последното име',
   'Finish the pending Night Shield purchase first.': 'Първо довърши покупката на Нощния щит.',
   'The season changed. Try again.': 'Сезонът се промени. Опитай отново.',
@@ -265,11 +264,11 @@ export const betrayalsNarrativeBg: Readonly<Record<string, string>> = {
   'I’m uneasy about {target}. I don’t want that to turn into a vote without a conversation.':
     'Имам съмнения за {target}. Първо искам разговор, преди това да се превърне в глас.',
   'Someone raised {target} in private. I think it belongs in this conversation now.':
-    'Някой спомена {target} насаме. Мисля, че е време да го обсъдим тук.',
+    'Някой спомена {target} насаме. Мисля, че е време да обсъдим защо.',
   'I heard a concern about {target} earlier. I’m putting the name on the table myself.':
     'По-рано чух съмнения за {target}. Сега сам повдигам въпроса пред всички.',
   'The talk about {target} is happening anyway. I’d rather have it here.':
-    'И без това се говори за {target}. Предпочитам да го обсъдим тук.',
+    'И без това се говори за {target}. Предпочитам да обсъдим причините тук.',
   'A private conversation changed where I rank {target}. I’d like an answer I can weigh here.':
     'След един разговор насаме гледам различно на {target}. Искам да чуя отговор, за да преценя.',
   'I’ve heard concern about {target} outside this room. I won’t count a rumor as evidence.':

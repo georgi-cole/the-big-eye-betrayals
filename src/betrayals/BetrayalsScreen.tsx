@@ -1,6 +1,19 @@
 import GameButton from '../components/GameButton/GameButton'
-import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
-import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+import {
+  BetrayalsCastNamesContext,
+  useBetrayalsLanguage,
+} from './localization/useBetrayalsLanguage'
+import { betrayalsCastNames } from './localization/castNamesBg'
 import type { ReactNode } from 'react'
 import type { QaAdvance } from './castleQa'
 import { IS_BETRAYALS_QA_BUILD } from './qaBuild'
@@ -121,6 +134,7 @@ import {
   castleWeather,
   cinematicFor,
   dawnBroadcast,
+  departurePowerBroadcasts,
   nightBroadcast,
   presentationAfter,
 } from './presentation'
@@ -286,11 +300,17 @@ export default function BetrayalsScreen({
   profiles?: BetrayalsProfileControls
   playtestRun?: Run
 }) {
-  const { t } = useBetrayalsLanguage()
   const player = profiles?.player
   const saveId = playtestRun?.id ?? (player ? 'profile-' + player.id : legacySave)
   const tutorialProgress = useBetrayalsTutorialProgress(saveId)
   const [run, setRun] = useState<Run | null>(() => restore(saveId) ?? playtestRun ?? null)
+  const seats = run?.seats
+  const humanId = run?.humanId
+  const castNames = useMemo(
+    () => (seats && humanId ? betrayalsCastNames(seats, humanId) : undefined),
+    [seats, humanId]
+  )
+  const { t, castName } = useBetrayalsLanguage(castNames)
   const current = useRef(run)
   const [name, setName] = useState('')
   const [selected, setSelected] = useState<string>()
@@ -927,12 +947,17 @@ export default function BetrayalsScreen({
     )
   }
 
+  function presentGuest<T extends { id: string; name: string }>(guest: T): T {
+    const name = castName(guest.id, guest.name)
+    return name === guest.name ? guest : { ...guest, name }
+  }
+
   if (playingIntro) {
     return (
       <>
         <BetrayalsSeasonOpening
           key={run.id}
-          cast={run.seats}
+          cast={run.seats.map(presentGuest)}
           seasonNumber={run.seasonNumber ?? 1}
           reducedMotion={!playNightFilm}
           volume={utilities.preferences.musicOn ? utilities.preferences.musicVolume : 0}
@@ -971,9 +996,11 @@ export default function BetrayalsScreen({
   const human = run.seats.find(({ id }) => id === run.humanId)
   const participating = Boolean(human && !human.exit)
   const viewerId = participating ? run.humanId : null
-  const view = viewFor(run, viewerId)
-  const labels = new Map(run.seats.map(({ id, name }) => [id, name]))
+  const castView = viewFor(run, viewerId)
+  const view = { ...castView, seats: castView.seats.map(presentGuest) }
+  const labels = new Map(view.seats.map(({ id, name }) => [id, name]))
   const label = (id: string) => labels.get(id) ?? 'Contestant'
+  const pulseIntel = pulse && commerce.myPulse ? pulseView(run) : undefined
   const stage = run.phase
   const showSpectatorSkip =
     human?.exit?.cause === 'ultimatum' &&
@@ -1029,7 +1056,7 @@ export default function BetrayalsScreen({
   const roleActionKey = `${run.id}:${run.day}:${stage}:${dayPower?.roleId ?? tablePower}`
   const actionArmed = armedNightPower === roleActionKey
   const voterId = directedVoter?.key === roleActionKey ? directedVoter.voterId : undefined
-  const conclave = getConclaveView(run, viewerId, selected, t)
+  const conclave = getConclaveView(run, viewerId, selected, t, castName)
   const recruitment = recruitmentFor(run, viewerId)
   const recruitmentClaim = recruitmentClaimFor(run)
   const recruitmentOffer = !cue && recruitment?.kind === 'offer' ? recruitment : undefined
@@ -1068,11 +1095,9 @@ export default function BetrayalsScreen({
     else if (conclave)
       subphase = conclave.sealed
         ? 'The Sealed Ballot'
-        : conclaveLine
-          ? 'Under the Hoods'
-          : conclave.runoff
-            ? 'The Last Name'
-            : 'Ink & Ash'
+        : conclave.runoff
+          ? 'The Last Name'
+          : 'Ink & Ash'
   }
   const moveConclave = (step: number) => setConclaveProgress({ key: conclaveKey, step })
   const targets =
@@ -1181,7 +1206,7 @@ export default function BetrayalsScreen({
         : 'return'
       : undefined
   const conclaveVerdict =
-    cue === 'conclave-seal' ? describeConclaveVerdict(run, viewerId, t) : undefined
+    cue === 'conclave-seal' ? describeConclaveVerdict(run, viewerId, t, castName) : undefined
   const showConclaveDialog =
     !qaOpen &&
     !departure &&
@@ -1194,7 +1219,7 @@ export default function BetrayalsScreen({
   const shownCue = bypassHotel ? 'awakening' : cue
   const discussionKey = run.id + ':' + run.day
   const discussionVisible = discussion && !cue && !qaOpen && closedDiscussion !== discussionKey
-  const cinematic =
+  const cinematicSource =
     shownCue &&
     !forestOverlay &&
     !forestBroadcast &&
@@ -1203,8 +1228,21 @@ export default function BetrayalsScreen({
     shownCue !== 'fire-verdict' &&
     shownCue !== 'safety-results' &&
     shownCue !== 'sunrise'
-      ? cinematicFor(run, shownCue, viewerId, castleExterior, t)
+      ? cinematicFor(run, shownCue, viewerId, castleExterior, t, castName)
       : undefined
+  const cinematic = cinematicSource && {
+    ...cinematicSource,
+    cast: cinematicSource.cast?.map(presentGuest),
+    subject: cinematicSource.subject && presentGuest(cinematicSource.subject),
+    winners: cinematicSource.winners?.map(presentGuest),
+    revealedBetrayers: cinematicSource.revealedBetrayers?.map(presentGuest),
+    recruitment: cinematicSource.recruitment && {
+      ...cinematicSource.recruitment,
+      recruiter:
+        cinematicSource.recruitment.recruiter &&
+        presentGuest(cinematicSource.recruitment.recruiter),
+    },
+  }
   const compactExit =
     cinematic &&
     (utilities.preferences.reducedMotion ||
@@ -1507,7 +1545,7 @@ export default function BetrayalsScreen({
 
   if (playing && (canPlay || stage === 'final-challenge') && game) {
     return (
-      <>
+      <BetrayalsCastNamesContext value={castNames}>
         <BetrayalsChallengeStage
           key={run.id + ':' + run.revision}
           title={stageTitle}
@@ -1533,7 +1571,7 @@ export default function BetrayalsScreen({
           </Suspense>
         </BetrayalsChallengeStage>
         <PortraitOrientationGuard />
-      </>
+      </BetrayalsCastNamesContext>
     )
   }
 
@@ -1848,8 +1886,11 @@ export default function BetrayalsScreen({
               pendingNight?.recruitedId ||
               pendingNight?.recruitmentOutcome ||
               pendingNight?.sealedBallot?.voterId === viewerId) &&
-              describeConclaveVerdict(run, viewerId, t)) ||
+              describeConclaveVerdict(run, viewerId, t, castName)) ||
             nightBroadcast(run)
+      if (nightEffect === 'good-witch')
+        detail =
+          'The Good Witch used a once-per-season spell to stop the Conclave before it chose a victim.'
       if (pendingNight?.ultimatumRefused && pendingNight.targetId === run.humanId)
         message = 'You stayed Loyal. You leave at dawn.'
       if (pendingNight?.recruitedId === run.humanId)
@@ -1990,43 +2031,38 @@ export default function BetrayalsScreen({
   const tableSpell = run.private.castleRoles?.some(
     ({ used }) => used?.roleId === 'bad-witch' && used.day === run.day
   )
-  const publicRoleResult = run.private.castleRoles?.find(
-    ({ used }) =>
-      (used?.roleId === 'last-will' || used?.roleId === 'kamikaze' || used?.roleId === 'medium') &&
-      used.day === run.day
-  )?.used
-  if (tableSpell && (stage === 'cocktail' || (stage === 'night' && !conclaveChoice))) {
+  const quietNight = stage === 'night' && !conclaveChoice && !recruitmentOffer
+  if (tableSpell && (stage === 'cocktail' || quietNight)) {
     message = 'The Round Table fell asleep.'
-    detail = 'The ballot was cancelled. Nobody was banished.'
+    detail = 'The Bad Witch used a once-per-season spell to cancel the vote. Nobody was banished.'
   }
-  if (
-    publicRoleResult &&
-    (stage === 'dawn' || stage === 'cocktail' || (stage === 'night' && !conclaveChoice))
-  ) {
-    if (publicRoleResult.roleId === 'last-will') {
-      const target = label(publicRoleResult.targetId)
-      const betrayer = publicRoleResult.allegiance === 'betrayer'
-      detail = publicRoleResult.revealedRole
-        ? t(
-            betrayer
-              ? 'Last Will revealed {target} as a Betrayer with the {role} role.'
-              : 'Last Will revealed {target} as a Loyal with the {role} role.',
-            { target, role: t(CASTLE_ROLE_CATALOG[publicRoleResult.revealedRole].title) }
-          )
-        : t(
-            betrayer
-              ? 'Last Will revealed {target} as a Betrayer.'
-              : 'Last Will revealed {target} as a Loyal.',
-            { target }
-          )
-    } else if (publicRoleResult.roleId === 'kamikaze') {
-      detail = publicRoleResult.blocked
-        ? `${label(publicRoleResult.targetId)} was protected from the Kamikaze.`
-        : `${label(publicRoleResult.targetId)} was taken out by the Kamikaze.`
-    } else if (publicRoleResult.roleId === 'medium') {
-      message = `${label(publicRoleResult.targetId)} returned to the castle.`
-      if (castleRole?.used?.roleId === 'medium')
-        detail = <CastleRoleResult role={castleRole} label={label} />
+  if (stage === 'dawn' || stage === 'cocktail' || quietNight || stage === 'night-resolved') {
+    const departurePowers = departurePowerBroadcasts(run, label, t)
+    const revival = run.private.castleRoles?.find(
+      ({ used }) => used?.roleId === 'medium' && used.day === run.day
+    )?.used
+    if (revival?.roleId === 'medium') {
+      message = t('{target} returned to the castle.', { target: label(revival.targetId) })
+      detail = (
+        <>
+          <p>
+            {t('At dawn, a Medium used a once-per-season power to bring back a murdered guest.')}
+          </p>
+          {castleRole?.used?.roleId === 'medium' && (
+            <CastleRoleResult role={castleRole} label={label} />
+          )}
+        </>
+      )
+    }
+    if (departurePowers.length) {
+      detail = (
+        <>
+          {departurePowers.map(({ guestId, text }) => (
+            <p key={guestId}>{text}</p>
+          ))}
+          {typeof detail === 'string' ? t(detail) : detail}
+        </>
+      )
     }
   }
   if (quietDay && stage === 'social')
@@ -2042,11 +2078,21 @@ export default function BetrayalsScreen({
   )
     detail =
       unsealed.guestId === viewerId
-        ? 'You can now join the Conclave and see your teammates.'
-        : `${label(unsealed.guestId)} is your new Conclave teammate.`
+        ? 'Your Secret Betrayer seal has lifted. You can now join the Conclave and see your teammates.'
+        : t(
+            '{guest} was the Secret Betrayer. Their seal has lifted and they can now join the Conclave.',
+            {
+              guest: label(unsealed.guestId),
+            }
+          )
   const order = stage === 'round-table' && !discussion && politicianOrder(run, run.humanId)
   if (order)
-    detail = `The Politician directed your first ballot to ${label(order.targetId)}. Runoff votes are yours.`
+    detail = t(
+      'The Politician used a power to direct your first ballot to {target}. You choose freely in a runoff.',
+      {
+        target: label(order.targetId),
+      }
+    )
 
   function armRole(text: string) {
     return (
@@ -2290,15 +2336,21 @@ export default function BetrayalsScreen({
     }
   } else if (nightEffect === 'cursed' && pendingNight?.targetId === viewerId) {
     message = 'The curse has awakened.'
-    detail = 'The letter was meant for you. At dawn, you’ll join the Betrayers.'
+    detail =
+      'The Conclave’s letter triggered your curse. You survive and become a Betrayer at dawn.'
   } else if (cursedArrival) {
     detail = (
       <>
         {detail}
         <p>
           {cursedArrival.guestId === viewerId
-            ? t('You joined the Betrayers at dawn.')
-            : t('{guest} joined your side at dawn.', { guest: label(cursedArrival.guestId) })}
+            ? t('Your curse let you survive the letter and join the Betrayers at dawn.')
+            : t(
+                'The Conclave letter triggered {guest}’s curse. They survived and joined your side at dawn.',
+                {
+                  guest: label(cursedArrival.guestId),
+                }
+              )}
         </p>
       </>
     )
@@ -2307,7 +2359,12 @@ export default function BetrayalsScreen({
     (castleRole?.used?.roleId === 'good-witch' || castleRole?.used?.roleId === 'illusionist') &&
     castleRole.used.day === run.day
   ) {
-    detail = <CastleRoleResult role={castleRole} label={label} />
+    detail = (
+      <>
+        {typeof detail === 'string' ? t(detail) : detail}
+        <CastleRoleResult role={castleRole} label={label} />
+      </>
+    )
   } else if (
     (stage === 'night' || (stage === 'night-resolved' && castleRole?.roleId === 'doctor')) &&
     !recruitmentOffer &&
@@ -2383,7 +2440,7 @@ export default function BetrayalsScreen({
         detail = votes
           .map(
             ({ voterId, choice }) =>
-              (run.seats.find(({ id }) => id === voterId)?.name ?? 'Guest') +
+              label(voterId) +
               (fireRules !== 'standard'
                 ? choice === 'banish'
                   ? ' - Gasoline'
@@ -2396,7 +2453,10 @@ export default function BetrayalsScreen({
       } else if (forestRequest.kind === 'table') {
         message = 'The guests return to the Round Table.'
       } else if (forestRequest.kind === 'exile') {
-        message = forestRequest.exile?.name + ' was banished. Their role stays sealed.'
+        if (forestRequest.exile)
+          message = t('{name} is banished. Their role stays sealed.', {
+            name: label(forestRequest.exile.id),
+          })
         detail = null
       }
     }
@@ -2494,7 +2554,7 @@ export default function BetrayalsScreen({
                 ? 'daybreak'
                 : 'default'
   return (
-    <>
+    <BetrayalsCastNamesContext value={castNames}>
       <main
         className="betrayals-layout betrayals-layout--game"
         data-phase={stage}
@@ -2614,7 +2674,16 @@ export default function BetrayalsScreen({
               conclave?.sealed ? 'The Sealed Ballot' : conclaveChoice ? 'The Conclave' : stageTitle
             }
             message={message}
-            detail={forestBallot ? undefined : detail}
+            detail={
+              forestBallot ? undefined : requiredReply && !cue ? (
+                <>
+                  {typeof detail === 'string' ? t(detail) : detail}
+                  <p>{t('Reply in the Inbox to continue')}</p>
+                </>
+              ) : (
+                detail
+              )
+            }
             interactive={Boolean(
               tableFeed || nightPower || dayPower || tablePower || conclave?.alphaAvailable
             )}
@@ -2722,7 +2791,7 @@ export default function BetrayalsScreen({
             day={run.day}
             humanId={run.humanId}
             entries={gameLogFor(run)}
-            view={commerce.myPulse ? pulseView(run) : undefined}
+            view={pulseIntel && { ...pulseIntel, guests: pulseIntel.guests.map(presentGuest) }}
             initial={pulse}
             onClose={() => setPulse(undefined)}
             onUnlock={() => openUpgrade('myPulse')}
@@ -2847,6 +2916,7 @@ export default function BetrayalsScreen({
             disabled: atRoundTable,
             count: pendingIncoming.length,
             unread: unreadIncoming.length,
+            replyRequired: requiredReply,
             attentionKey: run.id + ':' + run.day + ':' + stage,
           }}
           settings={{
@@ -3002,7 +3072,9 @@ export default function BetrayalsScreen({
         <ConclaveDiscussion
           key={conclaveKey}
           subphase={subphase}
-          cast={showSealedBallot || sealedVerdict ? [] : conclaveGuests(run, viewerId)}
+          cast={
+            showSealedBallot || sealedVerdict ? [] : conclaveGuests(run, viewerId).map(presentGuest)
+          }
           view={view}
           vote={conclave ?? undefined}
           recruitmentTargets={recruitmentTargets}
@@ -3071,7 +3143,7 @@ export default function BetrayalsScreen({
       )}
       {cue === 'safety-results' && (
         <SafetyResults
-          rows={safetyResultsFor(run, viewerId)}
+          rows={safetyResultsFor(run, viewerId, castName)}
           publicResults={visibleShieldResults}
           gameKey={run.challengeHistory?.at(-1)}
           rewardedReveal={
@@ -3183,6 +3255,6 @@ export default function BetrayalsScreen({
       )}
       {seasonTutorial(run)}
       <PortraitOrientationGuard />
-    </>
+    </BetrayalsCastNamesContext>
   )
 }

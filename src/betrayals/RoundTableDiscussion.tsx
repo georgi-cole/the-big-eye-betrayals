@@ -61,7 +61,7 @@ export function RoundTableDiscussion({
   onListen,
   onSway,
 }: Props) {
-  const { t } = useBetrayalsLanguage()
+  const { t, castName } = useBetrayalsLanguage()
   const dialogRef = useRef<HTMLDialogElement>(null)
   const transcriptRef = useRef<HTMLDivElement>(null)
   const caseHeading = useRef<HTMLHeadingElement>(null)
@@ -91,7 +91,9 @@ export function RoundTableDiscussion({
   })
   const visible = heardOnOpen + preview.visible
   const complete = visible >= speeches.length
-  const seats = new Map(run.seats.map((seat) => [seat.id, seat]))
+  const seats = new Map(
+    run.seats.map((seat) => [seat.id, { ...seat, name: castName(seat.id, seat.name) }])
+  )
   const shotStart = Math.floor(Math.max(0, visible - 1) / 4) * 4
   const featuredIds = speeches.slice(shotStart, shotStart + 4).map(({ speakerId }) => speakerId)
   const speakerId = speeches[visible - 1]?.speakerId

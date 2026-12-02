@@ -6,6 +6,7 @@ import {
   type CastleRoleId,
 } from './castleRoles'
 import { FINALE_CAST_SIZE, FINAL_SURVIVOR_COUNT, MIN_BETRAYERS } from './seasonPhases'
+import { BETRAYALS_RESOURCE_HELP } from './socialResourcePresentation'
 import { INBOX_RECHARGE_ENERGY, SOCIAL_RECHARGE_ENERGY } from './socialResources'
 import { castleRoleDescription } from './localization/castleRoleText'
 import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
@@ -179,8 +180,22 @@ function HandbookSpecials() {
         <h4>{t('Social resources')}</h4>
         <p>
           {t(
-            'Social cards show each move’s cost. Every morning restores some Energy. Check in for Influence. Hear a suspicion or explore the castle for Info. You can still vote when your reserves are empty.'
+            'Social and the Inbox share one set of balances. Check the cost icons on a card or reply before you spend. You can vote even when all three balances are empty.'
           )}
+        </p>
+        <p>
+          {t('Energy pays for most Social actions and some Inbox replies.')}{' '}
+          {t(BETRAYALS_RESOURCE_HELP.energy)}
+        </p>
+        <p>
+          {t(BETRAYALS_RESOURCE_HELP.influence)}{' '}
+          {t(
+            'Winning a challenge also earns Influence. Spend it on moves like Defend a player and on certain replies.'
+          )}
+        </p>
+        <p>
+          {t('Spend Info on strategic moves like Share a suspicion.')}{' '}
+          {t(BETRAYALS_RESOURCE_HELP.info)}
         </p>
         <p>
           {t(

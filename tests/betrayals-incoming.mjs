@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { getIncomingInteractions, respondToIncomingInteraction } from '../src/betrayals/incoming.ts'
+import { castleGlance } from '../src/betrayals/castleLife.ts'
+import { rememberHumanConclave } from '../src/betrayals/night.ts'
 import { restoreRun, saveRun } from '../src/betrayals/persistence.ts'
 import { commandToken, startRun } from '../src/betrayals/run.ts'
 import { getSocialView } from '../src/betrayals/social.ts'
@@ -60,6 +62,50 @@ test('private Inbox approaches and replies stay closed throughout the Round Tabl
     respondToIncomingInteraction(closed, commandToken(closed), formerId, 'engage'),
     closed
   )
+})
+
+test('private approaches recognize fellow Betrayers only after the human meets them', () => {
+  const ordinary = season()
+  const [approach] = getIncomingInteractions(ordinary)
+  const { id: contactId } = approach.speaker
+  const supportId = ordinary.seats.find(({ id }) => id !== human.id && id !== contactId).id
+  const run = {
+    ...ordinary,
+    private: { ...ordinary.private, betrayers: [human.id, contactId, supportId] },
+  }
+  assert.deepEqual(getIncomingInteractions(run), [approach])
+
+  const attended = rememberHumanConclave({ ...run, phase: 'night' })
+  const met = { ...attended, phase: 'social' }
+  const [privateApproach] = getIncomingInteractions(met)
+  assert.equal(privateApproach.id, approach.id)
+  assert.equal(privateApproach.kind, approach.kind)
+  assert.match(privateApproach.text, /know about us|close to our names/)
+
+  for (const hidden of [contactId, human.id]) {
+    const concealed = { ...met, private: { ...met.private, hiddenBetrayerIds: [hidden] } }
+    assert.deepEqual(getIncomingInteractions(concealed), [approach])
+  }
+})
+
+test('a known Betrayer talks strategy before the Table without changing the public castle glance', () => {
+  const ordinary = season('shield-deals')
+  const contactId = cast[0].id
+  const run = {
+    ...ordinary,
+    day: 2,
+    castleMoments: [{ day: 2, scene: 'end-of-the-bench', contactId }],
+    private: { ...ordinary.private, betrayers: [human.id, contactId, cast[1].id] },
+  }
+  const talk = getIncomingInteractions(run).find(({ kind }) => kind === 'castle-moment')
+  assert.match(talk.text, /easier to say what I meant/)
+  const attended = rememberHumanConclave({ ...run, phase: 'night' })
+  const met = { ...attended, phase: 'shield-deals' }
+  const privateTalk = getIncomingInteractions(met).find(({ kind }) => kind === 'castle-moment')
+  assert.match(privateTalk.text, /compare plans before the bell/)
+  assert.equal(privateTalk.title, talk.title)
+  assert.deepEqual(privateTalk.castleMoment.options, talk.castleMoment.options)
+  assert.equal(castleGlance(met), castleGlance(run))
 })
 
 test('incoming encounters survive a save and never depend on undisclosed roles or Night Shields', () => {

@@ -1,3 +1,5 @@
+import { BETRAYALS_RESOURCE_HELP } from '../socialResourcePresentation'
+
 export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
   'Handbook chapters': 'Раздели на наръчника',
   'The Castle Handbook': 'Наръчник на замъка',
@@ -57,8 +59,20 @@ export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
   'A guest who gives you a Night Shield will not ask you for one that evening.':
     'Гост, който ти е дал нощен щит, няма да ти поиска такъв същата вечер.',
   'Social resources': 'Ресурси за общуване',
-  'Social cards show each move’s cost. Every morning restores some Energy. Check in for Influence. Hear a suspicion or explore the castle for Info. You can still vote when your reserves are empty.':
-    'Картите за общуване показват цената на всеки ход. Всяка сутрин възстановяваш част от енергията си. Разговорът за това как е някой носи влияние, а изслушването на подозрение или обиколката на замъка носи информация. Можеш да гласуваш и с изчерпани ресурси.',
+  'Social and the Inbox share one set of balances. Check the cost icons on a card or reply before you spend. You can vote even when all three balances are empty.':
+    'В „Общуване“ и „Входящи“ използваш едни и същи ресурси. Преди да избереш действие или отговор, провери цената до иконите. Можеш да гласуваш дори когато и трите ресурса са изчерпани.',
+  'Energy pays for most Social actions and some Inbox replies.':
+    'Харчиш енергия за повечето действия в „Общуване“ и за някои отговори във „Входящи“.',
+  'Winning a challenge also earns Influence. Spend it on moves like Defend a player and on certain replies.':
+    'Победата в изпитание също носи влияние. Харчиш го за действия като „Защити играч“ и за някои отговори.',
+  'Spend Info on strategic moves like Share a suspicion.':
+    'Харчиш информация за стратегически действия като „Сподели подозрение“.',
+  [BETRAYALS_RESOURCE_HELP.energy]:
+    'Всяка сутрин възстановяваш енергия. Класиране сред първите трима в изпитание също носи енергия.',
+  [BETRAYALS_RESOURCE_HELP.influence]:
+    'В „Общуване“ избери гост и опитай приятелско действие като „Спечели доверие“, за да натрупаш влияние.',
+  [BETRAYALS_RESOURCE_HELP.info]:
+    'В „Общуване“ използвай „Чуй подозрение“ или „Разгледай замъка“, за да събереш информация.',
   'At zero Energy, you can watch one available ad per real day. It restores {social} Energy in Social or {inbox} Energy in the Inbox when you tap a reply you cannot afford.':
     'При нулева енергия можеш да гледаш по една налична реклама на календарен ден. Тя възстановява {social} енергия в „Общуване“ или {inbox} енергия във „Входящи“, когато избереш отговор, за който нямаш достатъчно енергия.',
   'Rewind, rewards and saving': 'Връщане в играта, награди и запазване',
@@ -235,6 +249,37 @@ export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
   'The Round Table fell asleep.': 'Гостите на Кръглата маса заспаха.',
   'The ballot was cancelled. Nobody was banished.':
     'Гласуването беше отменено. Никой не беше прогонен.',
+  'The Bad Witch used a once-per-season spell to cancel the vote. Nobody was banished.':
+    'Злата вещица отмени вота със заклинание, което може да използва само веднъж на сезон. Никой не беше прогонен.',
+  'The Good Witch used a once-per-season spell to stop the Conclave before it chose a victim.':
+    'Добрата вещица спря Конклава, преди да избере жертва. Заклинанието може да се използва само веднъж на сезон.',
+  'After being banished, {owner}': 'След прогонването си {owner}',
+  'After being eliminated overnight, {owner}': 'След отпадането си през нощта {owner}',
+  'On leaving the castle, {owner}': 'При напускането на замъка {owner}',
+  'the Loyals': 'лоялните',
+  'the Betrayers': 'предателите',
+  '{trigger} used Last Will to reveal one guest. {target} belongs to {side}.':
+    '{trigger} използва „Последна воля“, за да разкрие принадлежността на един гост. {target} е на страната на {side}.',
+  '{trigger} used Last Will to reveal one guest. {target} belongs to {side} and holds the {role} role.':
+    '{trigger} използва „Последна воля“, за да разкрие принадлежността и ролята на един гост. {target} е на страната на {side} и има роля „{role}“.',
+  '{trigger} used Kamikaze to try to take another guest along. {target} stayed in the game.':
+    '{trigger} използва „Камикадзе“, за да опита да повлече още един гост. {target} остана в играта.',
+  '{trigger} used Kamikaze to take another guest along. {target} was eliminated.':
+    '{trigger} използва „Камикадзе“, за да повлече още един гост. {target} отпадна от играта.',
+  'At dawn, a Medium used a once-per-season power to bring back a murdered guest.':
+    'На разсъмване Медиумът върна жертва на Конклава. Тази сила може да се използва само веднъж на сезон.',
+  'Your Secret Betrayer seal has lifted. You can now join the Conclave and see your teammates.':
+    'Печатът на Тайния предател се вдигна. Вече можеш да се присъединиш към Конклава и да видиш съотборниците си.',
+  '{guest} was the Secret Betrayer. Their seal has lifted and they can now join the Conclave.':
+    '{guest} има ролята „Таен предател“. Печатът се вдигна и вече може да се присъедини към Конклава.',
+  'The Politician used a power to direct your first ballot to {target}. You choose freely in a runoff.':
+    'Политикът използва силата си и насочи първия ти глас към {target}. При балотаж избираш самостоятелно.',
+  'The Conclave’s letter triggered your curse. You survive and become a Betrayer at dawn.':
+    'Писмото на Конклава задейства проклятието ти. Оцеляваш и на разсъмване се присъединяваш към предателите.',
+  'Your curse let you survive the letter and join the Betrayers at dawn.':
+    'Проклятието ти позволи да оцелееш и на разсъмване да се присъединиш към предателите.',
+  'The Conclave letter triggered {guest}’s curse. They survived and joined your side at dawn.':
+    'Писмото на Конклава задейства проклятието на {guest}. Благодарение на него {guest} оцеля и на разсъмване премина на ваша страна.',
   'Last Will revealed {target} as a Betrayer.': 'Последната воля разкри, че {target} е предател.',
   'Last Will revealed {target} as a Loyal.': 'Последната воля разкри, че {target} е лоялен.',
   'Last Will revealed {target} as a Betrayer with the {role} role.':

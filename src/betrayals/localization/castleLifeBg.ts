@@ -1,4 +1,15 @@
 export const castleLifeBg: Readonly<Record<string, string>> = {
+  'I want to hear what the others are saying about last night before we decide how to act at breakfast.':
+    'Искам да чуя какво говорят другите за снощи, преди да решим как да се държим на закуска.',
+  'Let’s compare what we heard during the challenge. Did anyone get close to our names?':
+    'Да си кажем какво чухме по време на изпитанието. Някой спомена ли ни?',
+  'I have been listening for anyone getting close to us. Come tell me what you have heard.':
+    'Ослушвам се дали някой не е по следите ни. Ела да ми кажеш какво знаеш.',
+  'Let’s compare plans before the bell. If either of us is named, we need a reason the others will buy.':
+    'Да си сверим плановете преди звънеца. Ако назоват някого от нас, трябва да имаме обяснение, на което другите ще повярват.',
+  'That vote showed who is watching our side. Walk with me and let’s go over what happened.':
+    'След този вот вече знаем кой е по следите ни. Ела да обсъдим какво стана.',
+  'We can speak freely about the Conclave here.': 'Тук можем спокойно да говорим за Конклава.',
   'Glasses clink as the guests leave the Round Table.':
     'Чашите звънтят, докато гостите се разотиват от Кръглата маса.',
   'I could use a minute to think through that vote. Are you staying for a drink?':
@@ -34,7 +45,8 @@ export const castleLifeBg: Readonly<Record<string, string>> = {
   '{guest} remembers that you made time to talk after the vote.':
     '{guest} помни, че намери време за разговор след вота.',
   'Hear their side of the vote': 'Изслушай версията за вота',
-  '{guest} remembers that you heard them out.': '{guest} помни, че го изслуша докрай.',
+  '{guest} remembers that you heard them out.':
+    '{guest} помни, че имаше възможност да ти разкаже всичко.',
   '{guest} finds the kettle before anyone else.': '{guest} намира чайника преди всички останали.',
   'Do you take yours strong? I am still learning where they keep everything.':
     'Обичаш ли го силен? Още се уча кое къде държат тук.',
@@ -407,8 +419,7 @@ export const castleLifeBg: Readonly<Record<string, string>> = {
   '{guest} remembers that you tried to speak directly.':
     '{guest} помни, че опита да говориш открито.',
   'Walk in together': 'Влезте заедно',
-  "{guest} remembers you didn't leave them at the door.":
-    '{guest} помни, че не го остави на вратата.',
+  "{guest} remembers you didn't leave them at the door.": '{guest} помни, че отвори вратата.',
   'A pair of guests come back by different doors.': 'Двама гости се връщат през различни врати.',
   'I was near the {room} when they spoke. I would rather tell you before anybody does it for me.':
     'Бях до {room}, когато говореха. Предпочитам да ти кажа, преди някой друг да го направи вместо мен.',
