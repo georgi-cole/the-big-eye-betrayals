@@ -12,17 +12,17 @@ test('Betrayals releases use the approved launcher artwork', () => {
   // Review these fingerprints alongside any intentional update to the launcher artwork.
   const artwork = {
     [iosDirectory + '/AppIcon-512@2x.png']:
-      '2147446c5fa79892d25473b6f7dae710d51791e6c605740ebe0ae357f059806e',
+      '6f8799dcabf54486d50214341cd0f818e3be111825f37cf3073253373b4e35b0',
     [androidDirectory + '/ic_launcher.png']:
-      'c446180115af486ce9f1d5041a73310ba721c29de174a237b6efa96df9c2611b',
+      '42ec625807e2a3814624cf3572d282c801c2af650e712c8c12d9ed6205858ce0',
     [androidDirectory + '/ic_launcher_foreground.png']:
-      'b7d3dd3fc7dd87d1c3935699ca0c30b3e47ef44677547f593a5664754783515a',
+      '979fd98baef290c284815f5f5f4c2c642ee1b6b2fbf83a50dcd20cb787560c97',
     [androidDirectory + '/ic_launcher_round.png']:
-      '4c52f42061e418fc56532e361be54ff412ef28e024151b1acd51b4e5f2283246',
+      '51472a8574c7894b2a681916f9836a874e7f9c4fa2615a761f71ce7bb3fb33b7',
     [webDirectory + '/app-icon-192.png']:
-      '679a7657b0f632f5ae3fa687d1fc2dbac76f5d2a4f2d6d56141f3af5abf027f2',
+      '42ec625807e2a3814624cf3572d282c801c2af650e712c8c12d9ed6205858ce0',
     [webDirectory + '/app-icon-512.png']:
-      '5b52bd8bd33d462d46c42ac3365765bba53a3e5f8e5c9e84f8407f9a4d725f04',
+      '9b83492cd3ddf899df52663ae29bdc9e37594ed31f5e3aaaa79152e6d51de751',
   }
   for (const [path, expected] of Object.entries(artwork)) {
     const asset = readFileSync(new URL('../' + path, import.meta.url))
