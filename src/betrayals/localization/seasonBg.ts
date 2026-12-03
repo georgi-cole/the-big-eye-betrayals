@@ -210,6 +210,11 @@ export const betrayalsSeasonBg: Readonly<Record<string, string>> = {
   '“Now that my game is over, you should know…”':
     '„Сега, когато играта ми приключи, трябва да знаете…“',
   'The role stays sealed.': 'Ролята остава в тайна.',
+  '“I stood with you at that table.”': '„Бях до вас на Кръглата маса.“',
+  '“You just never asked which side.”': '„Само че така и не попитахте на чия страна съм.“',
+  '“You’ve been looking in the wrong direction all night.”':
+    '„Цяла вечер гледахте в грешната посока.“',
+  '“Because I pointed you there.”': '„Защото аз ви насочих натам.“',
   'You have been murdered.': 'Предателите те убиха.',
   '{name} has been murdered.': 'Предателите убиха {name}.',
   '{name} is missing.': '{name} липсва.',

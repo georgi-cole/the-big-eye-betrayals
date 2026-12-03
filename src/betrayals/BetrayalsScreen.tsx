@@ -331,6 +331,7 @@ export default function BetrayalsScreen({
   const finishSeasonIntro = useCallback(() => setSeasonIntroId(undefined), [])
   const [revealedFinaleId, setRevealedFinaleId] = useState<string>()
   const [departureWalkId, setDepartureWalkId] = useState<string>()
+  const [departureBetrayalId, setDepartureBetrayalId] = useState<string>()
   const pendingRoleReveal = useRef<string | undefined>(undefined)
   const [leaveOpen, setLeaveOpen] = useState(false)
   const [castleRolesPreview, setCastleRolesPreview] = useState<CastleRolesPreview>('off')
@@ -442,6 +443,8 @@ export default function BetrayalsScreen({
     {
       finaleRevealed: firstCue === 'finale' && revealedFinaleId === presentationId,
       challengePlaying: playing,
+      departureBetrayerRevealed:
+        playNightFilm && firstCue === 'departure' && departureBetrayalId === presentationId,
       departureWalking:
         firstCue === 'departure' &&
         playNightFilm &&
@@ -3210,6 +3213,7 @@ export default function BetrayalsScreen({
             void apply((active) => answerRecruitment(active, token, accept), 'recruitment-offer')
           }}
           onDepartureWalkChange={setDepartureWalkId}
+          onDepartureBetrayalChange={setDepartureBetrayalId}
           getRosterSeat={getRosterSeat}
           onComplete={finishCue}
         />

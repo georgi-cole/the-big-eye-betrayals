@@ -66,6 +66,17 @@ describe('Betrayals soundtrack routing', () => {
       resolveBetrayalsSoundtrackScene(run('night'), false, 'departure', { departureWalking: true })
     ).toBe('walk-of-shame')
     expect(
+      resolveBetrayalsSoundtrackScene(run('night'), false, 'departure', {
+        departureBetrayerRevealed: true,
+      })
+    ).toBe('betrayer-reveal')
+    expect(
+      resolveBetrayalsSoundtrackScene(run('night'), false, 'departure', {
+        departureBetrayerRevealed: true,
+        departureWalking: true,
+      })
+    ).toBe('walk-of-shame')
+    expect(
       resolveBetrayalsSoundtrackScene(run('night'), false, 'nightfall', { departureWalking: true })
     ).toBe('conclave')
   })
@@ -234,6 +245,7 @@ describe('Betrayals soundtrack routing', () => {
   it.each([
     ['immunity', 'the-immunity-trial.mp3', true],
     ['walk-of-shame', 'walk-of-shame.mp3', false],
+    ['betrayer-reveal', 'the-betrayers-win-the-hollow-withdrawal.mp3', false],
   ] as const)(
     'plays %s directly from the bundle on an online native game',
     async (scene, file, loop) => {
@@ -247,6 +259,7 @@ describe('Betrayals soundtrack routing', () => {
       vi.stubGlobal('Audio', function MockAudio(this: unknown, source: string) {
         const audio = document.createElement('audio')
         audio.src = source
+        Object.defineProperty(audio, 'readyState', { value: 1 })
         vi.spyOn(audio, 'play').mockResolvedValue()
         vi.spyOn(audio, 'pause').mockImplementation(() => {})
         audioElements.push(audio)
@@ -254,22 +267,26 @@ describe('Betrayals soundtrack routing', () => {
       })
 
       const controller = new BetrayalsSoundtrackController()
-      if (scene === 'walk-of-shame') {
+      const departure = scene !== 'immunity'
+      if (departure) {
         controller.prepareWalk()
-        expect(audioElements[0].preload).toBe('auto')
-        expect(audioElements[0].play).not.toHaveBeenCalled()
+        expect(audioElements.map((audio) => audio.preload)).toEqual(['auto', 'auto'])
+        expect(audioElements.every((audio) => !vi.mocked(audio.play).mock.calls.length)).toBe(true)
       }
       await controller.transition(scene)
-      expect(audioElements).toHaveLength(1)
-      expect(audioElements[0].src).toBe(
+      expect(audioElements).toHaveLength(departure ? 2 : 1)
+      const playing = audioElements[scene === 'betrayer-reveal' ? 1 : 0]
+      expect(playing.src).toBe(
         new URL(BETRAYALS_SOUNDTRACKS[scene].source, document.baseURI).toString()
       )
-      expect(audioElements[0].src).toContain('/assets/betrayals/music/offline/' + file)
-      expect(audioElements[0].loop).toBe(loop)
+      expect(playing.src).toContain('/assets/betrayals/music/offline/' + file)
+      expect(playing.loop).toBe(loop)
+      expect(playing.currentTime).toBe(scene === 'betrayer-reveal' ? 2.9 : 0)
+      expect(playing.play).toHaveBeenCalledTimes(1)
 
       vi.mocked(window.requestAnimationFrame).mockClear()
       await controller.transition(null)
-      expect(audioElements[0].pause).toHaveBeenCalled()
+      expect(playing.pause).toHaveBeenCalled()
       expect(window.requestAnimationFrame).not.toHaveBeenCalled()
     }
   )
