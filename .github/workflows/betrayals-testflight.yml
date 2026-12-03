@@ -80,7 +80,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Validate the approved Betrayals encryption baseline
-        if: env.BETRAYALS_APP_STORE != 'true' && hashFiles('scripts/betrayals-testflight-readiness-policy.json') != ''
+        if: env.BETRAYALS_APP_STORE != 'true'
         run: node scripts/complete-testflight.mjs --betrayals --check-policy
 
       - name: Build and sync the isolated QA web bundle
@@ -156,6 +156,11 @@ jobs:
           fi
           echo "Betrayals is still running 10 seconds after launch on iOS 27.2."
 
+      - name: Embed the approved TestFlight encryption setting
+        if: env.BETRAYALS_APP_STORE != 'true'
+        # The approved Betrayals baseline reports no non-exempt encryption.
+        run: /usr/libexec/PlistBuddy -c 'Add :ITSAppUsesNonExemptEncryption bool false' ios/App/App/Info.plist
+
       - name: Install distribution signing for the Betrayals App ID
         env:
           IOS_DISTRIBUTION_P12_BASE64: ${{ secrets.IOS_DISTRIBUTION_P12_BASE64 }}
@@ -220,6 +225,13 @@ jobs:
           archive_plist="$archive/Products/Applications/App.app/Info.plist"
           archived_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$archive_plist")
           test "$archived_id" = "$BETRAYALS_BUNDLE_ID"
+          if [[ "$BETRAYALS_APP_STORE" != 'true' ]]; then
+            archived_encryption=$(/usr/libexec/PlistBuddy -c 'Print :ITSAppUsesNonExemptEncryption' "$archive_plist" 2>/dev/null || true)
+            if [[ "$archived_encryption" != 'false' ]]; then
+              echo '::error::The TestFlight archive is missing the approved encryption setting.'
+              exit 1
+            fi
+          fi
           archived_icon=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName' "$archive_plist" 2>/dev/null || true)
           if [[ "$archived_icon" != 'AppIcon' ]]; then
             echo "::error::Expected the Betrayals AppIcon in the archive, found ${archived_icon:-no primary icon}."
@@ -264,7 +276,7 @@ jobs:
             "$IOS_BUILD_NUMBER" "$GITHUB_SHA" "$distribution" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Verify processing and add the build to Betrayals QA
-        if: env.BETRAYALS_APP_STORE != 'true' && hashFiles('scripts/betrayals-testflight-readiness-policy.json') != ''
+        if: env.BETRAYALS_APP_STORE != 'true'
         timeout-minutes: 25
         env:
           ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
