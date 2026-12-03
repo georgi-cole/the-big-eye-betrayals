@@ -204,6 +204,8 @@ export const betrayalsBg: Readonly<Record<string, string>> = {
   '{count} to answer': 'За отговор: {count}',
   'All caught up': 'Няма чакащи отговори',
   'Reply required': 'Очаква се отговор',
+  'Change of Plan': 'Промяна в плана',
+  'Two Offers': 'Две предложения',
   New: 'Ново',
   'Reality Mode feature': 'Функция на режим „Риалити“',
   'Unlock {feature}': 'Отключи {feature}',
@@ -236,8 +238,8 @@ export const betrayalsBg: Readonly<Record<string, string>> = {
   'They changed their vote': 'Промениха гласа си',
   'Awaiting the vote': 'Очаква се гласуването',
   'Outcome unclear': 'Изходът е неясен',
-  'Your vote agreements, pacts and witness arrangements will appear here.':
-    'Тук ще видиш уговорките за гласуване, съюзите и разговорите със свидетели.',
+  'Your alliances, vote agreements and witness arrangements will appear here.':
+    'Тук ще виждаш съюзите си, уговорките за гласуване и договорките със свидетели.',
   'Season log': 'Дневник на сезона',
   'Open season log': 'Отвори дневника на сезона',
   'Unlock My Pulse': 'Отключи „Моят пулс“',
@@ -246,6 +248,8 @@ export const betrayalsBg: Readonly<Record<string, string>> = {
   'My Pulse sections': 'Раздели на „Моят пулс“',
   'New intel today': 'Нови сведения днес',
   'New intel': 'Нови сведения',
+  Save: 'Запази',
+  Saved: 'Запазено',
   'Saved only': 'Само запазените',
   'Filter intel by guest': 'Филтрирай сведенията по участник',
   'All guests': 'Всички участници',
@@ -275,6 +279,9 @@ export const betrayalsBg: Readonly<Record<string, string>> = {
     'Гледай реклама, за да се върнеш в началото на деня. Ако напуснеш, участието ти в замъка приключва.',
   'Opening ad…': 'Рекламата се зарежда…',
   'Rewind to Round Table': 'Върни се на Кръглата маса',
+  'Replay the final challenge': 'Изиграй отново последното изпитание',
+  'Watch an ad to replay the final challenge. Leaving ends your stay in the castle.':
+    'Гледай реклама, за да изиграеш отново последното изпитание. Ако напуснеш, престоят ти в замъка приключва.',
   'Rewind to dawn': 'Върни се в началото на деня',
   'Reveal the Betrayers': 'Разкрий Предателите',
   'The ad did not finish. You can try again.': 'Рекламата не приключи. Можеш да опиташ отново.',

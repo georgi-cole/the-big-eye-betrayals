@@ -114,7 +114,8 @@ describe('Round Table broadcast', () => {
 
     expect(screen.getByText('10-way tie for the lead')).toBeVisible()
     expect(screen.queryByRole('list', { name: 'Current vote leaders' })).not.toBeInTheDocument()
-    expect(screen.getByText('Runoff', { exact: true })).toBeVisible()
+    expect(screen.getByRole('status')).toHaveTextContent('Runoff among 10 tied guests')
+    expect(screen.getByRole('status')).toHaveClass('round-table-feed__sr-only')
     expect(onCountComplete).toHaveBeenCalledTimes(1)
 
     fireEvent.click(screen.getByRole('button', { name: 'All Votes' }))

@@ -1,10 +1,5 @@
 import { useId, useState } from 'react'
-import {
-  CASTLE_ROLE_CATALOG,
-  DRAMA_ROLE_ODDS,
-  ROLE_IMPACT_MIN_CAST,
-  type CastleRoleId,
-} from './castleRoles'
+import { CASTLE_ROLE_CATALOG, ROLE_IMPACT_MIN_CAST, type CastleRoleId } from './castleRoles'
 import { FINALE_CAST_SIZE, FINAL_SURVIVOR_COUNT, MIN_BETRAYERS } from './seasonPhases'
 import { BETRAYALS_RESOURCE_HELP } from './socialResourcePresentation'
 import { INBOX_RECHARGE_ENERGY, SOCIAL_RECHARGE_ENERGY } from './socialResources'
@@ -28,12 +23,6 @@ const chapters = [
   },
   { key: 'specials', bookmark: 'Specials', title: 'Specials', illustration: 'wax-envelope.webp' },
 ] as const
-
-const dramaChances = [
-  { label: 'Special role', chance: DRAMA_ROLE_ODDS.special },
-  { label: 'Standard Betrayer', chance: DRAMA_ROLE_ODDS.betrayer },
-  { label: 'Standard Loyal', chance: DRAMA_ROLE_ODDS.loyal },
-]
 
 const roleGroups = [
   {
@@ -81,14 +70,6 @@ function HandbookSpecials() {
             'Turn on Drama Mode in Settings before starting a season. Each new season deals three compatible Castle Roles from the active pool. Your own role is assigned afresh at the start of that season.'
           )}
         </p>
-        <dl className="betrayals-rules__odds">
-          {dramaChances.map(({ label, chance }) => (
-            <div key={label}>
-              <dt>{t(label)}</dt>
-              <dd>{chance}%</dd>
-            </div>
-          ))}
-        </dl>
         <p>
           {t(
             'If you receive a special role, your starting allegiance follows that role. If you receive a standard role, all three Castle Roles go to other guests.'
@@ -143,6 +124,11 @@ function HandbookSpecials() {
             'In Reality Mode, choose a guest in Social to observe them, ask around or set a lookout. My Pulse keeps your accounts, commitments and votes together.'
           )}
         </p>
+        <p>
+          {t(
+            'By Day 2, you will have a first impression of each guest. What you see, who you talk to and what guests say at the Round Table can change it.'
+          )}
+        </p>
       </section>
       <section className="betrayals-rules__section">
         <h4>{t('Alliances and discussion')}</h4>
@@ -175,6 +161,11 @@ function HandbookSpecials() {
           )}
         </p>
         <p>{t('A guest who gives you a Night Shield will not ask you for one that evening.')}</p>
+        <p>
+          {t(
+            'Pressure Plank lasts up to 150 seconds. If guests survive equally long, compare remaining stability, then time in the green zone. If those also match, draw lots.'
+          )}
+        </p>
       </section>
       <section className="betrayals-rules__section">
         <h4>{t('Social resources')}</h4>
@@ -208,7 +199,7 @@ function HandbookSpecials() {
         <h4>{t('Rewind, rewards and saving')}</h4>
         <p>
           {t(
-            'If the game offers Rewind after elimination, you can watch an ad to return to the checkpoint or leave the castle. You can open advertising privacy settings from the rewind prompt.'
+            'If the game offers Rewind after elimination, watch an ad to try again from the last checkpoint. When the start of the day is available, you can try the challenges again. You can also leave the castle or open advertising privacy settings.'
           )}
         </p>
         <p>

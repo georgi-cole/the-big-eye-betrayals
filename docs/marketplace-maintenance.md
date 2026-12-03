@@ -52,6 +52,12 @@ store listings or change configured prices.
 
 ## Review log
 
+- 2026-12-03. Reviewed Bulgarian challenge and store copy, Pressure Plank
+  standings, and the optional rewind after banishment. Pressure Plank uses
+  the same ranking for all contestants, and the existing rewarded ad now
+  prefers the start of the day when that checkpoint is available. The catalog
+  still governs products, prices, entitlements, and challenge access.
+
 - 2026-12-02. Reviewed the restored Abyss wheel artwork and Bulgarian guest
   labels in Betrayals challenges. The wheel uses the original design with the
   existing Betrayals odds and rewards. The current catalog continues to govern

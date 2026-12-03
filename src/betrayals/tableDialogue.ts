@@ -4,6 +4,8 @@ import { mulberry32 } from '../store/rng.ts'
 import { formatInvestigationMessage } from './investigationRecords.ts'
 import { hashId } from './run.ts'
 import type { Run, TableArgument } from './run.ts'
+import { getSocialView } from './perception.ts'
+import { tableObservation, type TableObservation } from './tableObservations.ts'
 
 function pool(id: string, direct: string[], measured: string[], personal: string[]) {
   const family = (voice: string, voiceTags: VoiceTag[], lines: string[]): VariantFamily => ({
@@ -53,42 +55,6 @@ const dialogue = {
       'I heard your name away from the table, {target}. I want to hear your side before I decide.',
       'I’m uneasy passing along something I only heard in private about {target}. Who can clear it up?',
       '{target}, I’ve heard a concern about you. What would you want this room to understand?',
-    ]
-  ),
-  ballotQuestion: pool(
-    'ballot-question',
-    [
-      '{target}, you had votes last time. What do you think people got wrong?',
-      'For anyone who voted for {target}, what still holds up today?',
-      'Before we vote again, can someone explain the last vote for {target}?',
-    ],
-    [
-      'We saw names go down for {target}. I’d like to separate the reasons from the tally.',
-      'The last ballot put {target} under pressure. Has anyone who voted that way reconsidered?',
-      'Was the last vote about {target}, or was it about where everyone else was heading?',
-    ],
-    [
-      '{target}, I’d like to hear how you felt about the last ballot before we do this again.',
-      'It’s easy to read too much into the tally. {target}, what did it tell you?',
-      'I don’t want you to have to guess, {target}. Would someone who voted for you tell us why?',
-    ]
-  ),
-  votedForMe: pool(
-    'voted-for-me',
-    [
-      'You wrote my name last time, {target}. What made you do it?',
-      '{target}, I saw that ballot. I’d like you to put the reason on the table, too.',
-      'Was that vote for me your call, {target}, or did someone bring you around?',
-    ],
-    [
-      'I want to start with a vote I can point to. {target} voted for me. I’m asking what that was based on.',
-      'The ballot tells me {target} voted for me. It doesn’t tell me the reasoning.',
-      '{target}, if the reasoning behind your vote for me still stands, spell it out for everyone.',
-    ],
-    [
-      'I was surprised to see you vote for me, {target}. I’d like to hear it from you.',
-      'Your vote for me has been on my mind, {target}. Was there something I missed?',
-      'I can take having my name written down, {target}. I want to understand why you did it.',
     ]
   ),
   defend: pool(
@@ -145,62 +111,155 @@ const dialogue = {
       'Someone I’ve spoken to is uneasy about {target}. I’m uneasy enough to ask about it here.',
     ]
   ),
-  ballotCase: pool(
-    'ballot-case',
-    [
-      '{target} took votes last time and I still want to look there.',
-      '{target} drew votes before. Has anything changed since that count?',
-      'The last ballot makes me want to revisit {target}. Say so if you’ve changed your mind.',
-    ],
-    [
-      'The previous count puts {target} back in the conversation for me. Let’s compare the reasons.',
-      'I’m carrying the vote on {target} into tonight’s discussion. The number alone isn’t the case.',
-      'The votes for {target} showed real doubt. Has any of what caused it been cleared up?',
-    ],
-    [
-      '{target}, I’d feel better hearing your side of what happened on the last ballot.',
-      'I want to revisit {target}’s name, as hard as it is to be back in the same conversation.',
-      'Some of us are still thinking about those votes for {target}. I’d like us to say why.',
-    ]
-  ),
 }
 
-const forcefulEndings = [
-  'I want an answer before we go to the ballot.',
-  'The room needs to reckon with this.',
-  'There is still time for someone to change my mind.',
-  'I want us to settle this while we can still talk.',
-] as const
+type Translate = typeof formatInvestigationMessage
+
+type Speech = { speakerId: string; targetId: string; verb: string; argument: string }
+
+const accusations = (argumentsAtTable: readonly TableArgument[], targetId: string) =>
+  [...argumentsAtTable].reverse().filter((claim) => claim.targetId === targetId && !claim.stance)
+
+function quotedObservation(
+  observation: TableObservation,
+  target: string,
+  name: (id: string) => string,
+  t: Translate
+) {
+  switch (observation.kind) {
+    case 'vote-against-me':
+      return t('{target}, you wrote my name. Was that your read, or did someone sway you?', {
+        target,
+      })
+    case 'changed-case':
+      return t('{target}, you made a case against {topic}, then voted for {guest}. What changed?', {
+        target,
+        topic: name(observation.topicId),
+        guest: name(observation.voteId),
+      })
+    case 'dawn-vote':
+      return t(
+        '{guest} voted for {target}, then was gone at dawn. Did anyone hear why they voted that way?',
+        {
+          guest: name(observation.departedId),
+          target,
+        }
+      )
+    case 'my-vote':
+      return t('{target}, I voted for you last time. Tell me what you think I missed.', { target })
+    case 'voting-pattern':
+      return t(
+        '{target}, you voted for {topic} earlier and {guest} last time. What tipped you toward the second name?',
+        {
+          target,
+          topic: name(observation.earlierVoteId),
+          guest: name(observation.voteId),
+        }
+      )
+    case 'stood-up-for':
+      return t('{target}, you stood up for {guest} last time. What made you take their side?', {
+        target,
+        guest: name(observation.guestId),
+      })
+    case 'tally':
+      return t('{target}, you drew {count} votes last time. Which reason still holds up?', {
+        target,
+        count: observation.votes,
+      })
+  }
+}
+
+function contextualLine(
+  run: Run,
+  claim: TableArgument,
+  earlier: readonly TableArgument[],
+  name: (id: string) => string,
+  t: Translate
+) {
+  const { speakerId, targetId, stance, tone, basis } = claim
+  const target = name(targetId)
+  const againstSpeaker = accusations(earlier, speakerId).find(
+    (argument) => argument.speakerId === targetId
+  )
+  if (stance === 'question' && againstSpeaker) {
+    return tone === 'forceful'
+      ? t('{target}, you put my name out there. Say exactly what you saw.', { target })
+      : t('{target}, you raised my name. Which part can we actually check?', { target })
+  }
+
+  const caseAgainst = accusations(earlier, targetId).find(
+    (argument) => argument.speakerId !== speakerId
+  )
+  if (stance === 'defend' && caseAgainst) {
+    const dealtWithTarget = getSocialView(run, speakerId).some(
+      (entry) =>
+        entry.day === run.day &&
+        ((entry.actorId === speakerId && entry.recipientId === targetId) ||
+          (entry.actorId === targetId && entry.recipientId === speakerId)) &&
+        (entry.kind === 'rapport' || entry.kind === 'debrief' || entry.kind === 'mend-fences')
+    )
+    const accuser = name(caseAgainst.speakerId)
+    return dealtWithTarget
+      ? t('I spoke with {target} today. {accuser}, let’s hear their answer before we pile on.', {
+          target,
+          accuser,
+        })
+      : t('{accuser}, you’ve made your case. Give {target} a chance to answer.', {
+          target,
+          accuser,
+        })
+  }
+
+  const observation = stance !== 'defend' ? tableObservation(run, speakerId, targetId) : undefined
+  const previousObservation = caseAgainst && tableObservation(run, caseAgainst.speakerId, targetId)
+  const addsPersonalVote =
+    observation?.kind === 'vote-against-me' || observation?.kind === 'my-vote'
+  // A second guest reading the same record is asking for scrutiny, not bringing another source.
+  if (
+    caseAgainst &&
+    stance === 'question' &&
+    !addsPersonalVote &&
+    (!observation || observation.kind === 'tally' || previousObservation?.kind === observation.kind)
+  ) {
+    const accuser = name(caseAgainst.speakerId)
+    return basis === 'conversation'
+      ? t('I’d heard {target}’s name too. {accuser}, are we working from the same story?', {
+          target,
+          accuser,
+        })
+      : t('{accuser}, what would change your mind about {target}?', { target, accuser })
+  }
+  if (observation) return quotedObservation(observation, target, name, t)
+  if (!stance && tone === 'forceful' && basis !== 'conversation') {
+    return t('{target}, I have doubts. Give me a reason to look elsewhere.', { target })
+  }
+}
 
 export function tableDialogue(
   run: Run,
   argumentsAtTable: readonly TableArgument[],
   t = formatInvestigationMessage
-) {
+): Speech[] {
   const usedFamilies = new Set<string>()
   const usedLines = new Set<string>()
   const names = new Map(run.seats.map(({ id, name }) => [id, name]))
-  let firmCount = 0
-  return argumentsAtTable
-    .filter(({ evidence }) => evidence === undefined)
-    .map(({ speakerId, targetId, stance, tone, basis }) => {
-      const votedForMe = run.lastTable?.revealedBallots?.some(
-        ({ voterId, targetId: votedFor }) => voterId === targetId && votedFor === speakerId
-      )
-      const hasBallotRecord =
-        run.lastTable?.blind === false && (run.lastTable.tally[targetId] ?? 0) >= 2
-      let bank = dialogue.hunch
-      if (stance === 'defend') bank = dialogue.defend
-      else if (votedForMe) bank = dialogue.votedForMe
-      else if (stance === 'question') {
-        bank = hasBallotRecord
-          ? dialogue.ballotQuestion
-          : basis === 'conversation'
-            ? dialogue.heardQuestion
-            : dialogue.question
-      } else if (hasBallotRecord) bank = dialogue.ballotCase
-      else if (basis === 'conversation') bank = dialogue.heardCase
-
+  const name = (id: string) => names.get(id) ?? t('that guest')
+  return argumentsAtTable.flatMap((claim, index) => {
+    const { speakerId, targetId, stance, tone, basis, evidence, investigation, exchange } = claim
+    if (evidence || investigation || exchange) return []
+    const context = contextualLine(run, claim, argumentsAtTable.slice(0, index), name, t)
+    let argument = context
+    if (!argument) {
+      const bank =
+        stance === 'defend'
+          ? dialogue.defend
+          : stance === 'question'
+            ? basis === 'conversation'
+              ? dialogue.heardQuestion
+              : dialogue.question
+            : basis === 'conversation'
+              ? dialogue.heardCase
+              : dialogue.hunch
       const random = mulberry32(
         run.publicSeed ^ Math.imul(run.day, 1741) ^ hashId(`${speakerId}:${targetId}`)
       )
@@ -214,11 +273,10 @@ export function tableDialogue(
       )
       usedFamilies.add(line.familyId)
       usedLines.add(line.variantId)
-      const forceful = !stance && tone === 'forceful'
-      const ending = forceful
-        ? forcefulEndings[(run.day + firmCount++) % forcefulEndings.length]
-        : ''
-      return {
+      argument = t(line.text, { target: name(targetId) })
+    }
+    return [
+      {
         speakerId,
         targetId,
         verb:
@@ -226,94 +284,130 @@ export function tableDialogue(
             ? 'defends'
             : stance === 'question'
               ? 'questions'
-              : forceful
+              : tone === 'forceful'
                 ? 'presses the case against'
                 : 'names',
-        argument: [
-          t(line.text, { target: names.get(targetId) ?? t('that guest') }),
-          ending && t(ending),
-        ]
-          .filter(Boolean)
-          .join(' '),
+        argument,
+      },
+    ]
+  })
+}
+
+function answerForCase(run: Run, claim: TableArgument, name: (id: string) => string, t: Translate) {
+  const target = name(claim.targetId)
+  if (claim.evidence || claim.investigation) {
+    return t('I’ve shared the account. Which detail do you want to check?')
+  }
+  const observation = tableObservation(run, claim.speakerId, claim.targetId)
+  if (observation?.kind === 'changed-case') {
+    return t(
+      '{target} made a case against {topic}, then voted for {guest}. I want to know what changed.',
+      {
+        target,
+        topic: name(observation.topicId),
+        guest: name(observation.voteId),
       }
+    )
+  }
+  if (observation?.kind === 'vote-against-me') {
+    return t('{target} voted for me. I’m asking what they based that on.', { target })
+  }
+  if (observation?.kind === 'dawn-vote') {
+    return t(
+      '{guest} voted for {target}. That matters to me, even if it doesn’t tell us why they’re gone.',
+      {
+        guest: name(observation.departedId),
+        target,
+      }
+    )
+  }
+  if (observation?.kind === 'stood-up-for') {
+    return t('{target} defended {guest}. I want to hear what convinced them.', {
+      target,
+      guest: name(observation.guestId),
     })
+  }
+  if (observation) return t('The last ballot is where my doubts started. A vote alone isn’t proof.')
+  if (claim.basis === 'conversation') {
+    return t('I heard it in private. I’d like a second account before I decide.')
+  }
+  return t('It’s a hunch so far. I’m asking the room to test it.')
 }
 
 export function tableExchangeDialogue(
   run: Run,
-  { speakerId, targetId, stance, tone, basis }: TableArgument,
+  claim: TableArgument,
   previous: readonly TableArgument[],
   t = formatInvestigationMessage
-) {
+): Speech[] {
+  const { speakerId, targetId, stance, tone, basis } = claim
   const name = (id: string) => run.seats.find((seat) => seat.id === id)?.name ?? t('that guest')
   const target = name(targetId)
   const recent = [...previous].reverse()
-  const accusation = recent.find(
-    (argument) =>
-      argument.targetId === targetId &&
-      argument.speakerId !== speakerId &&
-      argument.stance === undefined
+  const accusation = accusations(previous, targetId).find(
+    (argument) => argument.speakerId !== speakerId
   )
   const responder = stance === 'question' && accusation ? accusation.speakerId : targetId
+  const theirCase = recent.find((argument) => argument.speakerId === targetId && !argument.stance)
+  const read = contextualLine(run, claim, previous, name, t)
   let question: string
   let reply: string
   if (stance === 'question') {
     question = accusation
       ? t('{accuser}, what makes you suspect {target}?', { accuser: name(responder), target })
-      : t('{target}, what are you weighing before you vote?', { target })
-    if (accusation?.evidence || accusation?.investigation) {
-      reply = t('I put the account before the room. Ask me which part you want to go over.')
-    } else if (accusation?.basis === 'record') {
-      reply = t('I was looking back at the last ballot. That vote is where my doubts started.')
-    } else if (accusation?.basis === 'conversation') {
-      reply = t(
-        'Their name came up in a conversation I had. I want a second account before I decide.'
-      )
-    } else if (accusation) {
-      reply = t('It’s my read of them so far. I don’t have anything firmer to offer the room.')
-    } else {
-      const theirCase = recent.find(
-        (argument) => argument.speakerId === targetId && argument.stance === undefined
-      )
-      reply = theirCase
-        ? t('I’m still weighing the case I raised against {target}.', {
+      : (read ?? t('{target}, what are you weighing before you vote?', { target }))
+    reply = accusation
+      ? answerForCase(run, accusation, name, t)
+      : theirCase
+        ? t('I still have questions for {target}. Has anyone seen something I missed?', {
             target: name(theirCase.targetId),
           })
-        : t('I’m still listening. I’d like to hear a specific case before I put a name down.')
-    }
+        : t('I’m still listening. I’d like a reason I can check before I vote.')
   } else if (stance === 'defend') {
-    question = t('I think we should hear {target} out before putting their name down.', { target })
+    question = read ?? t('Hear {target} out before putting their name down.', { target })
     reply = accusation
-      ? t('I appreciate that. Ask me directly about what you heard and I’ll answer.')
-      : t('Thanks. I’m still weighing my own vote, and I want to hear what the others think.')
+      ? t('Thanks. Let’s talk about what actually happened. What are you asking me to explain?')
+      : t('I appreciate that. I’m still weighing my vote like everyone else.')
   } else {
-    question = t(
-      tone === 'forceful'
-        ? '{target}, I want a direct answer. Why should the room keep you?'
-        : '{target}, I have some doubts. I’d like to hear your side.',
-      { target }
-    )
-    reply =
-      tone === 'forceful'
-        ? t(
-            'I’ll answer a charge if you make one. Pressing me harder doesn’t give the room a reason.'
-          )
-        : basis === 'record'
-          ? t('I can talk about my ballot. If a particular vote bothers you, say which one.')
-          : basis === 'conversation'
-            ? t(
-                'If there’s a conversation you want me to explain, tell me which one you heard about.'
-              )
-            : t(
-                'I’m weighing the cases like everyone else. Tell me what you think I’ve done wrong.'
-              )
+    question = read ?? t('{target}, I have some doubts. I’d like to hear your side.', { target })
+    const observation = tableObservation(run, speakerId, targetId)
+    if (observation?.kind === 'changed-case' || observation?.kind === 'voting-pattern') {
+      reply = t(
+        'I can change my mind when I hear a better case. Which part of the vote bothers you?'
+      )
+    } else if (observation?.kind === 'dawn-vote') {
+      reply = t('I know where they voted. That doesn’t tell us who wanted them gone.')
+    } else if (observation?.kind === 'stood-up-for') {
+      reply = t(
+        'I challenged the case against {guest}. I didn’t promise to back them all season.',
+        {
+          guest: name(observation.guestId),
+        }
+      )
+    } else if (observation) {
+      reply = t('Ask me about a vote and I’ll answer. I don’t want numbers deciding this for us.')
+    } else if (basis === 'conversation') {
+      reply = t('Tell me what you heard. I can’t answer a rumor you haven’t repeated.')
+    } else {
+      reply =
+        tone === 'forceful'
+          ? t('I’ll answer a charge if you make one. Pressing me harder isn’t evidence.')
+          : t('What have you actually seen me do? Let’s start there.')
+    }
   }
 
   return [
     {
       speakerId,
       targetId: stance === 'question' ? responder : targetId,
-      verb: stance === 'defend' ? 'defends' : 'questions',
+      verb:
+        stance === 'defend'
+          ? 'defends'
+          : stance
+            ? 'questions'
+            : tone === 'forceful'
+              ? 'presses the case against'
+              : 'names',
       argument: question,
     },
     { speakerId: responder, targetId: speakerId, verb: 'replies to', argument: reply },

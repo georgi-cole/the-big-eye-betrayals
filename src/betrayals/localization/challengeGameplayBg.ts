@@ -660,6 +660,7 @@ const gameplayBg: Readonly<Record<string, string>> = {
   'RIGHT ▶': 'НАДЯСНО ▶',
   'Survival time: {p0} seconds': 'Издържано време: {p0} сек.',
   'Remaining stability': 'Оставаща устойчивост',
+  'In the green zone: {seconds}s': 'В зелената зона: {seconds} сек.',
   Stability: 'Устойчивост',
   'Balance gauge': 'Скала за равновесие',
   '⚠️ CRITICAL!': '⚠️ КРИТИЧНО!',

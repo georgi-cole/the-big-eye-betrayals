@@ -512,6 +512,25 @@ function validInvestigation(value: unknown, ids: Set<string>, humanId: string, d
   )
     return false
 
+  function validTableImpressions(value: unknown) {
+    if (!Array.isArray(value) || value.length > ids.size - 1) return false
+    const heard = new Set<string>()
+    return value.every((item: unknown) => {
+      const remark = asObject(item)
+      if (
+        !remark ||
+        !guest(remark.speakerId) ||
+        heard.has(remark.speakerId) ||
+        (remark.tone !== 'careful' && remark.tone !== 'forceful') ||
+        !validOptional(['question', 'defend'], remark.stance) ||
+        !['impression', 'conversation', 'record'].includes(remark.basis as string)
+      )
+        return false
+      heard.add(remark.speakerId)
+      return true
+    })
+  }
+
   const reportIds = new Set<string>()
   if (
     !reports.every((value: unknown, index) => {
@@ -606,7 +625,8 @@ function validInvestigation(value: unknown, ids: Set<string>, humanId: string, d
         onOrBefore(vote.day, day) &&
         Array.isArray(vote.ballots) &&
         vote.ballots.length > 0 &&
-        validTableCount({ round: 1, ballots: vote.ballots, tiedIds: [] }, ids)
+        validTableCount({ round: 1, ballots: vote.ballots, tiedIds: [] }, ids) &&
+        (vote.remarks === undefined || validTableImpressions(vote.remarks))
       )
     })
   )

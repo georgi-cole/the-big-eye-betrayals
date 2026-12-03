@@ -30,6 +30,12 @@ export const betrayalsNarrativeBg: Readonly<Record<string, string>> = {
   'The Last Name': 'Последното име',
   'Finish the pending Night Shield purchase first.': 'Първо довърши покупката на Нощния щит.',
   'The season changed. Try again.': 'Сезонът се промени. Опитай отново.',
+  'Advertising privacy choices could not load. Check your connection and try again.':
+    'Настройките за поверителност на рекламите не се заредиха. Провери връзката си и опитай отново.',
+  'No ad is available right now. Check your connection and try again.':
+    'В момента няма налична реклама. Провери връзката си и опитай отново.',
+  'An ad request is already in progress. Please try again when it finishes.':
+    'Вече се зарежда реклама. Опитай отново, когато приключи.',
   'The ad did not finish. Please try again.': 'Рекламата приключи преждевременно. Опитай отново.',
   'The ad reward could not be completed.': 'Наградата от рекламата не можа да се начисли.',
   'You hold {count} Night Shields.': 'Имаш {count} Нощни щита.',
@@ -326,4 +332,77 @@ export const betrayalsNarrativeBg: Readonly<Record<string, string>> = {
     '{witness} ще потвърди предложението, ако поискаш показания на Кръглата маса.',
   'Ask {witness} privately': 'Попитай {witness} насаме',
   '· 1 energy': '· 1 енергия',
+  defends: 'защитава',
+  questions: 'разпитва',
+  'presses the case against': 'настоява да се обсъди',
+  '{target}, you wrote my name. Was that your read, or did someone sway you?':
+    '{target}, записа моето име. Ти ли реши, или някой те убеди?',
+  '{target}, you made a case against {topic}, then voted for {guest}. What changed?':
+    '{target}, повдигна обвинение срещу {topic}, а после гласува срещу {guest}. Какво се промени?',
+  '{guest} voted for {target}, then was gone at dawn. Did anyone hear why they voted that way?':
+    '{guest} гласува срещу {target}, а на сутринта отсъстваше. Някой знае ли защо гласува така?',
+  '{target}, I voted for you last time. Tell me what you think I missed.':
+    '{target}, миналия път гласувах срещу теб. Какво според теб съм пропуснал?',
+  '{target}, you voted for {topic} earlier and {guest} last time. What tipped you toward the second name?':
+    '{target}, първо гласува срещу {topic}, а последния път срещу {guest}. Какво те насочи към второто име?',
+  '{target}, you stood up for {guest} last time. What made you take their side?':
+    '{target}, миналия път защити {guest}. Защо застана на тази страна?',
+  '{target}, you drew {count} votes last time. Which reason still holds up?':
+    '{target}, миналия път имаше {count} гласа срещу теб. Кой от аргументите още важи?',
+  '{target}, you put my name out there. Say exactly what you saw.':
+    '{target}, ти повдигна моето име. Кажи точно какво видя.',
+  '{target}, you raised my name. Which part can we actually check?':
+    '{target}, спомена моето име. Коя част можем да проверим?',
+  'I spoke with {target} today. {accuser}, let’s hear their answer before we pile on.':
+    'Днес говорих с {target}. {accuser}, нека чуем отговора, преди всички да се нахвърлим.',
+  '{accuser}, you’ve made your case. Give {target} a chance to answer.':
+    '{accuser}, изложи аргументите си. Дай шанс на {target} да отговори.',
+  'I’d heard {target}’s name too. {accuser}, are we working from the same story?':
+    'И аз чух името на {target}. {accuser}, за една и съща история ли говорим?',
+  '{accuser}, what would change your mind about {target}?':
+    '{accuser}, какво би променило мнението ти за {target}?',
+  '{target}, I have doubts. Give me a reason to look elsewhere.':
+    '{target}, имам съмнения. Дай ми причина да погледна в друга посока.',
+  'I’ve shared the account. Which detail do you want to check?':
+    'Представих сведението. Коя подробност искаш да проверим?',
+  '{target} made a case against {topic}, then voted for {guest}. I want to know what changed.':
+    '{target} повдигна обвинение срещу {topic}, а после гласува срещу {guest}. Искам да знам какво се промени.',
+  '{target} voted for me. I’m asking what they based that on.':
+    '{target} гласува срещу мен. Питам на какво се основава този вот.',
+  '{guest} voted for {target}. That matters to me, even if it doesn’t tell us why they’re gone.':
+    '{guest} гласува срещу {target}. За мен това има значение, макар да не обяснява случилото се през нощта.',
+  'The last ballot is where my doubts started. A vote alone isn’t proof.':
+    'Съмненията ми започнаха с последното гласуване. Един вот сам по себе си не е доказателство.',
+  'I heard it in private. I’d like a second account before I decide.':
+    'Чух го насаме. Преди да реша, искам да чуя и друга версия.',
+  'It’s a hunch so far. I’m asking the room to test it.':
+    'Засега е само усещане. Искам заедно да го проверим.',
+  'I still have questions for {target}. Has anyone seen something I missed?':
+    'Още имам въпроси към {target}. Някой видя ли нещо, което аз пропуснах?',
+  'I’m still listening. I’d like a reason I can check before I vote.':
+    'Още слушам. Преди да гласувам, искам причина, която мога да проверя.',
+  'Hear {target} out before putting their name down.':
+    'Нека чуем {target}, преди да запишем това име.',
+  'Thanks. Let’s talk about what actually happened. What are you asking me to explain?':
+    'Благодаря. Нека говорим за случилото се. Какво искате да обясня?',
+  'I appreciate that. I’m still weighing my vote like everyone else.':
+    'Благодаря. И аз още обмислям гласа си.',
+  '{target}, I have some doubts. I’d like to hear your side.':
+    '{target}, имам съмнения. Искам да чуя твоята гледна точка.',
+  'I can change my mind when I hear a better case. Which part of the vote bothers you?':
+    'Мога да си променя мнението, ако чуя по-добър аргумент. Какво те притеснява в гласа ми?',
+  'I know where they voted. That doesn’t tell us who wanted them gone.':
+    'Знам накъде отиде гласът. Това не ни казва кой стои зад случилото се през нощта.',
+  'Ask me about a vote and I’ll answer. I don’t want numbers deciding this for us.':
+    'Попитай ме за конкретен глас и ще отговоря. Самите числа не бива да решават вместо нас.',
+  'Tell me what you heard. I can’t answer a rumor you haven’t repeated.':
+    'Кажи какво чу. Няма как да отговоря на слух, който още не си казал.',
+  'I’ll answer a charge if you make one. Pressing me harder isn’t evidence.':
+    'Предяви конкретно обвинение и ще отговоря. Натискът не е доказателство.',
+  'What have you actually seen me do? Let’s start there.':
+    'Какво всъщност видя да правя? Нека започнем оттам.',
+  '{target} defended {guest}. I want to hear what convinced them.':
+    '{target} защити {guest}. Искам да чуя какво наклони везните.',
+  'I challenged the case against {guest}. I didn’t promise to back them all season.':
+    'Оспорих обвинението срещу {guest}. Не съм обещавал подкрепа до края на сезона.',
 }

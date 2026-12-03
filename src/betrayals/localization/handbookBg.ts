@@ -44,6 +44,8 @@ export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
   'Reality Mode and My Pulse': 'Режим „Риалити“ и „Моят пулс“',
   'In Reality Mode, choose a guest in Social to observe them, ask around or set a lookout. My Pulse keeps your accounts, commitments and votes together.':
     'В режим „Риалити“ избери гост в „Общуване“, за да го наблюдаваш, да разпиташ за него или да поставиш наблюдател. В „Моят пулс“ са събрани сведенията, уговорките и гласовете ти.',
+  'By Day 2, you will have a first impression of each guest. What you see, who you talk to and what guests say at the Round Table can change it.':
+    'До Ден 2 ще имаш първо впечатление за всеки гост. То може да се промени от наблюденията ти, разговорите с гостите и казаното на Кръглата маса.',
   'Alliances and discussion': 'Съюзи и обсъждане',
   'Choose an alliance in Social, then tap a member to see their available actions. The leader can rename or dissolve the group and offer leadership roles. Officers can remove members. Regular members can suggest a removal, and anyone other than the leader can suggest a name.':
     'Избери съюз в меню „Общуване“ и докосни негов член, за да видиш възможните действия. Водачът може да преименува или разпусне съюза и да предлага ръководни роли. Водачът и заместникът му могат да отстраняват членове. Редовните членове могат да предлагат отстраняване, а всеки освен водача може да предложи име.',
@@ -51,6 +53,8 @@ export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
     'За покана са нужни одобрение на съюза и съгласие на госта. При равенство решава гласът на водача. Консултацията със съюза дава личен съвет според етапа на деня. Можете да сравните разказите на закуска, да подготвите аргумент или да обсъдите сделка за Нощен щит.',
   'Everyone hears the Round Table discussion. Arrange witnesses, consult allies and trade Night Shields before the Table opens. You can call a prepared witness during the public discussion.':
     'Всички чуват обсъждането на Кръглата маса. Уговори свидетелите, посъветвай се със съюзниците си и размени Нощни щитове преди началото. По време на публичното обсъждане можеш да повикаш предварително уговорен свидетел.',
+  'Pressure Plank lasts up to 150 seconds. If guests survive equally long, compare remaining stability, then time in the green zone. If those also match, draw lots.':
+    '„Дъска под напрежение“ продължава до 150 секунди. При равно време решава оставащата стабилност, а после времето в зелената зона. При пълно равенство се тегли жребий.',
   'Shields and immunity': 'Щитове и имунитет',
   'Full Immunity makes you safe at the Round Table and at night. A Night Shield protects against the Conclave’s attack.':
     'Пълният имунитет те пази на Кръглата маса и през нощта. Нощният щит те пази от нападението на Конклава.',
@@ -76,8 +80,8 @@ export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
   'At zero Energy, you can watch one available ad per real day. It restores {social} Energy in Social or {inbox} Energy in the Inbox when you tap a reply you cannot afford.':
     'При нулева енергия можеш да гледаш по една налична реклама на календарен ден. Тя възстановява {social} енергия в „Общуване“ или {inbox} енергия във „Входящи“, когато избереш отговор, за който нямаш достатъчно енергия.',
   'Rewind, rewards and saving': 'Връщане в играта, награди и запазване',
-  'If the game offers Rewind after elimination, you can watch an ad to return to the checkpoint or leave the castle. You can open advertising privacy settings from the rewind prompt.':
-    'Ако след отпадане играта предложи връщане, можеш да гледаш реклама и да продължиш от запазената точка или да напуснеш замъка. От същия прозорец можеш да отвориш настройките за поверителност на рекламите.',
+  'If the game offers Rewind after elimination, watch an ad to try again from the last checkpoint. When the start of the day is available, you can try the challenges again. You can also leave the castle or open advertising privacy settings.':
+    'Ако след отпадане можеш да се върнеш в играта, гледай реклама, за да опиташ пак от последния запазен момент. Ако се върнеш в началото на деня, можеш да повториш изпитанията. Можеш също да напуснеш замъка или да отвориш настройките за поверителност на рекламите.',
   'Your Eyeros go to your Wallet. The surviving winners share the season pot. On Home, choose Save for later to resume this season or Abandon the castle to end it. A new season starts at Day 1.':
     'Спечелените Eyeros постъпват в портфейла ти. Останалите в играта победители си поделят общия фонд. От началния екран избери „Запази за по-късно“, за да продължиш този сезон, или „Напусни замъка“, за да го прекратиш. Новият сезон започва от Ден 1.',
   'You know your own role. The other guests must earn your trust. Listen in Social, compare stories and decide whose actions match their words.':

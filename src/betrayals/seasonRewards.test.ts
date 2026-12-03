@@ -1,4 +1,6 @@
 import { expect, it } from 'vitest'
+import { openDayFlow } from './dayFlow'
+import { advanceDayBeat } from './daySocial'
 import { revealDawn } from './night'
 import { restoreRun, saveRun } from './persistence'
 import { acknowledgeRole, commandToken, startRun, viewFor, type Run } from './run'
@@ -30,12 +32,18 @@ function reload(run: Run) {
   return saved.run
 }
 
-it('saves the first ballot checkpoint even when the player is banished in a runoff', () => {
+it('rewinds a runoff banishment to the same dawn, with a ballot fallback for older saves', () => {
   const run = start()
-  const [human, rival, , fourth] = run.seats
-  const table = recordSeasonCheckpoints(run, { ...run, phase: 'round-table', pot: 200 })
+  const [human, rival, , fourth, immune] = run.seats
+  const dawn = openDayFlow(acknowledgeRole(run, commandToken(run)))
+  const table = recordSeasonCheckpoints(dawn, {
+    ...dawn,
+    phase: 'round-table',
+    pot: 200,
+    immunityId: immune.id,
+  })
   const tied = resolveTable(
-    table,
+    { ...table, tableSway: null },
     commandToken(table),
     table.seats.map(({ id }, index) => ({
       voterId: id,
@@ -55,17 +63,27 @@ it('saves the first ballot checkpoint even when the player is banished in a runo
     }))
   )
   const eliminated = reload(revealTable(finalBallot, commandToken(finalBallot)))
-  expect(rewindOffer(eliminated)?.type).toBe('table')
-  const restored = rewindSeason(eliminated)
+  expect(rewindOffer(eliminated)?.type).toBe('day')
+  const restored = rewindSeason(eliminated)!
   expect(restored).toMatchObject({
-    phase: 'round-table',
-    pot: 200,
+    phase: 'dawn',
+    day: dawn.day,
+    pot: dawn.pot,
     revision: eliminated.revision + 1,
   })
+  expect(restored.immunityId).toBeUndefined()
+  expect(advanceDayBeat(restored).phase).toBe('immunity')
   expect(restored?.tableRound).toBeUndefined()
   expect(restored?.lastTable).toBeUndefined()
   expect(restored?.seats.find(({ id }) => id === human.id)?.exit).toBeUndefined()
-  expect(restored?.seats.map(({ id }) => id)).toEqual(table.seats.map(({ id }) => id))
+  expect(restored.seats.map(({ id }) => id)).toEqual(table.seats.map(({ id }) => id))
+
+  const oldSave = reload({
+    ...eliminated,
+    seasonRewards: { table: eliminated.seasonRewards?.table },
+  })
+  expect(rewindOffer(oldSave)?.type).toBe('table')
+  expect(rewindSeason(oldSave)).toMatchObject({ phase: 'round-table', pot: 200 })
 })
 
 it('rewinds a murder to the dawn before it happened, including after the announcement', () => {

@@ -267,6 +267,39 @@ export const betrayalsSeasonBg: Readonly<Record<string, string>> = {
   'Lock double nomination': 'Потвърди двойната номинация',
   'You are keeping your vote.': 'Запазваш гласа си.',
   'Hooded voice': 'Глас под качулката',
+  'My vote goes to {name}, too.': 'И аз гласувам за {name}.',
+  "I'd go back to {name}.": 'Аз пак бих предложил {name}.',
+  "I'd put {name} ahead of {target}.": 'За мен {name} е по-добър избор от {target}.',
+  'Before we settle on {target}, hear me out on {name}.':
+    'Преди да решим за {target}, чуйте ме за {name}.',
+  'A shield can change hands. I would still take the risk.':
+    'Щитът може да е у друг. Аз бих рискувал.',
+  'A wasted letter buys us nothing. Let’s hear a second name.':
+    'От пропиляно писмо полза няма. Нека чуем и друго име.',
+  'They put me on the spot at the Table. I would rather they had no chance to do it again.':
+    'Притисна ме на Кръглата маса. Не искам утре да има същия шанс.',
+  'They spoke against our side. Another morning gives them time to build on it.':
+    'Говори срещу нашите. Ако дочака сутринта, ще има време да продължи.',
+  'You know they received a shield. It could have changed hands.':
+    'Знаеш, че получи щит. Възможно е вече да е у друг.',
+  'They started a case against our side. Give them another day and it might stick.':
+    'Започна да гради обвинение срещу нашите. Още един ден и може да убеди останалите.',
+  'My name was on their slate. I’d rather they didn’t get another one.':
+    'На плочката пишеше моето име. Предпочитам утре да няма кой да го напише пак.',
+  'They voted against one of us. I don’t want that vote turning into a bloc.':
+    'Гласува срещу един от нас. Не искам утре да повлече още гласове.',
+  'They trust me. No one will expect me to push for their letter.':
+    'Има ми доверие. Никой няма да очаква точно аз да предложа името за писмото.',
+  'Their name was already on the ballot. An empty chair sends that vote somewhere else.':
+    'Името вече беше в гласуването. При празен стол тези гласове ще отидат другаде.',
+  'Their name came up in private. Their absence would change that conversation.':
+    'Името изплува в разговор насаме. Ако утре столът е празен, разговорът ще тръгне другаде.',
+  'It’s a quieter choice. Let the room wonder what we saw in them.':
+    'Това е по-тих избор. Нека на масата се чудят какво сме видели.',
+  'I’d rather make them guess than send the letter everyone expects.':
+    'Предпочитам да ги оставим да гадаят, вместо да изпратим писмото, което всички очакват.',
+  'We could choose someone the room won’t see coming.':
+    'Можем да изберем име, което никой на масата няма да очаква.',
   "I'd go with {name}.": 'Моят избор е {name}.',
   "I'd keep {name} on the table.": 'Още обмислям {name}.',
   'What about {name}?': 'А какво ще кажете за {name}?',
@@ -423,6 +456,7 @@ export const betrayalsSeasonBg: Readonly<Record<string, string>> = {
     'Огънят още гори. Гостите трябва да прогонят още един участник.',
   'The votes are sealed. The banished guest keeps their role hidden.':
     'Гласовете са запечатани. Ролята на прогонения гост остава тайна.',
+  'Select a highlighted guest, then vote.': 'Избери отбелязан участник и гласувай.',
   'The ballot tied. Choose among the tied guests.':
     'Гласуването завърши наравно. Избери сред гостите с равен брой гласове.',
   'Choose one guest to banish. Their role stays sealed.':

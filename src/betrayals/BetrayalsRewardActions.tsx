@@ -10,10 +10,25 @@ import './betrayals-reward-actions.css'
 export type SeasonReward = 'rewind' | 'roles'
 
 type RewindAction = {
-  rewindTarget: 'day' | 'table'
+  rewindTarget: 'day' | 'table' | 'final-challenge'
   onLeave: () => Promise<string | undefined>
   motion?: 'reduced'
 }
+
+const rewindCopy = {
+  day: {
+    action: 'Rewind to dawn',
+    detail: 'Watch an ad to return to dawn. Leaving ends your stay in the castle.',
+  },
+  table: {
+    action: 'Rewind to Round Table',
+    detail: 'Watch an ad to return to the Round Table. Leaving ends your stay in the castle.',
+  },
+  'final-challenge': {
+    action: 'Replay the final challenge',
+    detail: 'Watch an ad to replay the final challenge. Leaving ends your stay in the castle.',
+  },
+} as const
 
 export function BetrayalsRewardActions({
   rewindTarget,
@@ -81,7 +96,7 @@ export function BetrayalsRewardActions({
   }
 
   if (rewindTarget) {
-    const atTable = rewindTarget === 'table'
+    const copy = rewindCopy[rewindTarget]
     const busy = Boolean(active || leaving)
     return (
       <dialog
@@ -115,13 +130,7 @@ export function BetrayalsRewardActions({
             </div>
           ) : (
             <>
-              <p id="betrayals-rewind-description">
-                {t(
-                  atTable
-                    ? 'Watch an ad to return to the Round Table. Leaving ends your stay in the castle.'
-                    : 'Watch an ad to return to dawn. Leaving ends your stay in the castle.'
-                )}
-              </p>
+              <p id="betrayals-rewind-description">{t(copy.detail)}</p>
               {notice && <p role="alert">{t(notice)}</p>}
               {offerPrivacy && (
                 <button
@@ -143,7 +152,7 @@ export function BetrayalsRewardActions({
                   disabled={busy}
                   onClick={() => void redeem('rewind')}
                 >
-                  {t(active ? 'Opening ad…' : atTable ? 'Rewind to Round Table' : 'Rewind to dawn')}
+                  {t(active ? 'Opening ad…' : copy.action)}
                 </button>
                 <button
                   type="button"

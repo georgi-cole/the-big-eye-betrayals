@@ -3,9 +3,8 @@ import { expect, it } from 'vitest'
 import { I18nContext } from '../i18n/I18nContext'
 import { translate } from '../i18n/messages'
 import { BetrayalsRules } from './BetrayalsRules'
-import { DRAMA_ROLE_ODDS } from './castleRoles'
 
-it('keeps the Drama odds, recruitment and finale rules in the Bulgarian handbook', () => {
+it('explains Drama, recruitment and finale rules without exposing the role odds', () => {
   render(
     <I18nContext.Provider
       value={{
@@ -29,14 +28,7 @@ it('keeps the Drama odds, recruitment and finale rules in the Bulgarian handbook
   expect(resources).toHaveTextContent('„Спечели доверие“, за да натрупаш влияние.')
   expect(resources).toHaveTextContent('„Чуй подозрение“ или „Разгледай замъка“')
   expect(specials.getByRole('heading', { name: 'Режим „Драма“' })).toBeVisible()
-  const odds = [
-    ['Специална роля', DRAMA_ROLE_ODDS.special],
-    ['Обикновен предател', DRAMA_ROLE_ODDS.betrayer],
-    ['Обикновен лоялен', DRAMA_ROLE_ODDS.loyal],
-  ] as const
-  for (const [label, chance] of odds) {
-    expect(specials.getByText(label).parentElement).toHaveTextContent(chance + '%')
-  }
+  expect(specials.queryByText(/^\d+%$/)).not.toBeInTheDocument()
   expect(specials.getByText(/Включи режим „Драма“/)).toHaveTextContent('Всеки нов сезон')
   const protection = specials.getByText('Защита и разследване').parentElement
   expect(protection).toBeInstanceOf(HTMLDetailsElement)

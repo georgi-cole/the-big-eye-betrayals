@@ -31,7 +31,7 @@ import {
 } from './castleRoles.ts'
 import { FINALE_CAST_SIZE } from './seasonPhases.ts'
 import { afterCastleDeparture, unsealSecretBetrayer } from './castleRoleEvents.ts'
-import { composeConclaveConversation } from './conclaveConversation.ts'
+import { composeConclaveConversation, type ConclaveStyle } from './conclaveConversation.ts'
 import type { CinematicCastMember } from './CinematicScene'
 
 export type ConclaveProposal = {
@@ -591,55 +591,64 @@ function nominate(run: Run, briefing: readonly ShieldBriefing[], humanTargetId?:
 function caseFor(run: Run, voterId: string, targetId: string) {
   const ownConversations = getSocialView(run, voterId)
   const read = nightShieldReads(run, voterId).get(targetId)
-  const againstUs = new Set([voterId, ...knownTeammateIds(run, voterId)])
-  const namedUs = run.lastTable?.witnesses?.some(
+  const publicBallot = run.lastTable?.blind ? undefined : run.lastTable
+  const teammates = knownTeammateIds(run, voterId)
+  const againstUs = (id: string) => id === voterId || teammates.includes(id)
+  const witnessed = run.lastTable?.witnesses?.find(
     ({ speakerId, targetId: accused }) =>
       speakerId === targetId &&
-      (againstUs.has(accused) ||
+      (againstUs(accused) ||
         run.seats.some(({ id, exit }) => id === accused && exit?.revealedRole === 'betrayer'))
   )
-  if (namedUs)
-    return read?.protected
-      ? 'They testified against one of us. We could stop them speaking again, if their shield story is a bluff.'
-      : 'They testified against one of us. What will they bring to the next Table if they are still here?'
+  if (witnessed) {
+    return witnessed.targetId === voterId
+      ? 'They put me on the spot at the Table. I would rather they had no chance to do it again.'
+      : 'They spoke against our side. Another morning gives them time to build on it.'
+  }
   if (voterId === run.humanId && read) {
     if (read.publicAwardOnly) return 'They won a Night Shield. They could have passed it on.'
     if (read.conflicting) return 'The stories about their Night Shield don’t agree.'
-    if (read.witnessedGift) return 'You gave them a shield earlier. They could have passed it on.'
+    if (read.witnessedGift) return 'You know they received a shield. It could have changed hands.'
     if (read.protected) return 'You’ve heard they might have a Night Shield.'
     if (read.exposed) return 'You’ve heard they might have no Night Shield.'
   }
-  if (voterId !== run.humanId && read && !read.conflicting && read.exposed > 0.38) {
-    return 'I heard they might be unprotected tonight. I’d take that chance.'
-  }
-  const threats = new Set([voterId, ...knownTeammateIds(run, voterId)])
   if (
     run.lastTable?.campaigns?.some(
-      (claim) => claim.speakerId === targetId && threats.has(claim.targetId)
+      (claim) => claim.speakerId === targetId && againstUs(claim.targetId)
     )
   ) {
-    return 'They started building a case at the table. Give them another day and it’ll stick.'
+    return 'They started a case against our side. Give them another day and it might stick.'
   }
-  const castAgainst = run.lastTable?.revealedBallots?.find(
+  const castAgainst = publicBallot?.revealedBallots?.find(
     ({ voterId }) => voterId === targetId
   )?.targetId
   if (castAgainst === voterId)
-    return 'They wrote my name tonight. Give them another day and they’ll bring someone with them.'
-  if (castAgainst && knownTeammateIds(run, voterId).includes(castAgainst))
-    return 'They came for one of us tonight. They’ll try again tomorrow.'
+    return 'My name was on their slate. I’d rather they didn’t get another one.'
+  if (castAgainst && teammates.includes(castAgainst))
+    return 'They voted against one of us. I don’t want that vote turning into a bloc.'
+  if (voterId !== run.humanId && read && !read.conflicting && read.exposed > 0.38) {
+    return 'I heard they might be unprotected tonight. I’d take that chance.'
+  }
   if (rapport(ownConversations, voterId, targetId) > 0.12) {
-    return 'They trust me. By breakfast people will be looking in a different direction.'
+    return 'They trust me. No one will expect me to push for their letter.'
   }
-  if ((run.lastTable?.tally[targetId] ?? 0) > 0) {
-    return 'People are already voting for them. Their seat goes empty and the whole table has to rethink.'
+  if ((publicBallot?.tally[targetId] ?? 0) > 0) {
+    return 'Their name was already on the ballot. An empty chair sends that vote somewhere else.'
   }
-  if (ownConversations.some(({ suspectId }) => suspectId === targetId)) {
-    return 'Their name keeps coming up in private. Taking them out would throw that conversation off.'
+  if (
+    ownConversations.some(
+      ({ suspectId, kind, day }) =>
+        suspectId === targetId &&
+        day >= run.day - 1 &&
+        (kind === 'share-suspicion' || kind === 'vote-plan' || kind === 'ask-about')
+    )
+  ) {
+    return 'Their name came up in private. Their absence would change that conversation.'
   }
   const possibilities = [
-    'Nobody wrote their name down. By daybreak the room will be guessing why we chose them.',
-    'The table let them through. I’d take the opportunity while we still have it.',
-    'Without a single vote against them, they could still be here on the last night.',
+    'It’s a quieter choice. Let the room wonder what we saw in them.',
+    'I’d rather make them guess than send the letter everyone expects.',
+    'We could choose someone the room won’t see coming.',
   ]
   const position = run.seats.findIndex(({ id }) => id === voterId)
   return possibilities[(run.day + position) % possibilities.length]
@@ -758,6 +767,18 @@ export function getConclaveView(
   const guests = conclaveGuests(run, actorId)
   const participants = run.seats.filter(({ id }) => mayAttendConclave(run, id))
   const speakerIdFor = (id: string) => guests[participants.findIndex((seat) => seat.id === id)].id
+  const styles = new Map<string, ConclaveStyle>(
+    participants.map(({ id }) => {
+      const personality = getSocialPersonality(id)
+      return [
+        speakerIdFor(id),
+        {
+          assertive: personality.assertiveness >= 0.6,
+          takesRisks: personality.riskTolerance >= 0.55,
+        },
+      ]
+    })
+  )
   const briefing = discussShields(run)
   const proposals = nominate(run, briefing).flatMap(({ voterId, targetId }) => {
     if (voterId === actorId) return []
@@ -802,11 +823,12 @@ export function getConclaveView(
         speakerName: speaker ? displayName(speaker.id, speaker.name) : translate('Hooded voice'),
         portrait: speaker?.portrait,
         aboutId: subjectId,
+        cautionsAgainstTarget: read.conflicting || read.protected >= read.exposed,
         argument: translate(argument),
       },
     ]
   })
-  const discussion = composeConclaveConversation(proposals, shieldBriefing, translate)
+  const discussion = composeConclaveConversation(proposals, shieldBriefing, translate, styles)
   const actor = seats.get(actorId)
   if (actor && targetIds.length) {
     discussion.push({

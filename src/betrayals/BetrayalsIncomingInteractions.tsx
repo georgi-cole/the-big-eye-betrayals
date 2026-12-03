@@ -202,40 +202,45 @@ function InboxVipEye({ feature }: { feature: 'Reality Mode' | 'My Pulse' }) {
   )
 }
 
-function outcome({ response, kind, speaker, target, castleMoment }: IncomingInteraction) {
+function outcome(
+  { response, kind, speaker, target, castleMoment }: IncomingInteraction,
+  t: ReturnType<typeof useBetrayalsLanguage>['t']
+) {
+  const name = speaker.name
   if (castleMoment?.response) {
-    return {
-      shared: 'You had a moment to talk.',
-      guarded: 'They held back. There may be another side to hear.',
-      firsthand: 'Their firsthand account is in Intel.',
-      hearsay: 'Their secondhand account is in Intel.',
-      observed: 'Your sighting is in Intel.',
-      passed: 'You let the moment pass.',
-    }[castleMoment.response]
+    return t(
+      {
+        shared: 'You had a moment to talk.',
+        guarded: 'They held back. There may be another side to hear.',
+        firsthand: 'Their firsthand account is in Intel.',
+        hearsay: 'Their secondhand account is in Intel.',
+        observed: 'Your sighting is in Intel.',
+        passed: 'You let the moment pass.',
+      }[castleMoment.response]
+    )
   }
-  if (kind === 'shield-request') {
+  if (kind === 'shield-request')
     return response === 'engage'
-      ? `You passed a Night Shield to ${speaker.name} in private.`
-      : `You kept your Night Shield.`
-  }
+      ? t('You passed a Night Shield to {name} in private.', { name })
+      : t('You kept your Night Shield.')
   if (kind === 'shield-question') {
-    if (response === 'engage') return `You told ${speaker.name} you have a Night Shield.`
-    if (response === 'listen') return `You told ${speaker.name} you have no Night Shield.`
-    return `You kept your Night Shield status private with ${speaker.name}.`
+    if (response === 'engage') return t('You told {name} you have a Night Shield.', { name })
+    if (response === 'listen') return t('You told {name} you have no Night Shield.', { name })
+    return t('You kept your Night Shield status private with {name}.', { name })
   }
   if (kind === 'shield-gift')
-    return `The handoff from ${speaker.name} was recorded in your private notes.`
-  if (kind === 'shield-message') return `You heard what ${speaker.name} had to say.`
-  if (response === 'dismiss') return `You let ${speaker.name} go.`
-  if (response === 'listen') {
+    return t('The handoff from {name} was recorded in your private notes.', { name })
+  if (kind === 'shield-message') return t('You heard what {name} had to say.', { name })
+  if (response === 'dismiss') return t('You let {name} go.', { name })
+  if (response === 'listen')
     return target
-      ? `${speaker.name} shared their suspicion of ${target.name}.`
-      : `You heard ${speaker.name} out and left the offer open.`
-  }
-  if (target) return `You and ${speaker.name} agreed to back a vote for ${target.name}.`
+      ? t('{name} shared their suspicion of {target}.', { name, target: target.name })
+      : t('You heard {name} out and left the offer open.', { name })
+  if (target)
+    return t('You and {name} agreed to back a vote for {target}.', { name, target: target.name })
   return kind === 'alliance'
-    ? `You and ${speaker.name} agreed to look out for each other.`
-    : `Your quiet conversation with ${speaker.name} earned some trust.`
+    ? t('You and {name} agreed to look out for each other.', { name })
+    : t('Your quiet conversation with {name} earned some trust.', { name })
 }
 
 function InboxMessage({
@@ -383,7 +388,9 @@ function InboxMessage({
                 </p>
               ))
             ) : (
-              <p className="inbox-item__outcome">{t(moment?.reportText ?? outcome(interaction))}</p>
+              <p className="inbox-item__outcome">
+                {moment?.reportText ? t(moment.reportText) : outcome(interaction, t)}
+              </p>
             )}
           </div>
           {intelLinks}

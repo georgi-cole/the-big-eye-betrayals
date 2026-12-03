@@ -37,6 +37,29 @@ export function castleAlliances(entries: readonly SocialEntry[]): CastleAlliance
   return [...latest.values()].filter((alliance) => !alliance.closed)
 }
 
+/** Recover the generated founder name for both current and older season saves. */
+export function defaultAllianceFounder(
+  { id, name }: Pick<CastleAlliance, 'id' | 'name'>,
+  entries: readonly SocialEntry[]
+) {
+  const founder = /^(.+)'s alliance$/.exec(name)?.[1]
+  if (!founder) return
+  const created = entries.some(
+    (entry) =>
+      entry.kind === 'found-alliance' &&
+      entry.accepted &&
+      entry.alliance?.id === id &&
+      entry.alliance.name === name
+  )
+  const renamed = entries.some(
+    (entry) =>
+      entry.accepted &&
+      entry.alliance?.id === id &&
+      (entry.allianceChange === 'rename' || entry.allianceChange === 'suggest-rename')
+  )
+  return created && !renamed ? founder : undefined
+}
+
 export function activeCastleAlliances(
   entries: readonly SocialEntry[],
   activeIds: ReadonlySet<string>

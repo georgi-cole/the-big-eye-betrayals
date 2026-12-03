@@ -4,6 +4,10 @@ import {
 } from '../features/majorityRules/majorityRulesRules'
 import { simulateMinigameAiScore } from '../ai/competition'
 import { simulateColorMatchAiRoundScore } from '../components/ColorMatchComp/colorMatchUtils'
+import {
+  PRESSURE_PLANK_ROUND_SECONDS,
+  rankPressurePlankResults,
+} from '../components/PressurePlank/pressurePlankLogic'
 import { getCompetitionProfile } from '../data/houseguests'
 import type { ReactMinigameCompletion } from '../minigames/competitionResult'
 import { getGame, supportsPlayerCount, type GameRegistryEntry } from '../minigames/registryBase'
@@ -93,7 +97,7 @@ const rotation = [
   sharedGame('estimationGame', 'solo', 100),
   sharedGame('holdWall', 'simultaneous', 'placement'),
   sharedGame('famousFigures', 'simultaneous', 600),
-  sharedGame('pressurePlank', 'parallel', 120),
+  sharedGame('pressurePlank', 'parallel', PRESSURE_PLANK_ROUND_SECONDS),
   sharedGame('logicLocks', 'parallel', 1000),
   sharedGame('tiltLabyrinth', 'parallel', 120_000, undefined, { lowerScoreWins: true }),
   sharedGame('threeDigitsQuiz', 'simultaneous', 5000),
@@ -265,7 +269,27 @@ export function scoreField(
       }
     })
   }
-  const report = [completion?.authoritativeWinnerId, ...(completion?.authoritativeRankedIds ?? [])]
+  const pressurePlankRanking =
+    game.key === 'pressurePlank'
+      ? rankPressurePlankResults(
+          players.map(({ id }) => id),
+          Object.fromEntries(
+            players.map(({ id, isHuman, precomputedScore }) => [
+              id,
+              completion?.rawResults?.[id] ?? (isHuman ? (human?.score ?? 0) : precomputedScore),
+            ])
+          ),
+          challengeSeed(run),
+          { reportedOrder: completion?.authoritativeRankedIds }
+        )
+      : undefined
+  const pressurePlankTimes = new Map(
+    pressurePlankRanking?.map(({ playerId, survivalSeconds }) => [playerId, survivalSeconds])
+  )
+  const report = pressurePlankRanking?.map(({ playerId }) => playerId) ?? [
+    completion?.authoritativeWinnerId,
+    ...(completion?.authoritativeRankedIds ?? []),
+  ]
   const field = new Set(players.map(({ id }) => id))
   const placed = new Map(
     [...new Set(report)]
@@ -273,7 +297,7 @@ export function scoreField(
       .map((id, index) => [id, index + 1])
   )
   return players.map(({ id, contestantId, isHuman, precomputedScore }) => {
-    const raw = completion?.rawResults?.[id]
+    const raw = pressurePlankTimes.get(id) ?? completion?.rawResults?.[id]
     const placement =
       placed.get(id) ?? (id === completion?.authoritativeLastPlaceId ? players.length : undefined)
     const placementPoints = placement === undefined ? undefined : players.length + 1 - placement

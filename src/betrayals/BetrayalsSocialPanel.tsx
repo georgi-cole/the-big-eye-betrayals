@@ -15,6 +15,7 @@ import { generalSocialOpen } from './generalSocial'
 import type { AllianceMoveDetails, GeneralSocialMove } from './generalSocial'
 import {
   activeCastleAlliances,
+  defaultAllianceFounder,
   socialEntryVisibleTo,
   type CastleAllianceChange,
 } from './allianceRecords'
@@ -46,7 +47,7 @@ import type {
   InvestigationMove,
 } from './socialInvestigation'
 import { canUseBetrayalsAction, isPremiumBetrayalsAction } from './premiumAccess'
-import type { Contestant, Phase, RealityPreset, SocialEntry } from './run'
+import type { CastleAlliance, Contestant, Phase, RealityPreset, SocialEntry } from './run'
 import type { daySocialContext } from './dayFlowView'
 import type { SocialMove } from './social'
 import {
@@ -57,7 +58,6 @@ import {
 import {
   choosesSocialSubject,
   discussedToday,
-  hasAlliance,
   hasSocialStrain,
   latestPact,
   rapport,
@@ -352,7 +352,8 @@ function exchangeText(
   entry: SocialEntry,
   actorId: string,
   label: NameLookup,
-  t: ReturnType<typeof useBetrayalsLanguage>['t']
+  t: ReturnType<typeof useBetrayalsLanguage>['t'],
+  allianceTitle: (alliance: CastleAlliance) => string
 ) {
   const outgoing = entry.actorId === actorId
   const person = label(outgoing ? entry.recipientId : entry.actorId)
@@ -380,7 +381,7 @@ function exchangeText(
     case 'found-alliance':
       return entry.accepted
         ? t('The group agreed to form {alliance}.', {
-            alliance: entry.alliance?.name ?? t('the alliance'),
+            alliance: entry.alliance ? allianceTitle(entry.alliance) : t('the alliance'),
           })
         : t('{guests} declined. The alliance did not form.', {
             guests: entry.declinedIds?.map(label).join(', ') || t('An invitee'),
@@ -388,7 +389,7 @@ function exchangeText(
     case 'consult-alliance':
       return t(allianceConsultationReply(entry), { person, subject })
     case 'alliance-update': {
-      const name = entry.alliance?.name ?? t('the alliance')
+      const name = entry.alliance ? allianceTitle(entry.alliance) : t('the alliance')
       switch (entry.allianceChange) {
         case 'invite':
           return entry.accepted
@@ -738,7 +739,14 @@ function CastleWire({
                     <span className="ra-entry__narrative">
                       {group.length
                         ? t('You hosted a group chat with {guests}.', { guests: group.join(', ') })
-                        : exchangeText(entry, actorId, label, t)}
+                        : exchangeText(entry, actorId, label, t, (alliance) => {
+                            const position = notes.indexOf(entry)
+                            const relevant = position >= 0 ? notes.slice(0, position + 1) : notes
+                            const founder = defaultAllianceFounder(alliance, relevant)
+                            return founder
+                              ? t("{name}'s alliance", { name: founder })
+                              : alliance.name
+                          })}
                     </span>
                   </span>
                   <span className="ra-entry__time">{t('Day {day}', { day: entry.day })}</span>
@@ -831,22 +839,26 @@ export function BetrayalsSocialPanel({
   const pact = peer && latestPact(notes, actorId, peer.id, day)
   const names = new Map(cast.map(({ id, name }) => [id, name]))
   const label: NameLookup = (id) => (id ? names.get(id) : undefined) ?? t('another contestant')
-  const relationships: RelationshipsMap = {
-    [actorId]: Object.fromEntries(
-      contacts.map(({ id }) => {
-        const trust = Math.round(rapport(notes, actorId, id) * 100)
-        return [id, { affinity: trust, tags: hasAlliance(notes, actorId, id) ? ['alliance'] : [] }]
-      })
-    ),
-  }
-  const affinity = peer && relationships[actorId][peer.id].affinity
-  const allied = peer && hasAlliance(notes, actorId, peer.id)
-  const personalPact = peer && hasPersonalAlliance(notes, actorId, peer.id)
-  const allies = contacts.filter(({ id }) => hasPersonalAlliance(notes, actorId, id))
   const groups = activeCastleAlliances(
     notes,
     new Set([actorId, ...contacts.map(({ id }) => id)])
   ).filter(({ memberIds }) => memberIds.includes(actorId))
+  function allianceTitle(alliance: CastleAlliance) {
+    const founder = defaultAllianceFounder(alliance, notes)
+    return founder ? t("{name}'s alliance", { name: founder }) : alliance.name
+  }
+  const sharesGroup = (id: string) => groups.some(({ memberIds }) => memberIds.includes(id))
+  const relationships: RelationshipsMap = {
+    [actorId]: Object.fromEntries(
+      contacts.map(({ id }) => {
+        const trust = Math.round(rapport(notes, actorId, id) * 100)
+        return [id, { affinity: trust, tags: sharesGroup(id) ? ['alliance'] : [] }]
+      })
+    ),
+  }
+  const affinity = peer && relationships[actorId][peer.id].affinity
+  const allied = peer && sharesGroup(peer.id)
+  const personalPact = peer && hasPersonalAlliance(notes, actorId, peer.id)
   const alliance = groups.find(({ id }) => id === allianceChoice?.id)
   const member = contacts.find(
     ({ id }) => id === allianceChoice?.memberId && alliance?.memberIds.includes(id)
@@ -1139,7 +1151,7 @@ export function BetrayalsSocialPanel({
               />
             </section>
           )}
-          {!peer && (allies.length > 0 || groups.length > 0) && (
+          {!peer && groups.length > 0 && (
             <section className="sp2-hubmates" aria-label={t('Your alliances')}>
               <div className="sp2-section-heading">
                 <span className="sp2-section-heading__title">{t('Your alliances')}</span>
@@ -1148,20 +1160,11 @@ export function BetrayalsSocialPanel({
                 {groups.map((group) => (
                   <BetrayalsAllianceChip
                     key={group.id}
-                    name={group.name}
+                    name={allianceTitle(group)}
                     selected={alliance?.id === group.id}
                     onClick={() =>
                       setAllianceChoice(alliance?.id === group.id ? undefined : { id: group.id })
                     }
-                  />
-                ))}
-                {allies.map((ally) => (
-                  <HubmateChoiceChip
-                    key={ally.id}
-                    player={ally}
-                    label={t('Pact with {name}', { name: ally.name })}
-                    selected={false}
-                    onClick={() => chooseContact(ally.id)}
                   />
                 ))}
               </div>
@@ -1169,7 +1172,7 @@ export function BetrayalsSocialPanel({
           )}
           {alliance && (
             <BetrayalsAllianceGroup
-              group={alliance}
+              group={{ ...alliance, name: allianceTitle(alliance) }}
               actor={{
                 id: actorId,
                 name: t('You'),
@@ -1223,9 +1226,15 @@ export function BetrayalsSocialPanel({
                   <span className="sp2-focus__eyebrow">{t('Your read on')}</span>
                   <h2>{peer.name}</h2>
                   <div className="sp2-focus__status-line">
-                    <span className="sp2-focus__relationship">
-                      {t(allied ? 'Alliance' : affinity ? 'Trust earned' : 'Uncertain')}
-                    </span>
+                    {allied && <span className="sp2-focus__relationship">{t('Alliance')}</span>}
+                    {personalPact && (
+                      <span className="sp2-focus__relationship">{t('Personal pact')}</span>
+                    )}
+                    {!allied && !personalPact && (
+                      <span className="sp2-focus__relationship">
+                        {t(affinity ? 'Trust earned' : 'Uncertain')}
+                      </span>
+                    )}
                     <span className="sp2-focus__status">{t('In the castle')}</span>
                   </div>
                   {pact && (

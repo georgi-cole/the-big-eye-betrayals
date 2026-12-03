@@ -228,6 +228,36 @@ it('shows a regular Loyal their own shield win and keeps the other private winne
   ])
 })
 
+it('preserves Pressure Plank stability order for the shield cut after resuming', () => {
+  const run = field(8, 'safety')
+  const game = challengeGame(run, 'pressurePlank')!
+  const players = challengePlayers(run, game)
+  const [first, second, third, ...remaining] = players
+  const scores = scoreField(run, game, {
+    score: 150,
+    completion: {
+      rawResults: Object.fromEntries(players.map(({ id }, index) => [id, index < 3 ? 150 : 90])),
+      authoritativeRankedIds: [third, first, second, ...remaining].map(({ id }) => id),
+    },
+  })
+  const resolved = resolveChallenge(run, commandToken(run), scores, game.key)
+  const storage = new Map<string, string>()
+  const adapter = {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      storage.set(key, value)
+    },
+  }
+  saveRun(adapter, 'plank-profile', resolved)
+  const restored = restoreRun(adapter, 'plank-profile')
+  expect(restored.status).toBe('ready')
+  if (restored.status !== 'ready') throw new Error('Pressure Plank standings did not restore')
+  expect(restored.run.private.nightShieldIds).toEqual([third.contestantId, first.contestantId])
+  expect(restored.run.private.safetyStandings?.rows.slice(0, 3)).toMatchObject(
+    [third, first, second].map(({ contestantId }) => ({ contestantId, score: 150 }))
+  )
+})
+
 it('uses real contestants and publishes named standings for a public Safety fallback', () => {
   const run = field(12, 'safety')
   const games = [...availableGames(run).values()]

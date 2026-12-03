@@ -311,6 +311,7 @@ export const betrayalsSocialBg: Readonly<Record<string, string>> = {
   'Player roster': 'Списък с играчите',
   'Choose a guest': 'Избери гост',
   'Your alliances': 'Твоите съюзи',
+  "{name}'s alliance": 'Съюзът на {name}',
   'Deselect {name} and show roster': 'Отмени избора на {name} и покажи гостите',
   'Close guest profile': 'Затвори профила на госта',
   'Browse guests with left and right arrows': 'Разгледай гостите със стрелките наляво и надясно',
@@ -389,6 +390,18 @@ export const betrayalsSocialBg: Readonly<Record<string, string>> = {
   '{name} profile traits': 'Черти на характера на {name}',
   '{trait}, locked for Reality Mode or VIP': '{trait} се отключва с режим „Реалност“ или VIP',
   'Too little to tell': 'Още няма достатъчно сведения',
+  'Impressions change as you observe.': 'Впечатленията се променят.',
+  Reserved: 'Сдържаност',
+  Outgoing: 'Общителност',
+  'Low sway': 'Слабо влияние',
+  Persuasive: 'Убедителност',
+  Measured: 'Премереност',
+  'Quick to act': 'Бързи реакции',
+  Improvises: 'Импровизира',
+  'Plans ahead': 'Планира',
+  'Easily rattled': 'Под напрежение',
+  Steady: 'Спокойствие',
+  Mixed: 'Променливо',
   'Unlock with Reality Mode or VIP': 'Отключи с режим „Реалност“ или VIP',
   'Available with Reality Mode or VIP': 'Достъпно с режим „Реалност“ или VIP',
   "Based on what you've seen so far.": 'Оценката се основава на видяното досега.',
@@ -441,6 +454,7 @@ export const betrayalsSocialBg: Readonly<Record<string, string>> = {
   'You observed': 'Наблюдение',
   'Firsthand account': 'Пряко сведение',
   'Secondhand account': 'Сведение от втора ръка',
+  '{speaker}, via {source}': '{speaker}, чрез {source}',
   'Their own account': 'Лична версия',
   'Personal impression': 'Лично впечатление',
   'Held back': 'Запази мълчание',
@@ -603,7 +617,7 @@ export const betrayalsSocialBg: Readonly<Record<string, string>> = {
   '{guest} says they did not make a case to keep {topic} that day.':
     '{guest} отрича да е защитавал оставането на {topic} в онзи ден.',
   '{guest} asked {contact} to consider voting for {topic}{where}.':
-    '{guest} предложи на {contact} да гласува за {topic}{where}.',
+    '{guest} предложи на {contact} да гласува срещу {topic}{where}.',
   '{guest} talked about where the vote might go{where}.':
     '{guest} обсъждаше как може да се развие вотът{where}.',
   '{guest} made a case to {contact} for keeping {topic}{where}.':

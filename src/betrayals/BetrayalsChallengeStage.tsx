@@ -143,14 +143,14 @@ export function BetrayalsChallengeStage({
                       onClick={() => setUtilityView(null)}
                       autoFocus
                     >
-                      Keep playing
+                      {t('Keep playing')}
                     </button>
                     <button
                       type="button"
                       className="minigame-exit-confirm__button minigame-exit-confirm__button--exit"
                       onClick={onForfeit}
                     >
-                      Confirm forfeit
+                      {t('Confirm forfeit')}
                     </button>
                   </div>
                 </div>

@@ -90,12 +90,20 @@ export function rewindOffer(run: Run) {
   if (run.seasonRewards?.finaleRevealed || run.seasonRewards?.rewindDeclined) return
   const loss = humanElimination(run)
   if (!loss || loss.cause === 'ultimatum') return
-  const type = loss.cause === 'night' ? 'day' : 'table'
-  const checkpoint = run.seasonRewards?.[type]
-  if (!checkpoint || checkpoint.day !== loss.day || !validSeasonCheckpoint(checkpoint, run, type)) {
-    return
+  const day = run.seasonRewards?.day
+  if (day?.day === loss.day && validSeasonCheckpoint(day, run, 'day')) {
+    return { type: 'day', checkpoint: day } as const
   }
-  return { type, checkpoint } as const
+
+  // Older saves can have the opening ballot and no checkpoint for this morning.
+  const table = run.seasonRewards?.table
+  if (
+    loss.cause === 'banished' &&
+    table?.day === loss.day &&
+    validSeasonCheckpoint(table, run, 'table')
+  ) {
+    return { type: 'table', checkpoint: table } as const
+  }
 }
 
 export function rewindSeason(run: Run): Run | undefined {
