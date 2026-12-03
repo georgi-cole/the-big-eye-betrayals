@@ -13,6 +13,7 @@ import { SleepMask } from './SleepMask'
 import { BanishmentExitFilm } from './BanishmentExitFilm'
 import { BetrayalsFinale, finaleBackdrop } from './BetrayalsFinale'
 import { betrayalsRoleRevealCue } from './betrayalsSoundtrack'
+import { betrayalRevealCut, betrayalRevealCuts } from './betrayalRevealDirection'
 import {
   BanishmentIdent,
   banishmentCoin,
@@ -106,6 +107,8 @@ const defaultRevealLook = assetBase + 'player_characters/character 5/main.webp'
 const murderedStamp = sceneArt + 'verdict-murdered.png'
 const wings = sceneArt + 'loyal-wings.webp'
 const halo = assetBase + 'ceremonies/vfx/champagne-halo-v1.webp'
+const thornHalo = sceneArt + 'betrayer-thorn-halo.webp'
+const betrayerHood = sceneArt + 'conclave/hood-front.webp'
 const curtain = sceneArt + 'closed-stage-curtain.jpg'
 const betrayerRevealHold = 4200
 const hotelArt = sceneArt + 'hotel-night/'
@@ -305,7 +308,19 @@ function RollCall({
   )
 }
 
-function GroundedReveal({ subject, role }: { subject: CinematicCastMember; role?: string }) {
+function GroundedReveal({
+  subject,
+  role,
+  falseLoyal,
+  hoodCut,
+  betrayalTurn,
+}: {
+  subject: CinematicCastMember
+  role?: string
+  falseLoyal?: boolean
+  hoodCut?: boolean
+  betrayalTurn?: boolean
+}) {
   const unidentified = subject.human && !subject.portrait
   const [frontFailed, setFrontFailed] = useState(false)
   const customPortrait =
@@ -317,13 +332,21 @@ function GroundedReveal({ subject, role }: { subject: CinematicCastMember; role?
   return (
     <div className="betrayals-cine__reveal-plane" aria-hidden="true">
       <div className="betrayals-cine__reveal-light" />
-      {role === 'Loyal' && (
+      {(role === 'Loyal' || falseLoyal) && (
         <div className="betrayals-cine__loyal-light">
           <img src={wings} className="betrayals-cine__loyal-wings" alt="" />
           <img src={halo} className="betrayals-cine__loyal-halo" alt="" />
         </div>
       )}
-      {role === 'Betrayer' && <div className="betrayals-cine__embers" />}
+      {falseLoyal && (
+        <div className="betrayals-cine__corruption">
+          <div className="betrayals-cine__corruption-spread">
+            <img src={wings} className="betrayals-cine__loyal-wings" alt="" />
+          </div>
+          <img src={thornHalo} className="betrayals-cine__thorn-halo" alt="" />
+        </div>
+      )}
+      {(role === 'Betrayer' || betrayalTurn) && <div className="betrayals-cine__embers" />}
       <div className="betrayals-cine__reveal-actor" data-unidentified={unidentified || undefined}>
         {matchingPose ? (
           <img
@@ -347,6 +370,7 @@ function GroundedReveal({ subject, role }: { subject: CinematicCastMember; role?
             draggable={false}
           />
         )}
+        {hoodCut && <img className="betrayals-cine__betrayer-hood" src={betrayerHood} alt="" />}
       </div>
     </div>
   )
@@ -502,10 +526,18 @@ function Stage({
   scene,
   beat,
   reducedMotion,
+  revealRole,
+  falseLoyal,
+  hoodCut,
+  betrayalTurn,
 }: {
   scene: CinematicSceneData
   beat: number
   reducedMotion: boolean
+  revealRole?: string
+  falseLoyal?: boolean
+  hoodCut?: boolean
+  betrayalTurn?: boolean
 }) {
   const { kind, cast, concealed } = scene
   const subject = concealed || scene.subject?.concealed ? undefined : scene.subject
@@ -550,7 +582,10 @@ function Stage({
       return beat < 2 && subject ? (
         <GroundedReveal
           subject={subject}
-          role={beat === 1 && !reducedMotion ? scene.role : undefined}
+          role={reducedMotion ? undefined : revealRole}
+          falseLoyal={falseLoyal}
+          hoodCut={hoodCut}
+          betrayalTurn={betrayalTurn}
         />
       ) : null
     case 'elimination':
@@ -574,6 +609,7 @@ export function CinematicScene({
   onFinaleReveal,
   onRecruitmentAnswer,
   onDepartureWalkChange,
+  onDepartureBetrayalChange,
 }: {
   scene: CinematicSceneData
   onComplete: (completion: CinematicCompletion) => void
@@ -585,6 +621,7 @@ export function CinematicScene({
   onFinaleReveal?: (id: string) => void
   onRecruitmentAnswer?: (accept: boolean) => void
   onDepartureWalkChange?: (id: string | undefined) => void
+  onDepartureBetrayalChange?: (id: string | undefined) => void
 }) {
   const { t } = useBetrayalsLanguage()
   const dialog = useRef<HTMLDialogElement>(null)
@@ -608,11 +645,28 @@ export function CinematicScene({
       : undefined
   const offer = scene.kind === 'recruitment-offer' ? scene.recruitment : undefined
   const answer = scene.kind === 'recruitment-answer' ? scene.recruitment : undefined
-  const beats = offer?.kind === 'ultimatum' ? ultimatumBeats : (arrivalBeats ?? defaultBeats)
+  const subject = scene.concealed || scene.subject?.concealed ? undefined : scene.subject
+  const departure = scene.kind === 'departure'
+  const cut =
+    departure && scene.role === 'Betrayer' && subject && !motionReduced
+      ? betrayalRevealCut(scene.id)
+      : undefined
+  const betrayal = cut && betrayalRevealCuts[cut]
+  const beats: readonly SceneBeat[] = betrayal
+    ? [...betrayal.beats, ...defaultBeats.slice(2)]
+    : offer?.kind === 'ultimatum'
+      ? ultimatumBeats
+      : (arrivalBeats ?? defaultBeats)
   const beat = motionReduced ? beats.length - 1 : position.sceneId === scene.id ? position.beat : 0
   const current = beats[beat]
-  const hold =
-    scene.kind === 'departure' && beat === 1 && scene.role === 'Betrayer'
+  const betrayalBeat = betrayal ? betrayal.beats[beat] : undefined
+  const betrayalPhase = betrayalBeat?.phase
+  const betrayalCue = betrayalBeat?.cue
+  const betrayalTurn =
+    betrayalPhase === 'turn' || betrayalPhase === 'hood' || betrayalPhase === 'verdict'
+  const hold = betrayal
+    ? current.hold
+    : departure && beat === 1 && scene.role === 'Betrayer'
       ? betrayerRevealHold
       : scene.repeat && scene.kind !== 'conclave-shadow'
         ? Math.min(current.hold ?? 0, 480)
@@ -623,7 +677,6 @@ export function CinematicScene({
   const fadeOut = castleTransition && complete && !motionReduced
   const arrival = arrivalBeats?.[beat]
   const revealedConclave = conclaveRevealed(conclaveCast ?? [], arrival?.visibleCount)
-  const subject = scene.concealed || scene.subject?.concealed ? undefined : scene.subject
   const deathLetter = scene.kind === 'death-letter'
   const hotelSequence = deathLetter || Boolean(offer)
   const visitor =
@@ -638,12 +691,17 @@ export function CinematicScene({
   const stageBeat =
     motionReduced && scene.kind === 'departure'
       ? 1
-      : motionReduced && scene.kind === 'conclave-seal'
-        ? 1
-        : beat
-  const departure = scene.kind === 'departure'
+      : betrayal && betrayalBeat
+        ? Number(beat > 0)
+        : betrayal
+          ? 2 + beat - betrayal.beats.length
+          : motionReduced && scene.kind === 'conclave-seal'
+            ? 1
+            : beat
   const finale = scene.kind === 'finale'
   const reveal = departure && stageBeat < 2
+  const revealRole =
+    reveal && stageBeat === 1 && (!betrayal || betrayalPhase === 'verdict') ? scene.role : undefined
   const exitIdent = departure && stageBeat === 3
   const roleCue = betrayalsRoleRevealCue(
     scene.role === 'Loyal' ? 'loyal' : scene.role === 'Betrayer' ? 'betrayer' : null
@@ -673,24 +731,31 @@ export function CinematicScene({
             : answer
               ? t('You set the letter aside. Everyone stays in the castle tonight.')
               : undefined
-  const caption = departure
-    ? reveal && stageBeat === 1
-      ? scene.role
-        ? t('“I was a {role}.”', { role: t(scene.role) })
-        : t('The role stays sealed.')
-      : scene.role && stageBeat === 0
-        ? t('“Now that my game is over, you should know…”')
-        : t('Banished')
-    : deathLetter && beat === 4 && subject
-      ? subject.human
-        ? t('You have been murdered.')
-        : t('{name} has been murdered.', { name: subject.name })
-      : complete &&
-        (recruitmentCaption ??
-          (scene.subtitle === undefined ? undefined : t(scene.subtitle)) ??
-          (conclaveArrival && knownConclave.length > 0
-            ? knownConclave.map(({ name }) => name).join(' · ')
-            : undefined))
+  const caption =
+    betrayal && betrayalBeat
+      ? betrayalPhase === 'verdict'
+        ? t(betrayal.confession)
+        : !betrayalTurn
+          ? t(betrayal.misdirect)
+          : undefined
+      : departure
+        ? reveal && stageBeat === 1
+          ? scene.role
+            ? t('“I was a {role}.”', { role: t(scene.role) })
+            : t('The role stays sealed.')
+          : scene.role && stageBeat === 0
+            ? t('“Now that my game is over, you should know…”')
+            : t('Banished')
+        : deathLetter && beat === 4 && subject
+          ? subject.human
+            ? t('You have been murdered.')
+            : t('{name} has been murdered.', { name: subject.name })
+          : complete &&
+            (recruitmentCaption ??
+              (scene.subtitle === undefined ? undefined : t(scene.subtitle)) ??
+              (conclaveArrival && knownConclave.length > 0
+                ? knownConclave.map(({ name }) => name).join(' · ')
+                : undefined))
 
   function startDepartureWalk() {
     if (finished.current || departureWalkStarted.current) return
@@ -702,6 +767,7 @@ export function CinematicScene({
     if (finished.current) return
     finished.current = true
     if (departureWalkStarted.current) onDepartureWalkChange?.(undefined)
+    if (cut) onDepartureBetrayalChange?.(undefined)
     onComplete(completion)
   }
 
@@ -751,12 +817,14 @@ export function CinematicScene({
     if (!departure || motionReduced) return
     void preloadImage(banishmentCoin)
     void preloadImage(waxEnvelope)
-    if (scene.role === 'Loyal') {
+    if (scene.role === 'Loyal' || cut === 'wings') {
       void preloadImage(wings)
       void preloadImage(halo)
     }
-    if (scene.role === 'Betrayer') void preloadImage(curtain)
-  }, [departure, motionReduced, scene.role])
+    if (cut === 'wings') void preloadImage(thornHalo)
+    if (cut === 'hood') void preloadImage(betrayerHood)
+    if (!cut && scene.role === 'Betrayer') void preloadImage(curtain)
+  }, [cut, departure, motionReduced, scene.role])
 
   useEffect(() => {
     if (motionReduced || !hotelSequence) return
@@ -794,7 +862,9 @@ export function CinematicScene({
 
   useEffect(() => {
     if (motionReduced || !hold) return
-    const timer = window.setTimeout(() => setPosition({ sceneId: scene.id, beat: beat + 1 }), hold)
+    const timer = window.setTimeout(() => {
+      if (!finished.current) setPosition({ sceneId: scene.id, beat: beat + 1 })
+    }, hold)
     return () => window.clearTimeout(timer)
   }, [beat, hold, motionReduced, scene.id])
 
@@ -841,7 +911,14 @@ export function CinematicScene({
     lastCue.current = cueId
     if (finale && complete) {
       onFinaleReveal?.(scene.id)
-    } else if (departure && stageBeat === 1) playEffect?.(roleCue, 0.82)
+    } else if (betrayalCue === 'betrayer') {
+      onDepartureBetrayalChange?.(scene.id)
+      playEffect?.(roleCue, 0.82)
+    } else if (betrayalCue === 'loyal') {
+      playEffect?.(betrayalsRoleRevealCue('loyal'), 0.82)
+    } else if (betrayalCue === 'laugh') {
+      playEffect?.('minigame:risk_wheel_666', 0.46)
+    } else if (departure && !betrayal && stageBeat === 1) playEffect?.(roleCue, 0.82)
     else if (answer && complete && !motionReduced) {
       const sound = answer.accepted
         ? 'conclave_seal'
@@ -857,12 +934,15 @@ export function CinematicScene({
   }, [
     answer,
     beat,
+    betrayal,
+    betrayalCue,
     complete,
     conclaveCast,
     current.cue,
     departure,
     finale,
     motionReduced,
+    onDepartureBetrayalChange,
     onFinaleReveal,
     playEffect,
     roleCue,
@@ -896,7 +976,10 @@ export function CinematicScene({
       data-handoff={Boolean(handoff) || undefined}
       data-reveal={reveal || undefined}
       data-verdict-beat={(reveal && stageBeat === 1) || undefined}
-      data-role-revealed={reveal && stageBeat === 1 ? scene.role?.toLowerCase() : undefined}
+      data-role-revealed={revealRole?.toLowerCase()}
+      data-betrayal-cut={cut}
+      data-betrayal-turn={betrayalTurn || undefined}
+      data-betrayal-hood={betrayalPhase === 'hood' || undefined}
       onCancel={(event) => {
         event.preventDefault()
         skipScene()
@@ -982,10 +1065,18 @@ export function CinematicScene({
         )}
         {!finale && (
           <div className="betrayals-cine__stage">
-            <Stage scene={scene} beat={stageBeat} reducedMotion={motionReduced} />
+            <Stage
+              scene={scene}
+              beat={stageBeat}
+              reducedMotion={motionReduced}
+              revealRole={revealRole}
+              falseLoyal={cut === 'wings' && stageBeat === 1}
+              hoodCut={cut === 'hood'}
+              betrayalTurn={betrayalTurn}
+            />
           </div>
         )}
-        {reveal && stageBeat === 1 && scene.role === 'Betrayer' && !motionReduced && (
+        {!cut && reveal && stageBeat === 1 && scene.role === 'Betrayer' && !motionReduced && (
           <div className="betrayals-cine__curtain" aria-hidden="true">
             <div className="betrayals-cine__curtain-drop">
               <img src={curtain} alt="" draggable={false} />
@@ -997,7 +1088,7 @@ export function CinematicScene({
             castId={subject && ceremonyCharacter(subject)}
             name={subject?.name}
             onStart={startDepartureWalk}
-            onComplete={() => goToBeat(3)}
+            onComplete={() => goToBeat(beats.length - 1)}
           />
         )}
         {exitIdent && <BanishmentIdent />}
@@ -1009,6 +1100,9 @@ export function CinematicScene({
                 <h2 id={titleId} hidden={!title}>
                   {title || t('The Conclave')}
                 </h2>
+                {betrayalPhase === 'verdict' && (
+                  <strong className="betrayals-cine__betrayer-verdict">{t('Betrayer')}</strong>
+                )}
                 {caption && <p>{caption}</p>}
               </div>
             </div>
