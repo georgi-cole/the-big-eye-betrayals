@@ -6564,7 +6564,9 @@ const gameSlice = createSlice({
       // same inputs, so the winnerId it supplies will be consistent.
       const pressurePlankRanking =
         session.key === 'pressurePlank'
-          ? rankPressurePlankResults(session.participants, scores, session.seed)
+          ? rankPressurePlankResults(session.participants, scores, session.seed, {
+              reportedOrder: payload.authoritativeRankedIds,
+            })
           : null
       const derivedWinnerId =
         pressurePlankRanking?.[0]?.playerId ?? determineWinner(session.participants, scores)
@@ -6612,12 +6614,13 @@ const gameSlice = createSlice({
         (id, index, allIds) => session.participants.includes(id) && allIds.indexOf(id) === index
       )
       const placements =
-        reportedPlacements?.length === session.participants.length
+        pressurePlankRanking?.map(({ playerId }) => playerId) ??
+        (reportedPlacements?.length === session.participants.length
           ? reportedPlacements
           : [...session.participants].sort(
               (left, right) =>
                 (scores[right] ?? 0) - (scores[left] ?? 0) || left.localeCompare(right)
-            )
+            ))
       state.lastCompetitionResolution = {
         runId: `${session.key}:${session.seed}`,
         gameKey: session.key,
@@ -6627,7 +6630,9 @@ const gameSlice = createSlice({
         humanId: humanPlayer?.id,
         humanScore: humanPlayer ? (scores[humanPlayer.id] ?? 0) : undefined,
         winnerId,
-        lastPlaceId: payload.lastPlaceId ?? placements.at(-1) ?? null,
+        lastPlaceId: pressurePlankRanking
+          ? (placements.at(-1) ?? null)
+          : (payload.lastPlaceId ?? placements.at(-1) ?? null),
         placements,
       }
 

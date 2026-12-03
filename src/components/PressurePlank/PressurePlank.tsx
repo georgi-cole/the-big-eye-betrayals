@@ -98,6 +98,8 @@ const SURGE_EVENTS: SurgeEvent[] = [
   { direction: 1, strength: 32, startsAt: 80, duration: 2.0, label: '🔥 STORM!' },
   { direction: -1, strength: 36, startsAt: 95, duration: 2.0, label: '🔥 STORM!' },
   { direction: 1, strength: 40, startsAt: 108, duration: 2.4, label: '🌪️ TORNADO!' },
+  { direction: -1, strength: 42, startsAt: 125, duration: 2.0, label: '🔥 STORM!' },
+  { direction: 1, strength: 44, startsAt: 140, duration: 2.2, label: '🌪️ TORNADO!' },
 ]
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -111,6 +113,8 @@ interface ScoreEntry {
   survivalSeconds: number
   /** Native survival time in seconds. */
   score: number
+  remainingStability: number
+  safeZoneSeconds: number
   isHuman: boolean
   eliminated: boolean
 }
@@ -129,6 +133,7 @@ interface Props {
     completion?: {
       authoritativeWinnerId?: string | null
       authoritativeLastPlaceId?: string | null
+      authoritativeRankedIds?: string[]
       rawValue?: number
       rawResults?: Record<string, number>
     }
@@ -182,8 +187,8 @@ export default function PressurePlank({
   const balanceRef = useRef(0)
   const velocityRef = useRef(0)
   const stabilityRef = useRef(PRESSURE_PLANK_STABILITY_MAX)
+  const safeZoneSecondsRef = useRef(0)
   const driftBiasRef = useRef(0)
-  const startTimeRef = useRef(0)
   const lastFrameRef = useRef(0)
   const activeSurgeRef = useRef<SurgeEvent | null>(null)
   const rafRef = useRef<number | null>(null)
@@ -282,7 +287,7 @@ export default function PressurePlank({
   // ── Game over handler ──────────────────────────────────────────────────────
 
   const endGame = useCallback(
-    (finalStartTime: number, completed: boolean) => {
+    (elapsedSeconds: number, completed: boolean) => {
       if (endedRef.current) return
       endedRef.current = true
       if (rafRef.current != null) {
@@ -293,7 +298,7 @@ export default function PressurePlank({
       surgeTimeoutsRef.current = []
 
       const survivalSec = normalizePressurePlankSurvivalSeconds(
-        completed ? PRESSURE_PLANK_ROUND_SECONDS : (Date.now() - finalStartTime) / 1000
+        completed ? PRESSURE_PLANK_ROUND_SECONDS : elapsedSeconds
       )
 
       const currentSession = sessionRef.current
@@ -316,7 +321,13 @@ export default function PressurePlank({
       const ordered = rankPressurePlankResults(
         currentParticipantIds,
         allScores,
-        currentSession?.seed ?? seed
+        currentSession?.seed ?? seed,
+        currentHumanId
+          ? {
+              measuredStability: { [currentHumanId]: stabilityRef.current },
+              measuredSafeZoneSeconds: { [currentHumanId]: safeZoneSecondsRef.current },
+            }
+          : undefined
       )
       const entries: ScoreEntry[] = ordered.map((result) => {
         const gamePlayer = currentPlayers.find((player) => player.id === result.playerId)
@@ -328,6 +339,8 @@ export default function PressurePlank({
           name: gamePlayer?.name ?? hostedPlayer?.name ?? result.playerId,
           survivalSeconds: result.survivalSeconds,
           score: result.survivalSeconds,
+          remainingStability: result.remainingStability,
+          safeZoneSeconds: result.safeZoneSeconds,
           isHuman: result.playerId === currentHumanId,
           eliminated: result.survivalSeconds < PRESSURE_PLANK_ROUND_SECONDS,
         }
@@ -350,20 +363,20 @@ export default function PressurePlank({
     balanceRef.current = 0
     velocityRef.current = 0
     stabilityRef.current = PRESSURE_PLANK_STABILITY_MAX
+    safeZoneSecondsRef.current = 0
     endedRef.current = false
     driftBiasRef.current = (Math.random() < 0.5 ? -1 : 1) * (4 + Math.random() * 4)
-    const startTime = Date.now()
     const startPerf = performance.now()
-    startTimeRef.current = startTime
     lastFrameRef.current = startPerf
 
     // Track when we last updated React state (throttle to ~20 fps for renders)
     let lastReactUpdate = 0
 
     const loop = (now: number) => {
-      const dtMs = now - lastFrameRef.current
+      const previousFrame = lastFrameRef.current
       lastFrameRef.current = now
-      const dt = Math.min(dtMs / 1000, 0.05) // cap delta to 50ms (handles tab blur)
+      const cappedTime = Math.min(now, startPerf + PRESSURE_PLANK_ROUND_SECONDS * 1000)
+      const dt = Math.max(0, Math.min((cappedTime - previousFrame) / 1000, 0.05))
 
       const elapsed = (now - startPerf) / 1000
 
@@ -400,8 +413,8 @@ export default function PressurePlank({
         Math.min(MAX_BALANCE, balanceRef.current + velocityRef.current * dt)
       )
 
-      const elapsedSeconds = (Date.now() - startTime) / 1000
-      const currentSafeZone = getPressurePlankSafeZoneHalfWidth(elapsedSeconds)
+      const currentSafeZone = getPressurePlankSafeZoneHalfWidth(elapsed)
+      if (Math.abs(balanceRef.current) <= currentSafeZone) safeZoneSecondsRef.current += dt
       const damagePerSecond = getPressurePlankStabilityDamagePerSecond(
         balanceRef.current,
         currentSafeZone,
@@ -415,21 +428,20 @@ export default function PressurePlank({
       if (now - lastReactUpdate >= 50) {
         lastReactUpdate = now
         setBalance(Math.round(balanceRef.current))
-        setSurvivalMs(Date.now() - startTime)
+        setSurvivalMs(cappedTime - startPerf)
         setSafeZone(Number(currentSafeZone.toFixed(2)))
         setStability(Number(stabilityRef.current.toFixed(1)))
       }
 
       if (hasPressurePlankRoundExpired(elapsed)) {
-        endGame(startTime, true)
+        endGame(elapsed, true)
         return
       }
 
       // Game over: the physical edge is instant death; stability reaching zero also ends the run.
       if (Math.abs(balanceRef.current) >= FALL_THRESHOLD || stabilityRef.current <= 0) {
         setBalance(balanceRef.current > 0 ? FALL_THRESHOLD : -FALL_THRESHOLD)
-        setSurvivalMs(Date.now() - startTime)
-        endGame(startTime, false)
+        endGame(elapsed, false)
         return
       }
 
@@ -463,6 +475,7 @@ export default function PressurePlank({
           completion: {
             authoritativeWinnerId: results[0]?.id,
             authoritativeLastPlaceId: results.at(-1)?.id,
+            authoritativeRankedIds: results.map(({ id }) => id),
             rawResults: Object.fromEntries(results.map((entry) => [entry.id, entry.score])),
           },
         }
@@ -475,15 +488,22 @@ export default function PressurePlank({
     const humanScore = results.find((e) => e.isHuman)?.score ?? 0
     const winnerId = results[0]?.id
     const lastPlaceId = results.length > 0 ? results[results.length - 1].id : undefined
+    const authoritativeRankedIds = results.map(({ id }) => id)
     const rawResults = Object.fromEntries(results.map((result) => [result.id, result.score]))
     if (session) {
-      const payload: CompleteMinigamePayload = { humanScore, winnerId, lastPlaceId }
+      const payload: CompleteMinigamePayload = {
+        humanScore,
+        winnerId,
+        lastPlaceId,
+        authoritativeRankedIds,
+      }
       dispatch(completeMinigame(payload))
       return
     }
     onFinishRef.current?.(humanScore, undefined, {
       authoritativeWinnerId: winnerId,
       authoritativeLastPlaceId: lastPlaceId,
+      authoritativeRankedIds,
       rawValue: humanScore,
       rawResults,
     })
@@ -707,9 +727,26 @@ export default function PressurePlank({
                   </span>
                   <span className="pp__player-name">
                     {entry.name}
-                    {entry.isHuman ? ' (you)' : ''}
+                    {entry.isHuman ? ` ${bt('(you)')}` : ''}
                   </span>
-                  <span className="pp__player-score">{entry.survivalSeconds.toFixed(3)}s</span>
+                  <span className="pp__player-score">
+                    {entry.survivalSeconds.toFixed(3)}s
+                    <small>
+                      {bt('Stability')}: {entry.remainingStability.toFixed(1)}%
+                    </small>
+                    {results.some(
+                      (other) =>
+                        other.id !== entry.id &&
+                        other.survivalSeconds === entry.survivalSeconds &&
+                        other.remainingStability === entry.remainingStability
+                    ) && (
+                      <small>
+                        {bt('In the green zone: {seconds}s', {
+                          seconds: entry.safeZoneSeconds.toFixed(3),
+                        })}
+                      </small>
+                    )}
+                  </span>
                 </li>
               ))}
             </ol>

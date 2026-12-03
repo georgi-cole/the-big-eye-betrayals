@@ -1,4 +1,4 @@
-import type { Ballot, Run, Seat } from './run.ts'
+import type { Ballot, Run, Seat, TableArgument } from './run.ts'
 
 export const OBSERVATION_FOCI = ['contacts', 'actions', 'demeanor'] as const
 export type ObservationFocus = (typeof OBSERVATION_FOCI)[number]
@@ -136,6 +136,8 @@ export type SharedReport = {
   mode: (typeof SHARING_MODES)[number]
 }
 
+export type TableImpression = Pick<TableArgument, 'speakerId' | 'basis' | 'tone' | 'stance'>
+
 export type Investigation = {
   incidents: CastleIncident[]
   reports: IntelReport[]
@@ -144,7 +146,7 @@ export type Investigation = {
   shares: SharedReport[]
   notes: Record<string, PersonalRead>
   saved: string[]
-  votes: { day: number; ballots: Ballot[] }[]
+  votes: { day: number; ballots: Ballot[]; remarks?: TableImpression[] }[]
 }
 
 const empty: Investigation = {
@@ -190,7 +192,10 @@ export function archiveInvestigationVotes(run: Run, blind: boolean, ballots?: Ba
   if (blind || !ballots?.length) return run.investigation
   const state = investigationFor(run)
   if (state.votes.some(({ day }) => day === run.day)) return state
-  return { ...state, votes: [...state.votes, { day: run.day, ballots }] }
+  const remarks = (run.tableArguments ?? []).flatMap(({ speakerId, tone, stance, basis }) =>
+    speakerId === run.humanId ? [] : [{ speakerId, tone, basis, ...(stance ? { stance } : {}) }]
+  )
+  return { ...state, votes: [...state.votes, { day: run.day, ballots, remarks }] }
 }
 
 export function guestName(seats: readonly Seat[], id: string) {

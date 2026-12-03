@@ -461,7 +461,7 @@
 
 .guest-profile__metric-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) min(38%, 11rem) minmax(0, 1fr);
+  grid-template-columns: minmax(6.2rem, 1fr) minmax(2rem, 0.8fr) minmax(4.5rem, auto);
   align-items: center;
   min-height: 1.23rem;
   gap: 0.45rem;

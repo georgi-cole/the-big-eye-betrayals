@@ -194,38 +194,6 @@
   line-height: 1.23;
 }
 
-.betrayals-rules__odds {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.24rem;
-  margin: 0.55rem 0;
-  text-align: center;
-}
-
-.betrayals-rules__odds div {
-  display: flex;
-  flex-direction: column-reverse;
-  padding: 0.2rem 0.12rem 0.32rem;
-  border: 1px solid #a5724352;
-  border-radius: 0.32rem;
-  background: #95643112;
-}
-
-.betrayals-rules__odds dt {
-  color: #5e3728;
-  font-size: 0.8em;
-  line-height: 1.18;
-  overflow-wrap: anywhere;
-}
-
-.betrayals-rules__odds dd {
-  margin: 0;
-  color: #663d30;
-  font-size: 1.27em;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
 .betrayals-rules__role-groups {
   display: grid;
   gap: 0.32rem;

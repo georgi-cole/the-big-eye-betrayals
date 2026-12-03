@@ -23,6 +23,7 @@ import { getSocialView, settleVotePacts } from './social.ts'
 import { chooseTarget, resolutionPerspective } from './strategy.ts'
 import { activeLead, canPresentEvidence, evidenceSpeech, voluntaryWitness } from './intel.ts'
 import { tableDialogue, tableExchangeDialogue } from './tableDialogue.ts'
+import { specificTableObservation, tableObservation } from './tableObservations.ts'
 import {
   canPresentInvestigation,
   investigationSpeech,
@@ -151,7 +152,9 @@ function makeArgument(run: Run, speakerId: string, choice: TableSway): TableArgu
   return {
     ...choice,
     speakerId,
-    basis: argumentBasis(run, getSocialView(run, speakerId), speakerId, choice.targetId),
+    basis: tableObservation(run, speakerId, choice.targetId)
+      ? 'record'
+      : argumentBasis(run, getSocialView(run, speakerId), speakerId, choice.targetId),
   }
 }
 
@@ -191,14 +194,41 @@ function nextTableBatch(run: Run, heard: readonly TableArgument[] = []): TableAr
       investigation: { reportId: deliveredAccount.id },
     })
   }
-  for (const { id } of order) {
-    if (argumentsSoFar.length >= heard.length + TABLE_BATCH_SIZE) break
-    if (argumentsSoFar.some(({ speakerId }) => speakerId === id)) continue
-    const eligible = tableTargets(run, id)
+  const waiting = new Set(
+    order
+      .map(({ id }) => id)
+      .filter((id) => !argumentsSoFar.some(({ speakerId }) => speakerId === id))
+  )
+  while (waiting.size && argumentsSoFar.length < heard.length + TABLE_BATCH_SIZE) {
     const last = argumentsSoFar.at(-1)
-    if (last && eligible.includes(last.targetId)) {
-      const { bond } = relationship(run.social, id, last.targetId)
-      if (bond >= 0.24 && !last.stance && hearArgument(run, id, last) < 0.13) {
+    const calledOut =
+      last &&
+      !last.stance &&
+      !last.exchange &&
+      waiting.has(last.targetId) &&
+      tableTargets(run, last.targetId).includes(last.speakerId)
+    // Give the person named a turn to cross-check the case. They are still choosing
+    // their own ballot, and a human only speaks through their own chosen actions.
+    const reply = calledOut && (last.tone === 'forceful' || last.basis !== 'impression')
+    const id = reply ? last.targetId : waiting.values().next().value
+    if (!id) break
+    waiting.delete(id)
+    const eligible = tableTargets(run, id)
+    if (reply) {
+      argumentsSoFar.push(
+        makeArgument(run, id, {
+          targetId: last.speakerId,
+          tone: last.tone,
+          stance: 'question',
+        })
+      )
+      continue
+    }
+
+    const conversations = getSocialView(run, id)
+    if (last && !last.stance && eligible.includes(last.targetId)) {
+      const { bond } = relationship(conversations, id, last.targetId)
+      if (bond >= 0.24 && hearArgument(run, id, last) < 0.13) {
         argumentsSoFar.push(
           makeArgument(run, id, {
             targetId: last.targetId,
@@ -209,21 +239,31 @@ function nextTableBatch(run: Run, heard: readonly TableArgument[] = []): TableAr
         continue
       }
     }
-    const targetId = chooseTarget(resolutionPerspective(run, id, eligible), 'case')
+    const perspective = resolutionPerspective(run, id, eligible)
+    let targetId = chooseTarget(perspective, 'case')
     if (!targetId) continue
-    const basis = argumentBasis(run, getSocialView(run, id), id, targetId)
     const personality = getSocialPersonality(id)
+    const looksForRecord = mulberry32(run.publicSeed ^ hashId(id) ^ Math.imul(run.day, 5081))()
+    if (
+      !specificTableObservation(tableObservation(run, id, targetId)) &&
+      looksForRecord < 0.28 + personality.strategicCalculation * 0.27
+    ) {
+      const openQuestions = eligible.filter(
+        (candidateId) =>
+          specificTableObservation(tableObservation(run, id, candidateId)) &&
+          !argumentsSoFar.some((argument) => argument.targetId === candidateId && !argument.stance)
+      )
+      if (openQuestions.length) {
+        targetId = chooseTarget({ ...perspective, eligibleIds: openQuestions }, 'case') ?? targetId
+      }
+    }
+    const argument = makeArgument(run, id, { targetId, tone: 'careful' })
     const hasLead = argumentsSoFar.some((claim) => claim.targetId === targetId && !claim.stance)
     const wantsToLead =
-      !hasLead && (basis !== 'impression' || random() < personality.assertiveness * 0.65)
-    argumentsSoFar.push({
-      speakerId: id,
-      targetId,
-      tone:
-        wantsToLead && random() < personality.publicConflictComfort * 0.44 ? 'forceful' : 'careful',
-      stance: wantsToLead ? undefined : 'question',
-      basis,
-    })
+      !hasLead && (argument.basis !== 'impression' || random() < personality.assertiveness * 0.65)
+    if (!wantsToLead) argument.stance = 'question'
+    else if (random() < personality.publicConflictComfort * 0.44) argument.tone = 'forceful'
+    argumentsSoFar.push(argument)
   }
   return argumentsSoFar.slice(heard.length)
 }
@@ -378,13 +418,7 @@ export function tableArgumentPressure(
 
 export function tableDiscussion(run: Run, t = formatInvestigationMessage): TableSpeech[] {
   const tableArguments = argumentsAtTable(run)
-  const ordinary = tableDialogue(
-    run,
-    tableArguments.filter(
-      ({ evidence, investigation, exchange }) => !evidence && !investigation && !exchange
-    ),
-    t
-  ).values()
+  const ordinary = tableDialogue(run, tableArguments, t).values()
   return tableArguments.flatMap((argument, index): TableSpeech[] => {
     if (argument.evidence) {
       const testimony = evidenceSpeech({ ...run, tableArguments: [argument] }, t)
@@ -420,7 +454,7 @@ export function tableSwayResponse(run: Run, t = formatInvestigationMessage): str
     }
     return exchange.at(-1)?.argument
   }
-  const claim = tableArguments.find(({ speakerId }) => speakerId === run.humanId)
+  const claim = [...tableArguments].reverse().find(({ speakerId }) => speakerId === run.humanId)
   if (!claim) return
   if (claim.stance === 'question')
     return t('You ask the room for a reason. Guests weigh what they have heard.')

@@ -171,7 +171,6 @@ import {
   sleepRoundTable,
   revealTable,
   tableDiscussionOpen,
-  tableRoundNumber,
   tableTargets,
 } from './table'
 import { RoundTableDiscussion } from './RoundTableDiscussion'
@@ -1174,6 +1173,7 @@ export default function BetrayalsScreen({
   const requiredReply = pendingIncoming.some(({ required }) => required)
   const readIncoming = new Set(inboxReads?.runId === run.id ? inboxReads.ids : [])
   const unreadIncoming = pendingIncoming.filter(({ id }) => !readIncoming.has(id))
+  const availableRewind = rewindOffer(run)
   const rewindTarget =
     qaOpen ||
     cue ||
@@ -1187,7 +1187,9 @@ export default function BetrayalsScreen({
       (castleRole.roleId === 'last-will' || castleRole.roleId === 'kamikaze') &&
       eligibleCastleRole(run, castleRole.guestId, castleRole.roleId))
       ? undefined
-      : rewindOffer(run)?.type
+      : availableRewind?.checkpoint.phase === 'final-challenge'
+        ? 'final-challenge'
+        : availableRewind?.type
   const showRevealReward =
     !cue && stage === 'settled' && !!run.result && !run.seasonRewards?.finaleRevealed
   const showSealedBallot = Boolean(
@@ -1749,9 +1751,9 @@ export default function BetrayalsScreen({
         message =
           isTarget && selected
             ? 'Your vote: ' + label(selected)
-            : run.runoffIds
-              ? 'Ballot ' + tableRoundNumber(run) + '. Choose among the tied contestants.'
-              : participating
+            : run.runoffIds && targets.length
+              ? 'Select a highlighted guest, then vote.'
+              : participating && !run.runoffIds
                 ? 'Select a contestant to banish.'
                 : 'The cast is ready to vote.'
         detail =
@@ -1760,7 +1762,7 @@ export default function BetrayalsScreen({
             ? !run.runoffIds && run.lastTable?.blind
               ? 'At least one guest voted to banish again. This ballot keeps the banished role sealed.'
               : 'The banished guest’s role stays sealed until the season ends.'
-            : view.hasNightShield
+            : view.hasNightShield && !run.runoffIds
               ? 'Your Night Shield protects you at Night.'
               : undefined)
         play = {
@@ -2745,11 +2747,13 @@ export default function BetrayalsScreen({
                 shownCue === 'awakening'
               }
               selectableIds={
-                columbusChoice && columbusIds.length === COLUMBUS_GROUP_SIZE
-                  ? columbusIds
-                  : targets.length
-                    ? targets
-                    : undefined
+                votePhase && counting
+                  ? []
+                  : columbusChoice && columbusIds.length === COLUMBUS_GROUP_SIZE
+                    ? columbusIds
+                    : targets.length
+                      ? targets
+                      : undefined
               }
               runoffIds={votePhase ? run.runoffIds : undefined}
               announcedNightId={announcedNightId}

@@ -40,7 +40,7 @@ export const settingsAndStoreBg: Readonly<Record<string, string>> = {
   'Make controls and secondary text easier to see.': 'Откроява бутоните и пояснителния текст.',
   'Advertising privacy': 'Поверителност на рекламите',
   Featured: 'Акценти',
-  'Feature unlocks': 'Допълнителни функции',
+  'Feature unlocks': 'Екстри',
   'Season items': 'Предмети за сезона',
   'Store categories': 'Категории в магазина',
   'Store overview': 'Общ преглед на магазина',

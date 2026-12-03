@@ -80,6 +80,12 @@ describe('Round Table premium interactions', () => {
       ...initial,
       witnessLead: undefined,
       investigation: undefined,
+      lastTable: {
+        banishedId: seats[6].id,
+        blind: false,
+        tally: { [suspect.id]: 3 },
+        tiedByDraw: false,
+      },
       tableArguments: seats.slice(2, 6).map(({ id }) => ({
         speakerId: id,
         targetId: suspect.id,
@@ -127,7 +133,7 @@ describe('Round Table premium interactions', () => {
     expect(question).toHaveTextContent('what makes you suspect ' + suspect.name)
     const reply = chat().getAllByRole('article').at(-1)
     expect(reply).toHaveTextContent(seats[5].name + ' replies to Georgi')
-    expect(reply).toHaveTextContent('I was looking back at the last ballot.')
+    expect(reply).toHaveTextContent('The last ballot is where my doubts started.')
     expect(reply).not.toHaveTextContent(accuser.name + ' replies')
     expect(onVote).not.toHaveBeenCalled()
 
@@ -146,9 +152,7 @@ describe('Round Table premium interactions', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next action' }))
     fireEvent.click(screen.getByRole('button', { name: 'Next action' }))
     fireEvent.click(screen.getByRole('button', { name: 'Press hard' }))
-    expect(chat().getAllByRole('article').at(-1)).toHaveTextContent(
-      'I’ll answer a charge if you make one.'
-    )
+    expect(chat().getAllByRole('article').at(-1)).toHaveTextContent('Ask me about a vote')
     expect(screen.queryByRole('button', { name: 'Ask at the table' })).not.toBeInTheDocument()
     expect(onVote).not.toHaveBeenCalled()
 

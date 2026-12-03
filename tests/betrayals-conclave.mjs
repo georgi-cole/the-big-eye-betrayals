@@ -181,7 +181,82 @@ test('every speaker gets a turn even when everyone makes the same case', () => {
     proposals.map(({ speakerId }) => speakerId)
   )
   assert.equal(lines.filter(({ argument }) => argument.includes(proposals[0].argument)).length, 1)
-  assert.ok(lines.slice(1).every(({ argument }) => argument === 'I agree about Aria.'))
+  assert.deepEqual(
+    lines.slice(1).map(({ argument }) => argument),
+    ['I agree about Aria.', 'My vote goes to Aria, too.', 'I agree about Aria.']
+  )
+})
+
+test('a shield warning draws a reply, then a different proposal and its supporter', () => {
+  const ivy = { nomineeId: 'ivy', nomineeName: 'Ivy' }
+  const aria = { nomineeId: 'aria', nomineeName: 'Aria' }
+  const proposals = [
+    { ...ivy, speakerId: 'ash', speakerName: 'Ash', argument: 'Ivy voted against us.' },
+    { ...aria, speakerId: 'finn', speakerName: 'Finn', argument: 'Aria keeps asking about us.' },
+    { ...aria, speakerId: 'rune', speakerName: 'Rune', argument: 'Aria keeps asking about us.' },
+  ]
+  const warning = {
+    speakerId: 'hooded-2',
+    speakerName: 'Hooded voice',
+    aboutId: 'ivy',
+    cautionsAgainstTarget: true,
+    argument: 'I heard Ivy might have a shield.',
+  }
+  const styles = new Map([
+    ['ash', { assertive: false, takesRisks: false }],
+    ['finn', { assertive: true, takesRisks: true }],
+  ])
+  const lines = composeConclaveConversation(proposals, [warning], undefined, styles)
+  assert.deepEqual(
+    lines.map(({ speakerId }) => speakerId),
+    ['ash', 'hooded-2', 'ash', 'finn', 'rune']
+  )
+  assert.equal(lines[1].argument, warning.argument)
+  assert.match(lines[2].argument, /second name/)
+  assert.match(lines[3].argument, /Aria ahead of Ivy/)
+  assert.equal(lines[4].argument, 'I agree about Aria.')
+})
+
+test('the nomination preview uses a recorded challenge without asserting a private role', () => {
+  const run = atNight()
+  const candidate = run.seats.find(({ id }) => !run.private.betrayers.includes(id)).id
+  const base = getConclaveView(run, run.humanId, candidate)
+  const questioned = getConclaveView(
+    {
+      ...run,
+      lastTable: {
+        banishedId: run.seats.at(-1).id,
+        blind: true,
+        tally: {},
+        tiedByDraw: false,
+        witnesses: [{ speakerId: candidate, targetId: run.humanId }],
+      },
+    },
+    run.humanId,
+    candidate
+  )
+  assert.doesNotMatch(base.ownArgument, /put me on the spot/)
+  assert.match(questioned.ownArgument, /put me on the spot at the Table/)
+})
+
+test('a sealed table ballot cannot become grounds for a public nomination statement', () => {
+  const run = atNight()
+  const candidate = run.seats.find(({ id }) => !run.private.betrayers.includes(id)).id
+  const lastTable = {
+    banishedId: run.seats.at(-1).id,
+    blind: true,
+    tally: { [candidate]: 3 },
+    tiedByDraw: false,
+    revealedBallots: [{ voterId: candidate, targetId: run.humanId }],
+  }
+  const sealed = getConclaveView({ ...run, lastTable }, run.humanId, candidate)
+  assert.equal(sealed.ownArgument, getConclaveView(run, run.humanId, candidate).ownArgument)
+  const publicVote = getConclaveView(
+    { ...run, lastTable: { ...lastTable, blind: false } },
+    run.humanId,
+    candidate
+  )
+  assert.match(publicVote.ownArgument, /My name was on their slate/)
 })
 
 test('the Conclave gives each attending Betrayer a turn before the player makes their choice', () => {

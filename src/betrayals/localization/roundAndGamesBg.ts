@@ -381,6 +381,8 @@ export const betrayalsRoundAndGamesBg: Readonly<Record<string, string>> = {
   'At two survivors or after 8 rounds, the survivor with the most majority picks wins. A draw breaks ties.':
     'Когато останат двама или след 8 кръга, печели оцелелият с най-много познати водещи отговори. При равенство решава жребий.',
   'Pressure Plank': 'Дъска под напрежение',
+  'Tied times are ranked by stability, then time in the green zone, then a draw.':
+    'При равно време решават устойчивостта, времето в зелената зона и накрая жребий.',
   'Keep your balance needle inside the safe zone as long as possible':
     'Задръж стрелката за равновесие в безопасната зона възможно най-дълго.',
   "A balance needle shows how far you've leaned left or right":

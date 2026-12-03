@@ -13,7 +13,10 @@ import memoryColorsReducer, {
 import { store as baseline, type RootState } from '../../store/store'
 import { CompetitionResultContext } from '../competitionResultContext'
 
-vi.mock('../../i18n', () => ({ useTranslate: () => (key: string) => key }))
+vi.mock('../../i18n', () => ({
+  useI18n: () => ({ language: 'en-US' }),
+  useTranslate: () => (key: string) => key,
+}))
 vi.mock('../../hooks/useSound', () => ({ default: () => ({ play: vi.fn() }) }))
 vi.mock('../../services/sound/SoundManager', () => ({
   SoundManager: { play: vi.fn(), stop: vi.fn() },
@@ -51,7 +54,7 @@ afterEach(() => {
 })
 
 describe('real game result readiness', () => {
-  it('checkpoints the actual Pressure Plank winner while its own Continue is still untouched', async () => {
+  it('checkpoints measured Pressure Plank stability after 150 seconds before Continue', async () => {
     let frame: FrameRequestCallback | undefined
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
       frame = callback
@@ -59,7 +62,10 @@ describe('real game result readiness', () => {
     })
     vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => undefined)
     const store = makeStore()
-    const participants = participantsFor(store)
+    const participants = participantsFor(store).map((player) => ({
+      ...player,
+      precomputedScore: 150,
+    }))
     const checkpoint = vi.fn(async () => true)
     const onFinish = vi.fn()
     const { container } = render(
@@ -80,18 +86,22 @@ describe('real game result readiness', () => {
       })
     expect(frame).toBeDefined()
     await act(async () => {
-      vi.advanceTimersByTime(120_000)
+      vi.advanceTimersByTime(149_999)
+      frame!(performance.now())
     })
+    expect(checkpoint).not.toHaveBeenCalled()
     await act(async () => {
+      vi.advanceTimersByTime(1)
       frame!(performance.now())
     })
     expect(checkpoint).toHaveBeenCalledWith(
       expect.objectContaining({
-        rawValue: 120,
+        rawValue: 150,
         partial: false,
         completion: expect.objectContaining({
           authoritativeWinnerId: participants[0].id,
-          rawResults: expect.objectContaining({ [participants[0].id]: 120 }),
+          authoritativeRankedIds: expect.arrayContaining(participants.map(({ id }) => id)),
+          rawResults: Object.fromEntries(participants.map(({ id }) => [id, 150])),
         }),
       })
     )
@@ -99,7 +109,7 @@ describe('real game result readiness', () => {
     expect(store.getState().game.lohId).toBeNull()
     fireEvent.click(container.querySelector<HTMLButtonElement>('.pp__continue')!)
     expect(onFinish).toHaveBeenCalledWith(
-      120,
+      150,
       undefined,
       expect.objectContaining({ authoritativeWinnerId: participants[0].id })
     )

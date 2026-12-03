@@ -40,7 +40,7 @@ describe('Betrayals private conversations', () => {
 
   afterEach(() => vi.restoreAllMocks())
 
-  it('shows general moves and alliance shortcuts without a guest selected', () => {
+  it('shows general moves and keeps a personal pact on the guest profile', () => {
     const onGeneralMove = vi.fn()
     render(
       <BetrayalsSocialPanel
@@ -84,10 +84,11 @@ describe('Betrayals private conversations', () => {
     expect(groupCard.queryByText(/Earn|\+\d+/)).toBeNull()
     fireEvent.click(execute)
     expect(onGeneralMove).toHaveBeenCalledWith('group-chat', ['ren', 'sable', 'opal'])
-    const alliances = within(screen.getByRole('region', { name: 'Your alliances' }))
-    fireEvent.click(alliances.getByRole('button', { name: /Opal/ }))
+    expect(screen.queryByRole('region', { name: 'Your alliances' })).toBeNull()
+    fireEvent.click(within(roster).getByRole('button', { name: /Opal/ }))
     expect(screen.queryByRole('region', { name: 'General actions' })).toBeNull()
     expect(screen.getByRole('heading', { name: 'Opal' })).toBeVisible()
+    expect(screen.getByText('Personal pact')).toBeVisible()
     expect(screen.getByRole('button', { name: /Propose Personal Pact/ })).toHaveAttribute(
       'aria-disabled',
       'true'

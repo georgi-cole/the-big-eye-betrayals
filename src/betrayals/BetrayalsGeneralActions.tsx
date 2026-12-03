@@ -13,6 +13,7 @@ import { allianceConsultationDescription } from './allianceConsultation'
 import {
   activeCastleAlliances,
   canManageCastleAlliance,
+  defaultAllianceFounder,
   type CastleAllianceChange,
 } from './allianceRecords'
 import {
@@ -90,6 +91,11 @@ export function BetrayalsGeneralActions({
   const choosingName = selectedChange === 'rename' || selectedChange === 'suggest-rename'
   const showPicker = multiselect || choosingAlliance || selectedChange === 'invite' || choosingName
 
+  function allianceTitle(group: CastleAlliance) {
+    const founder = defaultAllianceFounder(group, notes)
+    return founder ? t("{name}'s alliance", { name: founder }) : group.name
+  }
+  const groupName = alliance ? allianceTitle(alliance) : ''
   const activeIds = [actorId, ...contacts.map(({ id }) => id)]
   const groups = consultableAlliances(notes, actorId, activeIds)
   const council = groups.find(({ id }) => id === (alliance?.id ?? consultedId))
@@ -163,14 +169,15 @@ export function BetrayalsGeneralActions({
     selectedChange &&
     (selectedChange === 'invite'
       ? !inviteClosed && invitees.some(({ id }) => id === guestId)
-      : !choosingName || (name.trim().length >= 2 && name.trim() !== alliance.name))
+      : !choosingName ||
+        (name.trim().length >= 2 && name.trim() !== groupName && name.trim() !== alliance.name))
 
   function chooseAction(next?: GeneralSocialMove | CastleAllianceChange) {
     setSelected(next === selected ? undefined : next)
     setInvited([])
     setConsultedId(undefined)
     setGuestId(undefined)
-    setName(next === 'rename' ? (alliance?.name ?? '') : '')
+    setName(next === 'rename' ? groupName : '')
   }
 
   function chooseGuest(id: string) {
@@ -206,7 +213,6 @@ export function BetrayalsGeneralActions({
           : filter === 'all' || filter === action.category
       )
     : []
-  const groupName = alliance?.name ?? ''
   const memberName =
     member?.name ?? contacts.find(({ id }) => id === alliance?.coLeaderId)?.name ?? ''
   const headingLabel = t(alliance ? 'Alliance actions' : 'Around the castle')
@@ -292,7 +298,7 @@ export function BetrayalsGeneralActions({
                     <BetrayalsAllianceChip
                       key={group.id}
                       name={
-                        group.name ||
+                        allianceTitle(group) ||
                         t('Pact with {name}', {
                           name: contacts.find(({ id }) => id === group.memberIds[1])?.name ?? '',
                         })

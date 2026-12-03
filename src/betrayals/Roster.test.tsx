@@ -97,6 +97,30 @@ describe('Betrayals roster', () => {
     expect(within(grid).queryByRole('button', { name: /Night Shield/ })).toBeNull()
   })
 
+  it('keeps both tied badges but highlights only eligible targets on the open runoff ballot', () => {
+    const run = startRun(
+      { id: 'human', name: 'Georgi' },
+      BETRAYALS_AI_POOL,
+      { realityMode: 'off' },
+      { id: 'runoff-markers', roleSeed: 81, publicSeed: 45 }
+    )
+    const [human, rival] = run.seats
+    const runoffIds = [human.id, rival.id]
+    const props = { view: viewFor(run, human.id), humanId: human.id, runoffIds, onSelect: vi.fn() }
+    const roster = render(<Roster {...props} selectableIds={[]} />)
+    const player = screen.getByRole('button', { name: 'Georgi, Tied in the runoff' })
+    const nominee = screen.getByRole('button', { name: rival.name + ', Tied in the runoff' })
+    expect(player).toHaveAttribute('data-runoff', 'tied')
+    expect(nominee).toHaveAttribute('data-runoff', 'tied')
+
+    roster.rerender(<Roster {...props} selectableIds={[rival.id]} />)
+    expect(player).toHaveAttribute('data-runoff', 'other')
+    expect(player).toHaveAttribute('aria-disabled', 'true')
+    expect(within(player).getByText('Tied')).toBeVisible()
+    expect(nominee).toHaveAttribute('data-runoff', 'tied')
+    expect(nominee).not.toHaveAttribute('aria-disabled')
+  })
+
   it('keeps eliminated seats in place and only names a role once revealed', () => {
     const run = startRun(
       { id: 'human', name: 'Georgi' },

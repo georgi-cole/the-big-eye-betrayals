@@ -1,3 +1,4 @@
+import { PRESSURE_PLANK_ROUND_SECONDS } from '../../components/PressurePlank/pressurePlankLogic'
 import type { CompetitionSkillWeights, MinigameAiModel } from './types'
 
 const VOLATILITY_ENDURANCE = 0.2
@@ -242,18 +243,22 @@ export const minigameAiRegistry: Record<string, MinigameAiModel> = {
     volatility: VOLATILITY_ENDURANCE_BALANCE,
     weights: WEIGHTS_ENDURANCE_BALANCE,
     minScore: 12,
-    maxScore: 120,
+    maxScore: PRESSURE_PLANK_ROUND_SECONDS,
     scoreBuckets: [
       { minScore: 12, maxScore: 29, weight: 0.14 },
       { minScore: 30, maxScore: 54, weight: 0.26 },
-      { minScore: 55, maxScore: 79, weight: 0.32 },
+      { minScore: 55, maxScore: 79, weight: 0.31 },
       { minScore: 80, maxScore: 103, weight: 0.22 },
-      { minScore: 104, maxScore: 116, weight: 0.05 },
-      { minScore: 120, maxScore: 120, weight: 0.01 },
+      { minScore: 104, maxScore: PRESSURE_PLANK_ROUND_SECONDS - 1, weight: 0.05 },
+      {
+        minScore: PRESSURE_PLANK_ROUND_SECONDS,
+        maxScore: PRESSURE_PLANK_ROUND_SECONDS,
+        weight: 0.02,
+      },
     ],
     notes:
       'Pressure Plank scores are native survival seconds. Skill-weighted bands follow the ' +
-      'escalating surge schedule, with varied early falls and rare 120-second completions.',
+      'escalating surge schedule, with varied early falls and occasional full-length runs.',
   },
   rainBarrelBalance: {
     key: 'rainBarrelBalance',

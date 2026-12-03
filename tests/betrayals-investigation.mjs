@@ -112,10 +112,7 @@ test('Social commits stable events and attention drops without replacing the eve
   assert.equal(act(brief, { ...firstAction, guestId: first.fact.contactId }), brief)
   assert.ok(pulseView(brief).accounts.every((item) => !Object.hasOwn(item, 'incidentId')))
   const profile = profileForGuest(brief, first.guestId)
-  assert.equal(
-    profile.metrics.find(({ id }) => id === 'strategy')?.value,
-    'Has worked on the vote in private'
-  )
+  assert.equal(profile.metrics.find(({ id }) => id === 'strategy')?.value, 'Plans ahead')
 })
 
 test('a corroborated observation can reach the table as testimony and influence a ballot', () => {

@@ -92,15 +92,6 @@
     serif;
 }
 
-.round-table-feed__footer {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: clamp(7px, 3vw, 16px);
-  color: #ded1c1;
-  font-size: 0.66rem;
-}
-
 .round-table-feed__sr-only {
   position: absolute;
   width: 1px;

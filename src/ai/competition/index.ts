@@ -654,7 +654,13 @@ function maybeMapPerformanceToBucketedScore(
     MIN_BUCKET_SKILL_BIAS,
     MAX_BUCKET_SKILL_BIAS
   )
-  let selectionRoll = clamp(rng() - skillBias, 0, MAX_BUCKET_SELECTION_ROLL)
+  const roll = rng()
+  // Preserve a chance to finish for weaker plank players without piling every
+  // strong player's low roll into the exact same maximum score.
+  let selectionRoll =
+    model.key === 'pressurePlank'
+      ? roll ** (1 + skillBias * 2)
+      : clamp(roll - skillBias, 0, MAX_BUCKET_SELECTION_ROLL)
   let chosenBucket: MinigameAiScoreBucket = orderedBuckets[orderedBuckets.length - 1]
 
   for (const bucket of orderedBuckets) {

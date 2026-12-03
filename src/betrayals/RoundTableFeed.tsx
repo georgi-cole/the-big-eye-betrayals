@@ -120,7 +120,7 @@ function CountFeed({
             {leaders.length > 0 && (
               <ol className="round-table-feed__leaders" aria-label={t('Current vote leaders')}>
                 {leaders.map(({ id, votes }) => {
-                  const seat = seats.find((guest) => guest.id === id)
+                  const seat = cast.get(id)
                   const name = seat?.name ?? t('Contestant')
                   return (
                     <li key={id}>
@@ -149,20 +149,17 @@ function CountFeed({
               </p>
             )}
           </div>
-          <div className="round-table-feed__footer">
-            <p className="round-table-feed__summary" role="status">
-              {complete && tiedIds.length > 0
-                ? round >= MAX_TABLE_ROUNDS
-                  ? t('Draw among {count} tied guests', { count: tiedIds.length })
-                  : leaders.length
-                    ? t('Runoff among {count} tied guests', { count: tiedIds.length })
-                    : t('Runoff')
-                : null}
-              {complete && tiedIds.length === 0 && (
-                <span className="round-table-feed__sr-only">{t('The count is complete.')}</span>
-              )}
-            </p>
-          </div>
+          <p className="round-table-feed__sr-only" role="status">
+            {complete &&
+              (tiedIds.length
+                ? t(
+                    round >= MAX_TABLE_ROUNDS
+                      ? 'Draw among {count} tied guests'
+                      : 'Runoff among {count} tied guests',
+                    { count: tiedIds.length }
+                  )
+                : t('The count is complete.'))}
+          </p>
         </section>
       )}
       {actionsTarget === undefined

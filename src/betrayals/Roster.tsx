@@ -54,6 +54,7 @@ export function Roster({
               : 'Won a Night Shield')
         const selectable = !selectableIds || selectableIds.includes(seat.id)
         const tied = runoffIds?.includes(seat.id)
+        const highlightedInRunoff = tied && (!selectableIds?.length || selectable)
         const confirmedRole = seat.exit?.revealedRole ?? seat.finaleRole
         const knownBetrayer = !cause && view.knownConclaveBetrayerIds.includes(seat.id)
         const sigilRole = confirmedRole ?? (knownBetrayer ? 'betrayer' : undefined)
@@ -81,7 +82,7 @@ export function Roster({
               data-exit={cause}
               data-role={confirmedRole}
               data-asleep={asleep || undefined}
-              data-runoff={runoffIds?.length ? (tied ? 'tied' : 'other') : undefined}
+              data-runoff={runoffIds?.length ? (highlightedInRunoff ? 'tied' : 'other') : undefined}
               onClick={selectable ? () => onSelect(seat.id) : undefined}
             >
               <span className="betrayals-roster__portrait" aria-hidden="true">

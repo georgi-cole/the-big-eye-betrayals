@@ -16,7 +16,8 @@ export function rankChallengeResults(
       ? rankPressurePlankResults(
           challenge.participants,
           Object.fromEntries(rawResults.map((result) => [result.playerId, result.rawValue])),
-          challenge.seed
+          challenge.seed,
+          { reportedOrder: options.partial ? undefined : options.authoritativeRankedIds }
         ).map((result) => ({
           ...rawResults.find((raw) => raw.playerId === result.playerId),
           playerId: result.playerId,

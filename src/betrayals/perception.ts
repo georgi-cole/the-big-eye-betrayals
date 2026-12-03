@@ -98,10 +98,12 @@ export function argumentBasis(
   targetId: string
 ): TableArgument['basis'] {
   if (
-    (run.lastTable?.tally[targetId] ?? 0) >= 2 ||
-    run.lastTable?.revealedBallots?.some(
-      ({ voterId, targetId: votedFor }) => voterId === targetId && votedFor === speakerId
-    )
+    run.lastTable &&
+    !run.lastTable.blind &&
+    ((run.lastTable.tally[targetId] ?? 0) >= 2 ||
+      run.lastTable.revealedBallots?.some(
+        ({ voterId, targetId: votedFor }) => voterId === targetId && votedFor === speakerId
+      ))
   )
     return 'record'
   return conversations.some(
@@ -131,7 +133,9 @@ export function hearArgument(
   const personality = getSocialPersonality(listenerId)
   const speaker = relationship(run.social, listenerId, speakerId)
   const subject = relationship(run.social, listenerId, targetId)
-  const pastVote = run.lastTable?.revealedBallots?.find(({ voterId }) => voterId === targetId)
+  const pastVote = !run.lastTable?.blind
+    ? run.lastTable?.revealedBallots?.find(({ voterId }) => voterId === targetId)
+    : undefined
   const heard = basis === 'conversation' ? 0.1 : basis === 'record' ? 0.08 : 0.03
   const corroboration = pastVote?.targetId === listenerId ? 0.1 : 0
   const loyalty = subject.bond * (0.45 + personality.loyalty * 0.5)

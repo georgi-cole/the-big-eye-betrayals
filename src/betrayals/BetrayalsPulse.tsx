@@ -65,18 +65,14 @@ function Commitments({
   name: (id: string) => string
 }) {
   const { t } = useBetrayalsLanguage()
-  const { activePacts, alliances, commitments, watches, witnesses, accounts } = view
+  const { alliances, commitments, watches, witnesses, accounts } = view
   return (
     <ul className="pulse-commitments">
-      {activePacts.map(({ id, name }) => (
+      {alliances.map(({ id, name, memberIds, defaultFounder }) => (
         <li key={id}>
-          <strong>{name}</strong>
-          <span>{t('Personal pact')}</span>
-        </li>
-      ))}
-      {alliances.map(({ id, name, memberIds }) => (
-        <li key={id}>
-          <strong>{name}</strong>
+          <strong>
+            {defaultFounder ? t("{name}'s alliance", { name: defaultFounder }) : name}
+          </strong>
           <span>
             {memberIds
               .map((member) =>
@@ -145,15 +141,11 @@ function Commitments({
           </li>
         )
       })}
-      {!activePacts.length &&
-        !alliances.length &&
-        !commitments.length &&
-        !watches.length &&
-        !witnesses.length && (
-          <li className="pulse-empty">
-            {t('Your vote agreements, pacts and witness arrangements will appear here.')}
-          </li>
-        )}
+      {!alliances.length && !commitments.length && !watches.length && !witnesses.length && (
+        <li className="pulse-empty">
+          {t('Your alliances, vote agreements and witness arrangements will appear here.')}
+        </li>
+      )}
     </ul>
   )
 }
@@ -424,7 +416,7 @@ export function BetrayalsPulse({
                             investigation={investigation}
                             action={{ kind: 'witness', reportId: account.id }}
                           >
-                            Ask to testify
+                            {t('Ask to testify')}
                           </InvestigationButton>
                         )
                       ))}

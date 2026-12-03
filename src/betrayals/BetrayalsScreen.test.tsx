@@ -659,6 +659,43 @@ describe('Betrayals season review', () => {
     }
   )
 
+  it('offers the same morning and reopens immunity after a rewarded banishment rewind', async () => {
+    const run = startRun(
+      { id: 'human', name: 'Georgi' },
+      BETRAYALS_AI_POOL,
+      { realityMode: 'off' },
+      { id: 'rewind-banishment', roleSeed: 32, publicSeed: 12 }
+    )
+    const dawn = openDayFlow({ ...run, day: 3, phase: 'dawn' })
+    const table = recordSeasonCheckpoints(dawn, { ...dawn, phase: 'round-table', pot: 200 })
+    const counted = resolveTable(
+      { ...table, tableSway: null },
+      commandToken(table),
+      table.seats.map(({ id }) => ({
+        voterId: id,
+        targetId: id === run.humanId ? run.seats[1].id : run.humanId,
+      }))
+    )
+    const banished = revealTable(counted, commandToken(counted))
+    saveRun(localStorage, 'edition-local', banished)
+    declarePlayerAge(28)
+    recharge.request.mockResolvedValueOnce(true)
+    render(<BetrayalsScreen />)
+
+    const dialog = within(screen.getByRole('dialog', { name: 'A second chance' }))
+    await clickAndSave(dialog.getByRole('button', { name: 'Rewind to dawn' }))
+    expect(recharge.request).toHaveBeenCalledWith('betrayals_rewind')
+    expect(restoreRun(localStorage, 'edition-local')).toMatchObject({
+      status: 'ready',
+      run: { id: run.id, day: dawn.day, phase: 'dawn', pot: dawn.pot },
+    })
+    await clickAndSave(screen.getByRole('button', { name: 'Go to Immunity Challenge' }))
+    const saved = restoreRun(localStorage, 'edition-local')
+    if (saved.status !== 'ready') throw new Error('Expected the replayed morning to save.')
+    expect(saved.run.phase).toBe('immunity')
+    expect(challengeContestantIds(saved.run)).toContain(run.humanId)
+  })
+
   it('starts a Castle Roles preview with the requested human role', async () => {
     render(<BetrayalsScreen />)
     fireEvent.change(screen.getByRole('combobox', { name: 'Castle Roles playtest' }), {
@@ -1035,7 +1072,7 @@ describe('Betrayals season review', () => {
     const specials = within(rules.getByRole('article', { name: 'Specials' }))
     expect(specials.getByRole('heading', { name: 'Drama Mode' })).toBeVisible()
     expect(specials.getByText(/assigned afresh at the start/)).toBeVisible()
-    expect(specials.getByText('85%')).toBeVisible()
+    expect(specials.queryByText(/^\d+%$/)).not.toBeInTheDocument()
     expect(specials.getByText(/A Night Shield protects against the Conclave/)).toBeVisible()
     expect(specials.queryByText(/Public Shield/)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Close rules' }))
@@ -1581,7 +1618,7 @@ describe('Betrayals season review', () => {
     fireEvent.click(social.getByText('Profile traits', { exact: true }))
     const traits = within(social.getByRole('region', { name: `${guest.name} profile traits` }))
     expect(traits.queryByText('Openness')).toBeNull()
-    expect(traits.getAllByText('Too little to tell')).toHaveLength(5)
+    expect(traits.getByText('Too little to tell')).toBeVisible()
     expect(traits.queryByRole('button', { name: /Observe|Ask around|Ask to watch/ })).toBeNull()
     expect(social.queryByRole('region', { name: 'Other accounts' })).toBeNull()
     expect(social.queryByRole('combobox')).toBeNull()
@@ -2445,6 +2482,51 @@ describe('Betrayals season review', () => {
       )
     ).toBeVisible()
     expect(screen.getByRole('button', { name: target.name })).toBeVisible()
+  })
+
+  it('opens the runoff from Play and explains how to vote inside the Faux TV', async () => {
+    const run = startRun(
+      { id: 'human', name: 'Georgi' },
+      BETRAYALS_AI_POOL,
+      { realityMode: 'off' },
+      { id: 'table-runoff-prompt', roleSeed: 32, publicSeed: 12 }
+    )
+    const table = { ...run, phase: 'round-table' as const }
+    const [, first, second, third] = table.seats
+    const counted = resolveTable(
+      table,
+      commandToken(table),
+      table.seats.map(({ id }, index) => ({
+        voterId: id,
+        targetId:
+          index === 0 ? third.id : index === 2 || (index >= 3 && index < 14) ? first.id : second.id,
+      }))
+    )
+    expect(counted.runoffIds).toEqual([first.id, second.id].sort())
+    saveRun(localStorage, 'edition-local', counted)
+    localStorage.setItem('betrayals.preferences.v1', JSON.stringify({ reducedMotion: true }))
+    render(<BetrayalsScreen />)
+
+    const tv = within(screen.getByRole('region', { name: 'Faux TV' }))
+    const instruction = 'Select a highlighted guest, then vote.'
+    expect(tv.queryByText(instruction)).not.toBeInTheDocument()
+    expect(tv.getByText('Runoff among 2 tied guests')).toHaveClass('round-table-feed__sr-only')
+    expect(tv.getByRole('button', { name: 'All Votes' })).toBeVisible()
+    const roster = within(screen.getByRole('list', { name: 'Contestant roster' }))
+    const nominee = roster.getByRole('button', { name: first.name + ', Tied in the runoff' })
+    expect(nominee).toHaveAttribute('aria-disabled', 'true')
+
+    await clickAndSave(screen.getByRole('button', { name: 'Open runoff ballot' }))
+    expect(tv.getByText(instruction)).toBeVisible()
+    expect(nominee).not.toHaveAttribute('aria-disabled')
+    expect(roster.getByRole('button', { name: third.name })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    )
+    expect(screen.getByRole('button', { name: 'Lock vote' })).toBeDisabled()
+    fireEvent.click(nominee)
+    expect(tv.getByText('Your vote: ' + first.name)).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Lock vote' })).toBeEnabled()
   })
 
   it('keeps a completed vote count visible after a private check-in', async () => {

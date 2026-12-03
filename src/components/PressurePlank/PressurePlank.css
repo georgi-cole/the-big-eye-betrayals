@@ -521,6 +521,15 @@
   font-weight: 600;
   color: #89c4ff;
   font-variant-numeric: tabular-nums;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.pp__player-score small {
+  display: block;
+  margin-top: 2px;
+  font-weight: 400;
+  color: #a4b8cb;
 }
 
 /* ── Continue button ─────────────────────────────────────────────────────── */

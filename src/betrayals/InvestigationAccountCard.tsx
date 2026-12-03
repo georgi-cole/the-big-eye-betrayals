@@ -25,19 +25,23 @@ export function InvestigationAccountCard({
       data-access={account.access}
     >
       <header className={inPulse ? 'house-pulse__card-top' : undefined}>
-        <span>{accountLabel(account)}</span>
+        <span>{t(accountLabel(account))}</span>
         <span>
           {t('Day')} {account.claim?.day ?? account.day}
-          {account.claim?.period === 'afternoon' ? ' · Afternoon' : ''}
+          {account.claim?.period === 'afternoon' ? ` · ${t('Afternoon')}` : ''}
         </span>
       </header>
-      <p>{accountText(account, name)}</p>
+      <p>{accountText(account, name, t)}</p>
       {(account.speakerId || account.nearbyId) && (
         <small>
           {account.speakerId && (
             <span>
-              {name(account.speakerId)}
-              {account.sourceId ? `, via ${name(account.sourceId)}` : ''}
+              {account.sourceId
+                ? t('{speaker}, via {source}', {
+                    speaker: name(account.speakerId),
+                    source: name(account.sourceId),
+                  })
+                : name(account.speakerId)}
             </span>
           )}
           {account.nearbyId && (

@@ -13,13 +13,8 @@ export function BetrayalsGuestProfile({
   onUnlock?: () => void
 }) {
   const { t } = useBetrayalsLanguage()
-  function localizedValue(value: string) {
-    const count = /^(\d+) contacts? observed$/.exec(value)?.[1]
-    if (count)
-      return t(count === '1' ? '{count} contact observed' : '{count} contacts observed', { count })
-    const mood = /^Seemed (.+)$/.exec(value)?.[1]
-    return mood ? t('Seemed {mood}', { mood: t(mood) }) : t(value)
-  }
+  const metrics = profile.metrics.filter(({ id }) => id !== 'openness')
+  const hasImpressions = metrics.some(({ level }) => level !== undefined)
   return (
     <details className="sp2-focus__full-read guest-profile">
       <summary>{t('Profile traits')}</summary>
@@ -28,9 +23,8 @@ export function BetrayalsGuestProfile({
           className="guest-profile__metrics"
           aria-label={t('{name} profile traits', { name: profile.name })}
         >
-          {profile.metrics
-            .filter((metric) => metric.label !== 'Openness')
-            .map(({ label, value, level }) => (
+          {(locked || hasImpressions) &&
+            metrics.map(({ label, value, level }) => (
               <div className="guest-profile__metric" key={label} data-locked={locked || undefined}>
                 <div className="guest-profile__metric-row">
                   <span>{t(label)}</span>
@@ -46,7 +40,7 @@ export function BetrayalsGuestProfile({
                     aria-valuemin={locked ? undefined : 0}
                     aria-valuemax={locked ? undefined : 100}
                     aria-valuenow={locked ? undefined : level}
-                    aria-valuetext={locked || !value ? undefined : localizedValue(value)}
+                    aria-valuetext={locked || !value ? undefined : t(value)}
                   >
                     {!locked && level !== undefined && (
                       <span
@@ -69,7 +63,7 @@ export function BetrayalsGuestProfile({
                       </svg>
                     </span>
                   ) : (
-                    <small>{value ? localizedValue(value) : t('Too little to tell')}</small>
+                    <small>{value ? t(value) : '—'}</small>
                   )}
                 </div>
               </div>
@@ -84,7 +78,9 @@ export function BetrayalsGuestProfile({
               {!onUnlock && t('Available with Reality Mode or VIP')}
             </small>
           ) : (
-            <small>{t('Based on what you’ve seen so far.')}</small>
+            <small>
+              {t(hasImpressions ? 'Impressions change as you observe.' : 'Too little to tell')}
+            </small>
           )}
         </section>
       </div>

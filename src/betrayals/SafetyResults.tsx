@@ -7,6 +7,7 @@ import type { safetyResultsFor } from './challenges'
 import './safety-results.css'
 
 const score = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 })
+const survivalTime = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 })
 
 export function SafetyResults({
   rows,
@@ -25,7 +26,14 @@ export function SafetyResults({
 }) {
   const { t } = useBetrayalsLanguage()
   const timed = gameKey === 'tiltLabyrinth'
-  const formatScore = timed ? formatTiltLabyrinthScore : score.format
+  const pressurePlank = gameKey === 'pressurePlank'
+  const formatScore = timed
+    ? formatTiltLabyrinthScore
+    : pressurePlank
+      ? survivalTime.format
+      : score.format
+  const finishedScores = rows.filter(({ forfeited }) => !forfeited).map(({ score }) => score)
+  const pressurePlankTie = pressurePlank && new Set(finishedScores).size < finishedScores.length
   const ref = useRef<HTMLDialogElement>(null)
   const ad = useRewardedAd()
   const claiming = useRef(false)
@@ -79,6 +87,11 @@ export function SafetyResults({
               : 'Night Shields can be passed on in Social before the first vote.'
           )}
         </p>
+        {pressurePlankTie && (
+          <p>
+            {t('Tied times are ranked by stability, then time in the green zone, then a draw.')}
+          </p>
+        )}
         {rewardedReveal && (
           <p role="status">{t('You privately revealed the Night Shield winners.')}</p>
         )}
@@ -94,7 +107,9 @@ export function SafetyResults({
             <tr>
               <th scope="col">{t('Contestant')}</th>
               <th scope="col">{t('Place')}</th>
-              <th scope="col">{t(timed ? 'Adjusted time' : 'Score')}</th>
+              <th scope="col">
+                {t(timed ? 'Adjusted time' : pressurePlank ? 'Time (s)' : 'Score')}
+              </th>
               <th scope="col">{t('Shield')}</th>
             </tr>
           </thead>
