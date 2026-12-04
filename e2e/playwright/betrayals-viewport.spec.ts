@@ -218,9 +218,13 @@ test('Betrayals fits the Inbox replies and the full playable Wall on a short pho
     expect(button.textFits).toBe(true)
     if (index > 0) expect(button.top).toBeGreaterThan(replyBounds.buttons[index - 1].top)
   }
-  const pass = inbox.getByRole('button', { name: 'Pass', exact: true })
-  if (await inbox.getByText('Reply required', { exact: true }).isVisible()) await pass.click()
-  else await expect(pass).toHaveCount(0)
+  const requiredMessage = inbox.getByRole('listitem').filter({
+    has: page.getByText('Reply required', { exact: true }),
+  })
+  if (await requiredMessage.count()) {
+    await requiredMessage.getByRole('button', { name: 'Pass', exact: true }).click()
+    await expect(requiredMessage).toHaveCount(0)
+  }
   await inbox.getByRole('button', { name: 'Close inbox' }).click()
   await dock.getByRole('button', { name: 'Go to Immunity Challenge' }).click()
   await page.getByRole('button', { name: 'Play Hold the Wall' }).click()
