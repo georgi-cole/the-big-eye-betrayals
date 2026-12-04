@@ -83,17 +83,10 @@ jobs:
         if: env.BETRAYALS_APP_STORE != 'true'
         run: node scripts/complete-testflight.mjs --betrayals --check-policy
 
-      - name: Build and sync the isolated QA web bundle
+      - name: Build and sync the TestFlight commerce and ads bundle
         if: env.BETRAYALS_APP_STORE != 'true'
-        env:
-          BETRAYALS_NATIVE_BUILD: 'true'
-          VITE_ADMOB_MODE: 'off'
         run: |
-          npm run generate:audio
-          npm run generate:after-eye
-          npx vite build --mode betrayals-qa --base ./ --outDir dist
-          test -n "$(find dist/assets -maxdepth 1 -name 'BetrayalsQaDialog-*.js' -print -quit)"
-          node scripts/configure-admob.mjs ios
+          node scripts/build-betrayals-store-test.mjs ios
           npx cap sync ios
           node scripts/normalize-capacitor-swift-path.mjs
 
