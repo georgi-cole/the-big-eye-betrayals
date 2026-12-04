@@ -175,7 +175,12 @@ export function resolveChainOfGreedParticipants(
   props: Pick<GenericMinigameProps, 'participants' | 'participantIds'>
 ): ChainOfGreedResolvedParticipant[] {
   if (props.participants && props.participants.length > 0) {
-    return props.participants.slice(0, MAX_STANDARD_PLAYERS).map((participant, index) => ({
+    const participants = props.participants.slice(0, MAX_STANDARD_PLAYERS)
+    const human = props.participants.find(({ isHuman }) => isHuman)
+    // The shield challenge shuffles its cast, so the human can be beyond the cap.
+    if (human && !participants.includes(human)) participants[MAX_STANDARD_PLAYERS - 1] = human
+
+    return participants.map((participant, index) => ({
       id: participant.id,
       name: participant.name,
       rankingName: participant.rankingName,

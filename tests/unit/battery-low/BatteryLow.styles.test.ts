@@ -88,7 +88,7 @@ describe('Battery Low responsive styles', () => {
     expect(source).toContain('Accept offer')
     expect(source).toContain('Keep playing')
     expect(source).toContain('Counteroffer')
-    expect(source).toContain('Insure &amp; continue')
+    expect(source).toContain("bt('Insure & continue')")
     expect(source).toContain('Blind swap')
     expect(source).toContain('PRESSURE OFFER · NON-NEGOTIABLE')
     expect(source).toContain('aria-modal="true"')

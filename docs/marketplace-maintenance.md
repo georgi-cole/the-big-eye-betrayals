@@ -800,3 +800,8 @@ store listings or change configured prices.
 - 2026-11-26: Reviewed the isolated Betrayals QA build. It unlocks VIP in memory, simulates rewarded ads, and credits test Eyeros as a local wallet adjustment. Release builds continue to use native billing, verified ownership, and the existing ad eligibility and pricing.
 
 - 2026-11-29: Reviewed the Final Five Shared Chain round. All Betrayals finalists can play for the team bank. Premium Chain of Greed presentation continues to follow the existing entitlement and standard appearance is available to all finalists. Current marketplace offers and prices apply.
+
+- 2026-12-05: Reviewed Chain of Greed after bounding its controls to the Betrayals
+  challenge viewport and reserving the human player's slot in a shuffled field.
+  Both standard and premium presentation use these fixes. The existing premium
+  entitlement and current catalog pricing apply.

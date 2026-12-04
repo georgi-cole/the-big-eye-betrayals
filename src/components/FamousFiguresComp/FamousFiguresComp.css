@@ -59,38 +59,9 @@
 .ff-timer {
   width: 100%;
   max-width: 600px;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  flex-shrink: 0;
   font-size: 0.8rem;
   color: #d8b4fe;
-}
-
-.ff-timer-bar {
-  flex: 1;
-  height: 4px;
-  background: rgba(255, 255, 255, 0.12);
-  border-radius: 2px;
-  overflow: hidden;
-}
-
-.ff-timer-fill {
-  height: 100%;
-  background: #a855f7;
-  border-radius: 2px;
-  transition: width 1s linear;
-}
-
-.ff-timer-fill--warning {
-  background: #ffaa33;
-}
-
-.ff-timer-fill--danger {
-  background: #ff4444;
-}
-
-.ff-timer-label {
-  min-width: 2rem;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
@@ -662,6 +633,7 @@
 /* ── Narration ───────────────────────────────────────────────────────────── */
 
 .ff-narration {
+  flex-shrink: 0;
   width: 100%;
   max-width: 600px;
   text-align: center;
