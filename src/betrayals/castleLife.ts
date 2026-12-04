@@ -32,6 +32,7 @@ import {
   getSocialView,
   hasSocialStrain,
   isKnownConclaveTeammate,
+  isSpeculativeSocialMove,
   rapport,
   socialMoveKinds,
 } from './social.ts'
@@ -229,14 +230,65 @@ function requestedInvestigation(
   if (choice === 'ask') return { kind: 'ask', guestId: subjectId, speakerId: contactId, incidentId }
 }
 
-function choiceBlock(
+function recalledReply(
   run: Run,
   moment: CastleMoment,
   choice: CastleChoice
+): CastleMoment['response'] {
+  const investigation = requestedInvestigation(moment, choice)
+  if (investigation && (investigation.kind === 'ask' || investigation.kind === 'observe')) {
+    const report = investigationFor(run).reports.find(
+      ({ day, method, guestId, incidentId, speakerId }) =>
+        day === run.day &&
+        method === investigation.kind &&
+        guestId === investigation.guestId &&
+        incidentId === investigation.incidentId &&
+        (investigation.kind === 'observe' || speakerId === investigation.speakerId)
+    )
+    if (!report) return
+    const { access } = report
+    return {
+      choice,
+      result:
+        access === 'observed' || access === 'hearsay' || access === 'firsthand'
+          ? access
+          : 'guarded',
+      reportId: report.id,
+    }
+  }
+
+  if (
+    choice !== 'debrief' &&
+    choice !== 'question' &&
+    choice !== 'ask-about' &&
+    choice !== 'defend-guest' &&
+    choice !== 'share-suspicion'
+  )
+    return
+  const prior = run.social.find(
+    ({ kind, day, actorId, recipientId, suspectId }) =>
+      day === run.day &&
+      actorId === run.humanId &&
+      recipientId === moment.contactId &&
+      kind === choice &&
+      (choice === 'question' || choice === 'debrief' || suspectId === moment.subjectId)
+  )
+  if (!prior) return
+  const guarded = ['held-back', 'backfired', 'unmoved'].includes(prior.reaction ?? '')
+  return { choice, result: guarded ? 'guarded' : 'shared' }
+}
+
+function choiceBlock(
+  run: Run,
+  moment: CastleMoment,
+  choice: CastleChoice,
+  recalled: boolean
 ): string | { resource: keyof SocialResources } | undefined {
   const investigation = requestedInvestigation(moment, choice)
-  if (investigation) return investigationActionBlock(run, investigation)
+  if (investigation) return recalled ? undefined : investigationActionBlock(run, investigation)
   if (choice === 'ask' || choice === 'observe' || !socialMoveKinds(run).includes(choice))
+    return 'Unavailable at this point in the day.'
+  if (isKnownConclaveTeammate(run, moment.contactId) && isSpeculativeSocialMove(choice))
     return 'Unavailable at this point in the day.'
   if (
     shieldTalkBlockedAfterGift(
@@ -268,17 +320,7 @@ function choiceBlock(
       moment.subjectId === moment.contactId)
   )
     return 'That guest is unavailable.'
-  if (
-    choice === 'question' &&
-    run.social.some(
-      ({ actorId, recipientId, kind, day }) =>
-        kind === 'question' &&
-        day === run.day &&
-        actorId === run.humanId &&
-        recipientId === moment.contactId
-    )
-  )
-    return 'You already asked who was on their mind.'
+  if (recalled) return
   if (
     discussedToday(
       run.social,
@@ -288,7 +330,8 @@ function choiceBlock(
         kind: choice,
         suspectId: discussesGuest ? moment.subjectId : undefined,
       },
-      run.day
+      run.day,
+      true
     )
   )
     return 'You already spoke about this today.'
@@ -306,10 +349,14 @@ export function playCastleChoice(run: Run, token: CommandToken, choice: CastleCh
     moment.response ||
     !isActiveGuest(run, run.humanId) ||
     !isActiveGuest(run, moment.contactId) ||
-    !CASTLE_SCENES[moment.scene].choices.some(({ action }) => action === choice) ||
-    choiceBlock(run, moment, choice)
+    !CASTLE_SCENES[moment.scene].choices.some(({ action }) => action === choice)
   )
     return run
+  const recalled = recalledReply(run, moment, choice)
+  if (choiceBlock(run, moment, choice, Boolean(recalled))) return run
+  // The guest is following up on the same conversation. Resolve the Inbox card
+  // once without charging again or creating another relationship or Intel event.
+  if (recalled) return remember({ ...run, revision: run.revision + 1 }, moment, recalled)
   const action = requestedInvestigation(moment, choice)
   let next = run
   if (action) {
@@ -327,12 +374,17 @@ export function playCastleChoice(run: Run, token: CommandToken, choice: CastleCh
             'case'
           ) ?? moment.subjectId)
         : moment.subjectId
-    next = applySocialMove(run, token, {
-      actorId: run.humanId,
-      recipientId: contactId,
-      kind: choice,
-      suspectId: subject,
-    })
+    next = applySocialMove(
+      run,
+      token,
+      {
+        actorId: run.humanId,
+        recipientId: contactId,
+        kind: choice,
+        suspectId: subject,
+      },
+      true
+    )
   }
   if (next === run) return run
   const reports = investigationFor(next).reports
@@ -470,21 +522,28 @@ export function castleSocialMoment(run: Run, t?: CastleMomentTranslate) {
     callbackGuestId: callbackReport ? callbackReport.guestId : undefined,
     options: response
       ? []
-      : scene.choices
-          .map(({ action, label }) => {
-            const block = choiceBlock(run, moment, action)
-            return {
+      : scene.choices.flatMap(({ action, label }) => {
+          const recalled = Boolean(recalledReply(run, moment, action))
+          const block = choiceBlock(run, moment, action, recalled)
+          if (typeof block === 'string') return []
+          return [
+            {
               action,
-              label: copyFor(run, moment, label, t),
-              cost:
-                action === 'ask' || action === 'observe'
+              label: copyFor(
+                run,
+                moment,
+                teammates && action === 'debrief' ? 'Review the last public vote' : label,
+                t
+              ),
+              cost: recalled
+                ? { energy: 0, influence: 0, info: 0 }
+                : action === 'ask' || action === 'observe'
                   ? { energy: INVESTIGATION_ENERGY_COST, influence: 0, info: 0 }
                   : socialMoveCost(action, run.options.realityMode),
-              reason: typeof block === 'string' ? (t?.(block) ?? block) : undefined,
-              shortfall: typeof block === 'object' ? block.resource : undefined,
-            }
-          })
-          .filter(({ action }) => action !== 'debrief' || run.lastTable?.blind === false),
+              shortfall: block?.resource,
+            },
+          ]
+        }),
     response: response?.result,
     reportGuestId: report?.guestId,
     reportText: report?.claim

@@ -217,6 +217,52 @@ test('breakfast, lunch and the castle afternoon each resolve in the new daily sc
   assert.equal(supper.castleMoments[2].response.result, 'passed')
 })
 
+test('cocktail Inbox replies follow up on Social topics without charging for them twice', () => {
+  const deals = getToShields(getToVotePlans(seed()))
+  const table = advanceDayAftermath(deals, commandToken(deals))
+  const evening = vote(recordTableSway(table, commandToken(table), null), 'finn')
+  assert.equal(evening.phase, 'cocktail')
+  const [contactId, subjectId] = evening.seats
+    .filter(({ id, exit }) => !exit && id !== 'me')
+    .map(({ id }) => id)
+  const story = {
+    ...evening,
+    castleMoments: [
+      ...evening.castleMoments.slice(0, -1),
+      { day: evening.day, scene: 'back-of-the-room', contactId, subjectId },
+    ],
+    socialWallets: recordSocialWallet(evening, 'me', { energy: 4 }),
+  }
+  let talked = move(story, 'debrief', contactId)
+  talked = move(talked, 'question', contactId, { suspectId: subjectId })
+  const offer = getIncomingInteractions(talked).find(({ kind }) => kind === 'castle-moment')
+  assert.equal(offer.title, 'Over cocktails')
+  assert.deepEqual(
+    offer.castleMoment.options.map(({ action, cost, shortfall }) => [
+      action,
+      cost.energy,
+      shortfall,
+    ]),
+    [
+      ['debrief', 0, undefined],
+      ['question', 0, undefined],
+    ]
+  )
+  for (const action of ['debrief', 'question']) {
+    const next = respondToIncomingInteraction(talked, commandToken(talked), offer.id, action)
+    assert.notStrictEqual(next, talked)
+    const loaded = restore(next)
+    assert.equal(loaded.castleMoments.at(-1).response.choice, action)
+    assert.deepEqual(loaded.social, talked.social)
+    assert.deepEqual(socialWalletFor(loaded, 'me'), socialWalletFor(talked, 'me'))
+    assert.deepEqual(loaded.investigation.reports, talked.investigation.reports)
+    assert.strictEqual(
+      respondToIncomingInteraction(loaded, commandToken(loaded), offer.id, action),
+      loaded
+    )
+  }
+})
+
 test('afternoon sightings leave a time-specific trace and a missed conversation still goes on', () => {
   const afternoons = Array.from({ length: 30 }, (_, publicSeed) => {
     const dawn = seed({ publicSeed, scheduled: false })
@@ -398,6 +444,50 @@ test('vote offers live in the Inbox and unanswered guests can pursue a different
           suspectId === proposal.target.id
       )
   )
+})
+
+test('Inbox offers can reaffirm a pact but cannot bypass its daily change limit', () => {
+  const lunch = getToVotePlans(seed())
+  const offer = getIncomingInteractions(lunch).find(({ kind }) => kind === 'vote-plan')
+  const peer = offer.speaker.id
+  const alternate = eligibleBanishmentTargets(lunch, 'me').find(
+    (id) => ![peer, offer.target.id].includes(id)
+  )
+  const priorPact = {
+    day: lunch.day,
+    actorId: 'me',
+    recipientId: peer,
+    kind: 'vote-plan',
+    accepted: true,
+  }
+  const aligned = {
+    ...lunch,
+    social: [...lunch.social, { ...priorPact, suspectId: offer.target.id }],
+  }
+  assert.equal(
+    getIncomingInteractions(aligned).find(({ id }) => id === offer.id).voteAgreement,
+    'current'
+  )
+  const confirmed = respondToIncomingInteraction(aligned, commandToken(aligned), offer.id, 'engage')
+  assert.equal(confirmed.incomingResponses[offer.id], 'engage')
+  assert.deepEqual(confirmed.social, aligned.social)
+  assert.deepEqual(confirmed.socialWallets, aligned.socialWallets)
+
+  const revised = {
+    ...aligned,
+    social: [...aligned.social, { ...priorPact, suspectId: alternate }],
+  }
+  assert.equal(
+    getIncomingInteractions(revised).find(({ id }) => id === offer.id).voteAgreement,
+    'spent'
+  )
+  assert.strictEqual(
+    respondToIncomingInteraction(revised, commandToken(revised), offer.id, 'engage'),
+    revised
+  )
+  const heard = respondToIncomingInteraction(revised, commandToken(revised), offer.id, 'listen')
+  assert.equal(heard.incomingResponses[offer.id], 'listen')
+  assert.equal(latestPact(heard.social, 'me', peer, heard.day)?.suspectId, alternate)
 })
 
 test('an invalidated vote pact and a direct shield request pause the corresponding phase', () => {

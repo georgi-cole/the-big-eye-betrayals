@@ -3,6 +3,7 @@ import { CASTLE_ROLE_CATALOG, ROLE_IMPACT_MIN_CAST, type CastleRoleId } from './
 import { FINALE_CAST_SIZE, FINAL_SURVIVOR_COUNT, MIN_BETRAYERS } from './seasonPhases'
 import { BETRAYALS_RESOURCE_HELP } from './socialResourcePresentation'
 import { INBOX_RECHARGE_ENERGY, SOCIAL_RECHARGE_ENERGY } from './socialResources'
+import { BETRAYALS_SOCIAL_RECHARGE_DAILY_LIMIT } from '../services/ads/adDailyUsage'
 import { castleRoleDescription } from './localization/castleRoleText'
 import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import './betrayalsRules.css'
@@ -190,8 +191,12 @@ function HandbookSpecials() {
         </p>
         <p>
           {t(
-            'At zero Energy, you can watch one available ad per real day. It restores {social} Energy in Social or {inbox} Energy in the Inbox when you tap a reply you cannot afford.',
-            { social: SOCIAL_RECHARGE_ENERGY, inbox: INBOX_RECHARGE_ENERGY }
+            'At zero Energy, you can watch up to {count} available ads per real day across Social and the Inbox. An ad restores {social} Energy in Social or {inbox} Energy when you try to reply in the Inbox.',
+            {
+              count: BETRAYALS_SOCIAL_RECHARGE_DAILY_LIMIT,
+              social: SOCIAL_RECHARGE_ENERGY,
+              inbox: INBOX_RECHARGE_ENERGY,
+            }
           )}
         </p>
       </section>
@@ -267,6 +272,16 @@ function HandbookChapter({ chapter }: { chapter: (typeof chapters)[number]['key'
           </p>
           <p>
             {t(
+              'Once you know a fellow Betrayer from the Conclave, you can plan a diversion, ask them to back you in public or agree to keep your distance. They can refuse. A new accepted agreement replaces your previous plan for public cover that day.'
+            )}
+          </p>
+          <p>
+            {t(
+              'If you turn the Round Table against a fellow Betrayer, they may confront you in private. Your reply can repair the relationship or give them a reason to come after you.'
+            )}
+          </p>
+          <p>
+            {t(
               'With two Betrayers and at least {invitationCast} guests, both can agree to send an anonymous invitation in place of the murder vote. A lone Betrayer with at least {ultimatumCast} guests uses an ultimatum when it is available. Full Immunity blocks both offers. The Conclave can attempt each kind once per season. Recruitment closes at the Final Five.',
               { invitationCast: FINALE_CAST_SIZE + 2, ultimatumCast: FINALE_CAST_SIZE + 1 }
             )}
@@ -311,6 +326,11 @@ function HandbookChapter({ chapter }: { chapter: (typeof chapters)[number]['key'
         <p>
           {t(
             'Hear the cases and cast your vote at the Round Table. Over cocktails, review the public ballot, talk through the result and make plans with your allies before the Conclave meets.'
+          )}
+        </p>
+        <p>
+          {t(
+            'Guests remember who made a case or voted against them. In Social, you can revise a vote plan once and share one revised suspicion per guest each day.'
           )}
         </p>
       </section>

@@ -1,4 +1,34 @@
 export const betrayalsSocialBg: Readonly<Record<string, string>> = {
+  'Plan a diversion': 'Отклони вниманието',
+  'Ask your fellow Betrayer to raise doubts about another guest at the Round Table.':
+    'Помоли другия предател да насочи подозренията към друг гост на Кръглата маса.',
+  'Keep our distance': 'Да пазим дистанция',
+  'Arrange public cover': 'Уговори защита пред останалите',
+  'Ask your fellow Betrayer to step in if you come under fire at the Round Table.':
+    'Помоли другия предател да се намеси, ако те обвинят на Кръглата маса.',
+  '{person} will step in if a case against you gives them room to help.':
+    '{person} ще те защити, ако разговорът даде удобен повод да се намеси.',
+  '{person} is unwilling to risk speaking up for you in public.':
+    '{person} не иска да рискува да те защитава пред останалите.',
+  'Coordinate a daytime ballot': 'Съгласувай гласуването',
+  'Agree on a name for the public vote. Each of you will need your own reason.':
+    'Уговорете име за публичния вот. Всеки от вас ще трябва да даде своя причина.',
+  'Review the last public vote': 'Разгледай последния публичен вот',
+  'Talk through what your ballot and their ballot showed the castle.':
+    'Обсъдете как изглеждат гласовете ви в очите на останалите.',
+  'Make a daytime pact': 'Сключи дневен пакт',
+  'Agree to back each other in castle dealings outside the Conclave.':
+    'Уговорете се да си помагате в отношенията с гостите извън Конклава.',
+  'Agree to handle any accusations against you without their public defense today.':
+    'Уговорете се днес да отговаряш самостоятелно на обвиненията срещу теб.',
+  '{person} will bring up {subject} if the discussion gives them an opening.':
+    '{person} ще спомене {subject}, ако разговорът даде повод.',
+  '{person} thinks bringing up {subject} would draw too much attention.':
+    'Според {person} темата за {subject} ще привлече твърде много внимание.',
+  '{person} agreed to let you answer any accusations yourself today.':
+    '{person} се съгласи днес самостоятелно да отговаряш на обвиненията срещу теб.',
+  '{person} wants to make their own call about when to speak up.':
+    '{person} предпочита да прецени на място дали да се намеси.',
   'The others are starting to compare stories. Walk with me. I want to know what they think they know about us.':
     'Другите започват да сравняват версиите си. Ела с мен. Искам да разбера какво си мислят, че знаят за нас.',
   'We can talk freely here. Have you heard anyone getting close to our names?':
@@ -23,7 +53,8 @@ export const betrayalsSocialBg: Readonly<Record<string, string>> = {
   'Tell this guest your Castle Role in private. They may pass it on.':
     'Разкрий насаме ролята си в замъка. Гостът може да я издаде.',
   'Build trust': 'Спечели доверие',
-  'Spend some time getting to know this guest.': 'Опознай госта в разговор насаме.',
+  'Get to know this guest. Repeat visits today build less trust and Influence.':
+    'Опознай този гост. При повторни разговори през деня печелиш по-малко доверие и Влияние.',
   'Ask about a player': 'Попитай за играч',
   'Pick a guest and ask what your contact makes of them.':
     'Избери гост и попитай събеседника си какво мисли за него.',
@@ -36,8 +67,8 @@ export const betrayalsSocialBg: Readonly<Record<string, string>> = {
   'Ask your contact to give someone a second look. Your credibility matters.':
     'Помоли събеседника си да преосмисли мнението си за някого. Доверието към теб има значение.',
   'Mend fences': 'Изглади отношенията',
-  'Rebuild some trust with a guest after a private conversation went badly.':
-    'Опитай да възстановиш доверието след несполучлив разговор насаме.',
+  'Try to rebuild trust after a conversation or a clash at the Round Table.':
+    'Опитай да възстановиш доверието след разговор или сблъсък на Кръглата маса.',
   'Debrief the vote': 'Обсъди гласуването',
   'Get a private reaction to the last public banishment.':
     'Разбери насаме как гостът е приел последното публично прогонване.',
@@ -316,6 +347,19 @@ export const betrayalsSocialBg: Readonly<Record<string, string>> = {
   'Close guest profile': 'Затвори профила на госта',
   'Browse guests with left and right arrows': 'Разгледай гостите със стрелките наляво и надясно',
   'Your read on': 'Твоето мнение за',
+  Strained: 'Напрежение',
+  'After the Round Table': 'След Кръглата маса',
+  'You took a moment to hear their side.': 'Отдели време да чуеш другата страна.',
+  'Can we talk about yesterday? I want to know if that was the plan or if I need to watch my back with you.':
+    'Може ли да поговорим за вчера? Искам да знам дали това беше част от плана, или вече трябва да се пазя и от теб.',
+  'You put my name down yesterday. I’m telling you I’m Loyal. Ask me how I came to my vote.':
+    'Вчера написа името ми. Казвам ти, че съм от лоялните. Попитай ме как стигнах до моя вот.',
+  'I thought about what you said at the Table. There is a side of it you did not hear.':
+    'Помислих за думите ти на Кръглата маса. Има нещо, което не чу.',
+  'You voted against {person} at the Round Table.': 'Гласува срещу {person} на Кръглата маса.',
+  'You questioned {person} at the Round Table.': 'Зададе въпрос на {person} на Кръглата маса.',
+  'Your words at the Round Table strained things with {person}.':
+    'Думите ти на Кръглата маса обтегнаха отношенията ти с {person}.',
   'Trust earned': 'Спечелено доверие',
   Uncertain: 'Неясно',
   'In the castle': 'В замъка',
@@ -374,6 +418,8 @@ export const betrayalsSocialBg: Readonly<Record<string, string>> = {
   'You already have a personal pact.': 'Вече имате личен пакт.',
   "There's no tension to resolve.": 'Няма напрежение помежду ви.',
   "You've already asked today.": 'Вече попита днес.',
+  'Keep our plan': 'Оставаме с нашия план',
+  'You have already reconsidered this with them today.': 'Вече обсъди промяна с този гост днес.',
   'There is nobody else to discuss.': 'Няма кого другиго да обсъдите.',
   'No new guests to discuss.': 'Няма нови гости за обсъждане.',
   'another contestant': 'друг участник',
@@ -461,7 +507,6 @@ export const betrayalsSocialBg: Readonly<Record<string, string>> = {
   'Could not say': 'Без конкретен отговор',
   'Recharge Social Energy': 'Възстановяване на енергия',
   'Out of Energy': 'Енергията свърши',
-  "Today's ad recharge has already been used.": 'Днес вече възстанови енергия чрез реклама.',
   'Opening ad.': 'Рекламата се зарежда.',
   'Watch ad for +{amount} Energy': 'Гледай реклама за +{amount} енергия',
   '{amount} {resource}': '{amount} · {resource}',
@@ -518,6 +563,8 @@ export const betrayalsSocialBg: Readonly<Record<string, string>> = {
     'С {person} се уговорихте да гласувате за {subject}, ако свидетелят говори.',
   'You and {person} pledged to vote for {subject}.':
     'С {person} се уговорихте да гласувате за {subject}.',
+  '{person} took your change of plan personally.': '{person} прие промяната в плана ти лично.',
+  '{person} turned down the new plan.': '{person} отхвърли новия ти план.',
   '{person} declined your plan. Build trust to make a pact.':
     '{person} отказа предложението ти. За пакт е нужно повече доверие.',
   'You declined a vote plan from {person}.': 'Отказа предложението на {person} за гласуването.',

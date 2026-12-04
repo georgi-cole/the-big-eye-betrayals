@@ -7,7 +7,8 @@ export function composeConclaveConversation(
   proposals: readonly ConclaveProposal[],
   reports: readonly ConclaveReport[],
   translate: (source: string) => string = (source) => source,
-  styles: ReadonlyMap<string, ConclaveStyle> = new Map()
+  styles: ReadonlyMap<string, ConclaveStyle> = new Map(),
+  openingExchange: readonly ConclaveLine[] = []
 ): ConclaveLine[] {
   // Open on a nomination someone else can actually respond to.
   const opening = proposals.find((proposal) =>
@@ -18,7 +19,7 @@ export function composeConclaveConversation(
   const nominations = opening
     ? [opening, ...proposals.filter((proposal) => proposal !== opening)]
     : proposals
-  const lines: ConclaveLine[] = []
+  const lines: ConclaveLine[] = [...openingExchange]
   const covered = new Map<string, Set<string>>()
   const given = new Set<ConclaveReport>()
   const heard = new Set<string>()

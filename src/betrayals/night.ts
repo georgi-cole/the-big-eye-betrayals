@@ -32,7 +32,9 @@ import {
 import { FINALE_CAST_SIZE } from './seasonPhases.ts'
 import { afterCastleDeparture, unsealSecretBetrayer } from './castleRoleEvents.ts'
 import { composeConclaveConversation, type ConclaveStyle } from './conclaveConversation.ts'
+import { publicTableMemory, TABLE_PRESSURE } from './tableConsequences.ts'
 import type { CinematicCastMember } from './CinematicScene'
+import { confrontationPitchFactor } from './betrayerConfrontation.ts'
 
 export type ConclaveProposal = {
   speakerId: string
@@ -569,9 +571,15 @@ function chooseNominee(
           targetId === perspective.revealedBetrayer)
     )
   const trust = rapport(run.social, actorId, run.humanId)
+  const fallout = publicTableMemory(run.social, run.humanId, actorId, run.day - 1, run.day).strain
   const nightPitch =
     run.dayFlow && pitchId
-      ? { id: pitchId, weight: 0.04 + trust * 0.2 + (danger ? 0.16 : 0) }
+      ? {
+          id: pitchId,
+          weight:
+            Math.max(0, 0.04 + trust * 0.2 + (danger ? 0.16 : 0) - fallout * 0.17) *
+            confrontationPitchFactor(run, actorId),
+        }
       : undefined
   return chooseTarget({ ...perspective, shieldReads, nightPitch }, 'night')
 }
@@ -828,7 +836,54 @@ export function getConclaveView(
       },
     ]
   })
-  const discussion = composeConclaveConversation(proposals, shieldBriefing, translate, styles)
+  const lastTable = run.lastTable
+  const publicReceipt =
+    lastTable?.blind === false &&
+    run.seats.find(({ id }) => id === lastTable.banishedId)?.exit?.day === run.day
+      ? lastTable
+      : undefined
+  const grievance = participants
+    .filter(({ id }) => known.has(id) && knownTeammateIds(run, id).includes(actorId))
+    .map((seat) => {
+      const memory = publicTableMemory(run.social, actorId, seat.id, run.day, run.day)
+      if (memory.spoke || memory.voted) return { seat, ...memory }
+      // An older save can still recall the most recent public receipt that both guests saw.
+      const spoke =
+        publicReceipt?.campaigns?.some(
+          ({ speakerId, targetId }) => speakerId === actorId && targetId === seat.id
+        ) ?? false
+      const voted =
+        publicReceipt?.revealedBallots?.some(
+          ({ voterId, targetId }) => voterId === actorId && targetId === seat.id
+        ) ?? false
+      const strain = (spoke ? TABLE_PRESSURE.case : 0) + (voted ? TABLE_PRESSURE.ballot : 0)
+      return { seat, spoke, voted, strain }
+    })
+    .filter(({ strain, spoke, voted }) => strain >= 0.13 && (spoke || voted))
+    .sort((left, right) => right.strain - left.strain)[0]
+  const openingExchange = grievance
+    ? [
+        {
+          speakerId: speakerIdFor(grievance.seat.id),
+          speakerName: displayName(grievance.seat.id, grievance.seat.name),
+          portrait: grievance.seat.portrait,
+          argument: translate(
+            grievance.spoke && grievance.voted
+              ? 'You made a case against me and wrote my name down. Was that cover, or are we done protecting each other?'
+              : grievance.voted
+                ? 'You wrote my name down today. I need to know where we stand before we pick anyone tonight.'
+                : 'You pushed the room toward me today. Next time, tell me before I have to guess what you’re doing.'
+          ),
+        },
+      ]
+    : []
+  const discussion = composeConclaveConversation(
+    proposals,
+    shieldBriefing,
+    translate,
+    styles,
+    openingExchange
+  )
   const actor = seats.get(actorId)
   if (actor && targetIds.length) {
     discussion.push({

@@ -41,6 +41,9 @@ const actionEconomy: Record<
     resourceAction: { id: 'rally_votes_against', kind: 'political_spend' },
     cost: { energy: 2, influence: 12, info: 50 },
   },
+  'plan-diversion': { cost: { energy: 2, influence: 8, info: 0 } },
+  'arrange-cover': { cost: { energy: 2, influence: 5, info: 0 } },
+  'keep-distance': { cost: { energy: 1, influence: 0, info: 0 } },
   'ask-about': {
     resourceAction: { id: 'ask_player_opinion', kind: 'intel_gain' },
     cost: { energy: 1, influence: 2, info: 0 },
@@ -78,6 +81,7 @@ const actionEconomy: Record<
   'arrange-breakfast': { cost: { energy: 0, influence: 0, info: 0 } },
   'leave-account': { cost: { energy: 0, influence: 0, info: 0 } },
   'reveal-castle-role': { cost: { energy: 0, influence: 0, info: 0 } },
+  'table-pressure': { cost: { energy: 0, influence: 0, info: 0 } },
   'castle-role-rumor': { cost: { energy: 0, influence: 0, info: 0 } },
   'group-chat': { cost: { energy: 2, influence: 0, info: 0 } },
   'lay-low': { cost: { energy: 0, influence: 0, info: 0 } },
@@ -209,12 +213,24 @@ export function walletAfterSocialMove(
         ? 'failure'
         : 'success'
   const reward = socialMoveReward(entry.kind, outcome, guestCount)
+  const checkIns =
+    entry.kind === 'rapport'
+      ? run.social.filter(
+          (prior) =>
+            prior.kind === 'rapport' &&
+            prior.day === entry.day &&
+            prior.actorId === entry.actorId &&
+            prior.recipientId === entry.recipientId
+        ).length
+      : 0
+  const influence =
+    checkIns < 4 ? reward.influence : checkIns === 4 ? Math.floor(reward.influence / 2) : 0
   return recordSocialWallet(
     run,
     entry.actorId,
     {
       energy: -cost.energy,
-      influence: reward.influence - cost.influence,
+      influence: influence - cost.influence,
       info: reward.info - cost.info,
     },
     cost.energy

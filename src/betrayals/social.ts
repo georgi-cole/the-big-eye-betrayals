@@ -1,4 +1,5 @@
 import {
+  BETRAYER_SOCIAL_MOVES,
   eligibleBanishmentTargets,
   isCurrentCommand,
   knownTeammateIds,
@@ -6,9 +7,12 @@ import {
   nightShieldWinners,
 } from './run.ts'
 import type { Ballot, CommandToken, Phase, Run, SocialEntry, SocialReaction } from './run.ts'
+import { activeConfrontation } from './betrayerConfrontation.ts'
 import { applyDaySocialMove, DAY_SOCIAL_MOVES, recordBreakfast } from './dayFlow.ts'
 import { caseReports } from './investigationEvidence.ts'
 import { intendsToEnd } from './settlement.ts'
+import { getSocialPersonality } from '../social/socialPersonalityBank.ts'
+import { publicTableMemory } from './tableConsequences.ts'
 import {
   firsthandShieldReports,
   isNightShieldMove,
@@ -25,6 +29,7 @@ import {
   hasPersonalAlliance,
   hearArgument,
   rapport,
+  relationship,
 } from './perception.ts'
 
 import {
@@ -42,6 +47,47 @@ export function isKnownConclaveTeammate(run: Run, guestId: string): boolean {
     knownTeammateIds(run, run.humanId).includes(guestId) &&
     knownTeammateIds(run, guestId).includes(run.humanId)
   )
+}
+
+function isBetrayerSocialMove(kind: SocialEntry['kind']) {
+  return BETRAYER_SOCIAL_MOVES.some((move) => move === kind)
+}
+
+export function betrayerSocialContacts(run: Run): string[] {
+  return (run.private.humanConclaveGuestIds ?? []).filter((id) => isKnownConclaveTeammate(run, id))
+}
+
+export function isSpeculativeSocialMove(kind: SocialEntry['kind']): boolean {
+  return (
+    kind === 'question' ||
+    kind === 'ask-about' ||
+    kind === 'share-suspicion' ||
+    kind === 'defend-guest'
+  )
+}
+
+export function teammateSocialMoves(moves: readonly SocialEntry['kind'][]) {
+  const practical = moves.filter((kind) => !isSpeculativeSocialMove(kind))
+  return moves.includes('vote-plan') ? [...practical, ...BETRAYER_SOCIAL_MOVES] : practical
+}
+
+export function latestPublicCover(
+  entries: readonly SocialEntry[],
+  actorId: string,
+  recipientId: string,
+  day: number
+) {
+  for (let index = entries.length - 1; index >= 0; index--) {
+    const entry = entries[index]
+    if (
+      entry.day === day &&
+      entry.actorId === actorId &&
+      entry.recipientId === recipientId &&
+      entry.accepted &&
+      (entry.kind === 'arrange-cover' || entry.kind === 'keep-distance')
+    )
+      return entry.kind
+  }
 }
 
 export type SocialMove = Omit<
@@ -114,16 +160,48 @@ export function choosesSocialSubject(kind: SocialEntry['kind']): boolean {
     kind === 'ask-about' ||
     kind === 'share-suspicion' ||
     kind === 'defend-guest' ||
+    kind === 'plan-diversion' ||
     kind === 'shield-tip' ||
     kind === 'broker-shield'
+  )
+}
+
+export function revisableSocialTopic(kind: SocialEntry['kind']): boolean {
+  return kind === 'vote-plan' || kind === 'share-suspicion'
+}
+
+function topicAttempts(entries: readonly SocialEntry[], move: SocialMove, day: number) {
+  return entries.filter(
+    (entry) =>
+      entry.day === day &&
+      entry.kind === move.kind &&
+      ((entry.actorId === move.actorId && entry.recipientId === move.recipientId) ||
+        (move.kind === 'vote-plan' &&
+          entry.accepted &&
+          between(entry, move.actorId, move.recipientId)))
   )
 }
 
 export function discussedToday(
   entries: readonly SocialEntry[],
   move: SocialMove,
-  day: number
+  day: number,
+  limitRevisions = false
 ): boolean {
+  if (limitRevisions && revisableSocialTopic(move.kind)) {
+    const attempts = topicAttempts(entries, move, day)
+    if (attempts.length >= 2) return true
+    const [prior] = attempts
+    if (!prior || move.suspectId === undefined || move.suspectId !== prior.suspectId) return false
+    if (move.kind !== 'vote-plan' || prior.accepted !== false) return true
+    // A guest can reconsider a refusal if the relationship is stronger now.
+    const earlierTrust = rapport(
+      entries.slice(0, entries.indexOf(prior)),
+      move.recipientId,
+      move.actorId
+    )
+    return rapport(entries, move.recipientId, move.actorId) < earlierTrust + 0.1
+  }
   if (
     move.kind === 'rapport' ||
     move.kind === 'alliance' ||
@@ -137,7 +215,9 @@ export function discussedToday(
       entry.day === day &&
       entry.actorId === move.actorId &&
       entry.recipientId === move.recipientId &&
-      (!choosesSocialSubject(move.kind) || entry.suspectId === move.suspectId)
+      (move.kind === 'plan-diversion' ||
+        !choosesSocialSubject(move.kind) ||
+        entry.suspectId === move.suspectId)
   )
 }
 
@@ -204,6 +284,7 @@ export function hasSocialStrain(entries: readonly SocialEntry[], actorId: string
       !(entry.actorId === peerId ? result.actor : result.recipient)
     )
       return true
+    if (entry.kind === 'table-pressure' && entry.tablePressure !== 'question') return true
     if (entry.reaction === 'backfired' || entry.reaction === 'repaired') {
       return entry.reaction === 'backfired'
     }
@@ -211,7 +292,7 @@ export function hasSocialStrain(entries: readonly SocialEntry[], actorId: string
   return false
 }
 
-function responseToMove(run: Run, move: SocialMove): SocialReaction | undefined {
+function responseToMove(run: Run, move: SocialMove, revising: boolean): SocialReaction | undefined {
   const { actorId, kind, recipientId, suspectId } = move
   if (
     !['ask-about', 'share-suspicion', 'defend-guest', 'mend-fences', 'debrief', 'ask-end'].includes(
@@ -232,22 +313,29 @@ function responseToMove(run: Run, move: SocialMove): SocialReaction | undefined 
     case 'defend-guest': {
       if (!suspectId) return 'unmoved'
       const defending = kind === 'defend-guest'
+      const basis = argumentBasis(run, getSocialView(run, actorId), actorId, suspectId)
       const effect = hearArgument(run, recipientId, {
         speakerId: actorId,
         targetId: suspectId,
         tone: 'careful',
         stance: defending ? 'defend' : undefined,
-        basis: argumentBasis(run, getSocialView(run, actorId), actorId, suspectId),
+        basis,
       })
-      if (!defending && subjectTrust - trust >= 0.23 && effect < 0.07) return 'backfired'
-      return Math.abs(effect) >= 0.11 ? 'landed' : 'unmoved'
+      const doubt = revising ? (basis === 'impression' ? 0.08 : 0.03) : 0
+      if (!defending && subjectTrust - trust >= 0.23 && effect - doubt < 0.07) return 'backfired'
+      return Math.abs(effect) - doubt >= 0.11 ? 'landed' : 'unmoved'
     }
-    case 'mend-fences':
-      return run.social.some(
+    case 'mend-fences': {
+      const history = run.social.some(
         (entry) => entry.kind === 'rapport' && between(entry, actorId, recipientId)
-      ) || trust > 0
-        ? 'repaired'
-        : 'held-back'
+      )
+      const tableStrain =
+        publicTableMemory(run.social, actorId, recipientId).strain +
+        publicTableMemory(run.social, recipientId, actorId).strain
+      const openToRepair =
+        tableStrain >= 0.13 && getSocialPersonality(recipientId).forgiveness >= 0.45
+      return history || trust > 0 || openToRepair ? 'repaired' : 'held-back'
+    }
     case 'debrief':
       if (trust < 0.12) return 'held-back'
       return previousVote?.tiedByDraw ? 'wary' : 'landed'
@@ -265,7 +353,7 @@ export function applySocialMove(
 ): Run {
   if (
     (!replying && introvertDay(run, move.actorId)) ||
-    !socialMoveKinds(run).includes(move.kind) ||
+    (!isBetrayerSocialMove(move.kind) && !socialMoveKinds(run).includes(move.kind)) ||
     !isCurrentCommand(run, token) ||
     run.presentation?.length
   )
@@ -293,7 +381,23 @@ export function applySocialMove(
     return run
 
   const { actorId, recipientId, kind, suspectId } = move
+  const teammate =
+    actorId === run.humanId ? recipientId : recipientId === run.humanId ? actorId : undefined
+  const knownTeammate = teammate !== undefined && isKnownConclaveTeammate(run, teammate)
+  if (knownTeammate && isSpeculativeSocialMove(kind)) return run
+  if (isBetrayerSocialMove(kind)) {
+    if (actorId !== run.humanId || !knownTeammate || !socialMoveKinds(run).includes('vote-plan'))
+      return run
+    if (
+      kind === 'plan-diversion' &&
+      (!suspectId ||
+        isKnownConclaveTeammate(run, suspectId) ||
+        !eligibleBanishmentTargets(run, actorId).includes(suspectId))
+    )
+      return run
+  }
   const { social, day } = run
+  if (kind === 'mend-fences' && !hasSocialStrain(social, actorId, recipientId)) return run
   const cost = socialMoveCost(kind, run.options.realityMode)
   if (missingSocialResource(socialWalletFor(run, actorId), cost)) return run
   if (DAY_SOCIAL_MOVES.some((dayMove) => dayMove === kind)) return applyDaySocialMove(run, move)
@@ -310,7 +414,7 @@ export function applySocialMove(
   )
     return run
   if (
-    discussedToday(social, move, day) ||
+    discussedToday(social, move, day, actorId === run.humanId) ||
     shieldTalkBlockedAfterGift(social, move, day) ||
     (kind === 'mend-fences' && !hasSocialStrain(social, actorId, recipientId)) ||
     (kind === 'alliance' && hasPersonalAlliance(social, actorId, recipientId)) ||
@@ -319,6 +423,10 @@ export function applySocialMove(
   )
     return run
 
+  const revising =
+    actorId === run.humanId &&
+    revisableSocialTopic(kind) &&
+    topicAttempts(social, move, day).length > 0
   const entry: SocialEntry = {
     actorId,
     recipientId,
@@ -370,12 +478,29 @@ export function applySocialMove(
     const protectingAlly = Boolean(
       kind === 'vote-plan' && suspectId && rapport(social, recipientId, suspectId) > trust + 0.22
     )
-    entry.accepted = trust >= 0.12 && !protectingAlly
-    if (kind === 'vote-plan') entry.witnessReportId = move.witnessReportId
+    const changingPact = revising && latestPact(social, actorId, recipientId, day) !== undefined
+    entry.accepted = trust >= (changingPact ? 0.22 : 0.12) && !protectingAlly
+    if (kind === 'vote-plan') {
+      entry.witnessReportId = move.witnessReportId
+      if (revising && !entry.accepted) entry.reaction = protectingAlly ? 'backfired' : 'held-back'
+    }
+  }
+  if (isBetrayerSocialMove(kind)) {
+    const { bond, reliability } = relationship(social, recipientId, actorId)
+    const protectingAlly = Boolean(
+      suspectId &&
+      rapport(social, recipientId, suspectId) > 0.3 + rapport(social, recipientId, actorId)
+    )
+    const brokenDeal =
+      kind !== 'keep-distance' && activeConfrontation(run, recipientId)?.outcome === 'retaliates'
+    entry.accepted =
+      !brokenDeal &&
+      bond + reliability >= (kind === 'arrange-cover' ? -0.08 : -0.3) &&
+      !protectingAlly
   }
   const reaction = isNightShieldMove(kind)
     ? reactionToShieldClaim(run, entry)
-    : responseToMove(run, move)
+    : responseToMove(run, move, revising)
   if (reaction) entry.reaction = reaction
 
   const next = {

@@ -1,0 +1,220 @@
+import { configureStore, type UnknownAction } from '@reduxjs/toolkit'
+import { useEffect, useState } from 'react'
+import { Provider, useStore } from 'react-redux'
+import { useSearchParams } from 'react-router'
+import { I18nProvider } from '../../i18n'
+import {
+  adUsageDay,
+  adUsesOnDate,
+  BETRAYALS_SOCIAL_RECHARGE_DAILY_LIMIT as dailyLimit,
+  BETRAYALS_SOCIAL_RECHARGE_PLACEMENT as rechargePlacement,
+} from '../../services/ads/adDailyUsage'
+import { isAdDailyLimitReached } from '../../services/ads/adsService'
+import adsReducer, { recordAdShown, resetDailyUsage } from '../../store/adsSlice'
+import { useAppDispatch, useAppSelector } from '../../store/hooks'
+import settingsReducer from '../../store/settingsSlice'
+import type { RootState } from '../../store/store'
+import BetrayalsScreen, { type BetrayalsPlaytestSetup } from '../BetrayalsScreen'
+import { useBetrayalsLanguage } from '../localization/useBetrayalsLanguage'
+import {
+  followupRun,
+  followupScenarios,
+  isFollowupScenario,
+  type FollowupScenario,
+} from './followupScenarios'
+import './betrayals-followup-playtest.css'
+
+const previewAdsKey = 'big-eye:qa:followup:ad-usage'
+
+const checks = [
+  {
+    title: 'Three Energy recharges',
+    scenarios: ['energy-social', 'energy-inbox'],
+    steps:
+      'Watch a simulated ad in Social. Return here and launch Inbox. Tap a paid Kian reply to open Out of Energy, then recharge again. Relaunch either case for a third recharge and confirm a fourth is blocked in both places.',
+  },
+  {
+    title: 'One Trap Auction briefing',
+    scenarios: ['trap-auction'],
+    steps:
+      'Start the challenge from the castle TV. Read the rules and start the countdown. Bidding should open directly after the countdown. Submit a bid, then try the in-game Rules button.',
+  },
+  {
+    title: 'Private Betrayer strategy',
+    scenarios: ['betrayer-social'],
+    steps:
+      'In Mimi’s profile, try Plan a diversion, Arrange public cover, or Keep our distance. She can refuse. If she agrees to both cover and distance, the latest agreement takes effect. Open Kian’s profile to compare the actions.',
+  },
+  {
+    title: 'Number Trivia keypad',
+    scenarios: ['number-trivia'],
+    steps:
+      'At a narrow phone size, start the challenge and enter, edit, and lock in a number. The question, every key, Skip, and Lock in should fit on screen together.',
+  },
+  {
+    title: 'Timing Bar round controls',
+    scenarios: ['timing-bar'],
+    steps:
+      'Play a round and scroll the standings. The round controls should remain reachable. Let the timer expire and choose Skip to final results for a quick check of the final Continue.',
+  },
+  {
+    title: 'Mimi’s two Round Table replies',
+    scenarios: ['round-table'],
+    steps:
+      'Tap Read all if the opening dialogue is still playing. Select Ask at the table, then Mimi. Use the arrows beside Ask for a reason to find Make a case and Press hard. Compare both exchanges about Ash and Quinn, then try the reverse order in Bulgarian.',
+  },
+  {
+    title: 'Kian’s follow-up in Inbox',
+    scenarios: ['inbox-reply'],
+    steps:
+      'Kian has already discussed both topics with you. Try one reply, then relaunch and try the other. Each should resolve the conversation and leave your Energy at 4.',
+  },
+  {
+    title: 'Fallout after a public vote',
+    scenarios: ['conclave', 'aftermath', 'aftermath-trust'],
+    steps:
+      'Mimi survived your accusation and ballot. Hear her at the Conclave or answer her Inbox confrontation the next day. Relaunch to try all four replies. Compare her reaction when you already had a history of working together.',
+  },
+  {
+    title: 'Revise a plan or suspicion once',
+    scenarios: ['revisions'],
+    steps:
+      'Kian starts with some trust in you. Plan a vote, pick a different target once, then try a third. Repeat with Share a suspicion. Relaunch and use Build trust several times to compare the later Influence gains.',
+  },
+] as const satisfies readonly {
+  title: string
+  scenarios: readonly FollowupScenario[]
+  steps: string
+}[]
+
+function makePreviewStore(base: RootState) {
+  const ads = adsReducer(undefined, { type: 'qa/init' })
+  let used = 0
+  try {
+    used = Math.min(
+      dailyLimit,
+      adUsesOnDate(JSON.parse(sessionStorage.getItem(previewAdsKey) ?? 'null'), adUsageDay())
+    )
+  } catch {
+    // The preview still works in browsers with session storage disabled.
+  }
+  const initial: RootState = {
+    ...base,
+    ads: { ...ads, dailyUsage: { [rechargePlacement]: { date: adUsageDay(), count: used } } },
+  }
+  return configureStore({
+    reducer: (state: RootState = initial, action: UnknownAction) => {
+      const ads = adsReducer(state.ads, action)
+      const settings = settingsReducer(state.settings, action)
+      return ads === state.ads && settings === state.settings ? state : { ...state, ads, settings }
+    },
+  })
+}
+
+function TestSeason({ scenario, take }: { scenario: FollowupScenario; take: string }) {
+  const [run] = useState(() => followupRun(scenario, take))
+  const store = useStore<RootState>()
+  const rechargeAd: BetrayalsPlaytestSetup['rechargeAd'] = {
+    pending: false,
+    dailyLimitReached: (placement) => isAdDailyLimitReached(placement, store.getState()),
+    // Test the production allowance and wallet without requesting a real ad or changing privacy settings.
+    async request(placement) {
+      if (placement !== rechargePlacement || isAdDailyLimitReached(placement, store.getState()))
+        return false
+      store.dispatch(recordAdShown(placement))
+      return true
+    },
+  }
+  return (
+    <BetrayalsScreen
+      playtestRun={run}
+      playtestSetup={{ ...followupScenarios[scenario].setup, rechargeAd }}
+    />
+  )
+}
+
+function TestCases() {
+  const [search, setSearch] = useSearchParams()
+  const { language, setLanguage } = useBetrayalsLanguage()
+  const dispatch = useAppDispatch()
+  const usage = useAppSelector((state) => state.ads.dailyUsage[rechargePlacement])
+  const scenario = search.get('scenario')
+  const take = search.get('take')
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(previewAdsKey, JSON.stringify(usage ?? null))
+    } catch {
+      // The in-memory ad counter remains usable.
+    }
+  }, [usage])
+
+  if (isFollowupScenario(scenario) && take) {
+    return <TestSeason key={`${scenario}:${take}`} scenario={scenario} take={take} />
+  }
+
+  function launch(scenario: FollowupScenario) {
+    setSearch({ scenario, take: crypto.randomUUID() })
+  }
+
+  return (
+    <main className="followup-playtest">
+      <div className="followup-playtest__body">
+        <header className="followup-playtest__intro">
+          <h1>Betrayals playtest</h1>
+          <p>
+            Each launch opens a fresh season at the point you need. Use your browser’s Back button
+            to return here and try another case.
+          </p>
+          <div className="followup-playtest__settings">
+            <label>
+              Game language
+              <select
+                value={language}
+                onChange={(event) => setLanguage(event.target.value === 'bg' ? 'bg' : 'en')}
+              >
+                <option value="en">English</option>
+                <option value="bg">Български</option>
+              </select>
+            </label>
+            <div className="followup-playtest__ads">
+              <span role="status">
+                Simulated recharge ads · {adUsesOnDate(usage, adUsageDay())}/{dailyLimit} used
+              </span>
+              <button type="button" onClick={() => dispatch(resetDailyUsage())}>
+                Reset test ads
+              </button>
+            </div>
+          </div>
+        </header>
+        <div className="followup-playtest__cases">
+          {checks.map(({ title, scenarios, steps }) => (
+            <section key={title} className="followup-playtest__case">
+              <h2>{title}</h2>
+              <p>{steps}</p>
+              <div className="followup-playtest__launches">
+                {scenarios.map((scenario) => (
+                  <button type="button" key={scenario} onClick={() => launch(scenario)}>
+                    {followupScenarios[scenario].title}
+                  </button>
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+      </div>
+    </main>
+  )
+}
+
+export default function BetrayalsFollowupPlaytest() {
+  const app = useStore<RootState>()
+  const [store] = useState(() => makePreviewStore(app.getState()))
+  return (
+    <Provider store={store}>
+      <I18nProvider betrayals>
+        <TestCases />
+      </I18nProvider>
+    </Provider>
+  )
+}

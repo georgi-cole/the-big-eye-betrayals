@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
+import { useLayoutEffect } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import TrapAuction from '../../../src/components/TrapAuction/TrapAuction'
 
@@ -14,12 +15,22 @@ describe('TrapAuction component', () => {
     vi.useRealTimers()
   })
 
-  it('skips the in-component intro when autoStart is enabled', async () => {
-    render(<TrapAuction participants={participants} seed={42} autoStart />)
+  it('opens the bidding screen on the first commit when autoStart is enabled', () => {
+    function HostedAuction() {
+      useLayoutEffect(() => {
+        expect(screen.queryByText("Let's Auction")).not.toBeInTheDocument()
+        expect(screen.getByText('Your Bank')).toBeInTheDocument()
+      }, [])
+      return <TrapAuction participants={participants} seed={42} autoStart />
+    }
 
-    await act(async () => {})
+    render(<HostedAuction />)
+  })
 
-    expect(screen.queryByText("Let's Auction")).not.toBeInTheDocument()
+  it('keeps the intro for standalone auctions', () => {
+    render(<TrapAuction participants={participants} seed={42} />)
+
+    fireEvent.click(screen.getByRole('button', { name: "Let's Auction" }))
     expect(screen.getByText('Your Bank')).toBeInTheDocument()
   })
 

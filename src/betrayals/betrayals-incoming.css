@@ -135,6 +135,13 @@
   grid-column: 1 / -1;
 }
 
+.betrayals-inbox__player-line {
+  margin: 0 0 0.4rem;
+  color: #e4d7c9;
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
 .betrayals-incoming-dialog .inbox-action {
   min-height: 44px;
   padding: 0.38rem 0.48rem;
@@ -201,15 +208,21 @@
 
 .betrayals-inbox__reply-dialog .betrayals-energy-recharge {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.55rem;
   padding: 0 0 0.55rem;
   border: 0;
   background: transparent;
 }
 
-.betrayals-inbox__reply-dialog .betrayals-inline-action {
+.betrayals-inbox__reply-dialog
+  :is(.betrayals-inline-action, .betrayals-energy-recharge .sp2-execute) {
+  box-sizing: border-box;
   width: 100%;
+  max-width: 100%;
   min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  line-height: 1.25;
 }
 
 .betrayals-incoming-dialog .ac-card__premium-badge {

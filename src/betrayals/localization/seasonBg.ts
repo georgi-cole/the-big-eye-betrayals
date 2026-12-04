@@ -267,6 +267,12 @@ export const betrayalsSeasonBg: Readonly<Record<string, string>> = {
   'Lock double nomination': 'Потвърди двойната номинация',
   'You are keeping your vote.': 'Запазваш гласа си.',
   'Hooded voice': 'Глас под качулката',
+  'You made a case against me and wrote my name down. Was that cover, or are we done protecting each other?':
+    'Обвини ме и написа името ми. За прикритие ли беше, или спираме да се пазим?',
+  'You wrote my name down today. I need to know where we stand before we pick anyone tonight.':
+    'Днес написа името ми. Трябва да знам какво става между нас, преди да изберем някого тази вечер.',
+  'You pushed the room toward me today. Next time, tell me before I have to guess what you’re doing.':
+    'Днес насочи всички към мен. Следващия път ми кажи предварително, за да не гадая какво правиш.',
   'My vote goes to {name}, too.': 'И аз гласувам за {name}.',
   "I'd go back to {name}.": 'Аз пак бих предложил {name}.',
   "I'd put {name} ahead of {target}.": 'За мен {name} е по-добър избор от {target}.',

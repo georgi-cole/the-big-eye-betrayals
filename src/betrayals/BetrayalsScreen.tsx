@@ -187,7 +187,7 @@ import {
 import { fireBallots, resolveEndVote } from './settlement'
 import { fireInstructions, fireRulesFor, fireVerdictCopy, fireVoterIds } from './fireRules'
 import { BetrayalsRecruitmentOffer } from './BetrayalsRecruitmentOffer'
-import { applySocialMove, getSocialView, socialMoveKinds } from './social'
+import { applySocialMove, betrayerSocialContacts, getSocialView, socialMoveKinds } from './social'
 import { canRechargeSocialEnergy, rechargeSocialEnergy, socialWalletFor } from './socialResources'
 import { abandonRun, restoreRun, saveRun } from './persistence'
 import { Roster } from './Roster'
@@ -278,6 +278,13 @@ function restore(saveId: string): Run | null {
 
 type InboxReads = { runId: string; ids: readonly string[] }
 
+export type BetrayalsPlaytestSetup = {
+  challengeKey?: string
+  panel?: 'social' | 'inbox'
+  guestId?: string
+  rechargeAd?: ReturnType<typeof useRewardedAd>
+}
+
 function restoreInboxReads(key: string): InboxReads | undefined {
   try {
     const saved = JSON.parse(getDurableItem(key) ?? 'null')
@@ -295,9 +302,11 @@ function restoreInboxReads(key: string): InboxReads | undefined {
 export default function BetrayalsScreen({
   profiles,
   playtestRun,
+  playtestSetup,
 }: {
   profiles?: BetrayalsProfileControls
   playtestRun?: Run
+  playtestSetup?: BetrayalsPlaytestSetup
 }) {
   const player = profiles?.player
   const saveId = playtestRun?.id ?? (player ? 'profile-' + player.id : legacySave)
@@ -315,15 +324,19 @@ export default function BetrayalsScreen({
   const [selected, setSelected] = useState<string>()
   const [invitationBallot, setInvitationBallot] = useState<string>()
   const [spectatorSkipNotice, setSpectatorSkipNotice] = useState<string>()
-  const [socialOpen, setSocialOpen] = useState(false)
-  const [socialEntry, setSocialEntry] = useState<{
-    guestId?: string
-    action?: SocialEntry['kind']
-  }>()
-  const rechargeAd = useRewardedAd()
+  const [socialOpen, setSocialOpen] = useState(playtestSetup?.panel === 'social')
+  const [socialEntry, setSocialEntry] = useState<
+    | {
+        guestId?: string
+        action?: SocialEntry['kind']
+      }
+    | undefined
+  >(() => (playtestSetup?.guestId ? { guestId: playtestSetup.guestId } : undefined))
+  const liveRechargeAd = useRewardedAd()
+  const rechargeAd = playtestSetup?.rechargeAd ?? liveRechargeAd
   const recharging = useRef(false)
   const [rechargeNotice, setRechargeNotice] = useState<string>()
-  const [incomingOpen, setIncomingOpen] = useState(false)
+  const [incomingOpen, setIncomingOpen] = useState(playtestSetup?.panel === 'inbox')
   const [pulse, setPulse] = useState<PulseLocation>()
   const [homeOpen, setHomeOpen] = useState(false)
   const [seasonIntroId, setSeasonIntroId] = useState<string>()
@@ -336,7 +349,14 @@ export default function BetrayalsScreen({
   const [castleRolesPreview, setCastleRolesPreview] = useState<CastleRolesPreview>('off')
   const [castleRoleOpen, setCastleRoleOpen] = useState(false)
   const [qaOpen, setQaOpen] = useState(false)
-  const [qaGame, setQaGame] = useState<{ challenge: string; key: string }>()
+  const [qaGame, setQaGame] = useState<{ challenge: string; key: string } | undefined>(() =>
+    playtestRun && playtestSetup?.challengeKey
+      ? {
+          challenge: `${playtestRun.id}:${playtestRun.day}:${playtestRun.phase}`,
+          key: playtestSetup.challengeKey,
+        }
+      : undefined
+  )
   const [armedNightPower, setArmedNightPower] = useState<string>()
   const [directedVoter, setDirectedVoter] = useState<{ key: string; voterId: string }>()
   const [columbusPick, setColumbusPick] = useState<{ key: string; ids: string[] }>()
@@ -1156,6 +1176,7 @@ export default function BetrayalsScreen({
     .filter((entry) => entry.day === run.day && entry.actorId === run.humanId)
     .at(-1)
   const ordinaryMoves = socialMoveKinds(run)
+  const betrayerContacts = betrayerSocialContacts(run)
   const moveKinds =
     commerce.dramaMode && revealableCastleRole(run)
       ? [...ordinaryMoves, 'reveal-castle-role' as const]
@@ -2956,6 +2977,7 @@ export default function BetrayalsScreen({
             nightShieldCount={view.nightShieldCount}
             publicNightShieldWinnerIds={view.publicNightShieldWinnerIds}
             moveKinds={moveKinds}
+            betrayerContactIds={betrayerContacts}
             voteTargetIds={eligibleBanishmentTargets(run, run.humanId)}
             day={run.day}
             conversation={conversation}

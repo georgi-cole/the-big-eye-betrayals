@@ -88,6 +88,67 @@ describe('Betrayals incoming inbox', () => {
     expect(onRespond).not.toHaveBeenCalled()
   })
 
+  it('lets a fellow Betrayer choose one of four replies and keeps the exchange in the Inbox', () => {
+    const challenge: IncomingInteraction = {
+      id: 'mimi',
+      kind: 'table-aftermath',
+      speaker: { id: 'mimi', name: 'Mimi' },
+      text: 'I need to know why you put my name down.',
+      confrontation: {},
+    }
+    const props = { onRespond: vi.fn(), onClose: vi.fn() }
+    const { rerender } = render(
+      <BetrayalsIncomingInteractions interactions={[challenge]} {...props} />
+    )
+    const message = within(screen.getByRole('region', { name: 'Messages' }))
+    expect(message.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Apologize',
+      'Say it was cover',
+      'Offer a truce',
+      'Say you’re coming for them',
+    ])
+    fireEvent.click(message.getByRole('button', { name: 'Say it was cover' }))
+    expect(props.onRespond).toHaveBeenCalledWith(challenge.id, 'claim-cover')
+    rerender(
+      <BetrayalsIncomingInteractions
+        interactions={[
+          {
+            ...challenge,
+            response: 'engage',
+            confrontation: { reply: { choice: 'claim-cover', outcome: 'pretended' } },
+          },
+        ]}
+        {...props}
+      />
+    )
+    expect(
+      message.getByText('They were watching us. I needed them to see me go against you.')
+    ).toBeVisible()
+    expect(
+      message.getByText('All right. I can work with that. Let’s see how you handle the next vote.')
+    ).toBeVisible()
+    expect(message.queryByRole('button')).toBeNull()
+  })
+
+  it('lets known teammates hear a voting plan without treating it as a suspicion', () => {
+    const coordinatedVote = { ...vote, coordinatedVote: true }
+    const props = { onRespond: vi.fn(), onClose: vi.fn() }
+    const { rerender } = render(
+      <BetrayalsIncomingInteractions interactions={[coordinatedVote]} {...props} />
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Hear the plan' }))
+    expect(props.onRespond).toHaveBeenCalledWith(vote.id, 'listen')
+    rerender(
+      <BetrayalsIncomingInteractions
+        interactions={[{ ...coordinatedVote, response: 'listen' }]}
+        {...props}
+      />
+    )
+    expect(
+      screen.getByText('You heard Ren’s plan for shifting the vote toward Opal.')
+    ).toBeVisible()
+  })
+
   it('shows numeric costs with matching resource symbols and places Intel by the message heading or outcome', () => {
     const onOpenIntel = vi.fn()
     const moment: IncomingInteraction = {
@@ -106,7 +167,6 @@ describe('Betrayals incoming inbox', () => {
             action: 'ask-about',
             label: 'Ask who was there',
             cost: { energy: 1, influence: 2, info: 0 },
-            reason: undefined,
             shortfall: 'influence',
           },
         ],
@@ -127,7 +187,7 @@ describe('Betrayals incoming inbox', () => {
     )
     const pendingIntel = screen.getByRole('button', { name: /^Open Intel$/ })
     expect(pendingIntel.closest('.betrayals-inbox__card-heading')).toHaveTextContent('Sable')
-    expect(screen.queryByRole('button', { name: 'Pass' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Pass' })).toBeVisible()
     fireEvent.click(pendingIntel)
     expect(onOpenIntel).toHaveBeenLastCalledWith('sable')
     const replyButton = screen.getByRole('button', { name: /^Ask who was there/ })

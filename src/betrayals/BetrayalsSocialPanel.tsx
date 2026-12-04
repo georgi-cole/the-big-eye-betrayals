@@ -21,7 +21,8 @@ import {
 } from './allianceRecords'
 import { allianceActionCards } from './allianceActionCards'
 import { allianceConsultationReply } from './allianceConsultation'
-import { hasPersonalAlliance } from './perception'
+import { hasPersonalAlliance, relationship } from './perception'
+import { publicTableMemory } from './tableConsequences'
 import { BetrayalsAllianceChip, BetrayalsAllianceGroup } from './BetrayalsAllianceGroup'
 import { BetrayalsGuestProfile } from './BetrayalsGuestProfile'
 import { CASTLE_ROLE_CATALOG } from './castleRoles'
@@ -58,10 +59,11 @@ import {
 import {
   choosesSocialSubject,
   discussedToday,
+  revisableSocialTopic,
   hasSocialStrain,
   latestPact,
-  rapport,
   socialMoveKinds,
+  teammateSocialMoves,
 } from './social'
 import {
   CASTLE_EXPLORATION_INFO,
@@ -88,7 +90,7 @@ const actions = [
     id: 'rapport',
     title: 'Build trust',
     category: 'friendly',
-    description: 'Spend some time getting to know this guest.',
+    description: 'Get to know this guest. Repeat visits today build less trust and Influence.',
     icon: '🤝',
   },
   {
@@ -123,7 +125,7 @@ const actions = [
     id: 'mend-fences',
     title: 'Mend fences',
     category: 'friendly',
-    description: 'Rebuild some trust with a guest after a private conversation went badly.',
+    description: 'Try to rebuild trust after a conversation or a clash at the Round Table.',
     icon: '🤝',
   },
   {
@@ -160,6 +162,27 @@ const actions = [
     category: 'strategic',
     description: 'Propose voting together at the Round Table.',
     icon: '🗳️',
+  },
+  {
+    id: 'plan-diversion',
+    title: 'Plan a diversion',
+    category: 'strategic',
+    description: 'Ask your fellow Betrayer to raise doubts about another guest at the Round Table.',
+    icon: '↪',
+  },
+  {
+    id: 'arrange-cover',
+    title: 'Arrange public cover',
+    category: 'strategic',
+    description: 'Ask your fellow Betrayer to step in if you come under fire at the Round Table.',
+    icon: '🛡️',
+  },
+  {
+    id: 'keep-distance',
+    title: 'Keep our distance',
+    category: 'strategic',
+    description: 'Agree to handle any accusations against you without their public defense today.',
+    icon: '↔',
   },
   {
     id: 'shield-gift',
@@ -233,6 +256,21 @@ const actions = [
     icon: '✉',
   },
 ] satisfies (Omit<SocialActionDefinition, 'baseCost'> & { id: SocialEntry['kind'] })[]
+
+const teammateCopy: Partial<Record<SocialEntry['kind'], { title: string; description: string }>> = {
+  'vote-plan': {
+    title: 'Coordinate a daytime ballot',
+    description: 'Agree on a name for the public vote. Each of you will need your own reason.',
+  },
+  debrief: {
+    title: 'Review the last public vote',
+    description: 'Talk through what your ballot and their ballot showed the castle.',
+  },
+  alliance: {
+    title: 'Make a daytime pact',
+    description: 'Agree to back each other in castle dealings outside the Conclave.',
+  },
+}
 
 const filters = [
   { id: 'all', label: 'All' },
@@ -315,6 +353,7 @@ type Props = {
   nightShieldCount?: number
   publicNightShieldWinnerIds?: readonly string[]
   moveKinds?: readonly SocialEntry['kind'][]
+  betrayerContactIds?: readonly string[]
   voteTargetIds?: readonly string[]
   canAct?: boolean
   conversation?: readonly SocialEntry[]
@@ -359,6 +398,36 @@ function exchangeText(
   const person = label(outgoing ? entry.recipientId : entry.actorId)
   const subject = label(entry.suspectId)
   switch (entry.kind) {
+    case 'table-pressure':
+      return t(
+        entry.tablePressure === 'ballot'
+          ? 'You voted against {person} at the Round Table.'
+          : entry.tablePressure === 'question'
+            ? 'You questioned {person} at the Round Table.'
+            : 'Your words at the Round Table strained things with {person}.',
+        { person }
+      )
+    case 'plan-diversion':
+      return t(
+        entry.accepted
+          ? '{person} will bring up {subject} if the discussion gives them an opening.'
+          : '{person} thinks bringing up {subject} would draw too much attention.',
+        { person, subject }
+      )
+    case 'arrange-cover':
+      return t(
+        entry.accepted
+          ? '{person} will step in if a case against you gives them room to help.'
+          : '{person} is unwilling to risk speaking up for you in public.',
+        { person }
+      )
+    case 'keep-distance':
+      return t(
+        entry.accepted
+          ? '{person} agreed to let you answer any accusations yourself today.'
+          : '{person} wants to make their own call about when to speak up.',
+        { person }
+      )
     case 'reveal-castle-role': {
       const role = entry.disclosedRole ? t(CASTLE_ROLE_CATALOG[entry.disclosedRole].title) : ''
       return outgoing
@@ -478,6 +547,10 @@ function exchangeText(
             : 'You and {person} pledged to vote for {subject}.',
           { person, subject }
         )
+      if (outgoing && entry.reaction === 'backfired')
+        return t('{person} took your change of plan personally.', { person })
+      if (outgoing && entry.reaction === 'held-back')
+        return t('{person} turned down the new plan.', { person })
       return outgoing
         ? t('{person} declined your plan. Build trust to make a pact.', { person })
         : t('You declined a vote plan from {person}.', { person })
@@ -734,7 +807,11 @@ function CastleWire({
                   </span>
                   <span className="ra-entry__body">
                     <span className="ra-entry__action-tag">
-                      {action ? t(action.title) : allianceAction && t(allianceAction.execute)}
+                      {action
+                        ? t(action.title)
+                        : entry.kind === 'table-pressure'
+                          ? t('Round Table')
+                          : allianceAction && t(allianceAction.execute)}
                     </span>
                     <span className="ra-entry__narrative">
                       {group.length
@@ -788,6 +865,7 @@ export function BetrayalsSocialPanel({
   nightShieldCount = 0,
   publicNightShieldWinnerIds = [],
   moveKinds = socialMoveKinds({ phase }),
+  betrayerContactIds = [],
   voteTargetIds,
   canAct = moveKinds.length > 0,
   conversation = [],
@@ -851,12 +929,17 @@ export function BetrayalsSocialPanel({
   const relationships: RelationshipsMap = {
     [actorId]: Object.fromEntries(
       contacts.map(({ id }) => {
-        const trust = Math.round(rapport(notes, actorId, id) * 100)
+        const { bond, reliability } = relationship(notes, actorId, id)
+        const trust = Math.round(Math.max(-30, Math.min(84, (bond + reliability) * 100)))
         return [id, { affinity: trust, tags: sharesGroup(id) ? ['alliance'] : [] }]
       })
     ),
   }
   const affinity = peer && relationships[actorId][peer.id].affinity
+  const strained =
+    peer &&
+    hasSocialStrain(notes, actorId, peer.id) &&
+    publicTableMemory(notes, actorId, peer.id).strain >= 0.13
   const allied = peer && sharesGroup(peer.id)
   const personalPact = peer && hasPersonalAlliance(notes, actorId, peer.id)
   const alliance = groups.find(({ id }) => id === allianceChoice?.id)
@@ -865,8 +948,10 @@ export function BetrayalsSocialPanel({
   )
   const planningOpen = generalSocialOpen({ phase }) && moveKinds.includes('alliance')
   const manageAlliance = planningOpen && hasRealityMode ? onAllianceChange : undefined
+  const knownTeammate = peer !== undefined && betrayerContactIds.includes(peer.id)
+  const contactMoves = knownTeammate ? teammateSocialMoves(moveKinds) : moveKinds
   const ordinaryActions = actions
-    .filter(({ id }) => moveKinds.includes(id))
+    .filter(({ id }) => contactMoves.includes(id))
     .filter(({ id }) => id !== 'reveal-castle-role' || hasDramaMode)
     .filter(({ id }) => id !== 'end-pact' || personalPact)
     .filter(({ id }) => id !== 'broker-shield' || donor)
@@ -875,7 +960,11 @@ export function BetrayalsSocialPanel({
         id !== 'leave-account' ||
         (account && peer?.id !== account.guestId && peer?.id !== account.speakerId)
     )
-    .map((action) => (action.id === 'rapport' ? { ...action, ...checkInCopy[phase] } : action))
+    .map((action) => ({
+      ...action,
+      ...(action.id === 'rapport' ? checkInCopy[phase] : undefined),
+      ...(knownTeammate ? teammateCopy[action.id] : undefined),
+    }))
   const intelActions = profile
     ? investigationMoveIds
         .filter((id) =>
@@ -933,7 +1022,9 @@ export function BetrayalsSocialPanel({
   }, [])
 
   function discussed(kind: SocialEntry['kind'], suspectId?: string) {
-    return peer && discussedToday(notes, { actorId, recipientId: peer.id, kind, suspectId }, day)
+    return (
+      peer && discussedToday(notes, { actorId, recipientId: peer.id, kind, suspectId }, day, true)
+    )
   }
 
   function subjectsFor(kind: SocialEntry['kind']) {
@@ -948,8 +1039,14 @@ export function BetrayalsSocialPanel({
         : recipients
     }
     return eligible.filter(({ id }) => {
+      if (kind === 'plan-diversion')
+        return (
+          !betrayerContactIds.includes(id) &&
+          (!voteTargetIds || voteTargetIds.includes(id)) &&
+          !discussed(kind, id)
+        )
       if (kind === 'vote-plan')
-        return id !== pact?.suspectId && (!voteTargetIds || voteTargetIds.includes(id))
+        return !discussed(kind, id) && (!voteTargetIds || voteTargetIds.includes(id))
       if (kind === 'shield-tip' && !shieldReports.has(id)) return false
       return !discussed(kind, id)
     })
@@ -982,6 +1079,8 @@ export function BetrayalsSocialPanel({
       return 'There’s no tension to resolve.'
     if (!choosesSocialSubject(kind) && discussed(kind)) return 'You’ve already asked today.'
     if (kind === 'question' && eligible.length === 0) return 'There is nobody else to discuss.'
+    if (revisableSocialTopic(kind) && discussed(kind))
+      return 'You have already reconsidered this with them today.'
     if (choosesSocialSubject(kind) && subjectsFor(kind).length === 0)
       return 'No new guests to discuss.'
     const cost = socialMoveCost(kind, realityMode)
@@ -1033,7 +1132,7 @@ export function BetrayalsSocialPanel({
           peer &&
           socialMove &&
           canUseBetrayalsAction(socialMove, hasRealityMode, hasDramaMode) &&
-          moveKinds.includes(socialMove) &&
+          contactMoves.includes(socialMove) &&
           !unavailable(socialMove) &&
           (!targetKind || availableTargets.some(({ id }) => id === target))
         ))
@@ -1230,9 +1329,10 @@ export function BetrayalsSocialPanel({
                     {personalPact && (
                       <span className="sp2-focus__relationship">{t('Personal pact')}</span>
                     )}
-                    {!allied && !personalPact && (
+                    {strained && <span className="sp2-focus__relationship">{t('Strained')}</span>}
+                    {!allied && !personalPact && !strained && (
                       <span className="sp2-focus__relationship">
-                        {t(affinity ? 'Trust earned' : 'Uncertain')}
+                        {t((affinity ?? 0) > 0 ? 'Trust earned' : 'Uncertain')}
                       </span>
                     )}
                     <span className="sp2-focus__status">{t('In the castle')}</span>
@@ -1284,7 +1384,7 @@ export function BetrayalsSocialPanel({
                     className="sp2-focus__meter"
                     aria-label={t('Trust')}
                     role="meter"
-                    aria-valuemin={0}
+                    aria-valuemin={-30}
                     aria-valuemax={100}
                     aria-valuenow={affinity ?? 0}
                   >

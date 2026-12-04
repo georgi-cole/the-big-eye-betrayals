@@ -9,6 +9,7 @@ import PlayerAvatar from '../components/PlayerAvatar/PlayerAvatar'
 import StoreProductIcon from '../components/StoreProductModal/StoreProductIcon'
 import { BetrayalsEnergyRecharge, type EnergyRechargeOffer } from './BetrayalsEnergyRecharge'
 import { BetrayalsResourceCosts } from './BetrayalsResourceCosts'
+import { confrontationDialogue } from './confrontationDialogue'
 import type { IncomingAction, IncomingInteraction } from './incoming'
 import { isPremiumCastleChoice } from './premiumAccess'
 import type { IncomingAnswer } from './run'
@@ -36,7 +37,7 @@ type Props = {
   onOpenIntel?: (guestId: string) => void
 }
 
-type BlockedReply = { reason: string } | { resource: keyof SocialResources; cost: number }
+type BlockedReply = { resource: keyof SocialResources; cost: number }
 
 function InboxReplyDialog({
   block,
@@ -51,14 +52,12 @@ function InboxReplyDialog({
 }) {
   const { t } = useBetrayalsLanguage()
   const ref = useRef<HTMLDialogElement>(null)
-  const resource = 'resource' in block ? BETRAYALS_RESOURCE_NAMES[block.resource] : undefined
-  const help = 'resource' in block ? BETRAYALS_RESOURCE_HELP[block.resource] : undefined
+  const resource = BETRAYALS_RESOURCE_NAMES[block.resource]
+  const help = BETRAYALS_RESOURCE_HELP[block.resource]
   const title =
     resource === 'Energy' && availableEnergy === 0
-      ? 'Out of Energy'
-      : resource
-        ? t('Not enough {resource}', { resource: t(resource) })
-        : 'Reply unavailable'
+      ? t('Out of Energy')
+      : t('Not enough {resource}', { resource: t(resource) })
 
   useEffect(() => {
     const dialog = ref.current
@@ -76,11 +75,7 @@ function InboxReplyDialog({
       ref={ref}
       className="betrayals-utility-dialog betrayals-inbox__reply-dialog"
       aria-labelledby="betrayals-inbox-reply-title"
-      aria-describedby={
-        help
-          ? 'betrayals-inbox-reply-description betrayals-inbox-reply-help'
-          : 'betrayals-inbox-reply-description'
-      }
+      aria-describedby="betrayals-inbox-reply-description betrayals-inbox-reply-help"
       onCancel={(event) => {
         event.preventDefault()
         event.stopPropagation()
@@ -92,17 +87,12 @@ function InboxReplyDialog({
     >
       <div className="betrayals-utility-dialog__inner">
         <header className="betrayals-utility-dialog__header">
-          <h2 id="betrayals-inbox-reply-title">{t(title)}</h2>
+          <h2 id="betrayals-inbox-reply-title">{title}</h2>
         </header>
         <p id="betrayals-inbox-reply-description">
-          {'reason' in block
-            ? t(block.reason)
-            : t('This reply costs {cost} {resource}.', {
-                cost: block.cost,
-                resource: t(resource ?? ''),
-              })}
+          {t('This reply costs {cost} {resource}.', { cost: block.cost, resource: t(resource) })}
         </p>
-        {help && <p id="betrayals-inbox-reply-help">{t(help)}</p>}
+        <p id="betrayals-inbox-reply-help">{t(help)}</p>
         {resource === 'Energy' && energyRecharge && (
           <BetrayalsEnergyRecharge
             amount={INBOX_RECHARGE_ENERGY}
@@ -138,6 +128,12 @@ const cards: Record<IncomingInteraction['kind'], ConversationCard> = {
     label: 'Castle conversation',
     priority: 'low',
     choices: { dismiss: 'Pass' },
+  },
+  'table-aftermath': {
+    icon: 'check_in',
+    label: 'After the Round Table',
+    priority: 'medium',
+    choices: { engage: 'Hear their side', dismiss: 'Pass' },
   },
   confidence: {
     icon: 'check_in',
@@ -203,7 +199,7 @@ function InboxVipEye({ feature }: { feature: 'Reality Mode' | 'My Pulse' }) {
 }
 
 function outcome(
-  { response, kind, speaker, target, castleMoment }: IncomingInteraction,
+  { response, kind, speaker, target, castleMoment, coordinatedVote }: IncomingInteraction,
   t: ReturnType<typeof useBetrayalsLanguage>['t']
 ) {
   const name = speaker.name
@@ -231,7 +227,14 @@ function outcome(
   if (kind === 'shield-gift')
     return t('The handoff from {name} was recorded in your private notes.', { name })
   if (kind === 'shield-message') return t('You heard what {name} had to say.', { name })
+  if (kind === 'table-aftermath' && response === 'engage')
+    return t('You took a moment to hear their side.')
   if (response === 'dismiss') return t('You let {name} go.', { name })
+  if (response === 'listen' && target && coordinatedVote)
+    return t('You heard {name}’s plan for shifting the vote toward {target}.', {
+      name,
+      target: target.name,
+    })
   if (response === 'listen')
     return target
       ? t('{name} shared their suspicion of {target}.', { name, target: target.name })
@@ -268,6 +271,8 @@ function InboxMessage({
   const cardRef = useRef<HTMLDivElement>(null)
   const { id, kind, speaker, response, text, shieldFollowUp } = interaction
   const moment = interaction.castleMoment
+  const confrontation = interaction.confrontation
+  const confrontationReply = confrontation?.reply
   const { icon, label, choices, priority } = cards[kind]
   const unread = !read && !response
   const replies = []
@@ -281,11 +286,11 @@ function InboxMessage({
   if (shieldFollowUp?.plan) replies.push(shieldPlanReplies[shieldFollowUp.plan])
   const showFeedback = Boolean(response || replies.length)
   const showActions = !response || hasOpenFollowUp(interaction)
-  const answers: readonly IncomingAnswer[] = moment
-    ? interaction.required
+  const answers: readonly IncomingAnswer[] = confrontation
+    ? []
+    : moment
       ? ['dismiss']
-      : []
-    : ['engage', 'listen', 'dismiss']
+      : ['engage', 'listen', 'dismiss']
   const reportGuest = moment?.reportGuestId
   const callbackGuest = moment?.callbackGuestId
   function intelLink(guestId: string, label: string) {
@@ -378,10 +383,30 @@ function InboxMessage({
       </div>
       {moment?.callback && <p className="inbox-item__outcome">{t(moment.callback)}</p>}
       <p className="inbox-item__text">{t(text)}</p>
+      {!response && interaction.voteAgreement === 'spent' && (
+        <p className="inbox-item__outcome">
+          {t('You have already reconsidered this with them today.')}
+        </p>
+      )}
       {showFeedback && (
         <div className="inbox-item__feedback betrayals-inbox__result">
           <div className="betrayals-inbox__response" aria-label={t('Response')} aria-live="polite">
-            {replies.length > 0 ? (
+            {confrontationReply ? (
+              <>
+                <p className="betrayals-inbox__player-line">
+                  <strong>{t('You')}</strong>{' '}
+                  {t(confrontationDialogue[confrontationReply.choice].line)}
+                </p>
+                <p className="inbox-item__outcome">
+                  <strong>{castName(speaker.id, speaker.name)}</strong>{' '}
+                  {t(
+                    confrontationDialogue[confrontationReply.choice].replies[
+                      confrontationReply.outcome
+                    ]
+                  )}
+                </p>
+              </>
+            ) : replies.length > 0 ? (
               replies.map((reply) => (
                 <p className="inbox-item__outcome" key={reply}>
                   {t(reply)}
@@ -402,6 +427,20 @@ function InboxMessage({
             moment ? 'inbox-item__actions betrayals-inbox__castle-actions' : 'inbox-item__actions'
           }
         >
+          {confrontation &&
+            !response &&
+            (Object.keys(confrontationDialogue) as (keyof typeof confrontationDialogue)[]).map(
+              (choice) => (
+                <button
+                  key={choice}
+                  type="button"
+                  className="inbox-action inbox-action--neutral"
+                  onClick={() => onRespond(id, choice)}
+                >
+                  {t(confrontationDialogue[choice].label)}
+                </button>
+              )
+            )}
           {response !== 'dismiss' && shieldFollowUp?.canRequest && (
             <button
               type="button"
@@ -421,7 +460,7 @@ function InboxMessage({
             </button>
           )}
           {!response &&
-            moment?.options.map(({ action, label, cost, reason, shortfall }) => {
+            moment?.options.map(({ action, label, cost, shortfall }) => {
               const locked = !hasRealityMode && isPremiumCastleChoice(action)
               return (
                 <button
@@ -430,10 +469,9 @@ function InboxMessage({
                   className="inbox-action inbox-action--neutral betrayals-inbox__reply"
                   aria-description={locked ? t('Reality Mode feature') : undefined}
                   onClick={(event) => {
-                    if (!shortfall && !reason) return onRespond(id, action)
+                    if (!shortfall) return onRespond(id, action)
                     event.currentTarget.focus()
-                    if (shortfall) onBlockedReply({ resource: shortfall, cost: cost[shortfall] })
-                    else if (reason) onBlockedReply({ reason })
+                    onBlockedReply({ resource: shortfall, cost: cost[shortfall] })
                   }}
                 >
                   <span>{t(label)}</span>
@@ -446,7 +484,13 @@ function InboxMessage({
             })}
           {!response &&
             answers.map((answer) => {
-              const choice = choices[answer]
+              if (answer === 'engage' && interaction.voteAgreement === 'spent') return null
+              const choice =
+                answer === 'engage' && interaction.voteAgreement === 'current'
+                  ? 'Keep our plan'
+                  : answer === 'listen' && interaction.coordinatedVote
+                    ? 'Hear the plan'
+                    : choices[answer]
               return choice ? (
                 <button
                   key={answer}
@@ -458,15 +502,18 @@ function InboxMessage({
                 </button>
               ) : null
             })}
-          {!response && kind === 'vote-plan' && onDiscussVote && (
-            <button
-              type="button"
-              className="inbox-action inbox-action--neutral"
-              onClick={() => onDiscussVote(speaker.id)}
-            >
-              {t('Counter in Social')}
-            </button>
-          )}
+          {!response &&
+            kind === 'vote-plan' &&
+            interaction.voteAgreement !== 'spent' &&
+            onDiscussVote && (
+              <button
+                type="button"
+                className="inbox-action inbox-action--neutral"
+                onClick={() => onDiscussVote(speaker.id)}
+              >
+                {t('Counter in Social')}
+              </button>
+            )}
         </div>
       )}
     </div>

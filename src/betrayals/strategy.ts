@@ -1,5 +1,6 @@
 import { getSocialPersonality } from '../social/socialPersonalityBank.ts'
 import { mulberry32 } from '../store/rng.ts'
+import { confrontationBanishmentPressure } from './betrayerConfrontation.ts'
 import { incidentPressure } from './intel.ts'
 import { investigationPressure } from './investigationEvidence.ts'
 import { nightShieldReads } from './nightShields.ts'
@@ -7,6 +8,7 @@ import { castleRoleFor } from './castleRoles.ts'
 import { getSocialView, hasAlliance, relationship } from './perception.ts'
 import { hashId, viewFor } from './run.ts'
 import type { Ballot, Phase, Role, Run, SocialEntry, TableArgument } from './run.ts'
+import { tableRevengeWeight } from './tableConsequences.ts'
 
 type Perspective = {
   actorId: string
@@ -35,6 +37,7 @@ type Perspective = {
   revealedBetrayer?: string
   finalePressure?: { id: string; strength: number }
   nightPitch?: { id: string; weight: number }
+  confrontation?: { targetId: string; pressure: number }
 }
 
 export function resolutionPerspective(
@@ -75,6 +78,7 @@ export function resolutionPerspective(
     finale && finalVote && run.seats.some(({ id, exit }) => id === finale.guestId && !exit)
   const skepticism = honestMemory ? getSocialPersonality(actorId).strategicCalculation : 0
   const bond = honestMemory ? relationship(run.social, actorId, run.humanId).bond : 0
+  const confrontationPressure = confrontationBanishmentPressure(run, actorId)
   return {
     actorId,
     role: view.role ?? 'loyal',
@@ -99,6 +103,10 @@ export function resolutionPerspective(
     ),
     provisionalTarget: run.dayFlow?.provisional?.[actorId],
     nightWitnesses: run.lastTable?.witnesses,
+    confrontation:
+      confrontationPressure > 0
+        ? { targetId: run.humanId, pressure: confrontationPressure }
+        : undefined,
     revealedBetrayer: run.seats.find(
       ({ id, exit }) => id === run.lastTable?.banishedId && exit?.revealedRole === 'betrayer'
     )?.id,
@@ -113,10 +121,20 @@ export function resolutionPerspective(
 }
 
 function privateSignals({ actorId, day, ownConversations, spokenReports }: Perspective) {
-  const activePacts = new Map<string, string>()
+  const activePacts = new Map<string, SocialEntry>()
   const caseFor = new Map<string, number>()
   const caseAgainst = new Map<string, number>()
   const rumors = new Map<string, Set<string>>()
+  const currentSuspicions = new Map<string, SocialEntry>()
+  for (const entry of ownConversations) {
+    if (
+      entry.kind === 'share-suspicion' &&
+      entry.reaction === 'landed' &&
+      entry.recipientId === actorId &&
+      entry.day >= day - 1
+    )
+      currentSuspicions.set(entry.day + ':' + entry.actorId, entry)
+  }
   for (const entry of ownConversations) {
     const { suspectId, kind, recipientId, actorId: speaker } = entry
     if (!suspectId) continue
@@ -125,13 +143,15 @@ function privateSignals({ actorId, day, ownConversations, spokenReports }: Persp
       (incoming || speaker === actorId) &&
       kind === 'vote-plan' &&
       entry.day === day &&
-      entry.accepted &&
-      (!entry.witnessReportId || spokenReports?.has(entry.witnessReportId)) &&
-      !entry.pledgeResult
+      entry.accepted
     ) {
-      activePacts.set(incoming ? speaker : recipientId, suspectId)
+      activePacts.set(incoming ? speaker : recipientId, entry)
     }
     if (!incoming || entry.day < day - 1) continue
+    if (kind === 'share-suspicion' && currentSuspicions.get(entry.day + ':' + speaker) !== entry)
+      continue
+    if (kind === 'plan-diversion' && entry.day === day && entry.accepted)
+      caseFor.set(suspectId, Math.max(caseFor.get(suspectId) ?? 0, 0.34))
     if (kind === 'question' || (kind === 'share-suspicion' && entry.reaction === 'landed')) {
       const speakers = rumors.get(suspectId) ?? new Set<string>()
       speakers.add(speaker)
@@ -148,7 +168,9 @@ function privateSignals({ actorId, day, ownConversations, spokenReports }: Persp
   }
 
   const pactSupport = new Map<string, number>()
-  for (const [peerId, suspectId] of activePacts) {
+  for (const [peerId, { suspectId, witnessReportId, pledgeResult }] of activePacts) {
+    if (!suspectId || pledgeResult || (witnessReportId && !spokenReports?.has(witnessReportId)))
+      continue
     const { reliability } = relationship(ownConversations, actorId, peerId)
     const weight =
       (hasAlliance(ownConversations, actorId, peerId) ? 0.64 : 0.48) + reliability * 0.25
@@ -252,7 +274,16 @@ function scoreChoice(
           0.48 + personality.loyalty * 0.36 - (publicHeat + Math.max(0, suspicion)) * 0.52
         )
       : 0
-  const read = uncertainty + suspicion - teammateCost - bond * (0.22 + personality.loyalty * 0.28)
+  const revenge = tableRevengeWeight(ownConversations, seed, day, id, actorId)
+  const confrontation =
+    perspective.confrontation?.targetId === id ? perspective.confrontation.pressure : 0
+  const read =
+    uncertainty +
+    suspicion +
+    revenge +
+    confrontation -
+    teammateCost -
+    bond * (0.22 + personality.loyalty * 0.28)
   if (context === 'case') return read
 
   const rumorSupport = Math.min(0.16, (signals.rumors.get(id)?.size ?? 0) * 0.065)

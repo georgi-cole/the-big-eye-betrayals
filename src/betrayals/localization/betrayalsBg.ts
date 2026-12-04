@@ -3,6 +3,7 @@ import { numberGuessQuestionsBg } from './numberGuessQuestionsBg'
 import { numberTriviaQuestionsBg } from './numberTriviaQuestionsBg'
 import { betrayalsStrategyChallengesBg } from './strategyChallengesBg'
 import { castleLifeBg } from './castleLifeBg'
+import { confrontationBg } from './confrontationBg'
 import { castleChallengeGameplayBg } from './castleChallengeGameplayBg'
 import { gridOfLuckEventsBg } from './gridOfLuckEventsBg'
 import { betrayalsHandbookBg } from './handbookBg'
@@ -13,6 +14,7 @@ import { percentagePromptsC } from './percentagePromptsC'
 import { quickTapBg } from './quickTapBg'
 import { betrayalsNarrativeBg } from './narrativeBg'
 import { betrayalsRoundAndGamesBg } from './roundAndGamesBg'
+import { roundTableVoicesBg } from './roundTableVoices'
 import { betrayalsSeasonBg } from './seasonBg'
 import { settingsAndStoreBg } from './settingsAndStoreBg'
 import { betrayalsSocialBg } from './socialBg'
@@ -23,11 +25,13 @@ export const betrayalsBg: Readonly<Record<string, string>> = {
   ...numberTriviaQuestionsBg,
   ...betrayalsSeasonBg,
   ...castleLifeBg,
+  ...confrontationBg,
   ...betrayalsHandbookBg,
   ...betrayalsTutorialBg,
   ...betrayalsNarrativeBg,
   ...castleChallengeGameplayBg,
   ...betrayalsRoundAndGamesBg,
+  ...roundTableVoicesBg,
   ...quickTapBg,
   ...percentagePromptsA,
   ...percentagePromptsB,
@@ -267,8 +271,8 @@ export const betrayalsBg: Readonly<Record<string, string>> = {
   'Save for later': 'Запази за по-късно',
   'Abandon the castle': 'Откажи се от сезона',
   'Recharge Social Energy': 'Възстанови енергия за общуване',
-  "Today's ad recharge has already been used.":
-    'Вече използва днешното възстановяване на енергия с реклама.',
+  'You have used all {limit} ad recharges for today.':
+    'Достигна лимита от {limit} зареждания с реклама за деня.',
   'Back to rewind': 'Към връщането назад',
   'A second chance': 'Втори шанс',
   'A short break': 'Кратка пауза',

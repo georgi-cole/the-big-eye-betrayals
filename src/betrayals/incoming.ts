@@ -2,6 +2,12 @@ import { getVoiceProfile, pickVariantText } from '../social/interactionVariantBa
 import type { VariantFamily, VoiceTag } from '../social/interactionVariantBank.ts'
 import { SOCIAL_RESOURCE_CALIBRATION as calibration } from '../social/socialResourceCalibration.ts'
 import { mulberry32 } from '../store/rng.ts'
+import {
+  BETRAYER_CONFRONTATION_CHOICES,
+  judgeBetrayerReply,
+  type BetrayerConfrontation,
+  type BetrayerConfrontationChoice,
+} from './betrayerConfrontation.ts'
 import { castleSocialMoment, closeCastleMoment, playCastleChoice } from './castleLife.ts'
 import { CASTLE_CHOICES } from './castleLifeBank.ts'
 import type { CastleChoice } from './castleLifeBank.ts'
@@ -23,8 +29,10 @@ import { respondToShieldFollowUp, shieldFollowUpFor } from './shieldSocial.ts'
 import type { ShieldFollowUpAction } from './shieldSocial.ts'
 import {
   applySocialMove,
+  discussedToday,
   getSocialView,
   hasAlliance,
+  hasSocialStrain,
   isKnownConclaveTeammate,
   latestPact,
   rapport,
@@ -32,6 +40,7 @@ import {
 import { recordSocialWallet } from './socialResources.ts'
 import { chooseTarget, resolutionPerspective } from './strategy.ts'
 import { voteOfferId } from './votePlans.ts'
+import { publicTableMemory, tableAftermathFor } from './tableConsequences.ts'
 
 type OrdinaryEncounter = 'confidence' | 'alliance' | 'vote-plan'
 type EncounterKind =
@@ -41,7 +50,12 @@ type EncounterKind =
   | 'shield-gift'
   | 'shield-request'
   | 'castle-moment'
-export type IncomingAction = IncomingAnswer | ShieldFollowUpAction | CastleChoice
+  | 'table-aftermath'
+export type IncomingAction =
+  | IncomingAnswer
+  | ShieldFollowUpAction
+  | CastleChoice
+  | BetrayerConfrontationChoice
 
 export type IncomingInteraction = {
   id: string
@@ -52,8 +66,11 @@ export type IncomingInteraction = {
   title?: string
   response?: IncomingAnswer
   required?: boolean
+  voteAgreement?: 'current' | 'spent'
+  coordinatedVote?: boolean
   castleMoment?: ReturnType<typeof castleSocialMoment>
   shieldFollowUp?: ReturnType<typeof shieldFollowUpFor>
+  confrontation?: { reply?: Pick<BetrayerConfrontation, 'choice' | 'outcome'> }
 }
 
 function family(
@@ -467,8 +484,49 @@ function ordinaryIncomingInteractions(run: Run): IncomingInteraction[] {
   const earlier = run.social.filter(({ day }) => day < run.day)
   const earlierRun = { ...run, social: earlier }
   const active = run.seats.filter(({ id, exit }) => id !== run.humanId && !exit)
-  const speakers = active
-    .map((speaker) => {
+  const aftermath = active.map((speaker) => ({
+    speaker,
+    reaction: tableAftermathFor(earlierRun, speaker.id),
+  }))
+  const explanation = aftermath
+    .map(({ speaker, reaction }) => ({
+      speaker,
+      reaction,
+      teammate: isKnownConclaveTeammate(run, speaker.id),
+      ...publicTableMemory(earlier, run.humanId, speaker.id, run.day - 1, run.day - 1),
+    }))
+    .filter(
+      ({ reaction, teammate, spoke, voted }) =>
+        reaction === 'explain' || (teammate && spoke && voted)
+    )
+    .sort((left, right) => right.strain - left.strain)[0]
+  if (explanation) {
+    const { speaker, teammate, voted } = explanation
+    const id = `${run.day}:table-aftermath:${run.seats.indexOf(speaker) + 1}`
+    const reply = run.private.betrayerConfrontations?.find(
+      (record) => record.day === run.day && record.guestId === speaker.id
+    )
+    messages.push({
+      id,
+      kind: 'table-aftermath',
+      speaker,
+      text: teammate
+        ? 'Can we talk about yesterday? I want to know if that was the plan or if I need to watch my back with you.'
+        : voted
+          ? 'You put my name down yesterday. I’m telling you I’m Loyal. Ask me how I came to my vote.'
+          : 'I thought about what you said at the Table. There is a side of it you did not hear.',
+      response: run.incomingResponses?.[id],
+      confrontation: teammate
+        ? { reply: reply && { choice: reply.choice, outcome: reply.outcome } }
+        : undefined,
+    })
+  }
+  const speakers = aftermath
+    .filter(
+      ({ speaker, reaction }) =>
+        speaker.id !== explanation?.speaker.id && reaction !== 'distance' && reaction !== 'revenge'
+    )
+    .map(({ speaker }) => {
       const trust = rapport(earlier, run.humanId, speaker.id)
       return { speaker, trust, initiative: random() + trust * 0.4 }
     })
@@ -527,7 +585,23 @@ export function getIncomingInteractions(
   t?: Parameters<typeof castleSocialMoment>[1]
 ): IncomingInteraction[] {
   if (run.phase === 'round-table') return []
-  const ordinary = ordinaryIncomingInteractions(run)
+  const ordinary = ordinaryIncomingInteractions(run).map((interaction): IncomingInteraction => {
+    const { kind, target, speaker, response } = interaction
+    if (kind !== 'vote-plan' || !target) return interaction
+    const encounter = isKnownConclaveTeammate(run, speaker.id)
+      ? { ...interaction, coordinatedVote: true }
+      : interaction
+    if (response) return encounter
+    const pact = latestPact(run.social, run.humanId, speaker.id, run.day)
+    if (pact?.suspectId === target.id) return { ...encounter, voteAgreement: 'current' }
+    const blocked = discussedToday(
+      run.social,
+      { kind, actorId: run.humanId, recipientId: speaker.id },
+      run.day,
+      true
+    )
+    return blocked ? { ...encounter, voteAgreement: 'spent' } : encounter
+  })
   const castleMoment = castleSocialMoment(run, t)
   const speaker = castleMoment && run.seats.find(({ id }) => id === castleMoment.guestId)
   if (!castleMoment || !speaker) return ordinary
@@ -573,11 +647,18 @@ function responseEntry(
   }
   if (answer === 'dismiss' || kind === 'shield-message' || kind === 'shield-gift') return
   if (kind === 'vote-plan' && target) {
-    return answer === 'engage'
-      ? { ...participants, kind: 'vote-plan', suspectId: target.id, accepted: true }
-      : { ...participants, kind: 'question', suspectId: target.id }
+    if (answer !== 'engage') {
+      if (encounter.coordinatedVote) return
+      return { ...participants, kind: 'question', suspectId: target.id }
+    }
+    if (encounter.voteAgreement === 'current') return
+    return { ...participants, kind: 'vote-plan', suspectId: target.id, accepted: true }
   }
   if (answer === 'listen') return
+  if (kind === 'table-aftermath')
+    return hasSocialStrain(run.social, speaker.id, run.humanId)
+      ? { ...participants, kind: 'mend-fences', reaction: 'repaired' }
+      : undefined
   if (kind === 'confidence') return { ...participants, kind: 'rapport' }
   if (!hasAlliance(run.social, speaker.id, run.humanId)) {
     return { ...participants, kind: 'alliance', accepted: true }
@@ -593,6 +674,33 @@ export function respondToIncomingInteraction(
   if (!isCurrentCommand(run, token)) return run
   const encounter = getIncomingInteractions(run).find(({ id }) => id === interactionId)
   if (!encounter) return run
+  if (encounter.confrontation) {
+    const choice = BETRAYER_CONFRONTATION_CHOICES.find((choice) => choice === answer)
+    if (!choice || encounter.response || encounter.confrontation.reply || run.presentation?.length)
+      return run
+    const { id: guestId } = encounter.speaker
+    const reply = judgeBetrayerReply(run, guestId, choice)
+    const entry: SocialEntry | undefined =
+      reply.outcome === 'pretended'
+        ? undefined
+        : {
+            day: run.day,
+            actorId: run.humanId,
+            recipientId: guestId,
+            kind: 'mend-fences',
+            reaction: reply.outcome === 'believed' ? 'repaired' : 'backfired',
+          }
+    return {
+      ...run,
+      revision: run.revision + 1,
+      private: {
+        ...run.private,
+        betrayerConfrontations: [...(run.private.betrayerConfrontations ?? []), reply],
+      },
+      social: entry ? [...run.social, entry] : run.social,
+      incomingResponses: { ...run.incomingResponses, [interactionId]: 'engage' },
+    }
+  }
   if (encounter.kind === 'castle-moment') {
     if (encounter.response || run.presentation?.length) return run
     if (answer === 'dismiss') return { ...closeCastleMoment(run), revision: run.revision + 1 }
@@ -609,7 +717,8 @@ export function respondToIncomingInteraction(
     }
   }
   const reply = INCOMING_ANSWERS.find((reply) => reply === answer)
-  if (!reply || encounter.response) return run
+  if (!reply || encounter.response || (reply === 'engage' && encounter.voteAgreement === 'spent'))
+    return run
   if (encounter.kind === 'shield-request') {
     if (answer === 'listen') return run
     const next =
