@@ -19,6 +19,7 @@ import {
   rankPlayersByRoundPerformance,
   rankSoloRushPlayers,
   resolveChainAction,
+  resolveChainOfGreedParticipants,
   resolvePawnedRoundBank,
   resolveVoteElimination,
   type ChainOfGreedPlayerState,
@@ -62,6 +63,23 @@ function buildPlayer(id: string): ChainOfGreedPlayerState {
 }
 
 describe('chainOfGreedLogic', () => {
+  it('keeps the human in the field when the safety challenge shuffles them past the player cap', () => {
+    const guests = Array.from({ length: 24 }, (_, index) => ({
+      id: `guest-${index}`,
+      name: `Guest ${index}`,
+      isHuman: false,
+      precomputedScore: 50,
+      previousPR: null,
+    }))
+    const human = { ...guests[0], id: 'human', name: 'You', isHuman: true }
+    const participants = resolveChainOfGreedParticipants({ participants: [...guests, human] })
+
+    expect(participants.map(({ id }) => id)).toEqual([
+      ...guests.slice(0, 15).map(({ id }) => id),
+      human.id,
+    ])
+  })
+
   it('keeps a second-place finisher out of Reverse Time despite a zero prize payout', () => {
     const players = ['human', 'winner', 'third', 'last'].map(buildPlayer)
     const scores = { human: 800, winner: 875, third: 700, last: 625 }

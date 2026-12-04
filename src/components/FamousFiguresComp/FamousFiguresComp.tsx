@@ -770,19 +770,6 @@ export default function FamousFiguresComp({
     ? 0
     : participantIds.filter((id) => (ff.playerRoundCursor[id] ?? 0) < ff.totalRounds).length
 
-  const timerPct = (() => {
-    const dur = PHASE_DURATIONS[ff.timerPhase] ?? 15000
-    if (dur === 0) return 0
-    return Math.max(0, Math.min(100, (timerSecs / (dur / 1000)) * 100))
-  })()
-
-  const timerClass =
-    timerPct > 50
-      ? 'ff-timer-fill'
-      : timerPct > 25
-        ? 'ff-timer-fill ff-timer-fill--warning'
-        : 'ff-timer-fill ff-timer-fill--danger'
-
   // ── Render: loading ───────────────────────────────────────────────────────
   if (ff.status === 'idle') {
     return (
@@ -1017,10 +1004,7 @@ export default function FamousFiguresComp({
           aria-label={bt('Timer: {p0} seconds remaining', { p0: String(timerSecs) })}
           role="timer"
         >
-          <div className="ff-timer-bar">
-            <div className={timerClass} style={{ width: `${timerPct}%` }} aria-hidden="true" />
-          </div>
-          <span className="ff-timer-label">{timerSecs}s</span>
+          {timerSecs}s
         </div>
       )}
 
