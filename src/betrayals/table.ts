@@ -1,4 +1,5 @@
 import { getSocialPersonality } from '../social/socialPersonalityBank.ts'
+import { activeConfrontation } from './betrayerConfrontation.ts'
 import { mulberry32, seededPick, seededPickN } from '../store/rng.ts'
 import {
   MAX_TABLE_INTERACTIONS,
@@ -19,7 +20,7 @@ import type {
 import { openLoyalSweep, settleRun } from './settlement.ts'
 import { fireRulesFor } from './fireRules.ts'
 import { argumentBasis, hearArgument, relationship, trackRecord } from './perception.ts'
-import { getSocialView, settleVotePacts } from './social.ts'
+import { getSocialView, latestPublicCover, settleVotePacts } from './social.ts'
 import { chooseTarget, resolutionPerspective } from './strategy.ts'
 import { activeLead, canPresentEvidence, evidenceSpeech, voluntaryWitness } from './intel.ts'
 import { tableDialogue, tableExchangeDialogue } from './tableDialogue.ts'
@@ -50,6 +51,7 @@ import {
   unsealSecretBetrayer,
 } from './castleRoleEvents.ts'
 import { shieldRoll } from './nightShields.ts'
+import { rememberOpenBallot, rememberTableSpeech } from './tableConsequences.ts'
 
 export type { Ballot } from './run.ts'
 
@@ -210,7 +212,18 @@ function nextTableBatch(run: Run, heard: readonly TableArgument[] = []): TableAr
     // Give the person named a turn to cross-check the case. They are still choosing
     // their own ballot, and a human only speaks through their own chosen actions.
     const reply = calledOut && (last.tone === 'forceful' || last.basis !== 'impression')
-    const id = reply ? last.targetId : waiting.values().next().value
+    const covering =
+      last && !last.stance && last.targetId === run.humanId
+        ? [...waiting].find(
+            (guestId) =>
+              guestId !== last.speakerId &&
+              latestPublicCover(run.social, last.targetId, guestId, run.day) === 'arrange-cover' &&
+              activeConfrontation(run, guestId)?.outcome !== 'retaliates' &&
+              tableTargets(run, guestId).includes(last.targetId) &&
+              hearArgument(run, guestId, last) < 0.2
+          )
+        : undefined
+    const id = reply ? last.targetId : (covering ?? waiting.values().next().value)
     if (!id) break
     waiting.delete(id)
     const eligible = tableTargets(run, id)
@@ -228,7 +241,14 @@ function nextTableBatch(run: Run, heard: readonly TableArgument[] = []): TableAr
     const conversations = getSocialView(run, id)
     if (last && !last.stance && eligible.includes(last.targetId)) {
       const { bond } = relationship(conversations, id, last.targetId)
-      if (bond >= 0.24 && hearArgument(run, id, last) < 0.13) {
+      const cover = latestPublicCover(conversations, last.targetId, id, run.day)
+      const refusesCover =
+        cover === 'keep-distance' ||
+        (last.targetId === run.humanId && activeConfrontation(run, id)?.outcome === 'retaliates')
+      if (
+        id === covering ||
+        (!refusesCover && bond >= 0.24 && hearArgument(run, id, last) < 0.13)
+      ) {
         argumentsSoFar.push(
           makeArgument(run, id, {
             targetId: last.targetId,
@@ -347,6 +367,7 @@ function updateDiscussion(
     const argument = makeArgument(run, run.humanId, choice)
     if (keepOpen) argument.exchange = true
     tableArguments.push(argument)
+    social = rememberTableSpeech(run, argument)
     if (argument.evidence === 'name-source' && lead) {
       // Naming a private source can strain that relationship. It changes no one's role evidence.
       social = [
@@ -472,7 +493,12 @@ export function tableSwayResponse(run: Run, t = formatInvestigationMessage): str
 
 export function buildTableBallots(run: Run, humanTarget?: string): Ballot[] {
   const tableArguments = argumentsAtTable(run)
-  const debate = { ...run, tableArguments }
+  // The debate can move tonight's ballot, but personal fallout affects later votes.
+  const debate = {
+    ...run,
+    social: run.social.filter((entry) => entry.kind !== 'table-pressure' || entry.day < run.day),
+    tableArguments,
+  }
   // Only spoken positions can create momentum. The count reveals the sealed ballots later.
   const heard = new Map<string, TableArgument[]>()
   for (const statement of tableArguments) {
@@ -634,8 +660,12 @@ export function advanceTableRound(run: Run, token: CommandToken): Run {
     revision: run.revision + 1,
     tableRound: count.round + 1,
     social:
-      count.round === 1 && run.phase === 'round-table'
-        ? settleVotePacts(run, count.ballots)
+      run.phase === 'round-table'
+        ? rememberOpenBallot(
+            run,
+            count.round === 1 ? settleVotePacts(run, count.ballots) : run.social,
+            count.ballots
+          )
         : run.social,
     tableCount: undefined,
   }
@@ -695,10 +725,13 @@ export function revealTable(run: Run, token: CommandToken): Run {
     caseReviews: revealedRole
       ? reviewCases(run, campaigns, outcome.banishedId, revealedRole)
       : run.caseReviews,
-    social:
-      !outcome.blind && run.tableCount?.round === 1
-        ? settleVotePacts(run, run.tableCount.ballots)
-        : run.social,
+    social: outcome.blind
+      ? run.social
+      : rememberOpenBallot(
+          run,
+          run.tableCount?.round === 1 ? settleVotePacts(run, run.tableCount.ballots) : run.social,
+          run.tableCount?.ballots
+        ),
     tableRound: undefined,
     tableCount: undefined,
     tableSway: undefined,

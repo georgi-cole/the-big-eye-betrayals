@@ -58,8 +58,16 @@ test('QA jumps to real castle phases and keeps only the landing presentation', (
   assert.deepEqual(shieldDeals.presentation, ['safety-results'])
 
   const finalFive = simulateCastleQa(shieldDeals, 'final-challenge')
-  assert.equal(finalFive?.seats.filter(({ exit }) => !exit).length, 5)
   assert.equal(finalFive.phase, 'final-challenge')
+  if (finalFive.loyalSweep) {
+    // A sweep can start qualifying finalists while more than five Loyals remain.
+    assert.ok(finalFive.seats.filter(({ exit }) => !exit).length >= 5)
+    const qualified = simulateCastleQa(finalFive, 'phase')
+    assert.equal(qualified?.phase, 'end-vote')
+    assert.equal(qualified.loyalSweep?.finalists?.length, 5)
+  } else {
+    assert.equal(finalFive.seats.filter(({ exit }) => !exit).length, 5)
+  }
   assert.equal(finalFive.result, undefined)
   assert.deepEqual(finalFive.economy, run.economy)
 })

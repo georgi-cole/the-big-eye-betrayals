@@ -77,8 +77,14 @@ export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
     'В „Общуване“ избери гост и опитай приятелско действие като „Спечели доверие“, за да натрупаш влияние.',
   [BETRAYALS_RESOURCE_HELP.info]:
     'В „Общуване“ използвай „Чуй подозрение“ или „Разгледай замъка“, за да събереш информация.',
-  'At zero Energy, you can watch one available ad per real day. It restores {social} Energy in Social or {inbox} Energy in the Inbox when you tap a reply you cannot afford.':
-    'При нулева енергия можеш да гледаш по една налична реклама на календарен ден. Тя възстановява {social} енергия в „Общуване“ или {inbox} енергия във „Входящи“, когато избереш отговор, за който нямаш достатъчно енергия.',
+  'At zero Energy, you can watch up to {count} available ads per real day across Social and the Inbox. An ad restores {social} Energy in Social or {inbox} Energy when you try to reply in the Inbox.':
+    'При нулева енергия можеш да гледаш общо до {count} налични реклами на календарен ден. Всяка дава {social} енергия в „Общуване“ или {inbox} енергия при опит за отговор във „Входящи“.',
+  'Once you know a fellow Betrayer from the Conclave, you can plan a diversion, ask them to back you in public or agree to keep your distance. They can refuse. A new accepted agreement replaces your previous plan for public cover that day.':
+    'Щом се опознаете в Конклава, можете да отклоните подозренията, да се подкрепите пред останалите или да се уговорите да пазите дистанция. Другият гост може да откаже. Ако се разберете отново, новата уговорка заменя предишната за деня.',
+  'If you turn the Round Table against a fellow Betrayer, they may confront you in private. Your reply can repair the relationship or give them a reason to come after you.':
+    'Ако настроиш Кръглата маса срещу друг предател, може да ти потърси сметка насаме. Отговорът ти може да оправи отношенията ви или да му даде повод да действа срещу теб.',
+  'Guests remember who made a case or voted against them. In Social, you can revise a vote plan once and share one revised suspicion per guest each day.':
+    'Гостите помнят кой ги е обвинил или е гласувал срещу тях. Всеки ден с всеки гост в „Общуване“ можеш веднъж да промениш плана за гласуване и веднъж да споделиш ново подозрение.',
   'Rewind, rewards and saving': 'Връщане в играта, награди и запазване',
   'If the game offers Rewind after elimination, watch an ad to try again from the last checkpoint. When the start of the day is available, you can try the challenges again. You can also leave the castle or open advertising privacy settings.':
     'Ако след отпадане можеш да се върнеш в играта, гледай реклама, за да опиташ пак от последния запазен момент. Ако се върнеш в началото на деня, можеш да повториш изпитанията. Можеш също да напуснеш замъка или да отвориш настройките за поверителност на рекламите.',

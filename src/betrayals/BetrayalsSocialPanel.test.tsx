@@ -40,6 +40,44 @@ describe('Betrayals private conversations', () => {
 
   afterEach(() => vi.restoreAllMocks())
 
+  it('only offers private coordination with a Betrayer the player has met', () => {
+    const onMove = vi.fn()
+    render(
+      <BetrayalsSocialPanel
+        actorId="human"
+        prospects={prospects}
+        resources={resources}
+        phase="social"
+        initialContact="ren"
+        betrayerContactIds={['ren', 'sable']}
+        onClose={vi.fn()}
+        onMove={onMove}
+      />
+    )
+    expect(screen.getByRole('button', { name: /Keep our distance/ })).toBeVisible()
+    expect(screen.getByRole('button', { name: /Arrange public cover/ })).toBeVisible()
+    expect(screen.getByRole('button', { name: /Coordinate a daytime ballot/ })).toBeVisible()
+    expect(
+      screen.queryByRole('button', {
+        name: /Share a suspicion|Hear a suspicion|Ask about a player|Defend a player/,
+      })
+    ).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Plan a diversion/ }))
+    const subjects = within(screen.getByRole('group', { name: 'Guest to discuss' }))
+    expect(subjects.queryByRole('button', { name: 'Sable' })).toBeNull()
+    fireEvent.click(subjects.getByRole('button', { name: 'Opal' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Execute' }))
+    expect(onMove).toHaveBeenCalledWith('plan-diversion', 'opal', 'ren')
+    fireEvent.click(screen.getByRole('button', { name: 'Deselect Ren and show roster' }))
+    const roster = within(screen.getByRole('region', { name: 'Player roster' }))
+    fireEvent.click(roster.getByRole('button', { name: /Opal/ }))
+    expect(screen.queryByRole('button', { name: /Plan a diversion/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Keep our distance/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Arrange public cover/ })).toBeNull()
+    expect(screen.getByRole('button', { name: /Share a suspicion/ })).toBeVisible()
+    expect(screen.getByRole('button', { name: /Hear a suspicion/ })).toBeVisible()
+  })
+
   it('shows general moves and keeps a personal pact on the guest profile', () => {
     const onGeneralMove = vi.fn()
     render(

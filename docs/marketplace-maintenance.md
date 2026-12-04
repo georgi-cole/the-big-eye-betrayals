@@ -52,6 +52,16 @@ store listings or change configured prices.
 
 ## Review log
 
+- 2026-12-04. Reviewed private Betrayer coordination and confrontation replies.
+  The new conversations are available in the base game when the player and the
+  other guest know each other from the Conclave. Existing catalog offers apply.
+
+- 2026-12-04. Reviewed the Betrayals energy recharge allowance, public and
+  private conversation updates, and mobile challenge screens. Social and the
+  Inbox share three optional rewarded energy recharges per real day. Known
+  Betrayer teammates can use the new private conversation options in the base
+  game. Store products and challenge access follow the existing catalog.
+
 - 2026-12-03. Reviewed Bulgarian challenge and store copy, Pressure Plank
   standings, and the optional rewind after banishment. Pressure Plank uses
   the same ranking for all contestants, and the existing rewarded ad now

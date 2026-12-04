@@ -8,17 +8,21 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
 import type { RootState } from './store'
 import { hasEffectiveStoreEntitlement } from '../vip/effectiveEntitlements'
+import {
+  adUsageDay,
+  adUsesOnDate,
+  BETRAYALS_SOCIAL_RECHARGE_DAILY_LIMIT,
+  BETRAYALS_SOCIAL_RECHARGE_PLACEMENT,
+  type DailyAdUsage,
+} from '../services/ads/adDailyUsage'
 
 const STORAGE_KEY = 'bbmobilenew_ads_v1'
 
 export interface AdsState {
   /** True when the user has purchased the No Ads Pack in-game store. */
   hasNoAdsPack: boolean
-  /**
-   * Map of placement → ISO date-string (YYYY-MM-DD) of the last time that
-   * placement was shown. Used to enforce once-per-day limits.
-   */
-  dailyUsage: Record<string, string>
+  /** Previous UTC date markers still count as one ad. Betrayals recharge also tracks a count. */
+  dailyUsage: Record<string, DailyAdUsage>
   /**
    * Automatic commercial beats already handled for this installation.
    * Keys include the game id + in-game day + placement so reloads and
@@ -91,13 +95,19 @@ const adsSlice = createSlice({
       state.hasNoAdsPack = action.payload
     },
 
-    /**
-     * Record that a placement was shown today.
-     * Stores today's ISO date string (YYYY-MM-DD) for the given placement key.
-     */
+    /** Rewarded callers record only after the reward is earned. */
     recordAdShown(state, action: PayloadAction<string>) {
-      const today = new Date().toISOString().slice(0, 10)
-      state.dailyUsage[action.payload] = today
+      const placement = action.payload
+      const today = adUsageDay()
+      if (placement === BETRAYALS_SOCIAL_RECHARGE_PLACEMENT) {
+        const used = adUsesOnDate(state.dailyUsage[placement], today)
+        state.dailyUsage[placement] = {
+          date: today,
+          count: Math.min(used + 1, BETRAYALS_SOCIAL_RECHARGE_DAILY_LIMIT),
+        }
+      } else {
+        state.dailyUsage[placement] = today
+      }
     },
 
     /** Clear all daily usage records (e.g. at day boundary or for testing). */

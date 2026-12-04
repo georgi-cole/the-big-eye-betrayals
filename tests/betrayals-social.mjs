@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { castleSocialMoment, playCastleChoice } from '../src/betrayals/castleLife.ts'
 import { advanceDayBeat } from '../src/betrayals/daySocial.ts'
 import { resolveChallenge } from '../src/betrayals/challenges.ts'
 import {
@@ -19,10 +20,12 @@ import {
 import { intendsToEnd } from '../src/betrayals/settlement.ts'
 import {
   applySocialMove,
+  betrayerSocialContacts,
   getSocialView,
   hasAlliance,
   hasSocialStrain,
   latestPact,
+  latestPublicCover,
   rapport,
 } from '../src/betrayals/social.ts'
 import {
@@ -32,8 +35,13 @@ import {
   recordSocialWallet,
   socialWalletFor,
 } from '../src/betrayals/socialResources.ts'
-import { chooseTarget } from '../src/betrayals/strategy.ts'
-import { buildTableBallots, resolveTable } from '../src/betrayals/table.ts'
+import {
+  chooseTarget,
+  rankedTargets,
+  resolutionPerspective,
+  strongestCase,
+} from '../src/betrayals/strategy.ts'
+import { buildTableBallots, listenToTable, resolveTable } from '../src/betrayals/table.ts'
 
 function createRun(realityMode = 'tv') {
   const run = startRun(
@@ -49,6 +57,126 @@ function createRun(realityMode = 'tv') {
 function exchange(run, actorId, recipientId, kind, suspectId) {
   return applySocialMove(run, commandToken(run), { actorId, recipientId, kind, suspectId })
 }
+
+test('known Betrayers can privately coordinate before an open Round Table', () => {
+  const start = createRun('off')
+  const [actor, peer, hidden, ...loyals] = start.seats.map(({ id }) => id)
+  const withTeam = {
+    ...start,
+    private: {
+      ...start.private,
+      betrayers: [actor, peer, hidden],
+      hiddenBetrayerIds: [hidden],
+      humanConclaveGuestIds: [actor, hidden],
+    },
+  }
+  assert.deepEqual(betrayerSocialContacts(withTeam), [])
+  assert.strictEqual(exchange(withTeam, actor, peer, 'keep-distance'), withTeam)
+  const known = {
+    ...withTeam,
+    private: { ...withTeam.private, humanConclaveGuestIds: [actor, peer, hidden] },
+  }
+  const funded = { ...known, socialWallets: recordSocialWallet(known, actor, { influence: 8 }) }
+  assert.deepEqual(betrayerSocialContacts(funded), [peer])
+  for (const kind of ['question', 'ask-about', 'share-suspicion', 'defend-guest']) {
+    assert.strictEqual(exchange(funded, actor, peer, kind, loyals[0]), funded)
+    assert.strictEqual(exchange(funded, peer, actor, kind, loyals[0]), funded)
+  }
+  assert.notStrictEqual(exchange(funded, actor, hidden, 'question', loyals[0]), funded)
+  const night = { ...funded, phase: 'night' }
+  assert.deepEqual(betrayerSocialContacts(night), [peer])
+  assert.strictEqual(exchange(night, actor, peer, 'arrange-cover'), night)
+  const cocktail = {
+    ...funded,
+    phase: 'cocktail',
+    castleMoments: [
+      { day: funded.day, scene: 'back-of-the-room', contactId: peer, subjectId: loyals[0] },
+    ],
+    lastTable: { blind: false, revealedBallots: [] },
+  }
+  assert.deepEqual(
+    castleSocialMoment(cocktail).options.map(({ action }) => action),
+    ['debrief']
+  )
+  assert.strictEqual(playCastleChoice(cocktail, commandToken(cocktail), 'question'), cocktail)
+  assert.strictEqual(exchange(funded, actor, hidden, 'keep-distance'), funded)
+  assert.strictEqual(exchange(funded, actor, loyals[0], 'keep-distance'), funded)
+  assert.strictEqual(exchange(funded, peer, actor, 'keep-distance'), funded)
+
+  const ranked = rankedTargets(resolutionPerspective(funded, peer, loyals), 'case')
+  const [usualSuspect, diversion] = ranked
+  const planned = exchange(funded, actor, peer, 'plan-diversion', diversion)
+  assert.equal(planned.social.at(-1)?.accepted, true)
+  assert.equal(socialWalletFor(planned, actor).influence, 0)
+  assert.equal(
+    chooseTarget(resolutionPerspective(planned, peer, [usualSuspect, diversion]), 'case'),
+    diversion
+  )
+  assert.deepEqual(getSocialView(planned, diversion), [])
+  const distant = exchange(planned, actor, peer, 'keep-distance')
+  assert.equal(distant.social.at(-1)?.accepted, true)
+  assert.strictEqual(exchange(distant, actor, peer, 'keep-distance'), distant)
+
+  const covered = exchange(funded, actor, peer, 'arrange-cover')
+  assert.equal(covered.social.at(-1)?.accepted, true)
+  assert.equal(socialWalletFor(covered, actor).influence, 3)
+  assert.equal(latestPublicCover(covered.social, actor, peer, funded.day), 'arrange-cover')
+  const openCase = (run) => ({
+    ...run,
+    phase: 'round-table',
+    tableArguments: [
+      { speakerId: loyals[0], targetId: actor, tone: 'careful', basis: 'impression' },
+    ],
+  })
+  const table = openCase(covered)
+  const defense = listenToTable(table, commandToken(table)).tableArguments[1]
+  assert.equal(defense.speakerId, peer)
+  assert.equal(defense.targetId, actor)
+  assert.equal(defense.stance, 'defend')
+  assert.deepEqual(getSocialView(covered, loyals[0]), [])
+  const switched = exchange(covered, actor, peer, 'keep-distance')
+  assert.equal(latestPublicCover(switched.social, actor, peer, funded.day), 'keep-distance')
+  const newTable = openCase(switched)
+  const remaining = listenToTable(newTable, commandToken(newTable)).tableArguments
+  assert.ok(
+    !remaining.some(
+      ({ speakerId, targetId, stance }) =>
+        speakerId === peer && targetId === actor && stance === 'defend'
+    )
+  )
+  const retaliation = (run) => ({
+    ...run,
+    private: {
+      ...run.private,
+      betrayerConfrontations: [
+        { guestId: peer, day: run.day, choice: 'call-their-bluff', outcome: 'retaliates' },
+      ],
+    },
+  })
+  const strained = retaliation(funded)
+  assert.equal(exchange(strained, actor, peer, 'arrange-cover').social.at(-1)?.accepted, false)
+  assert.equal(
+    exchange(strained, actor, peer, 'plan-diversion', diversion).social.at(-1)?.accepted,
+    false
+  )
+  assert.equal(exchange(strained, actor, peer, 'keep-distance').social.at(-1)?.accepted, true)
+  const canceledCover = retaliation(table)
+  assert.ok(
+    !listenToTable(canceledCover, commandToken(canceledCover)).tableArguments.some(
+      ({ speakerId, targetId, stance }) =>
+        speakerId === peer && targetId === actor && stance === 'defend'
+    )
+  )
+  const saved = new Map()
+  const storage = {
+    getItem: (key) => saved.get(key),
+    setItem: (key, value) => saved.set(key, value),
+  }
+  saveRun(storage, 'test', distant)
+  const resumed = restoreRun(storage, 'test')
+  assert.equal(resumed.status, 'ready')
+  assert.equal(resumed.run.social.at(-1)?.kind, 'keep-distance')
+})
 
 test('the castle actions spend or conserve Energy, improve group rapport, and save with the run', () => {
   const run = createRun()
@@ -317,14 +445,62 @@ test('private check-ins use the same Energy balance and stay closed at the Round
   for (let step = 0; step < 5; step++) evening = exchange(evening, actor, peer, 'rapport')
   assert.equal(evening.social.length, 7)
   assert.equal(socialWalletFor(evening, actor).energy, 0)
-  assert.equal(socialWalletFor(evening, actor).influence, 21)
+  assert.equal(socialWalletFor(evening, actor).influence, 13)
+  assert.ok(Math.abs(rapport(evening.social, actor, peer) - 0.42) < 1e-9)
   assert.strictEqual(exchange(evening, actor, peer, 'rapport'), evening)
   const nextDay = { ...evening, phase: 'dawn', day: evening.day + 1 }
   assert.equal(socialWalletFor(nextDay, actor).energy, 7)
-  assert.notStrictEqual(exchange(nextDay, actor, peer, 'rapport'), nextDay)
+  const renewed = exchange(nextDay, actor, peer, 'rapport')
+  assert.equal(socialWalletFor(renewed, actor).influence, 16)
+  assert.ok(Math.abs(rapport(renewed.social, actor, peer) - 0.54) < 1e-9)
   assert.equal(socialWalletFor({ ...morning, day: 2 }, actor).energy, 13)
   assert.equal(socialWalletFor({ ...morning, day: 7 }, actor).energy, 30)
   assert.equal(socialWalletFor({ ...original, day: 2 }, actor).energy, 14)
+})
+
+test('a guest accepts at most one changed vote plan and can stand by the original pact', () => {
+  const start = createRun()
+  const [actor, peer, first, second, third] = start.seats.map(({ id }) => id)
+  const friendly = exchange(start, actor, peer, 'rapport')
+  const ready = {
+    ...friendly,
+    socialWallets: recordSocialWallet(friendly, actor, { energy: 7, influence: 40, info: 100 }),
+  }
+  const plan = exchange(ready, actor, peer, 'vote-plan', first)
+  assert.equal(latestPact(plan.social, actor, peer, plan.day)?.suspectId, first)
+  assert.strictEqual(exchange(plan, actor, peer, 'vote-plan', first), plan)
+
+  const refused = exchange(plan, actor, peer, 'vote-plan', second)
+  assert.equal(refused.social.at(-1)?.reaction, 'held-back')
+  assert.equal(latestPact(refused.social, actor, peer, refused.day)?.suspectId, first)
+  assert.strictEqual(exchange(refused, actor, peer, 'vote-plan', third), refused)
+  assert.ok(socialWalletFor(refused, actor).energy < socialWalletFor(plan, actor).energy)
+
+  const betterKnown = exchange(plan, actor, peer, 'rapport')
+  const revised = exchange(betterKnown, actor, peer, 'vote-plan', second)
+  assert.equal(latestPact(revised.social, actor, peer, revised.day)?.suspectId, second)
+  assert.strictEqual(exchange(revised, actor, peer, 'vote-plan', first), revised)
+  assert.strictEqual(exchange(revised, actor, peer, 'vote-plan', third), revised)
+})
+
+test('one revised suspicion replaces the earlier theory in the listener’s decision', () => {
+  const start = createRun()
+  const [actor, peer, first, second, third] = start.seats.map(({ id }) => id)
+  let friendly = start
+  for (let count = 0; count < 4; count++) friendly = exchange(friendly, actor, peer, 'rapport')
+  const ready = {
+    ...friendly,
+    socialWallets: recordSocialWallet(friendly, actor, { energy: 7, influence: 40, info: 160 }),
+  }
+  const original = exchange(ready, actor, peer, 'share-suspicion', first)
+  assert.equal(original.social.at(-1)?.reaction, 'landed')
+  assert.ok(strongestCase(resolutionPerspective(original, peer, [first])) > 0)
+  assert.strictEqual(exchange(original, actor, peer, 'share-suspicion', first), original)
+  const revised = exchange(original, actor, peer, 'share-suspicion', second)
+  assert.equal(revised.social.at(-1)?.reaction, 'landed')
+  assert.equal(strongestCase(resolutionPerspective(revised, peer, [first])), 0)
+  assert.ok(strongestCase(resolutionPerspective(revised, peer, [second])) > 0)
+  assert.strictEqual(exchange(revised, actor, peer, 'share-suspicion', third), revised)
 })
 
 test('private vote plans close at the Round Table and only target publicly eligible guests', () => {
@@ -610,6 +786,8 @@ test('only a voter’s latest private pact can influence a regular table ballot'
   assert.equal(ballot([allied, promised]), other)
   const replaced = { ...pact, suspectId: baseline }
   assert.equal(ballot([allied, promised, promised, replaced]), baseline)
+  assert.equal(ballot([allied, promised, { ...replaced, witnessReportId: 'absent' }]), baseline)
+  assert.equal(ballot([allied, promised, { ...replaced, pledgeResult: 'void' }]), baseline)
   assert.equal(ballot([allied, promised], { phase: 'final-banishment' }), baseline)
   assert.equal(ballot([allied, promised], { day: 5 }), ballot([], { day: 5 }))
 })

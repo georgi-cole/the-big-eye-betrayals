@@ -59,6 +59,7 @@ export const NIGHT_SHIELD_MOVES = [
   'ask-shield',
   'shield-tip',
 ] as const
+export const BETRAYER_SOCIAL_MOVES = ['plan-diversion', 'arrange-cover', 'keep-distance'] as const
 export type NightShieldClaim = 'has' | 'none'
 export type NightShieldPlan = 'keep' | 'open-to-gift' | 'private'
 
@@ -115,8 +116,11 @@ export type SocialEntry = {
     | 'leave-account'
     | 'reveal-castle-role'
     | 'castle-role-rumor'
+    | 'table-pressure'
+    | (typeof BETRAYER_SOCIAL_MOVES)[number]
     | (typeof NIGHT_SHIELD_MOVES)[number]
   suspectId?: string
+  tablePressure?: import('./tableConsequences.ts').TablePressure
   disclosedRole?: CastleRoleId
   witnessReportId?: string
   shieldReply?: NightShieldClaim | 'private'
@@ -216,6 +220,7 @@ export type Run = {
     }
     hiddenBetrayerIds?: string[]
     humanConclaveGuestIds?: string[]
+    betrayerConfrontations?: import('./betrayerConfrontation.ts').BetrayerConfrontation[]
     // One owner per awarded shield. Two shields may be held by the same guest.
     nightShieldIds: string[]
     nightShieldAwardIds?: string[]

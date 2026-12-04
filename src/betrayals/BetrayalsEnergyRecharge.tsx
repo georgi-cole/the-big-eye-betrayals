@@ -1,3 +1,4 @@
+import { BETRAYALS_SOCIAL_RECHARGE_DAILY_LIMIT } from '../services/ads/adDailyUsage'
 import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 
 export type EnergyRechargeOffer = {
@@ -22,7 +23,13 @@ export function BetrayalsEnergyRecharge({
       {(showHeading || offer.dailyLimit || offer.notice) && (
         <div>
           {showHeading && <strong>{t('Out of Energy')}</strong>}
-          {offer.dailyLimit && <small>{t("Today's ad recharge has already been used.")}</small>}
+          {offer.dailyLimit && (
+            <small>
+              {t('You have used all {limit} ad recharges for today.', {
+                limit: BETRAYALS_SOCIAL_RECHARGE_DAILY_LIMIT,
+              })}
+            </small>
+          )}
           {offer.notice && <small role="status">{t(offer.notice)}</small>}
         </div>
       )}

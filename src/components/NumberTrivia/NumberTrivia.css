@@ -13,6 +13,10 @@
   background: radial-gradient(ellipse at 50% 20%, #18323b 0, #0a151f 40%, #050a10 85%);
   font-family: 'Inter', system-ui, sans-serif;
 }
+.betrayals-challenge-game > .number-trivia {
+  container: castle-number-trivia / size;
+  padding: 8px;
+}
 .number-trivia *,
 .number-trivia *::before,
 .number-trivia *::after {
@@ -803,6 +807,103 @@
   .number-trivia__spotlight .number-trivia__portrait {
     width: 70px;
     height: 70px;
+  }
+}
+@container castle-number-trivia (max-width: 600px) {
+  .number-trivia--playing .number-trivia__shell {
+    grid-template-rows: auto auto minmax(0, 1fr);
+    gap: 5px;
+  }
+  .number-trivia__header {
+    padding-bottom: 5px;
+  }
+  .number-trivia__eyebrow {
+    margin-bottom: 3px;
+  }
+  .number-trivia__round {
+    justify-content: flex-start;
+  }
+  .number-trivia__question-heading {
+    padding: 8px 10px 0;
+  }
+  .number-trivia__question-text {
+    display: block;
+    align-content: center;
+    min-height: 54px;
+    max-height: 110px;
+    overflow: auto;
+    padding: 8px 10px;
+  }
+  .number-trivia__status {
+    min-height: 34px;
+    margin-inline: 10px;
+    padding-block: 4px;
+  }
+  .number-trivia__answer-console {
+    padding: 6px 10px 8px;
+  }
+  .number-trivia__input-label {
+    margin-bottom: 3px;
+  }
+  .number-trivia__input {
+    height: 44px;
+  }
+  .number-trivia__input-help {
+    margin: 3px 0 5px;
+  }
+  .number-trivia__keypad {
+    gap: 4px;
+  }
+  .number-trivia__controls {
+    gap: 4px;
+    margin-top: 5px;
+  }
+  .number-trivia__button {
+    min-height: 44px;
+    padding-block: 6px;
+  }
+}
+@container castle-number-trivia (max-height: 510px) and (max-width: 600px) {
+  .number-trivia__contestants {
+    display: none;
+  }
+  .number-trivia__question-text {
+    max-height: 80px;
+  }
+  .number-trivia__keypad {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+@container castle-number-trivia (max-height: 430px) and (max-width: 600px) {
+  .number-trivia--playing .number-trivia__eyebrow,
+  .number-trivia__question-heading,
+  .number-trivia__input-help {
+    display: none;
+  }
+  .number-trivia__question-text {
+    min-height: 44px;
+    max-height: 60px;
+    padding-block: 4px;
+  }
+  .number-trivia__status {
+    padding-block: 2px;
+  }
+  .number-trivia__answer-console {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    align-items: center;
+    gap: 4px;
+    padding: 4px 8px;
+  }
+  .number-trivia__input-label,
+  .number-trivia__controls,
+  .number-trivia__error {
+    margin: 0;
+  }
+  .number-trivia__keypad,
+  .number-trivia__controls,
+  .number-trivia__error {
+    grid-column: 1 / -1;
   }
 }
 @media (prefers-reduced-motion: reduce) {

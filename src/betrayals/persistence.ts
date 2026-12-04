@@ -9,6 +9,11 @@ import {
   RULES_VERSION,
 } from './run.ts'
 import type { Run, Seat } from './run.ts'
+import {
+  BETRAYER_CONFRONTATION_CHOICES,
+  BETRAYER_CONFRONTATION_OUTCOMES,
+} from './betrayerConfrontation.ts'
+import { TABLE_PRESSURE } from './tableConsequences.ts'
 import { CASTLE_ALLIANCE_CHANGES } from './allianceRecords.ts'
 import { isAllianceConsultationTopic } from './allianceConsultation.ts'
 import {
@@ -253,6 +258,28 @@ function validVotePlans(value: unknown, ids: Set<string>, day: number, humanId: 
   )
 }
 
+function validTablePressure(entries: unknown[], ids: Set<string>, day: number, humanId: string) {
+  const recorded = new Set<string>()
+  for (const record of entries) {
+    const entry = asObject(record)
+    if (entry?.kind !== 'table-pressure') continue
+    if (
+      !onOrBefore(entry.day, day) ||
+      entry.actorId !== humanId ||
+      typeof entry.recipientId !== 'string' ||
+      entry.recipientId === humanId ||
+      !ids.has(entry.recipientId) ||
+      typeof entry.tablePressure !== 'string' ||
+      !Object.hasOwn(TABLE_PRESSURE, entry.tablePressure)
+    )
+      return false
+    const key = JSON.stringify([entry.day, entry.recipientId, entry.tablePressure])
+    if (recorded.has(key)) return false
+    recorded.add(key)
+  }
+  return true
+}
+
 function validIncomingResponses(value: unknown, day: number): boolean {
   if (value === undefined) return true
   const responses = asObject(value)
@@ -260,12 +287,34 @@ function validIncomingResponses(value: unknown, day: number): boolean {
     responses &&
     Object.entries(responses).every(([id, answer]) => {
       const match =
-        /^([1-9]\d*):(social:[12]|after-immunity:[12]|round-table:1|shield-(?:question|request)|shield-note:[1-9]\d*)$/.exec(
+        /^([1-9]\d*):(social:[12]|after-immunity:[12]|round-table:1|shield-(?:question|request)|shield-note:[1-9]\d*|table-aftermath:[1-9]\d*)$/.exec(
           id
         )
       return match && Number(match[1]) <= day && INCOMING_ANSWERS.some((valid) => answer === valid)
     })
   )
+}
+
+function validBetrayerConfrontations(value: unknown, known: unknown, humanId: string, day: number) {
+  if (value === undefined) return true
+  if (!Array.isArray(value) || !Array.isArray(known)) return false
+  const recordedDays = new Set<number>()
+  return value.every((raw) => {
+    const record = asObject(raw)
+    if (
+      !record ||
+      !onOrBefore(record.day, day) ||
+      record.day < 2 ||
+      recordedDays.has(record.day) ||
+      record.guestId === humanId ||
+      !known.includes(record.guestId) ||
+      !BETRAYER_CONFRONTATION_CHOICES.some((choice) => choice === record.choice) ||
+      !BETRAYER_CONFRONTATION_OUTCOMES.some((outcome) => outcome === record.outcome)
+    )
+      return false
+    recordedDays.add(record.day)
+    return true
+  })
 }
 
 function validRoleDisclosures(
@@ -1258,6 +1307,12 @@ function isRun(value: unknown): value is Run {
         CAST_SIZE
       ) &&
         (hidden.humanConclaveGuestIds as string[]).includes(item.humanId))) &&
+    validBetrayerConfrontations(
+      hidden.betrayerConfrontations,
+      hidden.humanConclaveGuestIds,
+      item.humanId,
+      item.day
+    ) &&
     validRecruitment(value as Run, hidden.recruitment, ids) &&
     validLoyalSweep(value as Run, item.loyalSweep) &&
     (options.castleRoles === true
@@ -1298,6 +1353,7 @@ function isRun(value: unknown): value is Run {
         lastShieldSave.day >= 2 &&
         lastShieldSave.day <= item.day)) &&
     validShieldConversations(item.social, ids, item.day) &&
+    validTablePressure(item.social, ids, item.day, item.humanId) &&
     validRoleDisclosures(item.social, ids, item.day, item.humanId, hidden.castleRoles) &&
     (item.runoffIds === undefined || validIds(item.runoffIds, ids, 2, CAST_SIZE)) &&
     (item.tableRound === undefined || validTableRound(item.tableRound)) &&

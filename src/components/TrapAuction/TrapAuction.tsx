@@ -113,11 +113,12 @@ function AvatarImg({ player, className = '' }: AvatarImgProps) {
 function buildInitialState(
   participants: MinigameParticipant[],
   seed: number,
-  prizeType: TrapAuctionPrizeType
+  prizeType: TrapAuctionPrizeType,
+  phase: 'intro' | 'bid'
 ): TrapAuctionState {
   const players = createInitialPlayers(participants, seed)
   return {
-    phase: 'intro',
+    phase,
     round: 1,
     players,
     roundReveals: [],
@@ -154,9 +155,9 @@ export default function TrapAuction({
 
   const [state, dispatch] = useReducer(
     trapAuctionReducer,
-    { resolvedParticipants, seed, prizeType },
-    ({ resolvedParticipants, seed, prizeType }) => ({
-      ...buildInitialState(resolvedParticipants, seed, prizeType),
+    { resolvedParticipants, seed, prizeType, autoStart },
+    ({ resolvedParticipants, seed, prizeType, autoStart }) => ({
+      ...buildInitialState(resolvedParticipants, seed, prizeType, autoStart ? 'bid' : 'intro'),
       aiCapability,
     })
   )
@@ -260,13 +261,6 @@ export default function TrapAuction({
       setShowSpectatePrompt(false)
     }
   }, [state.phase, state.humanEliminated, state.spectating, lastEliminatedIds, players])
-
-  // autoStart: skip intro
-  useEffect(() => {
-    if (autoStart && state.phase === 'intro') {
-      dispatch({ type: 'START_BID' })
-    }
-  }, [autoStart, state.phase])
 
   function handleGameComplete() {
     if (!state.winner) return

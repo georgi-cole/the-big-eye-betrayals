@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { installSafetyFixture } from '../../../safety/__tests__/safetyFixture'
 import { declarePlayerAge, setOptionalPlayerFeature } from '../../../safety/playerSafety'
+import adsReducer, { loadAdsState, recordAdShown, saveAdsState } from '../../../store/adsSlice'
 import type { RootState } from '../../../store/store'
+import { adUsageDay, BETRAYALS_SOCIAL_RECHARGE_DAILY_LIMIT } from '../adDailyUsage'
 import {
   BETRAYALS_SOCIAL_RECHARGE_PLACEMENT,
   canShowAd,
@@ -51,25 +53,60 @@ describe('adsService bridge guards', () => {
     delete window.onAdRewardGranted
   })
 
-  it('limits Betrayals recharge independently of the original energy bank', () => {
+  it('allows three earned Betrayals recharges per real day and restores the count on reload', () => {
     const placement = BETRAYALS_SOCIAL_RECHARGE_PLACEMENT
-    const today = new Date().toISOString().slice(0, 10)
-    const dispatch = vi.fn()
+    const today = adUsageDay()
+    let state = makeState({ dailyUsage: { social_energy_recharge: today } })
+    const dispatch = vi.fn((action) => {
+      state = { ...state, ads: adsReducer(state.ads, action) }
+      return action
+    })
     const reward = vi.fn()
     window.GameAds = { showRewarded: vi.fn(), showInterstitial: vi.fn() }
     initAdBridge()
-    const state = makeState({ dailyUsage: { social_energy_recharge: today } })
-    expect(showRewarded(placement, state, dispatch, reward)).toBe(true)
-    window.onAdRewardGranted?.(placement)
-    window.onAdRewardGranted?.(placement)
-    expect(reward).toHaveBeenCalledOnce()
-    expect(dispatch).toHaveBeenCalledExactlyOnceWith({
-      type: 'ads/recordAdShown',
-      payload: placement,
+    const watch = () => showRewarded(placement, state, dispatch, reward)
+
+    expect(watch()).toBe(true)
+    clearRewardHandler(placement)
+    expect(dispatch).not.toHaveBeenCalled()
+
+    for (let earned = 0; earned < BETRAYALS_SOCIAL_RECHARGE_DAILY_LIMIT; earned++) {
+      expect(watch()).toBe(true)
+      window.onAdRewardGranted?.(placement)
+      window.onAdRewardGranted?.(placement)
+    }
+    expect(reward).toHaveBeenCalledTimes(3)
+    expect(dispatch).toHaveBeenCalledTimes(3)
+    expect(dispatch).toHaveBeenLastCalledWith(recordAdShown(placement))
+    expect(watch()).toBe(false)
+    expect(canShowAd('social_energy_recharge', state)).toBe(false)
+
+    saveAdsState(state.ads)
+    const reloaded = { ...state, ads: loadAdsState() }
+    expect(reloaded.ads.dailyUsage[placement]).toEqual({ date: today, count: 3 })
+    expect(canShowAd(placement, reloaded)).toBe(false)
+
+    const oldUsage = makeState({ dailyUsage: { [placement]: { date: '2000-01-01', count: 3 } } })
+    expect(canShowAd(placement, oldUsage)).toBe(true)
+    expect(adsReducer(oldUsage.ads, recordAdShown(placement)).dailyUsage[placement]).toEqual({
+      date: today,
+      count: 1,
     })
-    const used = makeState({ dailyUsage: { [placement]: today } })
-    expect(canShowAd(placement, used)).toBe(false)
-    expect(canShowAd('social_energy_recharge', used)).toBe(true)
+  })
+
+  it('counts an older same-day Betrayals date marker as one completed ad', () => {
+    const placement = BETRAYALS_SOCIAL_RECHARGE_PLACEMENT
+    const today = adUsageDay()
+    const legacy = makeState({ dailyUsage: { [placement]: today } })
+    saveAdsState(legacy.ads)
+    const restored = { ...legacy, ads: loadAdsState() }
+    expect(canShowAd(placement, restored)).toBe(true)
+    const second = { ...restored, ads: adsReducer(restored.ads, recordAdShown(placement)) }
+    expect(second.ads.dailyUsage[placement]).toEqual({ date: today, count: 2 })
+    expect(canShowAd(placement, second)).toBe(true)
+    const third = { ...second, ads: adsReducer(second.ads, recordAdShown(placement)) }
+    expect(canShowAd(placement, third)).toBe(false)
+    expect(canShowAd('social_energy_recharge', third)).toBe(true)
   })
 
   it('does not call an ad bridge for a teen or grant an old pending adult reward', () => {

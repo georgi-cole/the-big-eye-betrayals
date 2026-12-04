@@ -1,0 +1,121 @@
+.followup-playtest {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100dvh;
+  overflow: auto;
+  padding: max(1.5rem, env(safe-area-inset-top)) 1rem max(2rem, env(safe-area-inset-bottom));
+  background:
+    linear-gradient(#111015bd, #111015 48rem),
+    #111015 url('/assets/betrayals/hotel-night/arrival.webp') center top / 100% auto no-repeat;
+  color: #fff0d6;
+  font:
+    1rem / 1.5 system-ui,
+    sans-serif;
+}
+
+.followup-playtest__body {
+  max-width: 62rem;
+  margin-inline: auto;
+}
+
+.followup-playtest h1,
+.followup-playtest h2,
+.followup-playtest p {
+  margin: 0;
+}
+
+.followup-playtest h1 {
+  font:
+    normal clamp(2.2rem, 8vw, 4.25rem) / 1.08 Georgia,
+    serif;
+  letter-spacing: -0.035em;
+}
+
+.followup-playtest h2 {
+  font:
+    normal 1.4rem / 1.2 Georgia,
+    serif;
+}
+
+.followup-playtest p {
+  color: #e2d4c2;
+  font-size: 0.9375rem;
+}
+
+.followup-playtest__intro {
+  display: grid;
+  gap: 0.85rem;
+  padding: 1rem 0 1.5rem;
+}
+
+.followup-playtest__intro p {
+  max-width: 57ch;
+}
+
+.followup-playtest__settings,
+.followup-playtest__ads,
+.followup-playtest__launches {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55rem 0.8rem;
+}
+
+.followup-playtest__settings {
+  justify-content: space-between;
+  padding: 0.75rem;
+  border: 1px solid #695541;
+  border-radius: 0.65rem;
+  background: #211a1def;
+}
+
+.followup-playtest__settings label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.followup-playtest__ads {
+  font-size: 0.875rem;
+}
+
+.followup-playtest :is(button, select) {
+  min-height: 44px;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid #b49b77;
+  border-radius: 0.4rem;
+  background: #2b2023;
+  color: #fff0d6;
+  font:
+    600 0.875rem / 1.25 system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+
+.followup-playtest__launches button {
+  background: #dbb984;
+  color: #261b16;
+}
+
+.followup-playtest :is(button, select):focus-visible {
+  outline: 2px solid #fff0d6;
+  outline-offset: 3px;
+}
+
+.followup-playtest__cases {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17.5rem), 1fr));
+  gap: 0.8rem;
+}
+
+.followup-playtest__case {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 0.65rem;
+  padding: 1rem;
+  border: 1px solid #6f5741;
+  border-radius: 0.65rem;
+  background: linear-gradient(155deg, #332521f5, #1a171cf7 75%);
+}

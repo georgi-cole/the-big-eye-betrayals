@@ -8,6 +8,8 @@
   justify-content: center;
   background: rgba(8, 10, 20, 0.96);
   padding: 16px;
+  box-sizing: border-box;
+  container: timing-bar / size;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
 }
@@ -58,8 +60,8 @@
   z-index: 1;
   width: 100%;
   max-width: 460px;
-  max-height: calc(100vh - 32px);
-  max-height: calc(100dvh - 32px);
+  max-height: 100%;
+  box-sizing: border-box;
   margin-block: auto;
   background: linear-gradient(170deg, #13142a 0%, #0f1023 100%);
   border: 1px solid rgba(139, 92, 246, 0.2);
@@ -72,6 +74,10 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.06);
   display: flex;
   flex-direction: column;
+}
+
+.tbg__card:has(.tbg__results, .tbg__final) {
+  height: 100%;
 }
 
 /* ── Header ───────────────────────────────────────────────────────────────── */
@@ -446,6 +452,7 @@
 /* ── Round results phase ──────────────────────────────────────────────────── */
 .tbg__results {
   flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   padding: 16px 20px 20px;
@@ -464,10 +471,16 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+  flex: 1 1 50px;
+  min-height: 50px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
 
 .tbg__entry {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 10px;
   padding: 10px 12px;
@@ -573,7 +586,7 @@
 
 /* ── Eliminated / spectator choice ───────────────────────────────────────── */
 .tbg__eliminated {
-  flex: 1;
+  flex: 0 0 auto;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -628,6 +641,7 @@
 /* ── Final results phase ──────────────────────────────────────────────────── */
 .tbg__final {
   flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   padding: 20px;
@@ -675,17 +689,30 @@
 
 /* ── Action area ──────────────────────────────────────────────────────────── */
 .tbg__action-area {
-  padding: 0 20px 20px;
+  flex-shrink: 0;
+  padding-inline: 20px;
 }
 
 .tbg__btn--continue,
 .tbg__btn--done {
   width: 100%;
+  min-height: 44px;
   padding: 14px;
   font-size: 0.95rem;
   border-radius: 14px;
   background: linear-gradient(135deg, #8b5cf6, #6d28d9);
   color: #fff;
+}
+
+.tbg__header,
+.tbg__round-banner,
+.tbg__timer-notice,
+.tbg__spectator-notice,
+.tbg__results-title,
+.tbg__final-icon,
+.tbg__final-title,
+.tbg__final-winner {
+  flex-shrink: 0;
 }
 
 /* ── Spectator mode banner ────────────────────────────────────────────────── */
@@ -770,4 +797,49 @@
   }
 
   .tbg__clock-face-svg { width: 52px; height: 52px; }
+}
+
+@container timing-bar (max-height: 580px) {
+  .tbg__card:has(.tbg__results, .tbg__final) .tbg__subtitle,
+  .tbg__card:has(.tbg__results) .tbg__round-banner {
+    display: none;
+  }
+
+  .tbg__header {
+    padding: 10px 12px 8px;
+  }
+
+  .tbg__round-banner,
+  .tbg__results,
+  .tbg__final,
+  .tbg__final-winner {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+
+  .tbg__eliminated {
+    padding: 6px 4px;
+    gap: 6px;
+  }
+
+  .tbg__eliminated-title {
+    font-size: 1rem;
+  }
+
+  .tbg__spectator-choices {
+    gap: 6px;
+    max-width: 100%;
+  }
+
+  .tbg__final-icon,
+  .tbg__eliminated-icon {
+    font-size: 1.5rem;
+    line-height: 1;
+  }
+
+  .tbg__btn--spectate,
+  .tbg__btn--skip {
+    min-height: 44px;
+    padding: 6px 10px;
+  }
 }

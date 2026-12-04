@@ -1,14 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { translateBetrayals } from './localization/useBetrayalsLanguage'
+import { investigationFor } from './investigationRecords'
 import { commandToken, startRun, type Run, type TableArgument } from './run'
-import { listenToTable, tableDiscussion } from './table'
+import { listenToTable, recordTableExchange, tableDiscussion } from './table'
 import { tableDialogue, tableExchangeDialogue } from './tableDialogue'
 import { tableObservation } from './tableObservations'
 
-function fixture(): Run {
+function fixture(useNames = false): Run {
   const run = startRun(
     { id: 'human', name: 'Georgi' },
-    Array.from({ length: 24 }, (_, index) => ({ id: `guest-${index}`, name: `Guest ${index}` })),
+    Array.from({ length: 24 }, (_, index) => {
+      const name = useNames ? ['Mimi', 'Ash', 'Quinn'][index] : undefined
+      return { id: name?.toLowerCase() ?? `guest-${index}`, name: name ?? `Guest ${index}` }
+    }),
     { realityMode: 'off' },
     { id: 'public-table-record', roleSeed: 42, publicSeed: 28 }
   )
@@ -38,12 +42,13 @@ describe('Round Table contextual dialogue', () => {
       revealedBallots: [{ voterId: target.id, targetId: second.id }],
     }
     const claim = caseAgainst(speaker.id, target.id)
-    expect(tableDialogue(run, [claim])[0].argument).toBe(
-      `${target.name}, you made a case against ${first.name}, then voted for ${second.name}. What changed?`
-    )
-    expect(tableDialogue(run, [claim], bg)[0].argument).toBe(
-      `${target.name}, повдигна обвинение срещу ${first.name}, а после гласува срещу ${second.name}. Какво се промени?`
-    )
+    const english = tableDialogue(run, [claim])[0].argument
+    const bulgarian = tableDialogue(run, [claim], bg)[0].argument
+    for (const speech of [english, bulgarian]) {
+      expect(speech).toContain(first.name)
+      expect(speech).toContain(second.name)
+    }
+    expect(bulgarian).toMatch(/[А-Яа-я]/u)
 
     const ask = {
       ...caseAgainst(run.humanId, target.id),
@@ -53,6 +58,60 @@ describe('Round Table contextual dialogue', () => {
     const [, response] = tableExchangeDialogue(run, ask, [claim])
     expect(response.speakerId).toBe(speaker.id)
     expect(response.argument).toContain(`${first.name}, then voted for ${second.name}`)
+  })
+
+  it('makes a case and presses harder on Mimi’s vote change without repeating the exchange', () => {
+    const run = fixture(true)
+    const mimi = run.seats.find(({ id }) => id === 'mimi')!
+    const ash = run.seats.find(({ id }) => id === 'ash')!
+    const quinn = run.seats.find(({ id }) => id === 'quinn')!
+    const banished = run.seats.find(
+      ({ id }) => ![run.humanId, mimi.id, ash.id, quinn.id].includes(id)
+    )!
+    const earlyVote = { voterId: mimi.id, targetId: ash.id }
+    const recentVote = { voterId: mimi.id, targetId: quinn.id }
+    run.investigation = {
+      ...investigationFor(run),
+      votes: [
+        { day: 1, ballots: [earlyVote] },
+        { day: 2, ballots: [recentVote] },
+      ],
+    }
+    run.lastTable = {
+      banishedId: banished.id,
+      blind: false,
+      tally: { [quinn.id]: 1, [banished.id]: 3 },
+      tiedByDraw: false,
+      revealedBallots: [recentVote],
+    }
+    const careful = { targetId: mimi.id, tone: 'careful' } as const
+    const forceful = { targetId: mimi.id, tone: 'forceful' } as const
+    const afterCase = recordTableExchange(run, commandToken(run), careful)
+    const afterPress = recordTableExchange(afterCase, commandToken(afterCase), forceful)
+    const freshPress = recordTableExchange(run, commandToken(run), forceful)
+    const afterward = recordTableExchange(freshPress, commandToken(freshPress), careful)
+
+    const first = tableDiscussion(afterCase).slice(-2)
+    const initialPress = tableDiscussion(freshPress).slice(-2)
+    const followUp = tableDiscussion(afterPress).slice(-2)
+    const easingOff = tableDiscussion(afterward).slice(-2)
+    expect(first.map(({ verb }) => verb)).toEqual(['names', 'replies to'])
+    expect(initialPress.map(({ verb }) => verb)).toEqual(['presses the case against', 'replies to'])
+    expect(first[0].argument).toMatch(/Ash.*Quinn|Quinn.*Ash/u)
+    expect(initialPress[0].argument).toMatch(/Ash.*Quinn/u)
+    expect(followUp[0].argument).toMatch(/I heard your answer|I asked what changed/u)
+    expect(easingOff[0].argument).toMatch(/more fairly|slow it down/u)
+    expect(followUp[1].speakerId).toBe(mimi.id)
+    expect(tableDiscussion(afterPress).slice(0, -2)).toEqual(tableDiscussion(afterCase))
+    expect(
+      new Set(
+        [first[1], initialPress[1], followUp[1], easingOff[1]].map(({ argument }) => argument)
+      ).size
+    ).toBe(4)
+
+    const localized = tableDiscussion(afterPress, bg).slice(-4)
+    expect(localized.every(({ argument }) => /[А-Яа-я]/u.test(argument))).toBe(true)
+    expect(localized[2].argument).toMatch(/Ash.*Quinn/u)
   })
 
   it('lets the named guest challenge a forceful accusation and a connected guest defend it separately', () => {
@@ -91,9 +150,10 @@ describe('Round Table contextual dialogue', () => {
       revealedBallots: [{ voterId: departed.id, targetId: target.id }],
     }
     const claim = caseAgainst(speaker.id, target.id)
-    expect(tableDialogue(run, [claim])[0].argument).toContain(
-      `${departed.name} voted for ${target.name}, then was gone at dawn.`
-    )
+    const ground = tableDialogue(run, [claim])[0].argument
+    expect(ground).toContain(departed.name)
+    expect(ground).toContain(target.name)
+    expect(ground).toContain('dawn')
     run.lastDawn.day--
     expect(tableDialogue(run, [claim])[0].argument).not.toContain(departed.name)
   })

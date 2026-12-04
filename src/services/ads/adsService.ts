@@ -19,10 +19,16 @@ import { setEnergyBankEntry } from '../../social/socialSlice'
 import { SOCIAL_RESOURCE_CALIBRATION } from '../../social/socialResourceCalibration'
 import { subscribePlayerSafety } from '../../safety/playerSafety'
 import { usesContextualAdTreatment } from './adAudience'
+import {
+  adUsageDay,
+  adUsesOnDate,
+  BETRAYALS_SOCIAL_RECHARGE_DAILY_LIMIT,
+  BETRAYALS_SOCIAL_RECHARGE_PLACEMENT,
+} from './adDailyUsage'
 export { getAdAvailabilityMessage } from './adAvailability'
+export { BETRAYALS_SOCIAL_RECHARGE_PLACEMENT } from './adDailyUsage'
 
 export const SOCIAL_ENERGY_RECHARGE_REWARD = SOCIAL_RESOURCE_CALIBRATION.rewardedRechargeEnergy
-export const BETRAYALS_SOCIAL_RECHARGE_PLACEMENT = 'betrayals_social_energy_recharge'
 
 export type AdPlacement =
   | 'competition_retry'
@@ -124,14 +130,11 @@ export function initAdBridge(): void {
   }
 }
 
-function todayDateString(): string {
-  return new Date().toISOString().slice(0, 10)
-}
-
 export function isAdDailyLimitReached(placement: AdPlacement, state: RootState): boolean {
   if (!DAILY_LIMITED_PLACEMENTS.has(placement)) return false
-  const lastUsed = state.ads?.dailyUsage[placement]
-  return lastUsed === todayDateString()
+  const limit =
+    placement === BETRAYALS_SOCIAL_RECHARGE_PLACEMENT ? BETRAYALS_SOCIAL_RECHARGE_DAILY_LIMIT : 1
+  return adUsesOnDate(state.ads?.dailyUsage[placement], adUsageDay()) >= limit
 }
 
 export function canShowAd(

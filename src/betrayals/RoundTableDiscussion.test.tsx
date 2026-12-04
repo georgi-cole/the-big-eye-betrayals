@@ -152,7 +152,9 @@ describe('Round Table premium interactions', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next action' }))
     fireEvent.click(screen.getByRole('button', { name: 'Next action' }))
     fireEvent.click(screen.getByRole('button', { name: 'Press hard' }))
-    expect(chat().getAllByRole('article').at(-1)).toHaveTextContent('Ask me about a vote')
+    expect(chat().getAllByRole('article').at(-1)).toHaveTextContent(
+      /Pick one argument|If a tally is all you have/
+    )
     expect(screen.queryByRole('button', { name: 'Ask at the table' })).not.toBeInTheDocument()
     expect(onVote).not.toHaveBeenCalled()
 
