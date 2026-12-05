@@ -147,7 +147,6 @@
 .pp-console,
 .pp-contestant,
 .pp-round,
-.pp-picks button,
 .pp-hint-options button {
   border-color: #a56be0b8;
 }
@@ -162,7 +161,6 @@
   background-color: #180f2edb;
 }
 .pp-round,
-.pp-picks button,
 .pp-hint-options button {
   background: #38215c;
 }
@@ -197,8 +195,7 @@
   border-color: #9b68d0;
   background: linear-gradient(155deg, #1d1235f0, #100b22f2);
 }
-.pp-round,
-.pp-picks button {
+.pp-round {
   border-color: #a56be0b8;
   background: #38215c;
 }
@@ -420,6 +417,16 @@
   text-align: center;
   justify-items: center;
 }
+.pp-estimate-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+  text-align: center;
+}
+.pp-estimate-actions > span {
+  display: grid;
+  place-items: center;
+}
 .pp-console__top {
   display: flex;
   justify-content: space-between;
@@ -455,7 +462,6 @@
   color: #a9bad5;
   margin-top: -0.5rem;
 }
-.pp-picks,
 .pp-actions {
   display: flex;
   justify-content: center;
@@ -467,15 +473,6 @@
   color: inherit;
   cursor: pointer;
   touch-action: manipulation;
-}
-.pp-picks button {
-  padding: 0.45rem 0.65rem;
-  min-height: 44px;
-  border-radius: 0.5rem;
-  font-weight: 700;
-  border: 1px solid #527eb7;
-  background: #1c3658;
-  font-size: 0.8rem;
 }
 .pp-primary,
 .pp-secondary {
@@ -746,11 +743,6 @@
 .pp-range {
   color: #b9cbd2;
 }
-.pp-picks button {
-  border-color: #50b9b08c;
-  background: #17383f;
-}
-.pp-picks button:hover,
 .pp-hint-options button:hover {
   border-color: #8af1df;
   background: #20545a;

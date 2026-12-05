@@ -405,4 +405,8 @@ export const betrayalsNarrativeBg: Readonly<Record<string, string>> = {
     '{target} защити {guest}. Искам да чуя какво наклони везните.',
   'I challenged the case against {guest}. I didn’t promise to back them all season.':
     'Оспорих обвинението срещу {guest}. Не съм обещавал подкрепа до края на сезона.',
+  '{target} wrote {topic} before, then {guest}. I wanted to hear why the vote changed.':
+    'Първо {target} написа {topic}, а после {guest}. Исках да чуя защо се промени гласът.',
+  'My vote for {target} is on the record. I raised it so we could hear their side.':
+    'Всички видяха гласа ми за {target}. Повдигнах въпроса, за да чуем и другата гледна точка.',
 }

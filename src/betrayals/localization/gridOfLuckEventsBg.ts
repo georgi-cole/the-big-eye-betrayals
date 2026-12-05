@@ -1,4 +1,28 @@
 export const gridOfLuckEventsBg: Readonly<Record<string, string>> = {
+  'First turn': 'Първи ход',
+  'Choose a sealed box to start your turn.': 'Избери запечатана кутия, за да започнеш своя ход.',
+  'Watch the highlighted guest. When your turn comes, you choose your own box.':
+    'Наблюдавай осветения гост. Когато дойде твоят ред, ти избираш кутията си.',
+  'Watch the seal open. The next card explains the effect.':
+    'Виж как печатът се отваря. Следващата карта обяснява ефекта.',
+  'Tap a highlighted player to choose who gets the effect.':
+    'Избери осветен участник, върху когото да се приложи ефектът.',
+  'Tap a highlighted player to receive the blessing.':
+    'Докосни осветен участник, за да му дадеш благословията.',
+  'Tap a highlighted player to receive the curse.':
+    'Докосни осветен участник, за да насочиш проклятието към него.',
+  'Read what changed, then continue to the next guest.':
+    'Виж какво се промени и продължи към следващия гост.',
+  'Auto-advance rivals': 'Автоматични ходове на съперниците',
+  'Auto-advance plays through rival turns. You still make your own choices.':
+    'Ходовете на съперниците се изиграват автоматично. Ти избираш на своя ход.',
+  'On your turn, open a box. The reveal card shows what changed.':
+    'На своя ход отвори кутия. Картата с резултата показва какво се е променило.',
+  'If the effect needs a target, tap a highlighted player.':
+    'Ако ефектът изисква цел, докосни някой от осветените играчи.',
+  'Keep your Life Points (LP) above zero. The last player standing wins, or the highest LP wins when the boxes run out.':
+    'Пази жизнените си точки над нулата. Печели последният останал играч или този с най-много точки, когато кутиите свършат.',
+  'Continue now': 'Продължи сега',
   'The chamber awakens.': 'Залата се пробужда.',
   'Choose a box to begin the ritual.': 'Избери кутия, за да започне ритуалът.',
   '{name} steps into the spotlight.': 'На ход е {name}.',

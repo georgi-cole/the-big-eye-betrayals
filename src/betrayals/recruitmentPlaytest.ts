@@ -7,7 +7,7 @@ export function recruitmentPlaytestNight(kind: RecruitmentKind, take: string): R
   const invitation = kind === 'invitation'
   const day = invitation ? 9 : 10
   const guests = ['echo', 'ivy', 'dex', 'aria', 'zed', 'nova', 'finn', 'kai']
-  const living = new Set(['human', ...guests.slice(0, invitation ? 8 : 5)])
+  const living = new Set(['human', ...guests.slice(0, invitation ? 8 : 7)])
   const cast = [
     ...guests.map((id) => BETRAYALS_AI_POOL.find((guest) => guest.id === id)!),
     ...BETRAYALS_AI_POOL.filter(({ id }) => !guests.includes(id)).slice(0, 16),

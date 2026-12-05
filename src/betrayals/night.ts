@@ -403,6 +403,7 @@ export function resolveNight(
   if (
     run.private.departurePower ||
     pendingPaidNightShieldPurchase(run) ||
+    run.presentation?.includes('recruitment-answer') ||
     recruitmentPending(run) ||
     requiredRecruiterId(run) ||
     nightCastleRoleFor(run, run.humanId)
@@ -886,15 +887,24 @@ export function getConclaveView(
   )
   const actor = seats.get(actorId)
   if (actor && targetIds.length) {
+    const closingLines =
+      participants.length > 1
+        ? [
+            'It’s almost sunrise. We need to act now.',
+            'It’s a tough choice. Let’s make it together.',
+            'We’ve talked through the risks. Let’s write down our choices.',
+            'The castle will wake soon. Time for us to settle this.',
+          ]
+        : [
+            'It’s almost sunrise. I have to act before the castle wakes.',
+            'There’s no easy option tonight. I have to choose.',
+          ]
+    const closingVoice = mulberry32(run.publicSeed ^ Math.imul(run.day, 21611) ^ hashId(actorId))
     discussion.push({
       speakerId: actor.id,
       speakerName: displayName(actor.id, actor.name),
       portrait: actor.portrait,
-      argument: translate(
-        discussion.length
-          ? 'I’ve heard the cases. Let me make my choice.'
-          : 'I’ll have to make this choice alone tonight.'
-      ),
+      argument: translate(seededPick(closingVoice, closingLines)),
     })
   }
   return {
@@ -1003,7 +1013,13 @@ export function resolveConclave(
   humanDouble = false,
   invite = false
 ): Run {
-  if (run.phase !== 'night' || !isCurrentCommand(run, token) || recruitmentPending(run)) return run
+  if (
+    run.phase !== 'night' ||
+    !isCurrentCommand(run, token) ||
+    recruitmentPending(run) ||
+    run.presentation?.includes('recruitment-answer')
+  )
+    return run
   if (run.private.departurePower) return run
   if (pendingPaidNightShieldPurchase(run)) return run
   if (nightCastleRoleFor(run, run.humanId)) return run
@@ -1027,8 +1043,16 @@ function resolveConclaveBallot(
   ) {
     const prepared = spendAiNightRoles(unsealSecretBetrayer(run))
     const recruited = resolveRecruitment(prepared, token, humanTargetId, invite)
-    if (recruited !== prepared) return recruited
-    if (compulsory || invite) return run
+    if (recruited !== prepared) {
+      if (
+        recruited.phase !== 'night' ||
+        !recruited.private.recruitment?.ultimatumAnswer?.accepted ||
+        isActiveBetrayer(recruited, recruited.humanId)
+      )
+        return recruited
+      // When both Betrayers are AI, resolve their ordinary ballot in this same action.
+      run = recruited
+    } else if (compulsory || invite) return run
   }
   const witch = power === 'good-witch' && hasMurderConclave(run) ? run.humanId : aiGoodWitch(run)
   if (witch) {
@@ -1167,6 +1191,7 @@ export function revealDawn(run: Run, token: CommandToken): Run {
     seat.id === eliminatedId ? { ...seat, exit: { cause, day: run.day } } : seat
   )
   const day = run.day + 1
+  const recruitment = turned.private.recruitment
   const dawn = deliverNightDecision(run, {
     ...turned,
     seats,
@@ -1187,6 +1212,9 @@ export function revealDawn(run: Run, token: CommandToken): Run {
           : undefined,
       conclaveVote: undefined,
       pendingNight: undefined,
+      ...(recruitment?.ultimatumAnswer && {
+        recruitment: { ...recruitment, ultimatumAnswer: undefined },
+      }),
     },
   })
   return openLoyalSweep(

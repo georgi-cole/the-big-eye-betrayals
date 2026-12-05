@@ -451,13 +451,26 @@ export function tableDiscussion(run: Run, t = formatInvestigationMessage): Table
     }
     if (argument.investigation) {
       const testimony = investigationSpeech(run, [argument], t)
-      return argument.speakerId === run.humanId ? testimony : testimony.slice(0, 1)
+      if (argument.speakerId === run.humanId) return testimony
+      const [opening, ...responses] = testimony
+      return opening
+        ? [
+            opening,
+            ...responses.flatMap((response) =>
+              response.speakerId === run.humanId
+                ? []
+                : [{ ...response, targetId: opening.speakerId, verb: 'replies to' }]
+            ),
+          ]
+        : []
     }
     if (argument.exchange) {
       return tableExchangeDialogue(run, argument, tableArguments.slice(0, index), t)
     }
-    const speech = ordinary.next().value
-    return speech ? [speech] : []
+    const turn = ordinary.next().value
+    if (!turn) return []
+    const { reply, ...speech } = turn
+    return reply ? [speech, reply] : [speech]
   })
 }
 

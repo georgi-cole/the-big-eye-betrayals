@@ -141,14 +141,25 @@ describe('Deck of Darkness edge cases', () => {
       tournamentSeed: 8080,
       sessionAbility: 43,
     }
-    const peek = simulateHouseOfDarknessAiMemory({ ...simulation, charm: 'peek' })
-    expect(peek.toolOutcome).toBe('Peeked privately')
+    for (const tournamentSeed of [17, 81, 307, 8080]) {
+      const round = { ...simulation, tournamentSeed }
+      const peek = simulateHouseOfDarknessAiMemory({ ...round, charm: 'peek' })
+      expect(peek.tool).toBe('peek')
+      expect(peek.toolOutcome).toMatch(/Private reveals used: [1-9]/)
 
-    for (const charm of ['heal', 'shield', 'bargain', 'curse', 'cleanse', 'last-chance'] as const) {
-      const result = simulateHouseOfDarknessAiMemory({ ...simulation, charm })
-      expect(result.toolOutcome).not.toBe('Peeked privately')
-      expect(result.completedPairs).toBeGreaterThanOrEqual(0)
-      expect(result.completedPairs).toBeLessThanOrEqual(simulation.pairCount)
+      for (const charm of [
+        'heal',
+        'shield',
+        'bargain',
+        'curse',
+        'cleanse',
+        'last-chance',
+      ] as const) {
+        const result = simulateHouseOfDarknessAiMemory({ ...round, charm })
+        expect(result.tool).toBe('shield')
+        expect(result.completedPairs).toBeGreaterThanOrEqual(0)
+        expect(result.completedPairs).toBeLessThanOrEqual(simulation.pairCount)
+      }
     }
   })
 })

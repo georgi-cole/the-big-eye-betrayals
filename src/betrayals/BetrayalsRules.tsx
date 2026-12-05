@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import { CASTLE_ROLE_CATALOG, ROLE_IMPACT_MIN_CAST, type CastleRoleId } from './castleRoles'
 import { FINALE_CAST_SIZE, FINAL_SURVIVOR_COUNT, MIN_BETRAYERS } from './seasonPhases'
+import { ULTIMATUM_MIN_CAST } from './recruitment'
 import { BETRAYALS_RESOURCE_HELP } from './socialResourcePresentation'
 import { INBOX_RECHARGE_ENERGY, SOCIAL_RECHARGE_ENERGY } from './socialResources'
 import { BETRAYALS_SOCIAL_RECHARGE_DAILY_LIMIT } from '../services/ads/adDailyUsage'
@@ -243,7 +244,7 @@ function HandbookChapter({ chapter }: { chapter: (typeof chapters)[number]['key'
           </p>
           <p>
             {t(
-              'During an ultimatum, the lone Betrayer reveals their identity. Accept to join or decline to leave the castle at dawn. A Night Shield or Doctor’s ward blocks the ultimatum before you meet. Skip goes straight to the decision.'
+              'During an ultimatum, the lone Betrayer reveals their identity. Accept to join that night’s Conclave vote, or decline and leave the castle at dawn. A Night Shield or Doctor’s ward blocks the ultimatum before you meet. Skip goes straight to the decision.'
             )}
           </p>
         </section>
@@ -282,8 +283,8 @@ function HandbookChapter({ chapter }: { chapter: (typeof chapters)[number]['key'
           </p>
           <p>
             {t(
-              'With two Betrayers and at least {invitationCast} guests, both can agree to send an anonymous invitation in place of the murder vote. A lone Betrayer with at least {ultimatumCast} guests uses an ultimatum when it is available. Full Immunity blocks both offers. The Conclave can attempt each kind once per season. Recruitment closes at the Final Five.',
-              { invitationCast: FINALE_CAST_SIZE + 2, ultimatumCast: FINALE_CAST_SIZE + 1 }
+              'With two Betrayers and at least {invitationCast} guests, both can agree to send an anonymous invitation in place of the murder vote. A lone Betrayer can send an ultimatum while at least {ultimatumCast} guests remain. If the Loyal accepts, both vote on a murder that night. Full Immunity blocks both offers. The Conclave can attempt each kind once per season.',
+              { invitationCast: FINALE_CAST_SIZE + 2, ultimatumCast: ULTIMATUM_MIN_CAST }
             )}
           </p>
         </section>

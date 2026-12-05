@@ -583,6 +583,7 @@ export default function BetrayalsScreen({
     if (
       phaseChanged ||
       before?.runoffIds !== next.runoffIds ||
+      before?.private.recruitment?.ultimatumAnswer !== next.private.recruitment?.ultimatumAnswer ||
       before?.private.conclaveVote !== next.private.conclaveVote
     )
       setSelected(undefined)
@@ -1830,6 +1831,7 @@ export default function BetrayalsScreen({
             kind={recruitmentOffer.offerKind}
             shielded={recruitmentOffer.shielded}
             recruiter={view.seats.find(({ id }) => id === recruitmentOffer.recruiterId)}
+            livingCount={view.seats.filter(({ exit }) => !exit).length}
           />
         )
         play = {

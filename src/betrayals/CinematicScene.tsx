@@ -86,7 +86,13 @@ export type CinematicSceneData = {
   winners?: readonly CinematicCastMember[]
   revealedBetrayers?: readonly Pick<CinematicCastMember, 'id' | 'name'>[]
   verdict?: 'loyal' | 'betrayer'
-  recruitment?: { kind: RecruitmentKind; recruiter?: CinematicCastMember; accepted?: boolean }
+  recruitment?: {
+    kind: RecruitmentKind
+    recruiter?: CinematicCastMember
+    accepted?: boolean
+    showDelivery?: boolean
+    continueTonight?: boolean
+  }
 }
 
 export type CinematicCompletion = 'played' | 'skipped'
@@ -126,6 +132,11 @@ const ultimatumBeats: readonly SceneBeat[] = [
   ...hotelArrivalBeats,
   { title: 'The visitor', hold: 1700, cue: 'conclave_cloth' },
   { title: 'The ultimatum' },
+]
+const ultimatumReply: readonly SceneBeat[] = [
+  { title: 'The ultimatum', hold: 1600, cue: 'conclave_cloth' },
+  { title: 'The answer', hold: 2300 },
+  { title: 'The night goes on' },
 ]
 
 const direction: Record<SceneKind, { backdrop: string; beats: readonly SceneBeat[] }> = {
@@ -645,6 +656,8 @@ export function CinematicScene({
       : undefined
   const offer = scene.kind === 'recruitment-offer' ? scene.recruitment : undefined
   const answer = scene.kind === 'recruitment-answer' ? scene.recruitment : undefined
+  const ultimatumAnswer = answer?.kind === 'ultimatum' ? answer : undefined
+  const deliveryBeats = ultimatumAnswer?.showDelivery ? hotelArrivalBeats.length : 0
   const subject = scene.concealed || scene.subject?.concealed ? undefined : scene.subject
   const departure = scene.kind === 'departure'
   const cut =
@@ -656,7 +669,11 @@ export function CinematicScene({
     ? [...betrayal.beats, ...defaultBeats.slice(2)]
     : offer?.kind === 'ultimatum'
       ? ultimatumBeats
-      : (arrivalBeats ?? defaultBeats)
+      : ultimatumAnswer
+        ? deliveryBeats
+          ? [...hotelArrivalBeats, ...ultimatumReply]
+          : ultimatumReply
+        : (arrivalBeats ?? defaultBeats)
   const beat = motionReduced ? beats.length - 1 : position.sceneId === scene.id ? position.beat : 0
   const current = beats[beat]
   const betrayalBeat = betrayal ? betrayal.beats[beat] : undefined
@@ -678,10 +695,20 @@ export function CinematicScene({
   const arrival = arrivalBeats?.[beat]
   const revealedConclave = conclaveRevealed(conclaveCast ?? [], arrival?.visibleCount)
   const deathLetter = scene.kind === 'death-letter'
-  const hotelSequence = deathLetter || Boolean(offer)
+  const hotelSequence = deathLetter || Boolean(offer || deliveryBeats)
+  const deliveryShot = deliveryBeats > 0 && beat < deliveryBeats
+  const replyBeat = beat - deliveryBeats
   const visitor =
-    (offer?.kind === 'ultimatum' && beat >= 3) || (answer?.kind === 'ultimatum' && !complete)
-  const visitorRevealed = Boolean(answer) || complete
+    (offer?.kind === 'ultimatum' && beat >= hotelArrivalBeats.length) ||
+    (Boolean(ultimatumAnswer) && replyBeat === 0)
+  const visitorRevealed = Boolean(ultimatumAnswer) || complete
+  const faceToFaceAnswer = Boolean(ultimatumAnswer && replyBeat === 1 && !complete)
+  const ultimatumDialogue = faceToFaceAnswer
+    ? t(ultimatumAnswer?.accepted ? 'I will join you.' : 'I will stay Loyal.')
+    : ultimatumAnswer?.showDelivery && replyBeat === 0
+      ? t('Join me or leave the castle at dawn.')
+      : undefined
+  const hotelOfferKind = offer?.kind ?? (deliveryBeats ? 'ultimatum' : undefined)
   const recruitmentLetter =
     (offer?.kind === 'invitation' && complete) || (answer?.kind === 'invitation' && !complete)
   const recruitmentChoice = !!offer && complete && Boolean(onRecruitmentAnswer)
@@ -706,31 +733,47 @@ export function CinematicScene({
   const roleCue = betrayalsRoleRevealCue(
     scene.role === 'Loyal' ? 'loyal' : scene.role === 'Betrayer' ? 'betrayer' : null
   )
-  const resultTitle = answer?.accepted ? 'You joined the Betrayers' : 'You stayed Loyal'
-  const sceneTitle = answer
-    ? resultTitle
-    : complete
-      ? scene.title
-      : beat === 0
-        ? scene.openingTitle
-        : undefined
+  const resultTitle = answer?.showDelivery
+    ? answer.accepted
+      ? 'The ultimatum was accepted'
+      : 'The ultimatum was refused'
+    : answer?.accepted
+      ? 'You joined the Betrayers'
+      : 'You stayed Loyal'
+  const sceneTitle =
+    answer && (complete || (!deliveryBeats && beat === 0))
+      ? resultTitle
+      : complete
+        ? scene.title
+        : beat === 0
+          ? scene.openingTitle
+          : undefined
   let title = t(sceneTitle ?? current.title)
   if (departure && subject) title = subject.name
   else if (!sceneTitle && arrival?.focusId) title = current.title
   const recruitmentCaption =
     offer?.kind === 'ultimatum'
-      ? t('{name} is the last Betrayer. Join them or leave the castle at dawn.', {
-          name: offer.recruiter?.name ?? t('Your visitor'),
-        })
+      ? t(
+          offer.continueTonight
+            ? '{name} is the last Betrayer. Vote with them tonight or leave at dawn.'
+            : '{name} is the last Betrayer. Join them or leave the castle at dawn.',
+          { name: offer.recruiter?.name ?? t('Your visitor') }
+        )
       : offer
         ? t('Join the Betrayers or stay Loyal.')
-        : answer?.accepted
-          ? t('Your allegiance now lies with the Conclave.')
-          : answer?.kind === 'ultimatum'
-            ? t('You will leave the castle at dawn.')
-            : answer
-              ? t('You set the letter aside. Everyone stays in the castle tonight.')
-              : undefined
+        : answer && complete
+          ? answer.continueTonight
+            ? t('Choose tonight’s target together at the Conclave.')
+            : answer.accepted
+              ? t('Your allegiance now lies with the Conclave.')
+              : answer.kind === 'ultimatum'
+                ? answer.showDelivery
+                  ? t('{name} refused and will leave at dawn.', {
+                      name: subject?.name ?? t('A guest'),
+                    })
+                  : t('You will leave the castle at dawn.')
+                : t('You set the letter aside. Everyone stays in the castle tonight.')
+          : undefined
   const caption =
     betrayal && betrayalBeat
       ? betrayalPhase === 'verdict'
@@ -750,12 +793,13 @@ export function CinematicScene({
           ? subject.human
             ? t('You have been murdered.')
             : t('{name} has been murdered.', { name: subject.name })
-          : complete &&
-            (recruitmentCaption ??
-              (scene.subtitle === undefined ? undefined : t(scene.subtitle)) ??
-              (conclaveArrival && knownConclave.length > 0
-                ? knownConclave.map(({ name }) => name).join(' · ')
-                : undefined))
+          : (ultimatumDialogue ??
+            (complete &&
+              (recruitmentCaption ??
+                (scene.subtitle === undefined ? undefined : t(scene.subtitle)) ??
+                (conclaveArrival && knownConclave.length > 0
+                  ? knownConclave.map(({ name }) => name).join(' · ')
+                  : undefined))))
 
   function startDepartureWalk() {
     if (finished.current || departureWalkStarted.current) return
@@ -829,9 +873,9 @@ export function CinematicScene({
   useEffect(() => {
     if (motionReduced || !hotelSequence) return
     const hasSubject = Boolean(hotelLook || hotelPortrait)
-    const hotelShots = offer?.kind === 'ultimatum' ? 3 : beats.length
+    const hotelShots = hotelOfferKind === 'ultimatum' ? hotelArrivalBeats.length : beats.length
     for (let shot = 0; shot < hotelShots; shot++)
-      void preloadImage(hotelShot(shot, hotelLook, scene.nightRoom, hasSubject, offer?.kind).src)
+      void preloadImage(hotelShot(shot, hotelLook, scene.nightRoom, hasSubject, hotelOfferKind).src)
     if (deathLetter) void preloadImage(murderedStamp)
     if (offer?.kind === 'ultimatum') {
       void preloadImage(sceneArt + 'conclave/hood-lift.webp')
@@ -845,9 +889,17 @@ export function CinematicScene({
     motionReduced,
     hotelLook,
     hotelPortrait,
+    hotelOfferKind,
     offer,
     scene.nightRoom,
   ])
+
+  useEffect(() => {
+    if (motionReduced || !ultimatumAnswer || !subject) return
+    void preloadImage(sceneArt + 'hotel-chair.webp')
+    const look = cinematicLookId(subject)
+    if (look) void preloadImage(sceneArt + 'conclave/' + look + '-speaking.webp')
+  }, [motionReduced, subject, ultimatumAnswer])
 
   useLayoutEffect(() => {
     const element = dialog.current
@@ -1030,6 +1082,8 @@ export function CinematicScene({
             recruiter={offer?.recruiter ?? answer?.recruiter}
             revealed={visitorRevealed}
           />
+        ) : faceToFaceAnswer ? (
+          <RecruitmentVisitor key="guest-answer" recruiter={subject} revealed answering />
         ) : recruitmentLetter ? (
           <HotelCamera
             key="recruitment-letter"
@@ -1038,7 +1092,7 @@ export function CinematicScene({
             invitationAnswer={answer?.accepted}
             reducedMotion={motionReduced}
           />
-        ) : answer ? (
+        ) : answer && !deliveryShot ? (
           <RecruitmentReplyShot kind={answer.kind} accepted={Boolean(answer.accepted)} />
         ) : hotelSequence ? (
           <HotelCamera
@@ -1048,7 +1102,7 @@ export function CinematicScene({
             nightRoom={scene.nightRoom}
             portrait={hotelPortrait}
             weather={scene.weather}
-            offer={offer?.kind}
+            offer={hotelOfferKind}
             reducedMotion={motionReduced}
           />
         ) : (

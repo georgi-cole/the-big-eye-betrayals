@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { banishmentCoin } from './BanishmentIdent'
 import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import './BetrayalsAdBreak.css'
 
@@ -26,7 +27,7 @@ export function BetrayalsAdBreak({ active }: { active: boolean }) {
     >
       <div className="betrayals-ad-break__card" role="status" aria-live="polite">
         <span className="betrayals-ad-break__eyebrow">{t('The Big Eye: Betrayals')}</span>
-        <span className="betrayals-ad-break__seal" aria-hidden="true" />
+        <img className="betrayals-ad-break__seal" src={banishmentCoin} alt="" draggable={false} />
         <h2 id="betrayals-ad-break-title">{t('A short break')}</h2>
         <p id="betrayals-ad-break-description">{t('Your season will continue automatically.')}</p>
       </div>

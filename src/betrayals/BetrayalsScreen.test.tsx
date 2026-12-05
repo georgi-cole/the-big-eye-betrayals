@@ -1062,7 +1062,8 @@ describe('Betrayals season review', () => {
     expect(betrayer).toHaveTextContent('The season starts with at least 3 Betrayers')
     expect(betrayer).toHaveTextContent('meet in the secret Conclave')
     expect(betrayer).toHaveTextContent('both can agree to send an anonymous invitation')
-    expect(betrayer).toHaveTextContent('Recruitment closes at the Final Five.')
+    expect(betrayer).toHaveTextContent('can send an ultimatum while at least 8 guests remain')
+    expect(betrayer).toHaveTextContent('both vote on a murder that night')
     expect(betrayer).not.toHaveTextContent(/\b4\b|\bfour\b/i)
     fireEvent.click(bookmarks.getByRole('button', { name: 'The Season' }))
     expect(rules.getByRole('article', { name: 'A Day in the Castle' })).toHaveTextContent(
@@ -2760,18 +2761,27 @@ describe('Betrayals season review', () => {
     fireEvent.click(gallery.getByRole('button', { name: recruit.name }))
     await clickAndSave(conclave.getByRole('button', { name: 'Send ultimatum' }))
 
-    expect(screen.queryByRole('dialog', { name: 'The Conclave' })).not.toBeInTheDocument()
-    const tv = within(screen.getByRole('region', { name: 'Faux TV' }))
-    expect(
-      tv.getByText(/accepted your invitation to join the Betrayers|refused the ultimatum/)
-    ).toBeVisible()
+    const reply = screen.getByRole('dialog', {
+      name: /The ultimatum was accepted|The ultimatum was refused/,
+    })
+    expect(reply).toHaveAttribute('data-scene', 'recruitment-answer')
+    const accepted = reply.getAttribute('data-recruitment-response') === 'accepted'
+    await clickAndSave(within(reply).getByRole('button', { name: 'Continue' }))
+    if (accepted)
+      expect(
+        screen.getByRole('button', { name: /Play: next Conclave speaker|Lock Night choice/ })
+      ).toBeVisible()
+    else
+      expect(
+        within(screen.getByRole('region', { name: 'Faux TV' })).getByText(/refused the ultimatum/)
+      ).toBeVisible()
   })
 
   it.each([
     { kind: 'invitation', accept: true, verdict: 'You joined the Betrayers', phase: 'dawn' },
     { kind: 'invitation', accept: false, verdict: 'You stayed Loyal', phase: 'dawn' },
-    { kind: 'ultimatum', accept: true, verdict: 'You joined the Betrayers', phase: 'dawn' },
-    { kind: 'ultimatum', accept: false, verdict: 'You stayed Loyal', phase: 'final-challenge' },
+    { kind: 'ultimatum', accept: true, verdict: 'You joined the Betrayers', phase: 'night' },
+    { kind: 'ultimatum', accept: false, verdict: 'You stayed Loyal', phase: 'dawn' },
   ] as const)(
     'presents the real $kind and saves its $accept response before $phase',
     async ({ kind, accept, verdict, phase }) => {
@@ -2835,7 +2845,10 @@ describe('Betrayals season review', () => {
       }
       expect(restoreRun(localStorage, 'edition-local')).toMatchObject({
         status: 'ready',
-        run: { phase: 'night-resolved', presentation: ['recruitment-answer'] },
+        run: {
+          phase: phase === 'night' ? 'night' : 'night-resolved',
+          presentation: ['recruitment-answer'],
+        },
       })
       app.unmount()
       localStorage.setItem('betrayals.preferences.v1', JSON.stringify({ reducedMotion: true }))
@@ -2853,10 +2866,46 @@ describe('Betrayals season review', () => {
         accept ? 'joined' : kind === 'ultimatum' ? 'left' : 'loyal'
       )
       await clickAndSave(within(reaction).getByRole('button', { name: 'Continue' }))
+      let murderVictim: string | null = kind === 'ultimatum' && !accept ? 'human' : null
+      if (phase === 'night') {
+        let speaker = screen.queryByRole('button', { name: 'Play: next Conclave speaker' })
+        while (speaker) {
+          fireEvent.click(speaker)
+          speaker = screen.queryByRole('button', { name: 'Play: next Conclave speaker' })
+        }
+        const saved = restoreRun(localStorage, 'edition-local')
+        if (saved.status !== 'ready') throw new Error('Expected to resume the accepted ultimatum')
+        const ballot = getConclaveView(saved.run, 'human')!
+        const chooseNominee = (id: string) => {
+          const button = screen
+            .getByRole('list', { name: 'Contestant roster' })
+            .querySelector<HTMLButtonElement>(`[data-seat-id="${id}"]`)
+          if (!button) throw new Error('Expected a murder candidate in the gallery')
+          fireEvent.click(button)
+        }
+        chooseNominee(ballot.proposals[0]?.nomineeId ?? ballot.targetIds[0])
+        await clickAndSave(screen.getByRole('button', { name: 'Lock Night choice' }))
+        let outcome = restoreRun(localStorage, 'edition-local')
+        if (outcome.status !== 'ready') throw new Error('Expected the same-night ballot')
+        if (outcome.run.phase === 'night') {
+          chooseNominee(getConclaveView(outcome.run, 'human')!.targetIds[0])
+          await clickAndSave(screen.getByRole('button', { name: 'Lock runoff vote' }))
+          outcome = restoreRun(localStorage, 'edition-local')
+          if (outcome.status !== 'ready') throw new Error('Expected the same-night runoff')
+        }
+        expect(outcome.run).toMatchObject({ day: fixture.day, phase: 'night-resolved' })
+        expect(outcome.run.presentation).not.toContain('recruitment-answer')
+        expect(outcome.run.private.conclaveVote?.nominations.map(({ voterId }) => voterId)).toEqual(
+          expect.arrayContaining(['human', 'echo'])
+        )
+        murderVictim = outcome.run.private.pendingNight!.targetId
+        expect(murderVictim).not.toBeNull()
+        await clickAndSave(screen.getByRole('button', { name: 'Skip elimination' }))
+      }
       await clickAndSave(screen.getByRole('button', { name: 'Open Dawn' }))
       expect(restoreRun(localStorage, 'edition-local')).toMatchObject({
         status: 'ready',
-        run: { phase, lastDawn: { eliminatedId: phase === 'final-challenge' ? 'human' : null } },
+        run: { phase: 'dawn', lastDawn: { eliminatedId: murderVictim } },
       })
     }
   )

@@ -106,6 +106,11 @@ export function recordGameActivity(previous: Run | null, next: Run): Run {
     entries.push({ day: next.day, kind, text })
   }
   if (next.day > previous.day) add('The castle opened for a new day.')
+  const ultimatum = next.private.recruitment?.ultimatumAnswer
+  if (ultimatum?.accepted && !previous.private.recruitment?.ultimatumAnswer) {
+    if (ultimatum.targetId === next.humanId) add('You joined the Betrayers.')
+    else if (ultimatum.recruiterId === next.humanId) add('The ultimatum was accepted')
+  }
   let kamikazeVictim: string | undefined
   for (const card of next.private.castleRoles ?? []) {
     const used = card.used

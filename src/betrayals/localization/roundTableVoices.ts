@@ -48,12 +48,12 @@ export const roundTableCases = {
       ],
       [
         [
-          'I can explain both votes. If you think one of them was a deal, say what points to that.',
-          'Мога да обясня и двата гласа. Ако намекваш за уговорка, кажи какво те навежда на тази мисъл.',
+          'I was less sure of the case against {topic} when we voted again. That’s why I put {guest} down.',
+          'При следващото гласуване имах повече съмнения в обвинението срещу {topic}. Затова написах {guest}.',
         ],
         [
-          'Yes, I changed it. Tell me which vote you think was dishonest, and why.',
-          'Да, смених гласа си. Кажи кой от двата гласа смяташ за нечестен и защо.',
+          'I had questions about {topic} in the earlier vote. Last time I thought the case against {guest} was stronger.',
+          'При предишното гласуване имах въпроси за {topic}. Последния път обвинението срещу {guest} ми прозвуча по-убедително.',
         ],
       ]
     ),
@@ -94,12 +94,12 @@ export const roundTableCases = {
       ],
       [
         [
-          'I stand by raising {topic}. I also stand by my vote. We can examine either one.',
-          'Стоя зад това, че повдигнах въпроса за {topic}. Стоя и зад гласа си. Можем да обсъдим и двете.',
+          'I wanted answers from {topic}, so I brought the case here. By the ballot, the case against {guest} weighed more.',
+          'Повдигнах случая, за да чуя обяснението на {topic}. Когато гласувахме, доводите срещу {guest} натежаха.',
         ],
         [
-          'A name in the discussion is not a promise on a ballot. If you think I steered you, tell me where.',
-          'Име в разговора не е обещан глас. Ако смяташ, че ви водя за носа, дай пример.',
+          'I still have doubts about {topic}. I chose {guest} because that case convinced me more by the time we voted.',
+          'Още имам съмнения за {topic}. Когато гласувахме, доводите за {guest} ме убедиха повече.',
         ],
       ]
     ),
@@ -519,10 +519,85 @@ export const roundTableFollowUps = {
   ),
 } satisfies Record<string, Exchange>
 
+export const roundTableQuestionReplies = {
+  sameStory: [
+    [
+      'We could be. Until someone who was there speaks up, I’d count it as one story.',
+      'Възможно е. Докато някой очевидец не се обади, за мен това е един и същ разказ.',
+    ],
+    [
+      'Both of us heard the name {target}. That still leaves us with a rumor to check.',
+      'До всеки от нас е стигнало името на {target}. Засега имаме само слух, който трябва да проверим.',
+    ],
+  ],
+  separateGrounds: [
+    [
+      'My concern came from what we discussed at the table. I’d leave the private story aside until we can check it.',
+      'Съмненията ми са от разговора на масата. Чутото насаме може да почака, докато можем да го проверим.',
+    ],
+    [
+      'I made my own case. We should see whether what you heard actually backs it up.',
+      'Вече изложих доводите си. Нека видим дали чутото от теб наистина ги подкрепя.',
+    ],
+  ],
+  reconsiderRecord: [
+    [
+      'An explanation that makes sense of the record would help. Then I could weigh it against the other names.',
+      'Би помогнало обяснение, което съвпада с видяното. Тогава ще мога да сравня случая с тези на останалите.',
+    ],
+    [
+      'If {target} can explain what we saw, I’ll reconsider. That’s the part I’m still waiting to hear.',
+      'Ако {target} обясни видяното от всички ни, ще преосмисля позицията си. Точно това още чакам да чуя.',
+    ],
+  ],
+  reconsiderImpression: [
+    [
+      'A clearer account of what happened would help. Right now I only have my impression of {target}.',
+      'Би помогнал по-ясен разказ за случилото се. Засега имам само впечатлението си от {target}.',
+    ],
+    [
+      'Show me a stronger case elsewhere and I’ll listen. My doubts about {target} are still just doubts.',
+      'Ако има по-убедителен случай срещу друг, ще го изслушам. За {target} засега имам само съмнения.',
+    ],
+  ],
+  heardMyName: [
+    [
+      'I’m willing to explain my part. First tell me what I’m supposed to have said or done.',
+      'Ще дам обяснение. Първо ми кажи какви думи или действия ми приписват.',
+    ],
+    [
+      'You can bring the concern here without naming the source. Give me the part I can actually answer.',
+      'Можеш да кажеш какво те тревожи, без да назоваваш източника. Кажи ми за какво мога да отговоря.',
+    ],
+  ],
+  statedCase: [
+    [
+      'I’m still weighing what I raised about {target}. I’d like the room to test that before we vote.',
+      'Още обмислям това, което повдигнах за {target}. Искам да го обсъдим, преди да гласуваме.',
+    ],
+    [
+      'I’m leaning toward {target} for the reason I gave. A better explanation could move my vote.',
+      'Клоня към {target} по причината, която посочих. По-добро обяснение може да промени гласа ми.',
+    ],
+  ],
+  undecided: [
+    [
+      'I’m between names. I want to hear which part of these cases somebody else can confirm.',
+      'Колебая се между няколко имена. Искам да чуя какво от тези обвинения може да потвърди още някой.',
+    ],
+    [
+      'I’d wait before putting a name down. I need one detail I can check for myself.',
+      'Ще изчакам, преди да напиша име. Трябва ми поне една подробност, която мога да проверя лично.',
+    ],
+  ],
+} satisfies Record<string, DialogueVoices>
+
 const localizedLines = [
   ...Object.values(roundTableCases).flatMap(({ careful, forceful }) => [careful, forceful]),
   ...Object.values(roundTableFollowUps),
 ].flatMap(({ opening, reply }) => [...opening, ...reply])
 
-export const roundTableVoicesBg: Readonly<Record<string, string>> =
-  Object.fromEntries(localizedLines)
+export const roundTableVoicesBg: Readonly<Record<string, string>> = Object.fromEntries([
+  ...localizedLines,
+  ...Object.values(roundTableQuestionReplies).flat(),
+])

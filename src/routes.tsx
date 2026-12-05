@@ -64,6 +64,10 @@ const BetrayalsFollowupPlaytest =
   import.meta.env.DEV && import.meta.env.MODE === 'betrayals-qa'
     ? lazy(() => import('./betrayals/playtest/BetrayalsFollowupPlaytest'))
     : null
+const BetrayalsRetest =
+  import.meta.env.MODE === 'betrayals-qa' && import.meta.env.VITE_NATIVE_BUILD !== 'true'
+    ? lazy(() => import('./betrayals/playtest/BetrayalsRetest'))
+    : null
 const BetrayalsShop = lazy(() => import('./betrayals/BetrayalsShopRoute'))
 const BetrayalsProfileShell = isBetrayalsEdition
   ? lazy<object>(() =>
@@ -200,6 +204,15 @@ export const router = createHashRouter(
               {
                 path: '/qa/playtest',
                 element: load(<BetrayalsFollowupPlaytest />),
+                errorElement: <RouteErrorBoundary />,
+              },
+            ]
+          : []),
+        ...(BetrayalsRetest
+          ? [
+              {
+                path: '/qa/retest',
+                element: load(<BetrayalsRetest />),
                 errorElement: <RouteErrorBoundary />,
               },
             ]

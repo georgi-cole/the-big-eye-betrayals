@@ -125,9 +125,20 @@ describe('Round Table contextual dialogue', () => {
       targetId: speaker.id,
       stance: 'question',
     })
-    expect(tableDiscussion(expanded)[1].argument).toBe(
+    const speeches = tableDiscussion(expanded)
+    expect(speeches[1]).toMatchObject({
+      speakerId: target.id,
+      targetId: speaker.id,
+      verb: 'replies to',
+    })
+    expect(speeches[2].argument).toBe(
       `${speaker.name}, you put my name out there. Say exactly what you saw.`
     )
+    expect(speeches[3]).toMatchObject({
+      speakerId: speaker.id,
+      targetId: target.id,
+      verb: 'replies to',
+    })
     expect(tableDiscussion(expanded)[0]).toEqual(tableDiscussion(run)[0])
     expect(new Set(expanded.tableArguments?.map(({ speakerId }) => speakerId)).size).toBe(5)
 
@@ -136,6 +147,50 @@ describe('Round Table contextual dialogue', () => {
     expect(tableDialogue(run, [accusation, defense])[1].argument).toContain(
       `I spoke with ${target.name} today. ${speaker.name}`
     )
+  })
+
+  it('lets the accuser answer a question about another guest, in either language', () => {
+    const run = fixture()
+    const [, accuser, suspect, questioner] = run.seats
+    const accusation = { ...caseAgainst(accuser.id, suspect.id), basis: 'impression' } as const
+    const question = { ...caseAgainst(questioner.id, suspect.id), stance: 'question' } as const
+    run.tableArguments = [accusation, question]
+
+    const [opening, reply] = tableDiscussion(run).slice(-2)
+    expect(opening).toMatchObject({ speakerId: questioner.id, targetId: accuser.id })
+    expect(opening.argument).toBe(
+      `${accuser.name}, what would change your mind about ${suspect.name}?`
+    )
+    expect(reply).toMatchObject({
+      speakerId: accuser.id,
+      targetId: questioner.id,
+      verb: 'replies to',
+    })
+    expect(reply.argument).toContain(suspect.name)
+    expect(tableDiscussion(run, bg).at(-1)?.argument).toMatch(/[А-Яа-я]/u)
+  })
+
+  it('answers a forceful vote question with the two public names without answering for the player', () => {
+    const run = fixture()
+    const [, questioner, target, first, second, banished] = run.seats
+    run.lastTable = {
+      banishedId: banished.id,
+      blind: false,
+      tally: { [second.id]: 1 },
+      tiedByDraw: false,
+      campaigns: [caseAgainst(target.id, first.id)],
+      revealedBallots: [{ voterId: target.id, targetId: second.id }],
+    }
+    run.tableArguments = [
+      { ...caseAgainst(questioner.id, target.id), tone: 'forceful' },
+      { ...caseAgainst(target.id, run.humanId), stance: 'question' },
+    ]
+
+    const speeches = tableDiscussion(run)
+    expect(speeches).toHaveLength(3)
+    expect(speeches[1]).toMatchObject({ speakerId: target.id, verb: 'replies to' })
+    expect(speeches[1].argument).toMatch(new RegExp(`${first.name}.*${second.name}`))
+    expect(speeches[2]).toMatchObject({ speakerId: target.id, targetId: run.humanId })
   })
 
   it('relates an announced dawn departure only to a recorded vote', () => {

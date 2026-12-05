@@ -1,7 +1,7 @@
 import type { CinematicSceneData } from './CinematicScene'
 import { CASTLE_ROLE_CATALOG } from './castleRoles'
 import { aiGoodWitch, conclaveGuests, describeConclaveVerdict, hasActiveBetrayer } from './night'
-import { recruitmentAnswerFor, recruitmentFor } from './recruitment'
+import { ULTIMATUM_MIN_CAST, recruitmentAnswerFor, recruitmentFor } from './recruitment'
 import { activeBetrayerIds, type PresentationCue, type Run } from './run'
 
 export function presentationAfter(
@@ -16,9 +16,15 @@ export function presentationAfter(
     !before.private.recruitment?.pending
   )
     return ['recruitment-offer']
-  if (before.phase === after.phase) return []
-  if (before.phase === 'night' && recruitmentAnswerFor(after, after.humanId))
+  if (
+    before.phase === 'night' &&
+    (after.private.recruitment?.ultimatumAnswer
+      ? before.private.recruitment?.ultimatumAnswer !== after.private.recruitment.ultimatumAnswer
+      : before.phase !== after.phase) &&
+    recruitmentAnswerFor(after, after.humanId)
+  )
     return ['recruitment-answer']
+  if (before.phase === after.phase) return []
 
   if (after.phase === 'settled') {
     if (before.phase === 'night-resolved' && playNightFilm)
@@ -307,7 +313,11 @@ export function cinematicFor(
         ...scene,
         ...hotelNight(run, run.day),
         subject: subject && guests([subject])[0],
-        recruitment: { kind: offer.offerKind, recruiter: seat(offer.recruiterId) },
+        recruitment: {
+          kind: offer.offerKind,
+          recruiter: seat(offer.recruiterId),
+          continueTonight: offer.offerKind === 'ultimatum' && cast.length >= ULTIMATUM_MIN_CAST,
+        },
       }
     }
     case 'recruitment-answer': {
@@ -315,9 +325,21 @@ export function cinematicFor(
       if (!answer) return scene
       const recruiter =
         answer.kind === 'ultimatum'
-          ? seat(activeBetrayerIds(run).find((id) => id !== actorId))
+          ? seat(answer.recruiterId ?? activeBetrayerIds(run).find((id) => id !== actorId))
           : undefined
-      return { ...scene, recruitment: { ...answer, recruiter } }
+      const recipient = seat(answer.recipientId)
+      return {
+        ...scene,
+        ...hotelNight(run, run.day),
+        subject: recipient && guests([recipient])[0],
+        recruitment: {
+          kind: answer.kind,
+          accepted: answer.accepted,
+          showDelivery: answer.showDelivery,
+          continueTonight: answer.continueTonight,
+          recruiter,
+        },
+      }
     }
     case 'elimination':
       return { ...scene, subject: seat(victim) }

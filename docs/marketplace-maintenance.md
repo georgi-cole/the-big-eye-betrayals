@@ -805,3 +805,11 @@ store listings or change configured prices.
   challenge viewport and reserving the human player's slot in a shuffled field.
   Both standard and premium presentation use these fixes. The existing premium
   entitlement and current catalog pricing apply.
+
+- 2026-12-05: Reviewed the Betrayals Deck of Darkness AI tuning and round charm
+  handling. The challenge uses the same skill and charm simulation in standard
+  and premium presentation. Marketplace access and pricing stay the same.
+
+- 2026-12-05: Reviewed the Betrayals interstitial lead-in. Eligible breaks show
+  the castle interstitial for two seconds before the native ad request.
+  Ad eligibility, placement, prices, and entitlements stay the same.

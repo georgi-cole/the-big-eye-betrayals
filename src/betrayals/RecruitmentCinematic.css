@@ -48,6 +48,14 @@
   mask-image: radial-gradient(ellipse at 50% 39%, #000 32%, transparent 73%);
 }
 
+.recruitment-visitor[data-answering] .betrayals-cine__backdrop {
+  object-position: 64% center;
+}
+
+.recruitment-visitor[data-answering] .recruitment-visitor__figure {
+  left: 55%;
+}
+
 .recruitment-visitor::after {
   background: linear-gradient(0deg, #080a10 0%, #080a10ad 19%, transparent 48%);
 }

@@ -137,13 +137,22 @@ export function simulateHouseOfCardsAiRound(params: {
   recentMistakes?: number
   isBehind?: boolean
   memoryRules?: 'deck-of-darkness'
+  memoryReliability?: number
 }): HouseOfCardsRoundPerformance {
   const { playerId, round, pairCount, tournamentSeed, sessionAbility } = params
-  const offered = getHouseOfCardsAttemptToolOffer(tournamentSeed, params.attemptNumber, round)
-  const tool =
-    params.tool && offered.includes(params.tool)
-      ? params.tool
-      : chooseHouseOfCardsAiTool({ ...params, isBehind: params.isBehind ?? false })
+  const isDarkness = params.memoryRules === 'deck-of-darkness'
+  const selectedTool = params.tool
+  let tool: HouseOfCardsRoundToolId
+  if (isDarkness) {
+    // Darkness has already committed to its own charm and never uses Light's tool offer.
+    tool = selectedTool === 'peek' ? 'peek' : 'shield'
+  } else {
+    const offered = getHouseOfCardsAttemptToolOffer(tournamentSeed, params.attemptNumber, round)
+    tool =
+      selectedTool && offered.includes(selectedTool)
+        ? selectedTool
+        : chooseHouseOfCardsAiTool({ ...params, isBehind: params.isBehind ?? false })
+  }
   const roundSeed = (tournamentSeed ^ Math.imul(round, 0x85ebca6b)) >>> 0
   const board = buildHouseOfCardsBoard(roundSeed, pairCount)
   const outcomeRng = mulberry32(
@@ -155,14 +164,16 @@ export function simulateHouseOfCardsAiRound(params: {
   const abilityForm = (outcomeRng() + outcomeRng() + outcomeRng() + outcomeRng()) / 4 - 0.5
   const ability = clamp(sessionAbility + abilityForm * 22, 20, 90)
   const ability01 = ability / 100
-  const isDarkness = params.memoryRules === 'deck-of-darkness'
+  const reliability = params.memoryReliability ?? 1
   const memoryStoreChance = isDarkness
-    ? clamp(0.34 + ability01 * 0.48, 0.42, 0.82)
+    ? clamp((0.34 + ability01 * 0.48) * reliability, 0.42, 0.82)
     : 0.76 + ability01 * 0.23
   const recallChance = isDarkness
-    ? clamp(0.22 + ability01 * 0.46, 0.28, 0.72)
+    ? clamp((0.22 + ability01 * 0.46) * reliability, 0.28, 0.72)
     : 0.72 + ability01 * 0.25
-  const memoryAccessChance = isDarkness ? clamp(0.48 + ability01 * 0.34, 0.54, 0.84) : 1
+  const memoryAccessChance = isDarkness
+    ? clamp((0.48 + ability01 * 0.34) * reliability, 0.54, 0.84)
+    : 1
   const misrememberChance = isDarkness ? 0.075 : 0.055 - ability01 * 0.025
   const seen = new Set<number>()
   const keptOpen = new Set<number>()

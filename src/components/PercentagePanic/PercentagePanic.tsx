@@ -49,7 +49,6 @@ interface Props {
 }
 
 const ROUND_SECONDS = 20
-const QUICK_PICKS = [0, 10, 25, 50, 75, 100]
 const HIGH_PRIORITY_BACKDROPS = [studioBackdrop, revealBackdrop]
 const LOW_PRIORITY_BACKDROPS = [eliminationBackdrop, finaleBackdrop]
 
@@ -372,6 +371,11 @@ export default function PercentagePanic({
         : studioBackdrop
   const studioStyle = { '--pp-backdrop': `url("${backdrop}")` } as CSSProperties
 
+  const scrollSurface = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (scrollSurface.current) scrollSurface.current.scrollTop = 0
+  }, [state.phase, state.roundNumber])
+
   useLayoutEffect(() => {
     const previous = rosterPositionsRef.current
     const next = new Map<string, DOMRect>()
@@ -404,7 +408,7 @@ export default function PercentagePanic({
   }
 
   return (
-    <div className="pp-shell" data-phase={state.phase}>
+    <div ref={scrollSurface} className="pp-shell" data-phase={state.phase}>
       <div className="pp-studio" aria-hidden="true" style={studioStyle}>
         <span />
         <span />
@@ -555,14 +559,24 @@ export default function PercentagePanic({
               <span>0%</span>
               <span>100%</span>
             </div>
-            <div className="pp-picks">
-              {QUICK_PICKS.map((value) => (
-                <button type="button" key={value} onClick={() => changeGuess(value)}>
-                  {value}%
+            <div className="pp-estimate-actions">
+              {hintChoices ? (
+                <button className="pp-hint" type="button" onClick={() => setHintChoices(null)}>
+                  {t('Close choices')}
                 </button>
-              ))}
+              ) : hintsUsed < 3 ? (
+                <button className="pp-hint" type="button" onClick={useHint}>
+                  {t('USE HINT (')}
+                  {3 - hintsUsed} {' ' + t('left · −5 points)')}
+                </button>
+              ) : (
+                <span className="pp-hint">{t('No hints remaining')}</span>
+              )}
+              <button className="pp-primary" type="button" onClick={lock}>
+                {t('LOCK GUESS')}
+              </button>
             </div>
-            {hintChoices ? (
+            {hintChoices && (
               <div className="pp-hint-options" aria-label={t('Hint answers')}>
                 <span>{t('Hint used · −5 points · choose the correct percentage')}</span>
                 {hintChoices.map((value) => (
@@ -577,21 +591,8 @@ export default function PercentagePanic({
                     {value}%
                   </button>
                 ))}
-                <button type="button" onClick={() => setHintChoices(null)}>
-                  {t('Close choices')}
-                </button>
               </div>
-            ) : hintsUsed < 3 ? (
-              <button className="pp-hint" type="button" onClick={useHint}>
-                {t('USE HINT (')}
-                {3 - hintsUsed} {' ' + t('left · −5 points)')}
-              </button>
-            ) : (
-              <span className="pp-hint">{t('No hints remaining')}</span>
             )}
-            <button className="pp-primary" type="button" onClick={lock}>
-              {t('LOCK GUESS')}
-            </button>
           </div>
         )}
 
@@ -605,160 +606,162 @@ export default function PercentagePanic({
         )}
 
         {state.phase === 'reveal' && result && (
-          <div className="pp-results">
-            {state.humanId && worst.includes(state.humanId) && (
-              <div className="pp-eliminated-callout">
-                <span className="pp-eliminated-callout__avatar">
-                  {players[state.humanId]?.isHuman &&
-                  isEmoji(players[state.humanId]?.avatar ?? '') ? (
-                    players[state.humanId]?.avatar
-                  ) : (
-                    <ResolvedAvatarImage
-                      id={state.humanId}
-                      name={nameOf(state.humanId)}
-                      avatar={players[state.humanId]?.avatar}
-                      isUser={players[state.humanId]?.isHuman}
-                      alt=""
-                    />
-                  )}
-                </span>
-                <strong>
-                  {t('OUT OF THE FINAL TWO ·') + ' '} {nameOf(state.humanId)}
-                </strong>
-                <span>
-                  {t('Your cumulative score placed you outside the top two after round 9.')}
-                </span>
-              </div>
-            )}
-            {!state.finalists && (
-              <p className="pp-alert">
-                {t('No eliminations this round. Everyone stays in until round 9.')}
-              </p>
-            )}
-            <p className="pp-standings-callout" aria-live="polite">
-              {biggestMover && biggestMover.places > 0
-                ? t('{p1} climbs {p2} {p3} on the leaderboard.', {
-                    p1: nameOf(biggestMover.id),
-                    p2: biggestMover.places,
-                    p3: biggestMover.places === 1 ? 'place' : 'places',
-                  })
-                : state.roundNumber === 1
-                  ? t('{p1} grabs the early lead.', { p1: nameOf(leaderboardIds[0]) })
-                  : t('{p1} holds the lead.', { p1: nameOf(leaderboardIds[0]) })}
-            </p>
-            {roundSpotlights && (
-              <div className="pp-spotlights" role="group" aria-label={t('Round highlights')}>
-                <div className="pp-spotlight pp-spotlight--strongest">
-                  <span>{t('STRONGEST THIS ROUND')}</span>
-                  <strong>
-                    {roundSpotlights.strongest.map((a) => nameOf(a.playerId)).join(', ')}
-                  </strong>
-                  <small>
-                    {roundSpotlights.strongest.length > 1
-                      ? t('Tied · {p1} points off', { p1: roundSpotlights.strongest[0].error })
-                      : t('{p1} points off · guessed {p2}%', {
-                          p1: roundSpotlights.strongest[0].error,
-                          p2: roundSpotlights.strongest[0].guess,
-                        })}
-                  </small>
-                </div>
-                <div className="pp-spotlight pp-spotlight--weakest">
-                  <span>{t('WEAKEST THIS ROUND')}</span>
-                  <strong>
-                    {roundSpotlights.weakest.map((a) => nameOf(a.playerId)).join(', ')}
-                  </strong>
-                  <small>
-                    {roundSpotlights.weakest.length > 1
-                      ? t('Tied · {p1} points off', { p1: roundSpotlights.weakest[0].error })
-                      : t('{p1} points off · guessed {p2}%', {
-                          p1: roundSpotlights.weakest[0].error,
-                          p2: roundSpotlights.weakest[0].guess,
-                        })}
-                  </small>
-                </div>
-              </div>
-            )}
-            <details className="pp-records">
-              <summary>
-                {t('FULL ROUND RECORDS') + ' '}{' '}
-                <span>
-                  {roundRows.length} {' ' + t('players')}
-                </span>
-              </summary>
-              <div className="pp-records__body">
-                <div className="pp-results__header">
-                  <span>{t('CONTESTANT')}</span>
-                  <span>{t('GUESS')}</span>
-                  <span>{t('ERROR')}</span>
-                  <span>{t('TOTAL')}</span>
-                </div>
-                {roundRows.map((a, index) => {
-                  const isFinalist = state.finalists?.includes(a.playerId) ?? false
-                  const isOut = worst.includes(a.playerId)
-                  const places =
-                    (previousRank.get(a.playerId) ?? 0) - (currentRank.get(a.playerId) ?? 0)
-                  const movement =
-                    state.roundNumber === 1
-                      ? ''
-                      : places > 0
-                        ? `↑ ${places}`
-                        : places < 0
-                          ? `↓ ${Math.abs(places)}`
-                          : '—'
-                  return (
-                    <div
-                      className={`pp-results__row ${isOut ? 'pp-results__row--out' : ''} ${isFinalist ? 'pp-results__row--finalist' : ''}`}
-                      key={a.playerId}
-                      style={{ '--row-index': index } as CSSProperties}
-                    >
-                      <span className="pp-results__player">
-                        <span className="pp-results__identity">
-                          <span className="pp-results__rank">#{currentRank.get(a.playerId)}</span>{' '}
-                          {nameOf(a.playerId)}
-                          {isOut ? t(' • OUT') : isFinalist ? t(' • FINALIST') : ''}
-                          {movement && (
-                            <small
-                              className={`pp-results__movement ${places > 0 ? 'pp-results__movement--up' : places < 0 ? 'pp-results__movement--down' : ''}`}
-                            >
-                              {movement}
-                            </small>
-                          )}
-                        </span>
-                        <small className="pp-results__reaction">
-                          {t(
-                            percentagePanicGuessReaction(
-                              sessionSeed,
-                              a.playerId,
-                              a.error,
-                              state.roundNumber
-                            )
-                          )}
-                        </small>
-                      </span>
-                      <span>{a.guess}%</span>
-                      <span>−{a.error}</span>
-                      <strong>{state.scores[a.playerId]}</strong>
-                    </div>
-                  )
-                })}
-              </div>
-            </details>
-            <a
-              className="pp-source"
-              href={state.question.sourceUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {t('Check published source ↗')}
-            </a>
-            <button className="pp-primary" type="button" onClick={nextRound}>
+          <>
+            <button className="pp-primary pp-next-round" type="button" onClick={nextRound}>
               {state.winnerId
                 ? t('REVEAL WINNER')
                 : state.finalists
                   ? t('ENTER ROUND 10 FINAL')
                   : t('NEXT ROUND')}
             </button>
-          </div>
+            <div className="pp-results">
+              {state.humanId && worst.includes(state.humanId) && (
+                <div className="pp-eliminated-callout">
+                  <span className="pp-eliminated-callout__avatar">
+                    {players[state.humanId]?.isHuman &&
+                    isEmoji(players[state.humanId]?.avatar ?? '') ? (
+                      players[state.humanId]?.avatar
+                    ) : (
+                      <ResolvedAvatarImage
+                        id={state.humanId}
+                        name={nameOf(state.humanId)}
+                        avatar={players[state.humanId]?.avatar}
+                        isUser={players[state.humanId]?.isHuman}
+                        alt=""
+                      />
+                    )}
+                  </span>
+                  <strong>
+                    {t('OUT OF THE FINAL TWO ·') + ' '} {nameOf(state.humanId)}
+                  </strong>
+                  <span>
+                    {t('Your cumulative score placed you outside the top two after round 9.')}
+                  </span>
+                </div>
+              )}
+              {!state.finalists && (
+                <p className="pp-alert">
+                  {t('No eliminations this round. Everyone stays in until round 9.')}
+                </p>
+              )}
+              <p className="pp-standings-callout" aria-live="polite">
+                {biggestMover && biggestMover.places > 0
+                  ? t('{p1} climbs {p2} {p3} on the leaderboard.', {
+                      p1: nameOf(biggestMover.id),
+                      p2: biggestMover.places,
+                      p3: biggestMover.places === 1 ? 'place' : 'places',
+                    })
+                  : state.roundNumber === 1
+                    ? t('{p1} grabs the early lead.', { p1: nameOf(leaderboardIds[0]) })
+                    : t('{p1} holds the lead.', { p1: nameOf(leaderboardIds[0]) })}
+              </p>
+              {roundSpotlights && (
+                <div className="pp-spotlights" role="group" aria-label={t('Round highlights')}>
+                  <div className="pp-spotlight pp-spotlight--strongest">
+                    <span>{t('STRONGEST THIS ROUND')}</span>
+                    <strong>
+                      {roundSpotlights.strongest.map((a) => nameOf(a.playerId)).join(', ')}
+                    </strong>
+                    <small>
+                      {roundSpotlights.strongest.length > 1
+                        ? t('Tied · {p1} points off', { p1: roundSpotlights.strongest[0].error })
+                        : t('{p1} points off · guessed {p2}%', {
+                            p1: roundSpotlights.strongest[0].error,
+                            p2: roundSpotlights.strongest[0].guess,
+                          })}
+                    </small>
+                  </div>
+                  <div className="pp-spotlight pp-spotlight--weakest">
+                    <span>{t('WEAKEST THIS ROUND')}</span>
+                    <strong>
+                      {roundSpotlights.weakest.map((a) => nameOf(a.playerId)).join(', ')}
+                    </strong>
+                    <small>
+                      {roundSpotlights.weakest.length > 1
+                        ? t('Tied · {p1} points off', { p1: roundSpotlights.weakest[0].error })
+                        : t('{p1} points off · guessed {p2}%', {
+                            p1: roundSpotlights.weakest[0].error,
+                            p2: roundSpotlights.weakest[0].guess,
+                          })}
+                    </small>
+                  </div>
+                </div>
+              )}
+              <details className="pp-records">
+                <summary>
+                  {t('FULL ROUND RECORDS') + ' '}{' '}
+                  <span>
+                    {roundRows.length} {' ' + t('players')}
+                  </span>
+                </summary>
+                <div className="pp-records__body">
+                  <div className="pp-results__header">
+                    <span>{t('CONTESTANT')}</span>
+                    <span>{t('GUESS')}</span>
+                    <span>{t('ERROR')}</span>
+                    <span>{t('TOTAL')}</span>
+                  </div>
+                  {roundRows.map((a, index) => {
+                    const isFinalist = state.finalists?.includes(a.playerId) ?? false
+                    const isOut = worst.includes(a.playerId)
+                    const places =
+                      (previousRank.get(a.playerId) ?? 0) - (currentRank.get(a.playerId) ?? 0)
+                    const movement =
+                      state.roundNumber === 1
+                        ? ''
+                        : places > 0
+                          ? `↑ ${places}`
+                          : places < 0
+                            ? `↓ ${Math.abs(places)}`
+                            : '—'
+                    return (
+                      <div
+                        className={`pp-results__row ${isOut ? 'pp-results__row--out' : ''} ${isFinalist ? 'pp-results__row--finalist' : ''}`}
+                        key={a.playerId}
+                        style={{ '--row-index': index } as CSSProperties}
+                      >
+                        <span className="pp-results__player">
+                          <span className="pp-results__identity">
+                            <span className="pp-results__rank">#{currentRank.get(a.playerId)}</span>{' '}
+                            {nameOf(a.playerId)}
+                            {isOut ? t(' • OUT') : isFinalist ? t(' • FINALIST') : ''}
+                            {movement && (
+                              <small
+                                className={`pp-results__movement ${places > 0 ? 'pp-results__movement--up' : places < 0 ? 'pp-results__movement--down' : ''}`}
+                              >
+                                {movement}
+                              </small>
+                            )}
+                          </span>
+                          <small className="pp-results__reaction">
+                            {t(
+                              percentagePanicGuessReaction(
+                                sessionSeed,
+                                a.playerId,
+                                a.error,
+                                state.roundNumber
+                              )
+                            )}
+                          </small>
+                        </span>
+                        <span>{a.guess}%</span>
+                        <span>−{a.error}</span>
+                        <strong>{state.scores[a.playerId]}</strong>
+                      </div>
+                    )
+                  })}
+                </div>
+              </details>
+              <a
+                className="pp-source"
+                href={state.question.sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {t('Check published source ↗')}
+              </a>
+            </div>
+          </>
         )}
 
         {state.phase === 'order' && state.finalists && (
@@ -855,15 +858,6 @@ export default function PercentagePanic({
                 <div className="pp-range">
                   <span>{sliderMin}%</span>
                   <span>{sliderMax}%</span>
-                </div>
-                <div className="pp-picks">
-                  {[sliderMin, Math.floor((sliderMin + sliderMax) / 2), sliderMax]
-                    .filter((v, i, arr) => arr.indexOf(v) === i)
-                    .map((v) => (
-                      <button key={v} type="button" onClick={() => changeGuess(v)}>
-                        {v}%
-                      </button>
-                    ))}
                 </div>
                 <button className="pp-primary" type="button" onClick={() => duelAnswer(safeGuess)}>
                   {t('SUBMIT GUESS')}

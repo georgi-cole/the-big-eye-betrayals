@@ -9,10 +9,13 @@ import {
   revealDawn,
 } from '../src/betrayals/night.ts'
 import { restoreRun, saveRun } from '../src/betrayals/persistence.ts'
+import { recordGameActivity } from '../src/betrayals/gameLog.ts'
 import {
   answerRecruitment,
+  recruitmentAnswerFor,
   recruitmentClaimFor,
   recruitmentFor,
+  requiredRecruiterId,
   shareRecruitmentClaim,
 } from '../src/betrayals/recruitment.ts'
 import { activeBetrayerIds, commandToken, startRun, viewFor } from '../src/betrayals/run.ts'
@@ -176,16 +179,32 @@ test('an anonymous invitation survives reload, and declining costs neither a Loy
   const solo = revealBanishment(dawn, 'ai-1')
   assert.ok(solo.private.recruitment.invitedIds.includes('human'))
   const [, next] = seek(solo, ({ phase }) => phase === 'night-resolved')
-  assert.notEqual(next.private.pendingNight.targetId, 'human')
-  assert.notEqual(next.private.pendingNight.recruitedId, 'human')
+  assert.notEqual(next.private.recruitment.invitedIds.at(-1), 'human')
 
   const accepted = reload(answerRecruitment(pending, token, true))
   assert.deepEqual(new Set(viewFor(accepted, 'human').teammateIds), new Set(['ai-0', 'ai-1']))
   assert.equal(activeBetrayerIds(accepted).length, 3)
 })
 
-test('the last possible ultimatum reveals the lone Betrayer and a refusal takes six to Final Five', () => {
-  const night = withGuests(soloNight(), ['human', 'ai-0', 'ai-4', 'ai-5', 'ai-6', 'ai-7'])
+test('eight remaining guests allow an ultimatum, including a same-night murder vote after acceptance', () => {
+  const night = withGuests(soloNight(), [
+    'human',
+    'ai-0',
+    'ai-4',
+    'ai-5',
+    'ai-6',
+    'ai-7',
+    'ai-8',
+    'ai-9',
+  ])
+  assert.equal(requiredRecruiterId(night), 'ai-0')
+  const seven = sendHome(night, ['ai-9'])
+  assert.equal(requiredRecruiterId(seven), undefined)
+  const lastOrdinary = resolveConclave(seven, commandToken(seven))
+  assert.equal(lastOrdinary.private.recruitment?.ultimatumUsed, undefined)
+  assert.equal(lastOrdinary.phase, 'night-resolved')
+  assert.equal(lastOrdinary.private.conclaveVote.nominations.length, 1)
+
   const [, offered] = seek(night, (run) => run.private.recruitment?.pending?.kind === 'ultimatum')
   const pending = reload(offered)
   assert.deepEqual(recruitmentFor(pending, 'human'), {
@@ -196,20 +215,85 @@ test('the last possible ultimatum reveals the lone Betrayer and a refusal takes 
   })
   const token = commandToken(pending)
   const accepted = reload(answerRecruitment(pending, token, true))
+  assert.equal(accepted.phase, 'night')
   assert.equal(viewFor(accepted, 'human').role, 'betrayer')
   assert.deepEqual(viewFor(accepted, 'human').teammateIds, ['ai-0'])
-  assert.match(describeConclaveVerdict(accepted, 'human'), /Guest 0 is your teammate/)
-  assert.equal(revealDawn(accepted, commandToken(accepted)).phase, 'dawn')
+  assert.equal(recruitmentFor(accepted, 'human'), undefined)
+  assert.equal(recruitmentAnswerFor(accepted, 'human').continueTonight, true)
+  assert.equal(recruitmentAnswerFor(accepted, null), undefined)
+  const restorableReply = reload({ ...accepted, presentation: ['recruitment-answer'] })
+  assert.equal(resolveConclave(restorableReply, commandToken(restorableReply)), restorableReply)
+  assert.equal(answerRecruitment(accepted, token, false), accepted)
+  const log = recordGameActivity(pending, accepted)
+  assert.equal(log.activity.at(-1).text, 'You joined the Betrayers.')
+
+  const nomination = getConclaveView(accepted, 'human').targetIds[0]
+  const vote = resolveConclave(accepted, commandToken(accepted), nomination)
+  assert.deepEqual(
+    new Set(vote.private.conclaveVote.nominations.map(({ voterId }) => voterId)),
+    new Set(['human', 'ai-0'])
+  )
+  const resolved = reload(
+    vote.phase === 'night'
+      ? resolveConclave(vote, commandToken(vote), getConclaveView(vote, 'human').targetIds[0])
+      : vote
+  )
+  assert.equal(resolved.day, night.day)
+  assert.equal(resolved.phase, 'night-resolved')
+  assert.notEqual(resolved.private.pendingNight.targetId, null)
+  assert.equal(resolved.private.pendingNight.blocked, false)
+  const dawnAfterMurder = reload(revealDawn(resolved, commandToken(resolved)))
+  assert.equal(dawnAfterMurder.phase, 'dawn')
+  assert.equal(dawnAfterMurder.seats.filter(({ exit }) => !exit).length, 7)
+  assert.equal(dawnAfterMurder.private.recruitment.ultimatumAnswer, undefined)
 
   const declined = reload(answerRecruitment(pending, token, false))
   assert.equal(rewindOffer(declined), undefined)
   assert.equal(activeBetrayerIds(declined).length, 1)
   const dawn = reload(revealDawn(declined, commandToken(declined)))
-  assert.equal(dawn.phase, 'final-challenge')
+  assert.equal(dawn.phase, 'dawn')
   assert.equal(dawn.lastDawn.eliminatedId, 'human')
   assert.equal(dawn.seats.find(({ id }) => id === 'human').exit.cause, 'ultimatum')
   assert.equal(viewFor(dawn, null).seats.find(({ id }) => id === 'human').exit.cause, 'night')
   assert.equal(recruitmentFor(dawn, 'human'), undefined)
+})
+
+test('an accepted ultimatum between two AI guests resolves without revealing their answer', () => {
+  const [, resolved] = seek(
+    soloNight(),
+    (run) => run.private.recruitment?.ultimatumAnswer?.accepted
+  )
+  const answer = resolved.private.recruitment.ultimatumAnswer
+  assert.equal(recruitmentAnswerFor(resolved, 'human'), undefined)
+  assert.equal(resolved.phase, 'night-resolved')
+  assert.deepEqual(
+    new Set(resolved.private.conclaveVote.nominations.map(({ voterId }) => voterId)),
+    new Set([answer.recruiterId, answer.targetId])
+  )
+  const night = reload(resolved)
+  assert.ok(night.private.pendingNight.targetId)
+})
+
+test('an ultimatum already saved with six remaining retains its original terms', () => {
+  const night = withGuests(soloNight(), ['human', 'ai-0', 'ai-4', 'ai-5', 'ai-6', 'ai-7'])
+  const pending = reload({
+    ...night,
+    private: {
+      ...night.private,
+      recruitment: {
+        ultimatumUsed: true,
+        invitedIds: ['human'],
+        pending: { kind: 'ultimatum', recruiterId: 'ai-0', targetId: 'human' },
+      },
+    },
+  })
+  const token = commandToken(pending)
+  const accepted = reload(answerRecruitment(pending, token, true))
+  assert.match(describeConclaveVerdict(accepted, 'human'), /Guest 0 is your teammate/)
+  assert.equal(accepted.private.pendingNight.targetId, null)
+  assert.equal(revealDawn(accepted, commandToken(accepted)).phase, 'dawn')
+  const declined = reload(answerRecruitment(pending, token, false))
+  assert.equal(revealDawn(declined, commandToken(declined)).phase, 'final-challenge')
 })
 
 test('a refused optional proposal returns to murder without spending the invitation', () => {
