@@ -486,6 +486,7 @@ export default function HouseOfDarknessComp({
         tournamentSeed: sessionSeed,
         sessionAbility: aiAbility,
         charm,
+        difficulty: aiDifficulty,
         recentMistakes:
           player.completedRounds > 0 ? player.totalMistakes / player.completedRounds : undefined,
       })

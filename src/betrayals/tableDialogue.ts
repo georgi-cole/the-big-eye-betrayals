@@ -9,6 +9,7 @@ import { getSocialView, relationship } from './perception.ts'
 import {
   roundTableCases,
   roundTableFollowUps,
+  roundTableQuestionReplies,
   type DialogueVoices,
 } from './localization/roundTableVoices.ts'
 import { tableObservation, type TableObservation } from './tableObservations.ts'
@@ -86,6 +87,7 @@ const dialogue = {
 type Translate = typeof formatInvestigationMessage
 
 type Speech = { speakerId: string; targetId: string; verb: string; argument: string }
+type TableTurn = Speech & { reply?: Speech }
 
 const accusations = (argumentsAtTable: readonly TableArgument[], targetId: string) =>
   [...argumentsAtTable].reverse().filter((claim) => claim.targetId === targetId && !claim.stance)
@@ -195,15 +197,19 @@ function contextualLine(
   t: Translate
 ) {
   const { speakerId, targetId, stance, tone, basis } = claim
-  if (!stance) return caseExchange(run, claim, earlier, name, t).opening
   const target = name(targetId)
   const againstSpeaker = accusations(earlier, speakerId).find(
     (argument) => argument.speakerId === targetId
   )
   if (stance === 'question' && againstSpeaker) {
-    return tone === 'forceful'
-      ? t('{target}, you put my name out there. Say exactly what you saw.', { target })
-      : t('{target}, you raised my name. Which part can we actually check?', { target })
+    return {
+      opening:
+        tone === 'forceful'
+          ? t('{target}, you put my name out there. Say exactly what you saw.', { target })
+          : t('{target}, you raised my name. Which part can we actually check?', { target }),
+      reply: answerForCase(run, againstSpeaker, name, t),
+      responderId: targetId,
+    }
   }
 
   const caseAgainst = accusations(earlier, targetId).find(
@@ -218,15 +224,17 @@ function contextualLine(
         (entry.kind === 'rapport' || entry.kind === 'debrief' || entry.kind === 'mend-fences')
     )
     const accuser = name(caseAgainst.speakerId)
-    return dealtWithTarget
-      ? t('I spoke with {target} today. {accuser}, let’s hear their answer before we pile on.', {
-          target,
-          accuser,
-        })
-      : t('{accuser}, you’ve made your case. Give {target} a chance to answer.', {
-          target,
-          accuser,
-        })
+    return {
+      opening: dealtWithTarget
+        ? t('I spoke with {target} today. {accuser}, let’s hear their answer before we pile on.', {
+            target,
+            accuser,
+          })
+        : t('{accuser}, you’ve made your case. Give {target} a chance to answer.', {
+            target,
+            accuser,
+          }),
+    }
   }
 
   const observation = stance !== 'defend' ? tableObservation(run, speakerId, targetId) : undefined
@@ -241,30 +249,77 @@ function contextualLine(
     (!observation || observation.kind === 'tally' || previousObservation?.kind === observation.kind)
   ) {
     const accuser = name(caseAgainst.speakerId)
-    return basis === 'conversation'
-      ? t('I’d heard {target}’s name too. {accuser}, are we working from the same story?', {
-          target,
-          accuser,
-        })
-      : t('{accuser}, what would change your mind about {target}?', { target, accuser })
+    const corroborating = basis === 'conversation'
+    const answer = corroborating
+      ? caseAgainst.basis === 'conversation'
+        ? 'sameStory'
+        : 'separateGrounds'
+      : previousObservation
+        ? 'reconsiderRecord'
+        : 'reconsiderImpression'
+    return {
+      opening: corroborating
+        ? t('I’d heard {target}’s name too. {accuser}, are we working from the same story?', {
+            target,
+            accuser,
+          })
+        : t('{accuser}, what would change your mind about {target}?', { target, accuser }),
+      reply: t(
+        voiceLine(
+          run,
+          caseAgainst.speakerId,
+          speakerId,
+          tone,
+          roundTableQuestionReplies[answer],
+          answer
+        ),
+        { target }
+      ),
+      responderId: caseAgainst.speakerId,
+    }
   }
-  if (observation) return caseExchange(run, claim, earlier, name, t).opening
+  if (observation) {
+    return { ...caseExchange(run, claim, earlier, name, t), responderId: targetId }
+  }
+}
+
+function openQuestionReply(
+  run: Run,
+  question: TableArgument,
+  earlier: readonly TableArgument[],
+  name: (id: string) => string,
+  t: Translate
+) {
+  const { speakerId, targetId, tone, basis } = question
+  const ownCase = [...earlier]
+    .reverse()
+    .find((claim) => claim.speakerId === targetId && !claim.stance)
+  const kind = basis === 'conversation' ? 'heardMyName' : ownCase ? 'statedCase' : 'undecided'
+  return t(voiceLine(run, targetId, speakerId, tone, roundTableQuestionReplies[kind], kind), {
+    target: name(ownCase?.targetId ?? targetId),
+  })
 }
 
 export function tableDialogue(
   run: Run,
   argumentsAtTable: readonly TableArgument[],
   t = formatInvestigationMessage
-): Speech[] {
+): TableTurn[] {
   const usedFamilies = new Set<string>()
   const usedLines = new Set<string>()
   const names = new Map(run.seats.map(({ id, name }) => [id, name]))
   const name = (id: string) => names.get(id) ?? t('that guest')
+  const activeNpcIds = new Set(
+    run.seats.filter(({ exit, id }) => !exit && id !== run.humanId).map(({ id }) => id)
+  )
   return argumentsAtTable.flatMap((claim, index) => {
     const { speakerId, targetId, stance, tone, basis, evidence, investigation, exchange } = claim
     if (evidence || investigation || exchange) return []
-    const context = contextualLine(run, claim, argumentsAtTable.slice(0, index), name, t)
-    let argument = context
+    const earlier = argumentsAtTable.slice(0, index)
+    const context = stance
+      ? contextualLine(run, claim, earlier, name, t)
+      : { ...caseExchange(run, claim, earlier, name, t), responderId: targetId }
+    let argument = context?.opening
     if (!argument) {
       const bank =
         stance === 'defend'
@@ -287,10 +342,20 @@ export function tableDialogue(
       usedLines.add(line.variantId)
       argument = t(line.text, { target: name(targetId) })
     }
+    const responderId = context?.responderId ?? targetId
+    const reply =
+      stance !== 'defend' && activeNpcIds.has(speakerId) && activeNpcIds.has(responderId)
+        ? {
+            speakerId: responderId,
+            targetId: speakerId,
+            verb: 'replies to',
+            argument: context?.reply ?? openQuestionReply(run, claim, earlier, name, t),
+          }
+        : undefined
     return [
       {
         speakerId,
-        targetId,
+        targetId: stance === 'question' ? responderId : targetId,
         verb:
           stance === 'defend'
             ? 'defends'
@@ -300,6 +365,7 @@ export function tableDialogue(
                 ? 'presses the case against'
                 : 'names',
         argument,
+        reply,
       },
     ]
   })
@@ -321,6 +387,16 @@ function answerForCase(run: Run, claim: TableArgument, name: (id: string) => str
       }
     )
   }
+  if (observation?.kind === 'voting-pattern') {
+    return t(
+      '{target} wrote {topic} before, then {guest}. I wanted to hear why the vote changed.',
+      {
+        target,
+        topic: name(observation.earlierVoteId),
+        guest: name(observation.voteId),
+      }
+    )
+  }
   if (observation?.kind === 'vote-against-me') {
     return t('{target} voted for me. I’m asking what they based that on.', { target })
   }
@@ -337,6 +413,11 @@ function answerForCase(run: Run, claim: TableArgument, name: (id: string) => str
     return t('{target} defended {guest}. I want to hear what convinced them.', {
       target,
       guest: name(observation.guestId),
+    })
+  }
+  if (observation?.kind === 'my-vote') {
+    return t('My vote for {target} is on the record. I raised it so we could hear their side.', {
+      target,
     })
   }
   if (observation) return t('The last ballot is where my doubts started. A vote alone isn’t proof.')
@@ -361,7 +442,7 @@ export function tableExchangeDialogue(
   )
   const responder = stance === 'question' && accusation ? accusation.speakerId : targetId
   const theirCase = recent.find((argument) => argument.speakerId === targetId && !argument.stance)
-  const read = stance && contextualLine(run, claim, previous, name, t)
+  const read = stance && contextualLine(run, claim, previous, name, t)?.opening
   let question: string
   let reply: string
   if (stance === 'question') {

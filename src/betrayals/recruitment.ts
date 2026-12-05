@@ -14,12 +14,14 @@ import {
 } from './castleRoles.ts'
 
 export const LEGACY_RECRUITMENT_END_DAY = 5
+export const ULTIMATUM_MIN_CAST = FINALE_CAST_SIZE + 3
 export type RecruitmentKind = 'invitation' | 'ultimatum'
 
 export function recruitmentDeclineLabel(kind: RecruitmentKind | 'legacy', shielded: boolean) {
   return kind === 'invitation' || shielded ? 'Decline and stay Loyal' : 'Decline and leave'
 }
 export type RecruitmentOffer = { kind: RecruitmentKind; recruiterId: string; targetId: string }
+type UltimatumAnswer = Omit<RecruitmentOffer, 'kind'> & { day: number; accepted: boolean }
 export type RecruitmentState = {
   invitationUsed?: true
   ultimatumUsed?: true
@@ -27,6 +29,7 @@ export type RecruitmentState = {
   rejectedProposalDay?: number
   anonymousClaim?: { day: number; sharedWith?: string }
   pending?: RecruitmentOffer
+  ultimatumAnswer?: UltimatumAnswer
 }
 
 type RecruitmentView =
@@ -65,8 +68,9 @@ function availableRecruitment(run: Run) {
   if (living <= FINALE_CAST_SIZE) return
   const actors = activeBetrayerIds(run)
   const state = run.private.recruitment
+  if (state?.ultimatumAnswer?.day === run.day) return
   const kind =
-    actors.length === 1 && !state?.ultimatumUsed
+    actors.length === 1 && living >= ULTIMATUM_MIN_CAST && !state?.ultimatumUsed
       ? 'ultimatum'
       : actors.length === 2 &&
           living > FINALE_CAST_SIZE + 1 &&
@@ -239,19 +243,52 @@ function acceptsOffer(run: Run, offer: RecruitmentOffer) {
 }
 
 export function recruitmentAnswerFor(run: Run, actorId: string | null) {
+  if (actorId !== run.humanId) return
+  const ultimatum = run.private.recruitment?.ultimatumAnswer
+  if (
+    ultimatum?.day === run.day &&
+    (run.phase === 'night' || run.phase === 'night-resolved') &&
+    (actorId === ultimatum.targetId || actorId === ultimatum.recruiterId)
+  ) {
+    return {
+      kind: 'ultimatum' as const,
+      accepted: ultimatum.accepted,
+      recruiterId: ultimatum.recruiterId,
+      recipientId: ultimatum.targetId,
+      showDelivery: actorId === ultimatum.recruiterId,
+      continueTonight: ultimatum.accepted,
+    }
+  }
   const night = run.private.pendingNight
-  if (actorId !== run.humanId || run.phase !== 'night-resolved' || !night?.humanRecruitmentKind)
-    return
-  return { kind: night.humanRecruitmentKind, accepted: night.recruitedId === actorId }
+  if (run.phase !== 'night-resolved' || !night?.humanRecruitmentKind) return
+  return {
+    kind: night.humanRecruitmentKind,
+    accepted: night.recruitedId === actorId,
+    recruiterId: undefined,
+    recipientId: actorId,
+    showDelivery: false,
+    continueTonight: false,
+  }
 }
 
 function completeRecruitment(run: Run, offer: RecruitmentOffer, accept: boolean): Run {
   const recruited = accept ? retireCastleRole(run, offer.targetId) : run
   const refused = !accept && offer.kind === 'ultimatum'
+  // Ultimatums already saved at a smaller cast retain their original terms.
+  const ultimatumAnswer =
+    offer.kind === 'ultimatum' && run.seats.filter(({ exit }) => !exit).length >= ULTIMATUM_MIN_CAST
+      ? {
+          day: run.day,
+          recruiterId: offer.recruiterId,
+          targetId: offer.targetId,
+          accepted: accept,
+        }
+      : undefined
+  const continueTonight = ultimatumAnswer?.accepted
   const state = recruited.private.recruitment
   return {
     ...recruited,
-    phase: 'night-resolved',
+    phase: continueTonight ? 'night' : 'night-resolved',
     presentation: undefined,
     revision: run.revision + 1,
     private: {
@@ -261,18 +298,21 @@ function completeRecruitment(run: Run, offer: RecruitmentOffer, accept: boolean)
       recruitment: state && {
         ...state,
         pending: undefined,
+        ...(ultimatumAnswer && { ultimatumAnswer }),
         ...(!accept &&
           offer.kind === 'invitation' &&
           offer.targetId === run.humanId && { anonymousClaim: { day: run.day } }),
       },
-      pendingNight: {
-        targetId: refused ? offer.targetId : null,
-        blocked: false,
-        ...(accept ? { recruitedId: offer.targetId } : { recruitmentOutcome: 'declined' }),
-        ...(refused && { ultimatumRefused: true }),
-        ...(offer.targetId === run.humanId &&
-          state?.pending && { humanRecruitmentKind: offer.kind }),
-      },
+      pendingNight: continueTonight
+        ? undefined
+        : {
+            targetId: refused ? offer.targetId : null,
+            blocked: false,
+            ...(accept ? { recruitedId: offer.targetId } : { recruitmentOutcome: 'declined' }),
+            ...(refused && { ultimatumRefused: true }),
+            ...(offer.targetId === run.humanId &&
+              state?.pending && { humanRecruitmentKind: offer.kind }),
+          },
     },
   }
 }

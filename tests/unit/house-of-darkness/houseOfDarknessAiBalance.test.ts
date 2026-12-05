@@ -2,11 +2,37 @@ import { describe, expect, it } from 'vitest'
 import {
   chooseHouseOfDarknessAiCharm,
   getHouseOfDarknessAiAbility,
+  simulateHouseOfDarknessAiMemory,
+  type HouseOfDarknessAiDifficulty,
 } from '../../../src/components/HouseOfDarknessComp/houseOfDarknessAiBalance'
 
 describe('House of Darkness AI fatigue', () => {
   it('keeps elite profiles inside a strong but human early-round band', () => {
     expect(getHouseOfDarknessAiAbility({ baseAbility: 85, round: 1, health: 100 })).toBe(52)
+  })
+
+  it('reduces mistakes on the same board with stronger competitive memory', () => {
+    const round = 5
+    const ability = getHouseOfDarknessAiAbility({
+      baseAbility: 55,
+      round,
+      health: 100,
+      difficulty: 'competitive',
+    })
+    const totalMistakes = (difficulty: HouseOfDarknessAiDifficulty) =>
+      Array.from({ length: 256 }, (_, tournamentSeed) =>
+        simulateHouseOfDarknessAiMemory({
+          playerId: 'ai-memory',
+          round,
+          pairCount: 8,
+          tournamentSeed,
+          sessionAbility: ability,
+          charm: 'shield',
+          difficulty,
+        })
+      ).reduce((total, result) => total + result.mistakes, 0)
+
+    expect(totalMistakes('competitive')).toBeLessThan(totalMistakes('standard') * 0.9)
   })
 
   it('reduces effective memory ability substantially as fatigue accumulates', () => {

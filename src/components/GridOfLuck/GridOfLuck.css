@@ -48,13 +48,6 @@
     linear-gradient(180deg, #1a0410 0%, #120210 58%, #050008 100%);
 }
 
-.grid-of-luck__backdrop {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 0;
-}
-
 .grid-of-luck__camera {
   position: relative;
   z-index: 1;
@@ -97,10 +90,51 @@
   gap: 5px;
   cursor: pointer;
   color: rgba(235, 226, 255, 0.9);
+  font-size: 0.8rem;
 }
 
 .grid-of-luck__autoplay input {
   accent-color: #9d75ff;
+}
+
+.grid-of-luck__controls {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+
+.grid-of-luck__tutorial {
+  color: rgba(235, 226, 255, 0.9);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.grid-of-luck__tutorial[open] {
+  flex-basis: 100%;
+  padding: 8px 10px;
+  border: 1px solid rgba(200, 178, 240, 0.28);
+  border-radius: 12px;
+  background: #171020;
+}
+
+.grid-of-luck__tutorial summary,
+.grid-of-luck__log-card summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.grid-of-luck__tutorial ol {
+  margin: 8px 0;
+  padding-inline-start: 1.4em;
+}
+
+.grid-of-luck__tutorial li + li {
+  margin-top: 5px;
+}
+
+.grid-of-luck__tutorial p {
+  margin: 0;
 }
 
 .grid-of-luck__boxes-remaining {
@@ -413,6 +447,11 @@
   cursor: pointer;
 }
 
+.grid-of-luck__box.is-current-reveal {
+  outline: 2px solid var(--grid-of-luck-glow);
+  outline-offset: -2px;
+}
+
 .grid-of-luck__box.is-opened {
   cursor: default;
 }
@@ -479,12 +518,6 @@
 }
 
 /* Sidebar panels */
-.grid-of-luck__sidebar {
-  display: grid;
-  gap: 10px;
-  min-width: 0;
-}
-
 .grid-of-luck__event-card,
 .grid-of-luck__active-card,
 .grid-of-luck__reveal-card,
@@ -493,6 +526,10 @@
   display: grid;
   gap: 6px;
   padding: 14px;
+}
+
+.grid-of-luck__log-card[open] .grid-of-luck__log-list {
+  margin-top: 8px;
 }
 
 .grid-of-luck__event-card {
@@ -563,6 +600,21 @@
 .grid-of-luck__event-title {
   font-size: 1rem;
   line-height: 1.18;
+}
+
+.grid-of-luck__first-turn-guide {
+  margin: 0;
+  padding: 0.4rem 0.55rem;
+  border-inline-start: 2px solid #dcb677;
+  background: #dcb67712;
+  color: #ede2ca;
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+.grid-of-luck__first-turn-guide strong {
+  margin-inline-end: 0.2em;
+  color: #e7c68b;
 }
 
 .grid-of-luck__event-message,
@@ -784,31 +836,25 @@
   background: linear-gradient(160deg, rgba(200, 60, 90, 0.94), rgba(110, 20, 45, 0.98));
 }
 
-.grid-of-luck__floating-lp {
-  position: absolute;
-  z-index: 4;
-  font-size: 1.1rem;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  pointer-events: none;
-  text-shadow: 0 0 14px currentColor;
-}
-
-.grid-of-luck__floating-lp.is-gain {
-  color: #86efac;
-}
-
-.grid-of-luck__floating-lp.is-loss {
-  color: #fca5a5;
-}
-
-.grid-of-luck__floating-lp.is-neutral {
-  color: #e9d5ff;
-}
-
 @container grid-of-luck (min-width: 960px) {
   .grid-of-luck__arena {
     grid-template-columns: minmax(0, 1.6fr) minmax(280px, 0.8fr);
+    grid-template-areas:
+      'boxes event'
+      'boxes feed';
+    grid-template-rows: auto 1fr;
+  }
+
+  .grid-of-luck__grid-shell {
+    grid-area: boxes;
+  }
+
+  .grid-of-luck__event-card {
+    grid-area: event;
+  }
+
+  .grid-of-luck__log-card {
+    grid-area: feed;
   }
 }
 
@@ -918,14 +964,8 @@
     gap: 10px;
   }
 
-  .grid-of-luck__sidebar {
-    order: -1;
-    position: static;
-    display: grid;
-    gap: 8px;
-    overflow: visible;
-    padding-bottom: 0;
-    margin: 0;
+  .grid-of-luck__event-card {
+    scroll-margin-top: 7rem;
   }
 
   .grid-of-luck__event-card,
@@ -1113,6 +1153,19 @@
     left: 8px;
     font-size: 0.56rem;
   }
+}
+
+.betrayals-challenge-game > .grid-of-luck {
+  height: 100%;
+  min-height: 0;
+  padding: 8px 8px 16px;
+}
+
+.betrayals-challenge-game .grid-of-luck__header {
+  position: static;
+  padding: 0;
+  background: none;
+  backdrop-filter: none;
 }
 
 /* Mystic Chamber compact glass table and ritual animation states. */
@@ -2462,7 +2515,7 @@
 @container grid-of-luck (max-width: 719px) {
   .grid-of-luck__players {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
     max-height: none;
     overflow: visible;
     scroll-snap-type: none;
@@ -2471,6 +2524,7 @@
   .grid-of-luck__player-card {
     min-width: 0;
     max-width: none;
+    min-height: 44px;
   }
 
   .grid-of-luck__player-effects {
@@ -2491,6 +2545,23 @@
 
   .grid-of-luck__log-list {
     max-height: 140px;
+  }
+
+  .grid-of-luck__player-card {
+    column-gap: 4px;
+  }
+
+  .grid-of-luck__player-effects {
+    min-width: 0;
+    gap: 2px;
+  }
+
+  .grid-of-luck__player-effects:empty {
+    display: none;
+  }
+
+  .grid-of-luck__player-effect {
+    font-size: 0.64rem;
   }
 }
 

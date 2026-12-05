@@ -11,6 +11,7 @@ import type { AppDispatch, RootState } from '../store/store'
 import { betrayalsAdPlacement, type BetrayalsAdBreakEvent } from './adBreakPolicy'
 
 export const BETRAYALS_AD_BREAK_TIMEOUT_MS = 45_000
+export const BETRAYALS_AD_BREAK_LEAD_MS = 2_000
 const ledgerPrefix = 'big-eye:betrayals:ad-breaks:v1:'
 
 type Options = { runId?: string; noAds: boolean; enabled?: boolean }
@@ -78,6 +79,7 @@ export function useBetrayalsAdBreak({ runId, noAds, enabled = true }: Options) {
         resolve = done
       })
       const timer = setTimeout(() => task.finish(true, true), BETRAYALS_AD_BREAK_TIMEOUT_MS)
+      let leadTimer: ReturnType<typeof setTimeout> | undefined
       const task: PendingBreak = {
         key,
         runId,
@@ -86,6 +88,7 @@ export function useBetrayalsAdBreak({ runId, noAds, enabled = true }: Options) {
           if (pending.current !== task) return
           pending.current = null
           clearTimeout(timer)
+          clearTimeout(leadTimer)
           if (invalidate) invalidateAdMobRequests()
           if (mounted.current) setActive(false)
           resolve(resume && mounted.current && options.current.runId === runId)
@@ -119,7 +122,21 @@ export function useBetrayalsAdBreak({ runId, noAds, enabled = true }: Options) {
         return promise
       }
 
-      setActive(true)
+      const openNativeAd = () => {
+        if (pending.current !== task) return
+        try {
+          const requested = showInterstitial(
+            placement,
+            context.store.getState() as RootState,
+            context.store.dispatch as AppDispatch,
+            { onDismissed: () => task.finish(true) }
+          )
+          if (!requested) task.finish(true)
+        } catch {
+          task.finish(true, true)
+        }
+      }
+
       void (async () => {
         try {
           const saved = await flushDurablePersistence()
@@ -128,13 +145,8 @@ export function useBetrayalsAdBreak({ runId, noAds, enabled = true }: Options) {
             task.finish(true)
             return
           }
-          const requested = showInterstitial(
-            placement,
-            context.store.getState() as RootState,
-            context.store.dispatch as AppDispatch,
-            { onDismissed: () => task.finish(true) }
-          )
-          if (!requested) task.finish(true)
+          setActive(true)
+          leadTimer = setTimeout(openNativeAd, BETRAYALS_AD_BREAK_LEAD_MS)
         } catch {
           task.finish(true, true)
         }

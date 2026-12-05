@@ -230,7 +230,7 @@ test('an AI Good Witch cancels before a human Betrayer can open their ballot', (
   assert.equal(cancelled.private.conclaveVote, undefined)
 })
 
-test('an Illusionist who arms into a cancelled murder or recruitment keeps the charge', () => {
+test('night powers can affect the murder after an accepted AI ultimatum', () => {
   const run = nightWhere(withNightPowers('ai-3', 'human'), aiGoodWitch)
   const cancelled = reload(resolveNightCastleRole(run, commandToken(run), true))
   assert.equal(cancelled.private.pendingNight.castleEffect.kind, 'good-witch')
@@ -248,9 +248,21 @@ test('an Illusionist who arms into a cancelled murder or recruitment keeps the c
     )
     recruiting.private.recruitmentSeed = 100
     const next = reload(resolveNightCastleRole(recruiting, commandToken(recruiting), true))
-    assert.equal(castleRoleFor(next, 'human').status, 'ready')
+    const answer = next.private.recruitment.ultimatumAnswer
+    assert.equal(answer.accepted, true)
+    assert.equal(castleRoleFor(next, 'human').status, 'used')
     assert.equal(nightCastleRoleFor(next, 'human'), undefined)
-    assert.ok(next.private.pendingNight?.recruitedId || next.private.humanRecruitmentOffered)
+    assert.equal(next.private.pendingNight.castleEffect.kind, roleId)
+
+    const protectedRecruit = {
+      ...recruiting,
+      private: { ...recruiting.private, nightShieldIds: [answer.targetId] },
+    }
+    const blocked = reload(
+      resolveNightCastleRole(protectedRecruit, commandToken(protectedRecruit), true)
+    )
+    assert.equal(castleRoleFor(blocked, 'human').status, 'ready')
+    assert.equal(blocked.private.pendingNight.recruitmentOutcome, 'blocked')
   }
 })
 
@@ -530,14 +542,41 @@ test('a lone Secret unseals privately when making their ultimatum', () => {
   const resolved = nightWhere(
     run,
     (ready) =>
-      resolveConclave(ready, commandToken(ready), 'ai-3').private.pendingNight?.recruitedId ===
-      'ai-3'
+      resolveConclave(ready, commandToken(ready), 'ai-3').private.recruitment?.ultimatumAnswer
+        ?.accepted === true
   )
   const accepted = reload(resolveConclave(resolved, commandToken(resolved), 'ai-3'))
   assert.deepEqual(accepted.private.hiddenBetrayerIds, [])
   assert.equal(castleRoleFor(accepted, 'ai-3')?.status, 'retired')
+  assert.equal(accepted.phase, 'night')
   assert.deepEqual(viewFor(accepted, 'ai-3').teammateIds, ['human'])
   assert.deepEqual(viewFor(accepted, null).teammateIds, [])
+})
+
+test('an AI Doctor’s ward is saved across an ultimatum and the subsequent murder ballot', () => {
+  const solo = withSecret(night('doctor', 7), 'human', true)
+  solo.private.castleRoles = solo.private.castleRoles.map((card) =>
+    card.roleId === 'doctor' ? { ...card, guestId: 'ai-6' } : card
+  )
+  const ready = nightWhere(solo, (candidate) => {
+    const accepted = resolveConclave(candidate, commandToken(candidate), 'ai-3')
+    const ward = castleRoleFor(accepted, 'ai-6').used
+    return (
+      accepted.private.recruitment?.ultimatumAnswer?.accepted &&
+      ward?.targetId &&
+      ballotsFor(accepted, ward.targetId).length === 2
+    )
+  })
+  const accepted = reload(resolveConclave(ready, commandToken(ready), 'ai-3'))
+  const ward = castleRoleFor(accepted, 'ai-6').used
+  const resolved = reload(
+    resolveNight(accepted, commandToken(accepted), ballotsFor(accepted, ward.targetId))
+  )
+  assert.deepEqual(castleRoleFor(resolved, 'ai-6').used, ward)
+  assert.equal(ward.day, accepted.day)
+  assert.equal(resolved.private.pendingNight.targetId, ward.targetId)
+  assert.equal(resolved.private.pendingNight.blocked, true)
+  assert.equal(revealDawn(resolved, commandToken(resolved)).lastDawn.eliminatedId, null)
 })
 
 test('an unspent ultimatum is still available to a lone Secret late in the season', () => {

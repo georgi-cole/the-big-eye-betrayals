@@ -11,11 +11,14 @@
     max(24px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
   box-sizing: border-box;
   color: #f1e5c5;
-  background: radial-gradient(ellipse at 50% 42%, #2a2634 0, #100f18 65%);
+  background:
+    radial-gradient(ellipse at 50% 42%, #1c110b26 0%, #110b0bd9 76%),
+    linear-gradient(#1b100b33, #0d0908e8),
+    #120d0b url('/assets/betrayals/hotel-night/arrival.webp') center / cover no-repeat;
 }
 
 .betrayals-ad-break::backdrop {
-  background: #100f18;
+  background: #120d0b;
 }
 
 .betrayals-ad-break[open] {
@@ -26,8 +29,18 @@
 .betrayals-ad-break__card {
   display: grid;
   justify-items: center;
-  gap: 18px;
-  width: min(100%, 360px);
+  gap: 16px;
+  width: min(100%, 348px);
+  padding: clamp(20px, 6vw, 36px);
+  border: 1px solid #c2995e;
+  border-radius: 16px;
+  box-sizing: border-box;
+  outline: 1px solid #e1ba7655;
+  outline-offset: -6px;
+  background: linear-gradient(155deg, #332319e8, #130e0dee 64%, #251611ed);
+  box-shadow:
+    0 16px 55px #090503bd,
+    inset 0 0 28px #9f613521;
   text-align: center;
 }
 
@@ -39,14 +52,26 @@
 }
 
 .betrayals-ad-break__seal {
-  width: 42px;
-  height: 42px;
-  margin: 8px 0;
-  border: 1px solid #c9b17f;
-  border-radius: 50%;
-  box-shadow:
-    0 0 0 7px #c9b17f12,
-    inset 0 0 0 9px #c9b17f1a;
+  width: 76px;
+  height: 76px;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 12px #c9b17f55);
+}
+
+.betrayals-ad-break[open] .betrayals-ad-break__seal {
+  animation: betrayals-ad-break-turn 2s linear infinite;
+}
+
+@keyframes betrayals-ad-break-turn {
+  to {
+    transform: perspective(240px) rotateY(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .betrayals-ad-break[open] .betrayals-ad-break__seal {
+    animation: none;
+  }
 }
 
 .betrayals-ad-break__card h2 {
@@ -59,7 +84,7 @@
 .betrayals-ad-break__card p {
   margin: 0;
   max-width: 28ch;
-  color: #c6bfce;
+  color: #d7c6ae;
   font-size: 14px;
   line-height: 1.6;
 }

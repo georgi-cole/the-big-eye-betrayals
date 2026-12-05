@@ -119,3 +119,28 @@
   border-radius: 0.65rem;
   background: linear-gradient(155deg, #332521f5, #1a171cf7 75%);
 }
+
+.followup-playtest--phone {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 0.8rem;
+  padding-inline: 0;
+}
+
+.followup-playtest__phone-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+  width: min(100%, 320px);
+  padding-inline: 0.25rem;
+}
+
+.followup-playtest--phone iframe {
+  display: block;
+  max-width: 100%;
+  border: 0;
+  outline: 1px solid #695541;
+  background: #111015;
+}

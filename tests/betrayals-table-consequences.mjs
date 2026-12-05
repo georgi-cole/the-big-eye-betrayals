@@ -111,6 +111,13 @@ test('Mimi challenges a teammate privately in the Conclave using the public case
   const view = getConclaveView(run, human)
   assert.equal(view.discussion[0].speakerId, mimi)
   assert.match(view.discussion[0].argument, /made a case against me and wrote my name/)
+  const closing = view.discussion.at(-1)
+  assert.equal(closing.speakerId, human)
+  assert.match(closing.argument, /act now|together|our choices|settle this/)
+  assert.equal(
+    getConclaveView(run, human, view.targetIds[0]).discussion.at(-1).argument,
+    closing.argument
+  )
   assert.ok(!view.targetIds.includes(mimi))
   assert.equal(getConclaveView(run, 'guest-4'), null)
   const legacyView = getConclaveView({ ...run, social: atTable().social }, human)
@@ -280,7 +287,9 @@ test('known teammates remember four confrontation replies and their choices chan
       })),
   }
   const debate = listenToTable(readyForMimi, commandToken(readyForMimi))
-  const counterCase = tableDiscussion(debate).find(({ speakerId }) => speakerId === mimi)
+  const counterCase = tableDiscussion(debate).find(
+    ({ speakerId, verb }) => speakerId === mimi && verb !== 'replies to'
+  )
   assert.equal(counterCase.targetId, human)
   assert.deepEqual(tableObservation(debate, mimi, human), { kind: 'vote-against-me' })
   assert.doesNotMatch(counterCase.argument, /Conclave|fellow Betrayer|our team/i)

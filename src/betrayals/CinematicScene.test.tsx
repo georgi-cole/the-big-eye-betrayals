@@ -55,6 +55,45 @@ describe('Betrayals cinematic scenes', () => {
     vi.restoreAllMocks()
   })
 
+  it.each([true, false])('shows the recruiter an in-person response (accepted: %s)', (accepted) => {
+    vi.useFakeTimers()
+    const { container } = render(
+      <CinematicScene
+        scene={{
+          id: 'answered-ultimatum',
+          kind: 'recruitment-answer',
+          subject: known,
+          recruitment: {
+            kind: 'ultimatum',
+            showDelivery: true,
+            recruiter: { ...known, id: 'ivy', name: 'Ivy' },
+            accepted,
+            continueTonight: accepted,
+          },
+        }}
+        onComplete={vi.fn()}
+      />
+    )
+    expect(screen.getByRole('heading', { name: 'The guest wing' })).toBeVisible()
+    act(() => vi.advanceTimersByTime(2200))
+    act(() => vi.advanceTimersByTime(2450))
+    act(() => vi.advanceTimersByTime(2650))
+    expect(screen.getByText('Join me or leave the castle at dawn.')).toBeVisible()
+    act(() => vi.advanceTimersByTime(1600))
+    expect(container.querySelector('[data-answering="true"] img')).toHaveAttribute(
+      'src',
+      expect.stringContaining('/hotel-chair.webp')
+    )
+    expect(screen.getByText(accepted ? 'I will join you.' : 'I will stay Loyal.')).toBeVisible()
+    act(() => vi.advanceTimersByTime(2300))
+    expect(
+      screen.getByRole('heading', {
+        name: accepted ? 'The ultimatum was accepted' : 'The ultimatum was refused',
+      })
+    ).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeVisible()
+  })
+
   it('localizes the night verdict and controls while keeping the guest name intact', () => {
     render(
       <I18nContext.Provider

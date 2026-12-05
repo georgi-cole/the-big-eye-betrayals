@@ -12,8 +12,8 @@ import {
 export type HouseOfDarknessAiDifficulty = 'standard' | 'competitive'
 
 const MEMORY_TUNING = {
-  standard: { baseAbility: 43, fatiguePerRound: 2.6, maxAbility: 56 },
-  competitive: { baseAbility: 48, fatiguePerRound: 2.4, maxAbility: 60 },
+  standard: { baseAbility: 43, fatiguePerRound: 2.6, maxAbility: 56, reliability: 1 },
+  competitive: { baseAbility: 48, fatiguePerRound: 2.4, maxAbility: 60, reliability: 1.2 },
 }
 
 export interface HouseOfDarknessAiAbilityParams {
@@ -31,12 +31,14 @@ export function simulateHouseOfDarknessAiMemory(params: {
   tournamentSeed: number
   sessionAbility: number
   charm: HouseOfDarknessCharmId
+  difficulty?: HouseOfDarknessAiDifficulty
   recentMistakes?: number
 }): HouseOfCardsRoundPerformance {
-  const { charm, ...simulation } = params
+  const { charm, difficulty = 'standard', ...simulation } = params
   return simulateHouseOfCardsAiRound({
     ...simulation,
     memoryRules: 'deck-of-darkness',
+    memoryReliability: MEMORY_TUNING[difficulty].reliability,
     tool: charm === 'peek' ? 'peek' : 'shield',
   })
 }

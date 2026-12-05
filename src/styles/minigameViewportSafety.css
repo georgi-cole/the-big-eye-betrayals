@@ -360,52 +360,87 @@
   .betrayals-challenge-game .cps-controls {
     flex-wrap: nowrap;
   }
+}
 
-  /* The roster follows the timed question and its controls on short screens. */
-  .betrayals-challenge-game .pp-shell[data-phase='question'] .pp-stage {
+.betrayals-challenge-game .pp-shell[data-phase='reveal'] .pp-screen__question {
+  font-size: clamp(0.9rem, 3.8vw, 1.1rem);
+  line-height: 1.22;
+}
+
+@container minigame (max-height: 720px) {
+  .betrayals-challenge-game .pp-shell[data-phase='reveal'] .pp-stage {
     align-content: start;
     gap: 6px;
   }
-  .betrayals-challenge-game .pp-shell[data-phase='question'] .pp-roster {
+  .betrayals-challenge-game .pp-shell[data-phase='reveal'] .pp-roster {
     order: 1;
   }
-  .betrayals-challenge-game .pp-shell[data-phase='question'] .pp-screen {
+  .betrayals-challenge-game .pp-shell[data-phase='reveal'] .pp-results {
+    order: 2;
+  }
+  .betrayals-challenge-game .pp-shell[data-phase='reveal'] .pp-screen {
+    min-height: 0;
+    padding: 8px;
+    gap: 6px;
+  }
+  .betrayals-challenge-game .pp-shell[data-phase='reveal'] .pp-screen .pp-truth {
+    font-size: clamp(1.75rem, 8vw, 2.45rem);
+  }
+  .betrayals-challenge-game .pp-shell[data-phase='reveal'] .pp-screen__source {
+    display: none;
+  }
+
+  /* Keep the timed estimate and final guess above the roster and history. */
+  .betrayals-challenge-game .pp-shell:is([data-phase='question'], [data-phase='duel']) .pp-stage {
+    align-content: start;
+    gap: 6px;
+  }
+  .betrayals-challenge-game
+    .pp-shell:is([data-phase='question'], [data-phase='duel'])
+    :is(.pp-roster, .pp-history) {
+    order: 1;
+  }
+  .betrayals-challenge-game
+    .pp-shell:is([data-phase='question'], [data-phase='duel'])
+    :is(.pp-overline, .pp-screen__badge, .pp-screen__source) {
+    display: none;
+  }
+  .betrayals-challenge-game .pp-shell:is([data-phase='question'], [data-phase='duel']) .pp-screen {
     min-height: 0;
     padding: 8px;
     gap: 4px;
   }
-  .betrayals-challenge-game .pp-shell[data-phase='question'] .pp-screen__question {
+  .betrayals-challenge-game
+    .pp-shell:is([data-phase='question'], [data-phase='duel'])
+    .pp-screen__question {
     font-size: 1rem;
     line-height: 1.2;
   }
-  .betrayals-challenge-game .pp-shell[data-phase='question'] .pp-value {
+  .betrayals-challenge-game .pp-shell:is([data-phase='question'], [data-phase='duel']) .pp-value {
     font-size: 1.65rem;
   }
-  .betrayals-challenge-game .pp-shell[data-phase='question'] .pp-console:not(.pp-console--center) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .betrayals-challenge-game .pp-shell:is([data-phase='question'], [data-phase='duel']) .pp-console {
     padding: 8px;
     gap: 5px;
   }
-  .betrayals-challenge-game .pp-shell[data-phase='question'] .pp-console > * {
-    grid-column: 1 / -1;
-  }
-  .betrayals-challenge-game .pp-shell[data-phase='question'] .pp-console > .pp-hint {
-    grid-column: 1;
+  .betrayals-challenge-game .pp-shell[data-phase='question'] .pp-estimate-actions > .pp-hint {
     min-height: 44px;
     padding: 4px;
     font-size: 0.72rem;
   }
-  .betrayals-challenge-game .pp-shell[data-phase='question'] .pp-console > .pp-hint + .pp-primary {
-    grid-column: 2;
+  .betrayals-challenge-game .pp-shell[data-phase='question'] .pp-estimate-actions > .pp-primary {
     padding-inline: 4px;
   }
-  .betrayals-challenge-game .pp-shell[data-phase='question'] .pp-picks {
-    display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 3px;
+  .betrayals-challenge-game .pp-shell[data-phase='question'] .pp-hint-options {
+    gap: 4px;
+    padding: 4px;
   }
-  .betrayals-challenge-game .pp-shell[data-phase='question'] .pp-picks button {
-    padding-inline: 1px;
+  .betrayals-challenge-game .pp-shell[data-phase='question'] .pp-hint-options span {
+    font-size: 0.7rem;
+  }
+  .betrayals-challenge-game .pp-shell[data-phase='question'] .pp-hint-options button {
+    min-height: 44px;
+    padding: 4px 8px;
   }
 }
 :is(.minigame-stage .minigame-host .minigame-host-playing, .betrayals-challenge-game)

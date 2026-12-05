@@ -306,7 +306,7 @@ test('a credible public case can move votes onto the candidate', () => {
     ),
   }
   const candidate = run.seats[2].id
-  const speeches = tableDiscussion(run)
+  const speeches = tableDiscussion(run).filter(({ verb }) => verb !== 'replies to')
   assert.equal(speeches.length, 4)
   assert.ok(speeches.every(({ targetId }) => targetId !== run.immunityId))
   const baseline = buildTableBallots(run, candidate)

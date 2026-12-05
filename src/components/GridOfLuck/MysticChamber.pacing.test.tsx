@@ -24,7 +24,7 @@ describe('Mystic Chamber manual AI pacing', () => {
         }))}
       />
     )
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Auto-advance AI turns' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Auto-advance other turns' }))
     act(() => vi.advanceTimersByTime(1599))
     expect(screen.getByRole('heading', { name: /is weighing the offers/ })).toBeInTheDocument()
     act(() => vi.advanceTimersByTime(1))
@@ -40,5 +40,28 @@ describe('Mystic Chamber manual AI pacing', () => {
     expect(result.textContent).toBe(text)
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
     expect(screen.getByRole('heading', { name: /is weighing the offers/ })).toBeInTheDocument()
+  })
+
+  it('uses auto-advance for AI results while waiting at the human power choices', () => {
+    vi.useFakeTimers()
+    render(
+      <MysticChamber
+        seed={42}
+        participants={['Aria', 'Kai'].map((name) => ({
+          id: name.toLowerCase(),
+          name,
+          isHuman: name === 'Kai',
+          precomputedScore: 0,
+          previousPR: null,
+        }))}
+      />
+    )
+    expect(screen.getByRole('checkbox', { name: 'Auto-advance other turns' })).toBeChecked()
+    act(() => vi.advanceTimersByTime(450))
+    act(() => vi.advanceTimersByTime(650))
+    act(() => vi.advanceTimersByTime(850))
+    expect(screen.getByRole('heading', { name: 'Choose a power' })).toBeVisible()
+    act(() => vi.advanceTimersByTime(10000))
+    expect(screen.getByRole('heading', { name: 'Choose a power' })).toBeVisible()
   })
 })

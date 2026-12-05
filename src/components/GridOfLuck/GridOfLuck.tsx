@@ -1,14 +1,7 @@
 import { useBetrayalsLanguage } from '../../betrayals/localization/useBetrayalsLanguage'
 import { AnimatePresence, motion } from 'framer-motion'
-import type { VariantLabels, Variants } from 'framer-motion'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  boxOpenSequence,
-  boxVariants,
-  lpFloatVariants,
-  playerVariants,
-  screenEffects,
-} from '../../animations/gridOfLuckAnimations'
+import { boxOpenSequence, boxVariants } from '../../animations/gridOfLuckAnimations'
 import { cryptoSeed } from '../../features/riskWheel/cryptoSpin'
 import type { GenericMinigameProps } from '../../minigames/reactComponents'
 import { useCompetitionResultCheckpoint } from '../../minigames/competitionResultContext'
@@ -29,8 +22,6 @@ type TurnMode =
   | 'awaiting-continue'
   | 'spectator-choice'
   | 'finished'
-type ScreenMode = 'idle' | 'vignette' | 'zoomIn' | 'flash'
-
 type BoxType =
   | 'gain200'
   | 'shield'
@@ -128,7 +119,6 @@ interface ResolutionOutcome {
   pendingSelection?: PendingSelection
   message: string
   floatingBursts: FloatingLpBurst[]
-  screenMode?: ScreenMode
   revealedEffectType?: BoxType
 }
 
@@ -322,19 +312,20 @@ const STATUS_ICON_GROUPS = {
 } as const
 
 const ELIMINATION_TYPES = new Set<BoxType>(['execution', 'martyrdom'])
-const HUMAN_PICK_DELAY_MS = 1200
-const BOX_CHOICE_BEAT_MS = 600
-const BOX_REVEAL_BEAT_MS = 850
-const SCREEN_MODE_RESET_MS = 850
+const AI_PICK_DELAY_MS = 1500
+const AI_CONTINUE_DELAY_MS = 2400
+const BOX_CHOICE_BEAT_MS = 750
+const BOX_REVEAL_BEAT_MS = 1050
+const firstTurnGuidance: Partial<Record<TurnMode, string>> = {
+  animating: 'Watch the seal open. The next card explains the effect.',
+  target: 'Tap a highlighted player to choose who gets the effect.',
+  'martyr-blessing': 'Tap a highlighted player to receive the blessing.',
+  'martyr-curse': 'Tap a highlighted player to receive the curse.',
+  'awaiting-continue': 'Read what changed, then continue to the next guest.',
+}
 const MAX_CHAIN_DEPTH = 4
 const MAX_GRID_OF_LUCK_PLAYERS = 10
 const MARTYRDOM_ELIMINATION_DAMAGE = 10_000
-const BOX_REVEAL_VARIANTS: VariantLabels = ['preOpen', 'crack', 'settle']
-const SYMBOL_REVEAL_VARIANTS: VariantLabels = ['reveal', 'settle']
-const FLOAT_BASE_LEFT = 15
-const FLOAT_COLUMN_OFFSET = 20
-const FLOAT_BASE_TOP = 48
-const FLOAT_ROW_OFFSET = 10
 const CONTINUE_RITUAL_LABEL = 'Continue Ritual'
 const CONTINUE_WATCHING_LABEL = 'Continue Watching'
 // Skip counters can stack to 2 and advanceTurn may need to wrap the order more than
@@ -344,19 +335,6 @@ const MIN_TURN_ADVANCE_ATTEMPTS = 12
 // Skip-to-results simulates the rest of the chamber using the same deterministic
 // state transitions; 320 steps is ample for a 20-box game with chained effects.
 const MAX_SIMULATION_ITERATIONS = 320
-
-const cameraEffects: Variants = {
-  idle: {
-    scale: 1,
-    opacity: 1,
-    transition: { duration: 0.35, ease: 'easeOut' as const },
-  },
-  zoomIn: {
-    scale: 1.03,
-    opacity: 1,
-    transition: { duration: 0.35, ease: 'easeOut' as const },
-  },
-}
 
 function shuffleWithRng<T>(items: readonly T[], rng: () => number): T[] {
   const copy = [...items]
@@ -1309,7 +1287,6 @@ function applyEffectSelection(
     state: nextState,
     message,
     floatingBursts,
-    screenMode: effectType === 'gridShuffle' || effectType === 'martyrdom' ? 'flash' : 'vignette',
     revealedEffectType: effectType,
   }
 }
@@ -1371,7 +1348,6 @@ function resolveBoxSelection(
         },
         message: `${getPlayer(nextState.players, actorId).name} must choose who is blessed by martyrdom.`,
         floatingBursts: [],
-        screenMode: 'zoomIn',
         revealedEffectType: effectType,
       }
     }
@@ -1391,7 +1367,6 @@ function resolveBoxSelection(
         },
         message: `${getPlayer(nextState.players, actorId).name} must choose the rival touched by martyrdom.`,
         floatingBursts: [],
-        screenMode: 'zoomIn',
         revealedEffectType: effectType,
       }
     }
@@ -1407,7 +1382,6 @@ function resolveBoxSelection(
         },
         message: `${getPlayer(nextState.players, actorId).name} must choose a target for ${BOX_META[effectType].label}.`,
         floatingBursts: [],
-        screenMode: 'zoomIn',
         revealedEffectType: effectType,
       }
     }
@@ -1426,10 +1400,6 @@ function resolveBoxSelection(
     chainDepth + 1,
     fromForcedOpen
   )
-}
-
-function getBoxTone(effectType: BoxType): string {
-  return CATEGORY_COLORS[BOX_META[effectType].category]
 }
 
 function getPlayerStatusIcons(player: GridPlayer): string[] {
@@ -1544,25 +1514,41 @@ export default function GridOfLuck(props: GenericMinigameProps) {
   const revealTimerIds = useRef<Array<ReturnType<typeof window.setTimeout>>>([])
   const revealSequenceRef = useRef(0)
   const revealResolutionStateRef = useRef<GameState | null>(null)
+  const gameRef = useRef<HTMLDivElement>(null)
+  const eventCardRef = useRef<HTMLDivElement>(null)
   const [state, setState] = useState<GameState>(() =>
     createInitialState(resolvedParticipants, sessionSeed)
   )
   const [turnMode, setTurnMode] = useState<TurnMode>('box')
   const [pendingSelection, setPendingSelection] = useState<PendingSelection | null>(null)
-  const [announcement, setAnnouncement] = useState('Choose a box to begin the ritual.')
-  const [floatingBursts, setFloatingBursts] = useState<FloatingLpBurst[]>([])
-  const [screenMode, setScreenMode] = useState<ScreenMode>('idle')
+  const [announcement, setAnnouncement] = useState(() => {
+    const first = getCurrentPlayer(state)
+    return first.isHuman
+      ? 'Choose a box to begin the ritual.'
+      : `${first.name} steps into the spotlight.`
+  })
   const [revealState, setRevealState] = useState<RevealState | null>(null)
   const [completed, setCompleted] = useState(false)
   const [isSpectatorMode, setIsSpectatorMode] = useState(false)
   const [showSpectatorChoice, setShowSpectatorChoice] = useState(false)
   const [autoplay, setAutoplay] = useState(false)
+  const [guidedTurnComplete, setGuidedTurnComplete] = useState(false)
 
   const activePlayer = getCurrentPlayer(state)
+  const isHumanBoxTurn =
+    turnMode === 'box' && activePlayer.isHuman && state.gamePhase !== 'finished'
   const humanPlayer = useMemo(
     () => state.players.find((player) => player.isHuman) ?? null,
     [state.players]
   )
+  const guide =
+    humanPlayer && !humanPlayer.isEliminated && !guidedTurnComplete
+      ? turnMode === 'box'
+        ? isHumanBoxTurn
+          ? 'Choose a sealed box to start your turn.'
+          : 'Watch the highlighted guest. When your turn comes, you choose your own box.'
+        : firstTurnGuidance[turnMode]
+      : undefined
   const ranking = useMemo(
     () =>
       [...state.players].sort((left, right) => {
@@ -1576,26 +1562,10 @@ export default function GridOfLuck(props: GenericMinigameProps) {
     return getNextEligiblePlayer(state)
   }, [state])
 
-  const displayPlayers = useMemo(() => {
-    const turnIndexById = new Map(state.turnOrder.map((playerId, index) => [playerId, index]))
-    const totalTurns = Math.max(1, state.turnOrder.length)
-    const humanId = humanPlayer?.id ?? null
-
-    return [...state.players].sort((left, right) => {
-      if (left.id === humanId) return -1
-      if (right.id === humanId) return 1
-      if (left.isEliminated !== right.isEliminated) return left.isEliminated ? 1 : -1
-
-      const leftTurnIndex = turnIndexById.get(left.id) ?? 0
-      const rightTurnIndex = turnIndexById.get(right.id) ?? 0
-      const leftDistance = (leftTurnIndex - state.currentTurnIndex + totalTurns) % totalTurns
-      const rightDistance = (rightTurnIndex - state.currentTurnIndex + totalTurns) % totalTurns
-
-      if (leftDistance !== rightDistance) return leftDistance - rightDistance
-      if (right.lp !== left.lp) return right.lp - left.lp
-      return right.support - left.support
-    })
-  }, [humanPlayer?.id, state.currentTurnIndex, state.players, state.turnOrder])
+  const displayPlayers = useMemo(
+    () => [...state.players].sort((left, right) => Number(right.isHuman) - Number(left.isHuman)),
+    [state.players]
+  )
 
   const boxesRemaining = useMemo(
     () => state.gridBoxes.filter((box) => !box.isOpened).length,
@@ -1718,23 +1688,19 @@ export default function GridOfLuck(props: GenericMinigameProps) {
     }
 
     return {
-      accent:
-        activePlayer.isHuman && turnMode === 'box'
-          ? '#f3c269'
-          : 'var(--betrayals-grid-turn, #a855f7)',
-      badge:
-        activePlayer.isHuman && turnMode === 'box'
-          ? 'Your turn'
-          : turnMode === 'spectator-choice'
-            ? 'Spectator mode'
-            : `${activePlayer.name}'s turn`,
-      eyebrow: 'Current turn',
+      accent: isHumanBoxTurn ? '#f3c269' : 'var(--betrayals-grid-turn, #a855f7)',
+      badge: isHumanBoxTurn
+        ? 'Your turn'
+        : turnMode === 'spectator-choice'
+          ? 'Spectator mode'
+          : t("{name}'s turn", { name: activePlayer.name }),
+      eyebrow: isHumanBoxTurn ? null : 'Current turn',
       title: activePlayer.name,
       message: announcement,
       detail:
         activePlayer.statusEffects.length > 0
           ? activePlayer.statusEffects.map((effect) => t(effect)).join(' • ')
-          : activePlayer.isHuman && turnMode === 'box'
+          : isHumanBoxTurn
             ? 'Pick one sealed box to trigger the next chamber event.'
             : 'Watch the next reveal unfold.',
       meta: `${activePlayer.lp} ${t('LP')}`,
@@ -1745,6 +1711,7 @@ export default function GridOfLuck(props: GenericMinigameProps) {
     activePlayer,
     announcement,
     boxesRemaining,
+    isHumanBoxTurn,
     nextPlayer,
     pendingSelection,
     ranking,
@@ -1760,12 +1727,6 @@ export default function GridOfLuck(props: GenericMinigameProps) {
     revealTimerIds.current.forEach((timerId) => window.clearTimeout(timerId))
     revealTimerIds.current = []
   }, [])
-
-  useEffect(() => {
-    if (screenMode === 'idle') return undefined
-    const timer = setTimeout(() => setScreenMode('idle'), SCREEN_MODE_RESET_MS)
-    return () => clearTimeout(timer)
-  }, [screenMode])
 
   useEffect(() => clearRevealTimers, [clearRevealTimers])
 
@@ -1787,10 +1748,6 @@ export default function GridOfLuck(props: GenericMinigameProps) {
             delta: burst.value,
           })),
         })
-      }
-      setFloatingBursts((current) => [...current, ...outcome.floatingBursts])
-      if (outcome.screenMode) {
-        setScreenMode(outcome.screenMode)
       }
       if (outcome.pendingSelection) {
         setTurnMode(outcome.pendingSelection.step)
@@ -1834,8 +1791,6 @@ export default function GridOfLuck(props: GenericMinigameProps) {
         message: boxChoiceMessage,
         lpDeltas: [],
       })
-      setScreenMode('zoomIn')
-
       revealTimerIds.current.push(
         window.setTimeout(() => {
           if (revealSequenceRef.current !== revealSequence) return
@@ -1847,7 +1802,6 @@ export default function GridOfLuck(props: GenericMinigameProps) {
               message: getRevealTransitionMessage(boxId, previewEffectType),
             }
           })
-          setScreenMode('vignette')
         }, BOX_CHOICE_BEAT_MS)
       )
 
@@ -1871,11 +1825,13 @@ export default function GridOfLuck(props: GenericMinigameProps) {
 
   const handleBoxSelection = useCallback(
     (boxId: number) => {
-      if (turnMode !== 'box' || state.gamePhase === 'finished') return
-      if (!activePlayer.isHuman) return
+      if (!isHumanBoxTurn) return
       stageBoxReveal(state, activePlayer, boxId)
+      const game = gameRef.current
+      if (game && game.scrollHeight > game.clientHeight) game.scrollTop = 0
+      else eventCardRef.current?.scrollIntoView?.({ block: 'nearest' })
     },
-    [activePlayer, stageBoxReveal, state, turnMode]
+    [activePlayer, isHumanBoxTurn, stageBoxReveal, state]
   )
 
   const handleTargetSelection = useCallback(
@@ -1912,36 +1868,18 @@ export default function GridOfLuck(props: GenericMinigameProps) {
   )
 
   useEffect(() => {
-    if (!autoplay || !pendingSelection || validTargets.length === 0) return undefined
-    const timer = setTimeout(() => {
-      const target =
-        validTargets[Math.floor(rngRef.current() * validTargets.length)] ?? validTargets[0]
-      if (target) handleTargetSelection(target.id)
-    }, 650)
-    return () => clearTimeout(timer)
-  }, [autoplay, handleTargetSelection, pendingSelection, validTargets])
-
-  useEffect(() => {
     if (turnMode !== 'box') return undefined
     if (state.gamePhase === 'finished') return undefined
-    if (activePlayer.isHuman && !autoplay) return undefined
+    if (activePlayer.isHuman) return undefined
     const timer = setTimeout(
       () => {
         const box = chooseAiBox(state, activePlayer.id, rngRef.current)
         stageBoxReveal(state, activePlayer, box.id)
       },
-      state.gamePhase === 'final' ? 700 : state.players.length >= 5 ? 850 : HUMAN_PICK_DELAY_MS
+      state.gamePhase === 'final' ? 1000 : state.players.length >= 5 ? 1200 : AI_PICK_DELAY_MS
     )
     return () => clearTimeout(timer)
-  }, [activePlayer, autoplay, stageBoxReveal, state, turnMode])
-
-  useEffect(() => {
-    if (floatingBursts.length === 0) return undefined
-    const timer = setTimeout(() => {
-      setFloatingBursts((current) => current.slice(1))
-    }, 1300)
-    return () => clearTimeout(timer)
-  }, [floatingBursts])
+  }, [activePlayer, stageBoxReveal, state, turnMode])
 
   const completion = useMemo(() => {
     const winner = ranking[0]
@@ -1966,12 +1904,20 @@ export default function GridOfLuck(props: GenericMinigameProps) {
 
   const handleContinueTurn = useCallback(() => {
     if (turnMode !== 'awaiting-continue') return
+    if (activePlayer.isHuman) setGuidedTurnComplete(true)
     const advanced = advanceTurn(state)
     setState(advanced.state)
     setAnnouncement(advanced.message)
     setTurnMode('box')
     setRevealState(null)
-  }, [state, turnMode])
+  }, [activePlayer.isHuman, state, turnMode])
+
+  const autoAdvanceResult = autoplay && turnMode === 'awaiting-continue' && !activePlayer.isHuman
+  useEffect(() => {
+    if (!autoAdvanceResult) return undefined
+    const timer = window.setTimeout(handleContinueTurn, AI_CONTINUE_DELAY_MS)
+    return () => window.clearTimeout(timer)
+  }, [autoAdvanceResult, handleContinueTurn])
 
   const handleContinueSpectating = useCallback(() => {
     setIsSpectatorMode(true)
@@ -2018,24 +1964,13 @@ export default function GridOfLuck(props: GenericMinigameProps) {
   }, [announcement, state])
 
   return (
-    <motion.div
+    <div
+      ref={gameRef}
       className={`grid-of-luck${state.gamePhase === 'final' ? ' grid-of-luck--final' : ''}`}
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
     >
-      <motion.div
-        className="grid-of-luck__backdrop"
-        animate={screenMode}
-        variants={screenEffects}
-        aria-hidden="true"
-      />
-      <motion.div
-        className="grid-of-luck__camera"
-        animate={screenMode === 'zoomIn' ? 'zoomIn' : 'idle'}
-        variants={cameraEffects}
-      >
-        <motion.header className="grid-of-luck__header" layout>
-          <motion.div className="grid-of-luck__header-bar" layout>
+      <div className="grid-of-luck__camera">
+        <header className="grid-of-luck__header">
+          <div className="grid-of-luck__header-bar">
             <motion.h2 className="grid-of-luck__title">
               {state.gamePhase === 'finished'
                 ? t('Ritual Complete')
@@ -2044,35 +1979,43 @@ export default function GridOfLuck(props: GenericMinigameProps) {
                   : t('Mystic Chamber')}
             </motion.h2>
             <motion.div className="grid-of-luck__turn-meta">
-              <label className="grid-of-luck__autoplay">
-                <input
-                  type="checkbox"
-                  checked={autoplay}
-                  onChange={(event) => setAutoplay(event.target.checked)}
-                />
-                {t('Autoplay')}
-              </label>
               <span className="grid-of-luck__boxes-remaining">{`${boxesRemaining} ${t('boxes')}`}</span>
               {state.gamePhase === 'final' && (
                 <span className="grid-of-luck__phase-badge">{t('Final')}</span>
               )}
             </motion.div>
-          </motion.div>
-        </motion.header>
+          </div>
+          <div className="grid-of-luck__controls">
+            <label className="grid-of-luck__autoplay">
+              <input
+                type="checkbox"
+                checked={autoplay}
+                onChange={(event) => setAutoplay(event.target.checked)}
+              />
+              {t('Auto-advance rivals')}
+            </label>
+            <details className="grid-of-luck__tutorial">
+              <summary>{t('How to play')}</summary>
+              <ol>
+                <li>{t('On your turn, open a box. The reveal card shows what changed.')}</li>
+                <li>{t('If the effect needs a target, tap a highlighted player.')}</li>
+                <li>
+                  {t(
+                    'Keep your Life Points (LP) above zero. The last player standing wins, or the highest LP wins when the boxes run out.'
+                  )}
+                </li>
+              </ol>
+              <p>{t('Auto-advance plays through rival turns. You still make your own choices.')}</p>
+            </details>
+          </div>
+        </header>
 
-        <motion.section className="grid-of-luck__players" layout>
+        <section className="grid-of-luck__players">
           {displayPlayers.map((player) => {
             const isActive = activePlayer.id === player.id && turnMode !== 'finished'
             const isTargetable = validTargets.some((entry) => entry.id === player.id)
             const lpPercent = Math.max(0, Math.min(100, (player.lp / 900) * 100))
             const statusIcons = getPlayerStatusIcons(player)
-            const variant = player.isEliminated
-              ? 'eliminatedPlayer'
-              : isTargetable
-                ? 'targetedPlayer'
-                : isActive
-                  ? 'activePlayer'
-                  : undefined
             return (
               <motion.button
                 key={player.id}
@@ -2088,8 +2031,6 @@ export default function GridOfLuck(props: GenericMinigameProps) {
                       ? player.statusEffects.map((effect) => t(effect)).join(', ')
                       : t('No active effects'),
                 })}
-                variants={playerVariants}
-                animate={variant}
                 onClick={() => handleTargetSelection(player.id)}
                 disabled={!isTargetable}
                 whileHover={isTargetable ? { scale: 1.02 } : undefined}
@@ -2131,34 +2072,110 @@ export default function GridOfLuck(props: GenericMinigameProps) {
               </motion.button>
             )
           })}
-        </motion.section>
+        </section>
 
-        <motion.section className="grid-of-luck__arena" layout>
+        <section className="grid-of-luck__arena">
+          <div
+            className="grid-of-luck__event-card"
+            ref={eventCardRef}
+            data-testid="grid-of-luck-event-card"
+            style={{ ['--event-color' as string]: eventCard.accent }}
+          >
+            <div className="grid-of-luck__event-topline">
+              <span className="grid-of-luck__event-badge">{t(eventCard.badge)}</span>
+              {eventCard.meta && (
+                <span className="grid-of-luck__event-meta">{t(eventCard.meta)}</span>
+              )}
+            </div>
+            <div className="grid-of-luck__event-main">
+              <span className="grid-of-luck__event-symbol" aria-hidden="true">
+                {eventCard.symbol}
+              </span>
+              <div className="grid-of-luck__event-copy">
+                {eventCard.eyebrow && (
+                  <span className="grid-of-luck__sidebar-label">{t(eventCard.eyebrow)}</span>
+                )}
+                <strong className="grid-of-luck__event-title">{eventCard.title}</strong>
+                <p className="grid-of-luck__event-message" role="status">
+                  {language === 'bg' ? translateGridEvent(eventCard.message, t) : eventCard.message}
+                </p>
+                {eventCard.detail && (
+                  <p className="grid-of-luck__event-detail">{t(eventCard.detail)}</p>
+                )}
+              </div>
+            </div>
+            {eventCard.chips.length > 0 && (
+              <div className="grid-of-luck__event-chips">
+                {eventCard.chips.map((chip, index) => (
+                  <span
+                    key={`${chip.label}-${index}`}
+                    className={`grid-of-luck__event-chip is-${chip.tone}`}
+                  >
+                    {chip.label}
+                  </span>
+                ))}
+              </div>
+            )}
+            {guide && (
+              <p className="grid-of-luck__first-turn-guide" data-first-turn-guide>
+                <strong>{t('First turn')}</strong> {t(guide)}
+              </p>
+            )}
+            {(turnMode === 'awaiting-continue' || turnMode === 'finished') && (
+              <div className="grid-of-luck__event-footer">
+                {turnMode === 'awaiting-continue' && (
+                  <motion.button
+                    className="grid-of-luck__event-action"
+                    type="button"
+                    onClick={handleContinueTurn}
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.98 }}
+                  >
+                    {t(
+                      isSpectatorMode || humanPlayer?.isEliminated
+                        ? CONTINUE_WATCHING_LABEL
+                        : autoAdvanceResult
+                          ? 'Continue now'
+                          : CONTINUE_RITUAL_LABEL
+                    )}
+                  </motion.button>
+                )}
+                {turnMode === 'finished' && (
+                  <motion.button
+                    className="grid-of-luck__event-action"
+                    type="button"
+                    onClick={finishMinigame}
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.98 }}
+                  >
+                    {t('Continue')}
+                  </motion.button>
+                )}
+              </div>
+            )}
+          </div>
           <motion.div className="grid-of-luck__grid-shell">
-            <motion.div className="grid-of-luck__grid" layout>
+            <div className="grid-of-luck__grid">
               {state.gridBoxes.map((box) => {
                 const opened = box.isOpened
                 const effectMeta = BOX_META[box.type]
-                const glow = opened ? getBoxTone(box.type) : 'rgba(185, 150, 255, 0.75)'
                 const isCurrentReveal = revealState?.boxId === box.id
-                const isClickable =
-                  turnMode === 'box' &&
-                  activePlayer.isHuman &&
-                  !autoplay &&
-                  !opened &&
-                  !box.isLocked &&
-                  state.gamePhase !== 'finished'
+                const isRevealing = isCurrentReveal && revealState.phase === 'reveal'
+                const displayedEffect = isRevealing ? BOX_META[revealState.effectType] : effectMeta
+                const glow =
+                  opened || isRevealing
+                    ? CATEGORY_COLORS[displayedEffect.category]
+                    : 'rgba(185, 150, 255, 0.75)'
+                const isClickable = isHumanBoxTurn && !opened && !box.isLocked
                 return (
                   <motion.button
                     key={box.id}
-                    className={`grid-of-luck__box${opened ? ' is-opened' : ''}${box.isPeeked ? ' is-peeked' : ''}${box.isLocked ? ' is-locked' : ''}${isClickable ? ' is-clickable' : ''}`}
+                    className={`grid-of-luck__box${opened ? ' is-opened' : ''}${box.isPeeked ? ' is-peeked' : ''}${box.isLocked ? ' is-locked' : ''}${isClickable ? ' is-clickable' : ''}${isCurrentReveal ? ' is-current-reveal' : ''}`}
                     type="button"
                     data-testid="grid-of-luck-box"
                     disabled={!isClickable}
-                    variants={{ ...boxVariants, ...boxOpenSequence }}
-                    animate={
-                      (isCurrentReveal ? BOX_REVEAL_VARIANTS : getBoxState(box)) as VariantLabels
-                    }
+                    variants={boxVariants}
+                    animate={getBoxState(box)}
                     initial={false}
                     whileHover={isClickable ? 'hover' : undefined}
                     whileTap={isClickable ? 'press' : undefined}
@@ -2170,18 +2187,15 @@ export default function GridOfLuck(props: GenericMinigameProps) {
                       <motion.div className="grid-of-luck__box-whisper" aria-hidden="true" />
                       <motion.div
                         className="grid-of-luck__box-symbol"
-                        animate={
-                          (opened || isCurrentReveal ? SYMBOL_REVEAL_VARIANTS : undefined) as
-                            | VariantLabels
-                            | undefined
-                        }
+                        animate={isRevealing ? 'reveal' : 'settle'}
+                        initial={false}
                         variants={boxOpenSequence}
                       >
-                        {opened || box.isPeeked ? effectMeta.symbol : '?'}
+                        {opened || isRevealing || box.isPeeked ? displayedEffect.symbol : '?'}
                       </motion.div>
                       <motion.div className="grid-of-luck__box-label">
-                        {opened
-                          ? t(effectMeta.label)
+                        {opened || isRevealing
+                          ? t(displayedEffect.label)
                           : box.isLocked
                             ? t('Locked')
                             : box.isPeeked
@@ -2192,107 +2206,29 @@ export default function GridOfLuck(props: GenericMinigameProps) {
                   </motion.button>
                 )
               })}
-            </motion.div>
+            </div>
           </motion.div>
-
-          <motion.aside className="grid-of-luck__sidebar" layout>
-            <motion.div
-              className="grid-of-luck__event-card"
-              data-testid="grid-of-luck-event-card"
-              style={{ ['--event-color' as string]: eventCard.accent }}
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-            >
-              <div className="grid-of-luck__event-topline">
-                <span className="grid-of-luck__event-badge">{t(eventCard.badge)}</span>
-                {eventCard.meta && (
-                  <span className="grid-of-luck__event-meta">{t(eventCard.meta)}</span>
-                )}
-              </div>
-              <div className="grid-of-luck__event-main">
-                <span className="grid-of-luck__event-symbol" aria-hidden="true">
-                  {eventCard.symbol}
-                </span>
-                <div className="grid-of-luck__event-copy">
-                  {eventCard.eyebrow && (
-                    <span className="grid-of-luck__sidebar-label">{t(eventCard.eyebrow)}</span>
-                  )}
-                  <strong className="grid-of-luck__event-title">{eventCard.title}</strong>
-                  <p className="grid-of-luck__event-message">
-                    {language === 'bg'
-                      ? translateGridEvent(eventCard.message, t)
-                      : eventCard.message}
-                  </p>
-                  {eventCard.detail && (
-                    <p className="grid-of-luck__event-detail">{t(eventCard.detail)}</p>
-                  )}
-                </div>
-              </div>
-              {eventCard.chips.length > 0 && (
-                <div className="grid-of-luck__event-chips">
-                  {eventCard.chips.map((chip, index) => (
-                    <span
-                      key={`${chip.label}-${index}`}
-                      className={`grid-of-luck__event-chip is-${chip.tone}`}
-                    >
-                      {chip.label}
-                    </span>
-                  ))}
-                </div>
-              )}
-              {(turnMode === 'awaiting-continue' || turnMode === 'finished') && (
-                <div className="grid-of-luck__event-footer">
-                  {turnMode === 'awaiting-continue' && (
-                    <motion.button
-                      className="grid-of-luck__event-action"
-                      type="button"
-                      onClick={handleContinueTurn}
-                      whileHover={{ scale: 1.02 }}
-                      whileTap={{ scale: 0.98 }}
-                    >
-                      {t(
-                        isSpectatorMode || humanPlayer?.isEliminated
-                          ? CONTINUE_WATCHING_LABEL
-                          : CONTINUE_RITUAL_LABEL
-                      )}
-                    </motion.button>
-                  )}
-                  {turnMode === 'finished' && (
-                    <motion.button
-                      className="grid-of-luck__event-action"
-                      type="button"
-                      onClick={finishMinigame}
-                      whileHover={{ scale: 1.02 }}
-                      whileTap={{ scale: 0.98 }}
-                    >
-                      {t('Continue')}
-                    </motion.button>
-                  )}
-                </div>
-              )}
-            </motion.div>
-            <motion.div className="grid-of-luck__log-card" data-testid="grid-of-luck-ritual-feed">
-              <span className="grid-of-luck__sidebar-label">{t('Ritual feed')}</span>
-              <ul className="grid-of-luck__log-list">
-                {ritualFeedEntries.length > 0 ? (
-                  ritualFeedEntries.map((entry, index) => (
-                    <li
-                      key={`${entry}-${index}`}
-                      className={`grid-of-luck__log-entry${index === 0 ? ' is-latest' : ''}`}
-                    >
-                      {language === 'bg' ? translateGridEvent(entry, t) : entry}
-                    </li>
-                  ))
-                ) : (
-                  <li className="grid-of-luck__log-entry is-latest">
-                    {t('The chamber waits in silence.')}
+          <details className="grid-of-luck__log-card" data-testid="grid-of-luck-ritual-feed">
+            <summary className="grid-of-luck__sidebar-label">{t('Ritual feed')}</summary>
+            <ul className="grid-of-luck__log-list">
+              {ritualFeedEntries.length > 0 ? (
+                ritualFeedEntries.map((entry, index) => (
+                  <li
+                    key={`${entry}-${index}`}
+                    className={`grid-of-luck__log-entry${index === 0 ? ' is-latest' : ''}`}
+                  >
+                    {language === 'bg' ? translateGridEvent(entry, t) : entry}
                   </li>
-                )}
-              </ul>
-            </motion.div>
-          </motion.aside>
-        </motion.section>
-      </motion.div>
+                ))
+              ) : (
+                <li className="grid-of-luck__log-entry is-latest">
+                  {t('The chamber waits in silence.')}
+                </li>
+              )}
+            </ul>
+          </details>
+        </section>
+      </div>
 
       <AnimatePresence>
         {showSpectatorChoice && (
@@ -2325,30 +2261,6 @@ export default function GridOfLuck(props: GenericMinigameProps) {
           </motion.div>
         )}
       </AnimatePresence>
-
-      <AnimatePresence>
-        {floatingBursts.map((burst) => {
-          const row = Math.floor(burst.boxId / 4)
-          const column = burst.boxId % 4
-          return (
-            <motion.div
-              key={burst.id}
-              className={`grid-of-luck__floating-lp is-${burst.tone}`}
-              variants={lpFloatVariants}
-              initial="initial"
-              animate="animate"
-              exit={{ opacity: 0 }}
-              style={{
-                left: `calc(${FLOAT_BASE_LEFT + column * FLOAT_COLUMN_OFFSET}% )`,
-                top: `calc(${FLOAT_BASE_TOP + row * FLOAT_ROW_OFFSET}% )`,
-              }}
-            >
-              {burst.value > 0 ? '+' : ''}
-              {burst.value}
-            </motion.div>
-          )
-        })}
-      </AnimatePresence>
-    </motion.div>
+    </div>
   )
 }

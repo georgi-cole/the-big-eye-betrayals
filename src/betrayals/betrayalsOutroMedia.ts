@@ -1,9 +1,17 @@
-import { Capacitor } from '@capacitor/core'
+import { Capacitor, registerPlugin } from '@capacitor/core'
 
 export const outroClips = {
   credits: { file: 'betrayals-credits.mp4', label: 'Season credits' },
   promo: { file: 'kolequant-promo.mp4', label: 'Kolequant Games promo' },
 } as const
+
+export const nativeOutro = registerPlugin<{
+  play(options: { clip: keyof typeof outroClips; volume: number }): Promise<void>
+  stop(): Promise<void>
+}>('BetrayalsOutro')
+
+export const hasNativeOutro = () =>
+  Capacitor.getPlatform() === 'ios' && Capacitor.isPluginAvailable('BetrayalsOutro')
 
 let preparedCredits: Promise<Blob> | undefined
 
@@ -19,7 +27,7 @@ async function fetchClip(source: string, signal?: AbortSignal) {
 }
 
 export function prepareBetrayalsCredits() {
-  if (Capacitor.getPlatform() !== 'ios' || preparedCredits) return
+  if (Capacitor.getPlatform() !== 'ios' || hasNativeOutro() || preparedCredits) return
   const request = fetchClip(outroSource(outroClips.credits.file))
   preparedCredits = request
   void request.catch(() => {

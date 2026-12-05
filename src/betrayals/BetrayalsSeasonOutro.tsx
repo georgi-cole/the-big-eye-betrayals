@@ -1,30 +1,69 @@
 import { Capacitor } from '@capacitor/core'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import CinematicSkipButton from '../components/CinematicSkipButton/CinematicSkipButton'
-import { loadBetrayalsOutro, outroClips, outroSource } from './betrayalsOutroMedia'
+import {
+  hasNativeOutro,
+  loadBetrayalsOutro,
+  nativeOutro,
+  outroClips,
+  outroSource,
+} from './betrayalsOutroMedia'
 import './BetrayalsSeasonOutro.css'
 
 const startupGraceMs = 8000
 type PlaybackProblem = 'blocked' | 'failed'
 
-export function BetrayalsSeasonOutro({
-  clip,
-  volume,
-  onComplete,
-}: {
+interface OutroProps {
   clip: keyof typeof outroClips
   volume: number
   onComplete: () => void
-}) {
+}
+
+export function BetrayalsSeasonOutro(props: OutroProps) {
+  return hasNativeOutro() ? <NativeSeasonOutro {...props} /> : <WebSeasonOutro {...props} />
+}
+
+function NativeSeasonOutro({ clip, volume, onComplete }: OutroProps) {
+  const [failed, setFailed] = useState(false)
+  const complete = useEffectEvent(onComplete)
+  const start = useEffectEvent(() => nativeOutro.play({ clip, volume }))
+
+  useEffect(() => {
+    let active = true
+    let settled = false
+    void start().then(
+      () => {
+        settled = true
+        if (active) complete()
+      },
+      () => {
+        settled = true
+        if (active) setFailed(true)
+      }
+    )
+    return () => {
+      active = false
+      if (!settled) void nativeOutro.stop().catch(() => undefined)
+    }
+  }, [clip])
+
+  if (failed) return <WebSeasonOutro clip={clip} volume={volume} onComplete={onComplete} />
+  return <main className="betrayals-outro" aria-label={outroClips[clip].label} />
+}
+
+function WebSeasonOutro({ clip, volume, onComplete }: OutroProps) {
   const player = useRef<HTMLVideoElement>(null)
   const stalled = useRef<number | undefined>(undefined)
   const completed = useRef(false)
+  const failedSource = useRef<HTMLVideoElement | null>(null)
   const [attempt, setAttempt] = useState(0)
   const [problem, setProblem] = useState<PlaybackProblem>()
   const [blockedSound, setBlockedSound] = useState(false)
   const { file, label } = outroClips[clip]
   const source = outroSource(file)
-  const ios = Capacitor.getPlatform() === 'ios'
+  const platform = Capacitor.getPlatform()
+  const readLocalBytes =
+    platform === 'ios' ? attempt % 2 === 0 : platform === 'android' && attempt % 2 === 1
 
   function clearStall() {
     window.clearTimeout(stalled.current)
@@ -40,9 +79,15 @@ export function BetrayalsSeasonOutro({
   }
 
   function reportProblem(next: PlaybackProblem) {
-    if (completed.current) return
+    const video = player.current
+    if (completed.current || !video || video === failedSource.current) return
     clearStall()
-    player.current?.pause()
+    video.pause()
+    if (next === 'failed' && platform !== 'web' && !failedSource.current) {
+      failedSource.current = video
+      setAttempt((value) => value + 1)
+      return
+    }
     setProblem(next)
   }
 
@@ -88,13 +133,13 @@ export function BetrayalsSeasonOutro({
   useEffect(() => {
     const video = player.current
     if (!video) return
-    if (!ios) {
+    if (!readLocalBytes) {
       void start(video)
       return clearStall
     }
 
-    // Load one local clip as bytes so WebKit's media player does not stream
-    // through the Capacitor custom-scheme handler.
+    // Let the media decoder read local bytes if the native webview cannot
+    // play from its app asset URL.
     const request = new AbortController()
     let objectURL: string | undefined
     loadStarted()
@@ -122,7 +167,7 @@ export function BetrayalsSeasonOutro({
         URL.revokeObjectURL(objectURL)
       }
     }
-  }, [attempt, clip, ios, source])
+  }, [attempt, clip, readLocalBytes, source])
 
   return (
     <main className="betrayals-outro" aria-label={label}>
@@ -130,7 +175,7 @@ export function BetrayalsSeasonOutro({
         key={attempt}
         ref={player}
         aria-label={label}
-        src={ios ? undefined : source}
+        src={readLocalBytes ? undefined : source}
         playsInline
         preload="none"
         muted={volume === 0 || blockedSound}

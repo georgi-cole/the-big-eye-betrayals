@@ -9,9 +9,11 @@ const art = import.meta.env.BASE_URL + 'assets/betrayals/'
 export function RecruitmentVisitor({
   recruiter,
   revealed,
+  answering,
 }: {
   recruiter?: CinematicCastMember
   revealed: boolean
+  answering?: boolean
 }) {
   const [cutoutFailed, setCutoutFailed] = useState(false)
   const look = revealed && recruiter ? cinematicLookId(recruiter) : undefined
@@ -26,9 +28,14 @@ export function RecruitmentVisitor({
     <div
       className="betrayals-hotel__camera recruitment-visitor"
       data-revealed={revealed}
+      data-answering={answering || undefined}
       aria-hidden="true"
     >
-      <img className="betrayals-cine__backdrop" src={art + 'hotel-door.webp'} alt="" />
+      <img
+        className="betrayals-cine__backdrop"
+        src={art + (answering ? 'hotel-chair.webp' : 'hotel-door.webp')}
+        alt=""
+      />
       {picture && (
         <img
           className="recruitment-visitor__figure"

@@ -48,7 +48,11 @@ describe('Round Table broadcast', () => {
     expect(screen.getByRole('button', { name: 'Voting' })).toBeEnabled()
 
     const chat = screen.getByRole('log', { name: 'Round Table conversation' })
-    expect(within(chat).getAllByRole('article')).toHaveLength(4)
+    expect(
+      within(chat)
+        .getAllByRole('article')
+        .filter((article) => !article.textContent?.includes('replies to'))
+    ).toHaveLength(4)
     const candidate = run.seats[1]
     fireEvent.click(screen.getByRole('button', { name: 'Ask at the table' }))
     expect(screen.queryByRole('button', { name: 'Ask for a reason' })).not.toBeInTheDocument()

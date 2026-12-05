@@ -7,7 +7,11 @@ import { installSafetyFixture } from '../safety/__tests__/safetyFixture'
 import * as persistence from '../store/durablePersistence'
 import type { RootState } from '../store/store'
 import type { BetrayalsAdBreakEvent } from './adBreakPolicy'
-import { BETRAYALS_AD_BREAK_TIMEOUT_MS, useBetrayalsAdBreak } from './useBetrayalsAdBreak'
+import {
+  BETRAYALS_AD_BREAK_LEAD_MS,
+  BETRAYALS_AD_BREAK_TIMEOUT_MS,
+  useBetrayalsAdBreak,
+} from './useBetrayalsAdBreak'
 
 const invalidate = vi.hoisted(() => vi.fn())
 vi.mock('../services/ads/admobBridge', () => ({ invalidateAdMobRequests: invalidate }))
@@ -30,6 +34,7 @@ function Wrapper({ children }: PropsWithChildren) {
 
 describe('Betrayals interstitial lifecycle', () => {
   beforeEach(() => {
+    vi.useFakeTimers()
     localStorage.clear()
     installSafetyFixture(28)
     invalidate.mockClear()
@@ -59,12 +64,16 @@ describe('Betrayals interstitial lifecycle', () => {
       duplicate = hook.result.current.requestBreak(event)
     })
     expect(first).toBe(duplicate)
+    expect(hook.result.current.active).toBe(true)
+    expect(bridge).not.toHaveBeenCalled()
+    await act(() => vi.advanceTimersByTimeAsync(BETRAYALS_AD_BREAK_LEAD_MS - 1))
+    expect(bridge).not.toHaveBeenCalled()
+    await act(() => vi.advanceTimersByTimeAsync(1))
     expect(bridge).toHaveBeenCalledOnce()
     expect(bridge).toHaveBeenCalledWith('betrayals_banishment_break')
     expect(persistence.getDurableItem('big-eye:betrayals:ad-breaks:v1:run-a')).toContain(
       'banishment:1'
     )
-    expect(hook.result.current.active).toBe(true)
     await act(async () => {
       dismiss(true)
       expect(await first).toBe(true)
@@ -82,9 +91,12 @@ describe('Betrayals interstitial lifecycle', () => {
     const first = renderHook(() => useBetrayalsAdBreak({ runId: event.runId, noAds: false }), {
       wrapper: Wrapper,
     })
-    await act(async () => {
-      await first.result.current.requestBreak(event)
+    let completion!: Promise<boolean>
+    await act(() => {
+      completion = first.result.current.requestBreak(event)
     })
+    await act(() => vi.advanceTimersByTimeAsync(BETRAYALS_AD_BREAK_LEAD_MS))
+    expect(await completion).toBe(true)
     first.unmount()
     const restored = renderHook(() => useBetrayalsAdBreak({ runId: event.runId, noAds: false }), {
       wrapper: Wrapper,
@@ -129,9 +141,12 @@ describe('Betrayals interstitial lifecycle', () => {
     const hook = renderHook(() => useBetrayalsAdBreak({ runId: event.runId, noAds: false }), {
       wrapper: Wrapper,
     })
-    await act(async () => {
-      expect(await hook.result.current.requestBreak(event)).toBe(true)
+    let completion!: Promise<boolean>
+    await act(() => {
+      completion = hook.result.current.requestBreak(event)
     })
+    await act(() => vi.advanceTimersByTimeAsync(BETRAYALS_AD_BREAK_LEAD_MS))
+    expect(await completion).toBe(true)
     await act(async () => {
       expect(await hook.result.current.requestBreak(event)).toBe(true)
     })
@@ -140,7 +155,6 @@ describe('Betrayals interstitial lifecycle', () => {
   })
 
   it('times out a stuck bridge, invalidates late native loading, and continues', async () => {
-    vi.useFakeTimers()
     const bridge = vi.fn(() => new Promise<boolean>(() => undefined))
     window.GameAds = { showInterstitial: bridge, showRewarded: vi.fn() }
     const hook = renderHook(() => useBetrayalsAdBreak({ runId: event.runId, noAds: false }), {
@@ -152,7 +166,7 @@ describe('Betrayals interstitial lifecycle', () => {
     })
     expect(hook.result.current.active).toBe(true)
     await act(async () => {
-      vi.advanceTimersByTime(BETRAYALS_AD_BREAK_TIMEOUT_MS)
+      await vi.advanceTimersByTimeAsync(BETRAYALS_AD_BREAK_TIMEOUT_MS)
       expect(await completion).toBe(true)
     })
     expect(hook.result.current.active).toBe(false)
@@ -178,6 +192,7 @@ describe('Betrayals interstitial lifecycle', () => {
     await act(async () => {
       completion = hook.result.current.requestBreak(event)
     })
+    await act(() => vi.advanceTimersByTimeAsync(BETRAYALS_AD_BREAK_LEAD_MS))
     hook.rerender({ runId: 'run-b' })
     expect(await completion).toBe(false)
     expect(hook.result.current.active).toBe(false)
@@ -206,10 +221,30 @@ describe('Betrayals interstitial lifecycle', () => {
     await act(async () => {
       completion = hook.result.current.requestBreak(event)
     })
+    await act(() => vi.advanceTimersByTimeAsync(BETRAYALS_AD_BREAK_LEAD_MS))
     hook.rerender({ noAds: true })
     expect(await completion).toBe(true)
     expect(hook.result.current.active).toBe(false)
     expect(invalidate).toHaveBeenCalledOnce()
+  })
+
+  it('cancels the lead-in before requesting native ads if No Ads becomes active', async () => {
+    const bridge = vi.fn()
+    window.GameAds = { showInterstitial: bridge, showRewarded: vi.fn() }
+    const hook = renderHook(({ noAds }) => useBetrayalsAdBreak({ runId: event.runId, noAds }), {
+      initialProps: { noAds: false },
+      wrapper: Wrapper,
+    })
+    let completion!: Promise<boolean>
+    await act(() => {
+      completion = hook.result.current.requestBreak(event)
+    })
+    expect(hook.result.current.active).toBe(true)
+    hook.rerender({ noAds: true })
+    await act(() => vi.advanceTimersByTimeAsync(BETRAYALS_AD_BREAK_LEAD_MS))
+    expect(await completion).toBe(true)
+    expect(bridge).not.toHaveBeenCalled()
+    expect(hook.result.current.active).toBe(false)
   })
 
   it('skips the ad when its receipt cannot be durably saved', async () => {

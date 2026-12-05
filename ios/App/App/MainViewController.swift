@@ -8,6 +8,7 @@ class MainViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(GameDisplayPlugin())
         bridge?.registerPluginInstance(CinematicPackPlugin())
+        bridge?.registerPluginInstance(BetrayalsOutroPlugin())
     }
 
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask {

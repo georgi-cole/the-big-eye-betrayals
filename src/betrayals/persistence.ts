@@ -35,7 +35,12 @@ import { CASTLE_PERIODS, CASTLE_SCENES } from './castleLifeBank.ts'
 import type { CastleSceneId } from './castleLifeBank.ts'
 import { MORNING_MOVES, SAFETY_MOVES, SHIELD_MOVES, VOTE_MOVES } from './dayFlowState.ts'
 import { validBetrayalsEconomy } from './economy.ts'
-import { LEGACY_RECRUITMENT_END_DAY, recruitmentAnswerFor, recruitmentFor } from './recruitment.ts'
+import {
+  LEGACY_RECRUITMENT_END_DAY,
+  ULTIMATUM_MIN_CAST,
+  recruitmentAnswerFor,
+  recruitmentFor,
+} from './recruitment.ts'
 import { activeBetrayerIds } from './run.ts'
 import { fireRulesFor } from './fireRules.ts'
 import { prepareVotePlans } from './votePlans.ts'
@@ -1177,10 +1182,38 @@ function validRecruitment(run: Run, raw: unknown, ids: Set<string>) {
     )
       return false
   }
-  if (state.pending === undefined) return true
-  const offer = asObject(state.pending)
   const living = run.seats.filter(({ exit }) => !exit)
   const actors = activeBetrayerIds(run)
+  if (state.ultimatumAnswer !== undefined) {
+    const answer = asObject(state.ultimatumAnswer)
+    if (
+      !answer ||
+      !state.ultimatumUsed ||
+      state.pending !== undefined ||
+      run.private.humanRecruitmentOffered ||
+      answer.day !== run.day ||
+      typeof answer.accepted !== 'boolean' ||
+      living.length < ULTIMATUM_MIN_CAST ||
+      answer.recruiterId === answer.targetId ||
+      !(state.invitedIds as string[]).some((id) => id === answer.targetId) ||
+      !living.some(({ id }) => id === answer.targetId) ||
+      !actors.some((id) => id === answer.recruiterId) ||
+      actors.some((id) => id === answer.targetId) !== answer.accepted ||
+      (run.phase !== 'night' && run.phase !== 'night-resolved')
+    )
+      return false
+    if (!answer.accepted) {
+      const night = run.private.pendingNight
+      return (
+        run.phase === 'night-resolved' &&
+        night?.ultimatumRefused === true &&
+        night.targetId === answer.targetId
+      )
+    }
+    return true
+  }
+  if (state.pending === undefined) return true
+  const offer = asObject(state.pending)
   return Boolean(
     offer &&
     run.phase === 'night' &&

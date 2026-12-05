@@ -310,8 +310,16 @@ export const betrayalsSeasonBg: Readonly<Record<string, string>> = {
   "I'd keep {name} on the table.": 'Още обмислям {name}.',
   'What about {name}?': 'А какво ще кажете за {name}?',
   'I agree about {name}.': 'Подкрепям предложението за {name}.',
-  'I’ve heard the cases. Let me make my choice.': 'Чух доводите ви. Време е да избера.',
-  'I’ll have to make this choice alone tonight.': 'Тази вечер решението е само мое.',
+  'It’s almost sunrise. We need to act now.': 'Почти се съмна. Трябва да действаме.',
+  'It’s a tough choice. Let’s make it together.': 'Труден избор. Нека го направим заедно.',
+  'We’ve talked through the risks. Let’s write down our choices.':
+    'Обсъдихме рисковете. Нека всеки запише по едно име.',
+  'The castle will wake soon. Time for us to settle this.':
+    'Замъкът скоро ще се събуди. Време е да вземем решение.',
+  'It’s almost sunrise. I have to act before the castle wakes.':
+    'Почти се съмна. Трябва да действам, преди замъкът да се събуди.',
+  'There’s no easy option tonight. I have to choose.':
+    'Тази нощ няма лесен избор. Трябва да взема решение.',
   'They testified against one of us. We could stop them speaking again, if their shield story is a bluff.':
     'Този гост свидетелства срещу един от нас. Ако историята за щита е блъф, можем да спрем следващите обвинения.',
   'They testified against one of us. What will they bring to the next Table if they are still here?':
@@ -363,6 +371,17 @@ export const betrayalsSeasonBg: Readonly<Record<string, string>> = {
   'An invitation from the Conclave': 'Покана от Конклава',
   'The visitor': 'Посетителят',
   'The ultimatum': 'Ултиматумът',
+  'The answer': 'Отговорът',
+  'Join me or leave the castle at dawn.': 'Присъедини се към мен или напусни замъка на разсъмване.',
+  'Accept to vote with them tonight, or leave the castle at dawn.':
+    'Приеми, за да гласувате заедно тази нощ, или ще напуснеш замъка призори.',
+  '{name} is the last Betrayer. Vote with them tonight or leave at dawn.':
+    '{name} е последният Предател. Гласувайте заедно тази нощ или ще напуснеш призори.',
+  'The ultimatum was accepted': 'Ултиматумът е приет',
+  'The ultimatum was refused': 'Ултиматумът е отхвърлен',
+  'Choose tonight’s target together at the Conclave.':
+    'Изберете заедно целта за тази нощ в Конклава.',
+  '{name} refused and will leave at dawn.': '{name} отказа и ще напусне призори.',
   'Skip to decision': 'Прескочи до избора',
   'Will you join us?': 'Ще се присъединиш ли към нас?',
   'I will join you.': 'Ще се присъединя.',

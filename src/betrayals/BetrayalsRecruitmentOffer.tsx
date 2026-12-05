@@ -1,4 +1,4 @@
-import type { RecruitmentKind } from './recruitment'
+import { ULTIMATUM_MIN_CAST, type RecruitmentKind } from './recruitment'
 import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import './BetrayalsRecruitmentOffer.css'
 
@@ -8,10 +8,12 @@ export function BetrayalsRecruitmentOffer({
   kind,
   shielded,
   recruiter,
+  livingCount,
 }: {
   kind: OfferKind
   shielded: boolean
   recruiter?: { name: string; portrait?: string }
+  livingCount?: number
 }) {
   const { t } = useBetrayalsLanguage()
   if (kind === 'ultimatum') {
@@ -19,7 +21,13 @@ export function BetrayalsRecruitmentOffer({
       <div className="betrayals-recruitment-offer">
         {recruiter?.portrait && <img src={recruiter.portrait} alt="" />}
         <p>{t('{name} is the last Betrayer.', { name: recruiter?.name ?? t('Your visitor') })}</p>
-        <p>{t('Join them or leave the castle at dawn.')}</p>
+        <p>
+          {t(
+            (livingCount ?? 0) >= ULTIMATUM_MIN_CAST
+              ? 'Accept to vote with them tonight, or leave the castle at dawn.'
+              : 'Join them or leave the castle at dawn.'
+          )}
+        </p>
       </div>
     )
   }

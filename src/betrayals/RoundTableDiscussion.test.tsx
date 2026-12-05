@@ -121,7 +121,9 @@ describe('Round Table premium interactions', () => {
     const chat = () => within(screen.getByRole('log', { name: 'Round Table conversation' }))
     const ask = () => fireEvent.click(screen.getByRole('button', { name: 'Ask at the table' }))
 
-    expect(chat().getAllByRole('article')).toHaveLength(4)
+    const opening = chat().getAllByRole('article')
+    expect(opening).toHaveLength(8)
+    expect(opening[1]).toHaveTextContent(suspect.name + ' replies to ' + accuser.name)
     expect(screen.getByText('Public discussion')).toBeVisible()
     ask()
     expect(screen.getByRole('button', { name: /Reality Mode/ })).toBeVisible()
@@ -138,7 +140,11 @@ describe('Round Table premium interactions', () => {
     expect(onVote).not.toHaveBeenCalled()
 
     fireEvent.click(screen.getByRole('button', { name: 'Listen to more' }))
-    expect(chat().getAllByRole('article')).toHaveLength(10)
+    expect(
+      chat()
+        .getAllByRole('article')
+        .filter((article) => !article.textContent?.includes('replies to'))
+    ).toHaveLength(9)
 
     ask()
     expect(screen.getByRole('button', { name: 'Ask for a reason' })).toBeDisabled()
@@ -212,7 +218,7 @@ describe('Round Table premium interactions', () => {
       ),
     }
     const initialSpeeches = tableDiscussion(run)
-    expect(initialSpeeches).toHaveLength(4)
+    expect(initialSpeeches.filter(({ verb }) => verb !== 'replies to')).toHaveLength(4)
     const choice = { targetId: run.seats[1].id, tone: 'forceful' as const }
     run = recordTableExchange(run, commandToken(run), choice)
     expect(tableInteractions(run)).toBe(1)
