@@ -459,11 +459,8 @@ function trackCheckoutEvent(
   reason?: PurchaseFailureReason
 ): void {
   try {
-    trackProductEvent(
-      name,
-      { product_key: key, ...(reason ? { failure_reason: reason } : {}) },
-      profileId
-    )
+    const properties = { product_key: key, ...(reason ? { failure_reason: reason } : {}) }
+    trackProductEvent(name, properties, profileId)
   } catch {
     // Measurement must never affect checkout, entitlement, or wallet delivery.
   }
@@ -557,10 +554,9 @@ export async function purchaseBetrayalsProduct(
         transaction.productIdentifier === billingProductId &&
         target === 'android' &&
         (transaction.purchaseState === '2' || transaction.purchaseState === 'PENDING')
-      throw Object.assign(
-        new Error('Your payment is pending. The item unlocks when the store confirms it.'),
-        { code: pending ? 'PURCHASE_PENDING' : 'OWNERSHIP_UNCONFIRMED' }
-      )
+      const code = pending ? 'PURCHASE_PENDING' : 'OWNERSHIP_UNCONFIRMED'
+      const error = new Error('Your payment is pending. The item unlocks when the store confirms it.')
+      throw Object.assign(error, { code })
     }
     if (product.kind === 'consumable') {
       await deliverCurrency(transaction, target)
@@ -586,13 +582,10 @@ export async function purchaseBetrayalsProduct(
     trackCheckoutEvent('store_purchase_completed', key, telemetryProfileId)
     return true
   } catch (error) {
-    if (checkoutStarted)
-      trackCheckoutEvent(
-        'store_purchase_failed',
-        key,
-        telemetryProfileId,
-        classifyPurchaseFailure(error)
-      )
+    if (checkoutStarted) {
+      const reason = classifyPurchaseFailure(error)
+      trackCheckoutEvent('store_purchase_failed', key, telemetryProfileId, reason)
+    }
     const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : ''
     const cancelled =
       /cancelled|canceled|usercancel/i.test(message(error)) || code === 'USER_CANCELED'
