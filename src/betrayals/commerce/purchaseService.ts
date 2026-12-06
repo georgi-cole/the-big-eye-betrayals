@@ -10,6 +10,8 @@ import {
 import { saveProfilesStateChecked, type ProfilesState } from '../../store/profilesSlice'
 import { withNativeBilling } from '../../vip/nativeBillingQueue'
 import { configureNativePurchaseLifecycle } from '../../vip/nativePurchaseLifecycle'
+import { classifyPurchaseFailure, type PurchaseFailureReason } from '../../vip/purchaseFailureReason'
+import { trackProductEvent } from '../../services/liveOps/productTelemetry'
 import {
   BETRAYALS_PRODUCTS,
   emptyBetrayalsOwnership,
@@ -449,6 +451,24 @@ export function refreshBetrayalsCommerce(
   return refreshing
 }
 
+// Keep client checkout events separate from authoritative revenue and receipt processing.
+function trackCheckoutEvent(
+  name: 'store_purchase_started' | 'store_purchase_completed' | 'store_purchase_failed',
+  key: BetrayalsProductKey,
+  profileId: string | null,
+  reason?: PurchaseFailureReason
+): void {
+  try {
+    trackProductEvent(
+      name,
+      { product_key: key, ...(reason ? { failure_reason: reason } : {}) },
+      profileId
+    )
+  } catch {
+    // Measurement must never affect checkout, entitlement, or wallet delivery.
+  }
+}
+
 export async function purchaseBetrayalsProduct(
   key: BetrayalsProductKey,
   profileId?: string
@@ -456,6 +476,8 @@ export async function purchaseBetrayalsProduct(
   if (snapshot.purchasing) return false
   publish({ purchasing: key, error: null, notice: null })
   let intentWritten = false
+  let checkoutStarted = false
+  const telemetryProfileId = profileId ?? null
   const product = getBetrayalsProduct(key)
   try {
     if (IS_BETRAYALS_QA_BUILD) {
@@ -479,9 +501,17 @@ export async function purchaseBetrayalsProduct(
     const target = platform()
     if (!target) throw new Error('Purchases are available in the iOS and Android app.')
     await refreshBetrayalsCommerce({ force: true })
+    if (
+      snapshot.billingAvailable &&
+      snapshot.products[key] &&
+      product.kind === 'permanent' &&
+      snapshot[key as BetrayalsPermanentProductKey]
+    )
+      return true
+    checkoutStarted = true
+    trackCheckoutEvent('store_purchase_started', key, telemetryProfileId)
     if (!snapshot.billingAvailable || !snapshot.products[key])
       throw new Error('This item is not available from the store yet. Please try again later.')
-    if (product.kind === 'permanent' && snapshot[key as BetrayalsPermanentProductKey]) return true
     const billingProductId = snapshot.products[key]!.productId
     const appAccountToken =
       product.kind === 'consumable' &&
@@ -522,8 +552,16 @@ export async function purchaseBetrayalsProduct(
     if (
       transaction.productIdentifier !== billingProductId ||
       !isCompletedBetrayalsTransaction(transaction, target)
-    )
-      throw new Error('Your payment is pending. The item unlocks when the store confirms it.')
+    ) {
+      const pending =
+        transaction.productIdentifier === billingProductId &&
+        target === 'android' &&
+        (transaction.purchaseState === '2' || transaction.purchaseState === 'PENDING')
+      throw Object.assign(
+        new Error('Your payment is pending. The item unlocks when the store confirms it.'),
+        { code: pending ? 'PURCHASE_PENDING' : 'OWNERSHIP_UNCONFIRMED' }
+      )
+    }
     if (product.kind === 'consumable') {
       await deliverCurrency(transaction, target)
     } else {
@@ -545,8 +583,16 @@ export async function purchaseBetrayalsProduct(
           ? `${product.title} added to your profile.`
           : `${product.title} is now unlocked.`,
     })
+    trackCheckoutEvent('store_purchase_completed', key, telemetryProfileId)
     return true
   } catch (error) {
+    if (checkoutStarted)
+      trackCheckoutEvent(
+        'store_purchase_failed',
+        key,
+        telemetryProfileId,
+        classifyPurchaseFailure(error)
+      )
     const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : ''
     const cancelled =
       /cancelled|canceled|usercancel/i.test(message(error)) || code === 'USER_CANCELED'
