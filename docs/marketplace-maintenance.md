@@ -826,3 +826,8 @@ store listings or change configured prices.
   in the existing analytics stream. No product, pricing, reward, entitlement,
   receipt-processing, or wallet-delivery rules have changed. The existing
   marketplace catalog and store offers remain applicable.
+
+- 2026-12-06: Reviewed native AdMob paid-impression measurement. The revenue
+  callback is an optional analytics observer; ad frequency, placement, audience
+  eligibility, rewards, native billing, product benefits, prices and entitlements
+  remain unchanged. The existing marketplace offers and catalog apply.
