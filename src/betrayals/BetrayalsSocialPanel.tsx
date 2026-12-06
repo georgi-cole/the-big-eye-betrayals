@@ -79,6 +79,16 @@ import '../components/SocialPanelV2/RecentActivity.css'
 import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import './betrayals-social.css'
 
+function roleQuestionAction(t: (key: string) => string) {
+  return {
+    id: 'ask-special-role',
+    title: t('Ask about their special role'),
+    category: 'strategic',
+    description: t('Ask once, in private. Their word is the only evidence.'),
+    icon: '✧',
+  } as const
+}
+
 const actions = [
   {
     id: 'reveal-castle-role',
@@ -353,6 +363,7 @@ type Props = {
   dayContext?: ReturnType<typeof daySocialContext>
   nightShieldCount?: number
   publicNightShieldWinnerIds?: readonly string[]
+  roleQuestionGuests?: readonly string[]
   moveKinds?: readonly SocialEntry['kind'][]
   betrayerContactIds?: readonly string[]
   voteTargetIds?: readonly string[]
@@ -429,6 +440,17 @@ function exchangeText(
           : '{person} wants to make their own call about when to speak up.',
         { person }
       )
+    case 'ask-special-role': {
+      const claim = entry.roleClaim
+      if (claim === 'loyal')
+        return t('{person} says, “Loyal. You can hold me to that.”', { person })
+      if (!claim || claim === 'withheld' || CASTLE_ROLE_CATALOG[claim]?.faction !== 'loyal')
+        return t('{person} lowers their voice. “Some things stay with me.”', { person })
+      return t('{person} whispers, “Between us? I’m the {role}.” (Unverified claim)', {
+        person,
+        role: t(CASTLE_ROLE_CATALOG[claim].title),
+      })
+    }
     case 'reveal-castle-role': {
       const role = entry.disclosedRole ? t(CASTLE_ROLE_CATALOG[entry.disclosedRole].title) : ''
       return outgoing
@@ -800,7 +822,9 @@ function CastleWire({
         {entries.length > 0 ? (
           <ul className="ra-list">
             {entries.map((entry, index) => {
-              const action = [...actions, ...generalActionCards].find(({ id }) => id === entry.kind)
+              const action = [roleQuestionAction(t), ...actions, ...generalActionCards].find(
+                ({ id }) => id === entry.kind
+              )
               const allianceAction =
                 entry.allianceChange && allianceActionCards[entry.allianceChange]
               const group =
@@ -897,6 +921,7 @@ export function BetrayalsSocialPanel({
   dayContext,
   nightShieldCount = 0,
   publicNightShieldWinnerIds = [],
+  roleQuestionGuests = [],
   moveKinds = socialMoveKinds({ phase }),
   betrayerContactIds = [],
   voteTargetIds,
@@ -982,8 +1007,11 @@ export function BetrayalsSocialPanel({
   const planningOpen = generalSocialOpen({ phase }) && moveKinds.includes('alliance')
   const manageAlliance = planningOpen && hasRealityMode ? onAllianceChange : undefined
   const knownTeammate = peer !== undefined && betrayerContactIds.includes(peer.id)
-  const contactMoves = knownTeammate ? teammateSocialMoves(moveKinds) : moveKinds
-  const ordinaryActions = actions
+  const contactMoves = (knownTeammate ? teammateSocialMoves(moveKinds) : moveKinds).filter(
+    (kind) =>
+      kind !== 'ask-special-role' || (hasDramaMode && peer && roleQuestionGuests.includes(peer.id))
+  )
+  const ordinaryActions = [roleQuestionAction(t), ...actions]
     .filter(({ id }) => contactMoves.includes(id))
     .filter(({ id }) => id !== 'reveal-castle-role' || hasDramaMode)
     .filter(({ id }) => id !== 'end-pact' || personalPact)
@@ -1686,7 +1714,10 @@ export function BetrayalsSocialPanel({
                         selected={id === selectedAction}
                         premiumLocked={
                           !hasRealityMode &&
-                          (intel || (id !== 'reveal-castle-role' && isPremiumBetrayalsAction(id)))
+                          (intel ||
+                            (id !== 'ask-special-role' &&
+                              id !== 'reveal-castle-role' &&
+                              isPremiumBetrayalsAction(id)))
                         }
                         onPremiumLockedClick={() => onUpgrade?.('realityMode')}
                         disabled={Boolean(reason)}

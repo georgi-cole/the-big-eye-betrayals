@@ -117,12 +117,14 @@ export type SocialEntry = {
     | 'arrange-breakfast'
     | 'leave-account'
     | 'reveal-castle-role'
+    | 'ask-special-role'
     | 'castle-role-rumor'
     | 'table-pressure'
     | (typeof BETRAYER_SOCIAL_MOVES)[number]
     | (typeof NIGHT_SHIELD_MOVES)[number]
   suspectId?: string
   tablePressure?: import('./tableConsequences.ts').TablePressure
+  roleClaim?: CastleRoleId | 'loyal' | 'withheld'
   disclosedRole?: CastleRoleId
   witnessReportId?: string
   shieldReply?: NightShieldClaim | 'private'

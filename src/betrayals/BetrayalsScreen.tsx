@@ -82,7 +82,12 @@ import {
   eligibleCastleRole,
   introvertDay,
 } from './castleRoles'
-import { revealableCastleRole, revealCastleRole } from './roleDisclosure'
+import {
+  askSpecialRole,
+  canAskSpecialRole,
+  revealableCastleRole,
+  revealCastleRole,
+} from './roleDisclosure'
 import { BetrayalsChallengeStage } from './BetrayalsChallengeStage'
 import { BetrayalsConclave, ConclaveDiscussion } from './BetrayalsConclave'
 import { BetrayalsDock, type BetrayalsDockProps } from './BetrayalsDock'
@@ -1208,10 +1213,14 @@ export default function BetrayalsScreen({
     .at(-1)
   const ordinaryMoves = socialMoveKinds(run)
   const betrayerContacts = betrayerSocialContacts(run)
+  const roleQuestionGuests = activeCast
+    .filter(({ id }) => canAskSpecialRole(run, id, commerce.dramaMode))
+    .map(({ id }) => id)
   const moveKinds =
     commerce.dramaMode && revealableCastleRole(run)
       ? [...ordinaryMoves, 'reveal-castle-role' as const]
-      : ordinaryMoves
+      : [...ordinaryMoves]
+  if (roleQuestionGuests.length) moveKinds.push('ask-special-role')
   const canSocialize = participating && !quietDay && moveKinds.length > 0
   const socialResources = socialWalletFor(run, run.humanId)
   const incoming = getIncomingInteractions(run, t)
@@ -3030,6 +3039,7 @@ export default function BetrayalsScreen({
             dayContext={daySocialContext(run)}
             nightShieldCount={view.nightShieldCount}
             publicNightShieldWinnerIds={view.publicNightShieldWinnerIds}
+            roleQuestionGuests={roleQuestionGuests}
             moveKinds={moveKinds}
             betrayerContactIds={betrayerContacts}
             voteTargetIds={eligibleBanishmentTargets(run, run.humanId)}
@@ -3070,6 +3080,10 @@ export default function BetrayalsScreen({
               return apply((active) => applyCastleAllianceChange(active, token, id, change, value))
             }}
             onMove={(kind, suspectId, recipientId, options) => {
+              if (kind === 'ask-special-role')
+                return apply((active) =>
+                  askSpecialRole(active, token, recipientId, commerce.dramaMode)
+                )
               if (kind === 'reveal-castle-role')
                 return apply((active) =>
                   revealCastleRole(active, token, recipientId, commerce.dramaMode)

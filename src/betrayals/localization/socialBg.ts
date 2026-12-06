@@ -1,4 +1,15 @@
 export const betrayalsSocialBg: Readonly<Record<string, string>> = {
+  'Ask about their special role': 'Попитай за специалната роля',
+  'Ask once, in private. Their word is the only evidence.':
+    'Попитай насаме само веднъж. Разполагаш само с думата на госта.',
+  '{person} says, “Loyal. You can hold me to that.”':
+    '{person} казва: „На страната на лоялните съм. Запомни ми думата.“',
+  '{person} lowers their voice. “Some things stay with me.”':
+    '{person} снишава глас. „Някои неща пазя за себе си.“',
+  '{person} whispers, “Between us? I’m the {role}.” (Unverified claim)':
+    '{person} прошепва: „Между нас? Ролята ми е {role}.“ (Непотвърдено твърдение)',
+  'In Social, you can privately ask each guest once about their role. They may bluff or keep quiet.':
+    'В социалния панел можеш веднъж да попиташ всеки гост насаме за ролята му. Гостът може да блъфира или да замълчи.',
   Decline: 'Откажи',
   'Acknowledgment required': 'Изисква потвърждение',
   'Checking in': 'Разговор насаме',

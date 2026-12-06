@@ -831,3 +831,6 @@ store listings or change configured prices.
   callback is an optional analytics observer; ad frequency, placement, audience
   eligibility, rewards, native billing, product benefits, prices and entitlements
   remain unchanged. The existing marketplace offers and catalog apply.
+
+- 2026-12-06: Reviewed private role questions. The existing Drama Mode purchase
+  covers this conversation in Castle Role seasons at its current price.

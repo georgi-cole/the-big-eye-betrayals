@@ -14,7 +14,7 @@ import {
 } from '../src/betrayals/castleRoles.ts'
 import { restoreRun, saveRun } from '../src/betrayals/persistence.ts'
 import { getSocialView } from '../src/betrayals/perception.ts'
-import { revealCastleRole } from '../src/betrayals/roleDisclosure.ts'
+import { askSpecialRole, revealCastleRole } from '../src/betrayals/roleDisclosure.ts'
 import { commandToken, knownTeammateIds, startRun } from '../src/betrayals/run.ts'
 import {
   buildTableBallots,
@@ -102,6 +102,66 @@ test('a Secret Betrayer cannot reveal a role through Social', () => {
     revealCastleRole(forbidden, commandToken(forbidden), run.seats[1].id, true),
     forbidden
   )
+})
+
+test('only close, trusted Loyal guests can name their actual role, and they can still refuse', () => {
+  const run = { ...start(), phase: 'social' }
+  const guest = run.seats[1].id
+  const pair = { day: 1, actorId: run.humanId, recipientId: guest }
+  const close = Array.from({ length: 7 }, (_, i) => ({
+    ...pair,
+    day: 1 + Math.floor(i / 3),
+    kind: 'rapport',
+  }))
+  const trusted = Array.from({ length: 3 }, () => ({
+    ...pair,
+    kind: 'vote-plan',
+    pledgeResult: { actor: true, recipient: true },
+  }))
+  for (const [social, faction, role, mayReveal] of [
+    [close, [], 'doctor', false],
+    [trusted, [], 'doctor', false],
+    [[...close, ...trusted], [], 'doctor', true],
+    [[...close, ...trusted], [guest], 'secret-betrayer', false],
+    [[...close, ...trusted], [guest], 'doctor', false],
+  ]) {
+    const claims = new Set()
+    for (let publicSeed = 0; publicSeed < 100; publicSeed++) {
+      const before = {
+        ...run,
+        day: 3,
+        social,
+        publicSeed,
+        private: {
+          ...run.private,
+          betrayers: faction,
+          castleRoles: [{ guestId: guest, roleId: role, status: 'ready' }],
+        },
+      }
+      assert.equal(askSpecialRole(before, commandToken(before), guest, false), before)
+      const after = askSpecialRole(before, commandToken(before), guest, true)
+      const claim = getSocialView(after, run.humanId).at(-1).roleClaim
+      claims.add(claim)
+      assert.deepEqual(after, {
+        ...before,
+        revision: before.revision + 1,
+        social: [
+          ...social,
+          {
+            day: 3,
+            actorId: run.humanId,
+            recipientId: guest,
+            kind: 'ask-special-role',
+            roleClaim: claim,
+          },
+        ],
+      })
+      assert.deepEqual(getSocialView(after, run.seats[2].id), [])
+      assert.equal(askSpecialRole(after, commandToken(after), guest, true), after)
+    }
+    assert.equal(claims.has(role), mayReveal)
+    assert.ok(claims.has('withheld') && claims.has('loyal') && claims.has('medium'))
+  }
 })
 
 test('the full catalog allows 733 compatible trios and every role appears', () => {

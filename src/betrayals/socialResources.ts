@@ -80,6 +80,7 @@ const actionEconomy: Record<
   'broker-shield': { cost: { energy: 0, influence: 0, info: 0 } },
   'arrange-breakfast': { cost: { energy: 0, influence: 0, info: 0 } },
   'leave-account': { cost: { energy: 0, influence: 0, info: 0 } },
+  'ask-special-role': { cost: { energy: 0, influence: 0, info: 0 } },
   'reveal-castle-role': { cost: { energy: 0, influence: 0, info: 0 } },
   'table-pressure': { cost: { energy: 0, influence: 0, info: 0 } },
   'castle-role-rumor': { cost: { energy: 0, influence: 0, info: 0 } },

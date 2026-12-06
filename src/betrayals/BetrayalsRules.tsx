@@ -118,6 +118,11 @@ function HandbookSpecials() {
             'Most guests with a Loyal Castle Role can tell a guest privately using Reveal role in Social. That guest may tell others. The Diva’s role stays secret.'
           )}
         </p>
+        <p>
+          {t(
+            'In Social, you can privately ask each guest once about their role. They may bluff or keep quiet.'
+          )}
+        </p>
       </section>
       <section className="betrayals-rules__section">
         <h4>{t('Reality Mode and My Pulse')}</h4>

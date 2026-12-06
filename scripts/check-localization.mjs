@@ -621,6 +621,7 @@ function looksTechnical(value) {
   const text = value.trim()
   if (!text || !/\p{L}/u.test(text)) return true
   if (/^(?:https?:\/\/|mailto:|tel:|data:|\/|\.\/|\.\.\/|#)/i.test(text)) return true
+  if (/^[a-f0-9]{64}$/i.test(text)) return true // SHA-256 review fingerprints
   if (/^[A-Z0-9_]{2,}$/.test(text)) return true
   if (/^[a-z0-9]+(?:[-_./:@][a-z0-9]+)+$/i.test(text) && !/\s/.test(text)) return true
   if (/^[a-z0-9]+(?:\.[a-z0-9]+){1,}$/i.test(text) && !/\s/.test(text)) return true

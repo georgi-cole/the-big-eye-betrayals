@@ -40,6 +40,47 @@ describe('Betrayals private conversations', () => {
 
   afterEach(() => vi.restoreAllMocks())
 
+  it('asks an eligible guest privately only in Drama Mode and labels their reply as a claim', () => {
+    const onMove = vi.fn()
+    const panel = (enabled: boolean, answered = false) => (
+      <BetrayalsSocialPanel
+        actorId="human"
+        prospects={prospects}
+        phase="social"
+        initialContact="ren"
+        resources={resources}
+        moveKinds={['rapport', 'ask-special-role']}
+        roleQuestionGuests={answered ? [] : ['ren']}
+        hasDramaMode={enabled}
+        onClose={vi.fn()}
+        onMove={onMove}
+        conversation={
+          answered
+            ? [
+                {
+                  kind: 'ask-special-role',
+                  roleClaim: 'doctor',
+                  day: 1,
+                  actorId: 'human',
+                  recipientId: 'ren',
+                },
+              ]
+            : []
+        }
+      />
+    )
+    const { rerender } = render(panel(false))
+    const ask = () => screen.queryByRole('button', { name: /Ask about their special role/ })
+    expect(ask()).toBeNull()
+    rerender(panel(true))
+    fireEvent.click(ask()!)
+    fireEvent.click(screen.getByRole('button', { name: 'Execute' }))
+    expect(onMove).toHaveBeenCalledWith('ask-special-role', undefined, 'ren')
+    rerender(panel(true, true))
+    expect(ask()).toBeNull()
+    expect(screen.getByText(/Doctor.*Unverified claim/)).toBeVisible()
+  })
+
   it('only offers private coordination with a Betrayer the player has met', () => {
     const onMove = vi.fn()
     render(
