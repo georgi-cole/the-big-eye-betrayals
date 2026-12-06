@@ -555,7 +555,9 @@ export async function purchaseBetrayalsProduct(
         target === 'android' &&
         (transaction.purchaseState === '2' || transaction.purchaseState === 'PENDING')
       const code = pending ? 'PURCHASE_PENDING' : 'OWNERSHIP_UNCONFIRMED'
-      const error = new Error('Your payment is pending. The item unlocks when the store confirms it.')
+      const error = new Error(
+        'Your payment is pending. The item unlocks when the store confirms it.'
+      )
       throw Object.assign(error, { code })
     }
     if (product.kind === 'consumable') {
