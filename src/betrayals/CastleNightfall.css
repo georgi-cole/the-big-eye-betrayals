@@ -2,6 +2,11 @@
   --night-brightness: 1;
   --night-saturation: 1;
   --night-warmth: 0;
+  --camera-entry: translate(0%, 1%) scale(1.05);
+  --camera-exit: translate(0%, -1.5%) scale(1.14);
+  --light-x: 68%;
+  --light-y: 34%;
+  --light-drift: -7%;
   position: absolute;
   inset: 0;
   overflow: hidden;
@@ -20,6 +25,41 @@
 
 .betrayals-nightfall:not([data-shot='courtyard']) .betrayals-nightfall__plane {
   translate: -50% -50%;
+}
+
+.betrayals-nightfall[data-shot='west-tower'] {
+  --camera-entry: translate(-2%, 1.5%) scale(1.14);
+  --camera-exit: translate(3%, -2.5%) scale(1.14);
+  --light-x: 24%;
+  --light-y: 38%;
+  --light-drift: 15%;
+}
+
+.betrayals-nightfall[data-shot='east-wing'] {
+  --camera-entry: translate(2.5%, -2%) scale(1.16);
+  --camera-exit: translate(-2%, 1.5%) scale(1.08);
+  --light-x: 82%;
+  --light-y: 45%;
+  --light-drift: -15%;
+}
+
+.betrayals-nightfall[data-morning] {
+  --camera-entry: translate(0%, -2%) scale(1.16);
+  --camera-exit: translate(1%, 0%) scale(1.04);
+}
+
+.betrayals-nightfall[data-morning][data-shot='west-tower'] {
+  --camera-entry: translate(1.5%, -2%) scale(1.07);
+  --camera-exit: translate(-3%, 2.5%) scale(1.15);
+}
+
+.betrayals-nightfall[data-morning][data-shot='east-wing'] {
+  --camera-entry: translate(-3%, 1%) scale(1.14);
+  --camera-exit: translate(2.5%, -2%) scale(1.17);
+}
+
+.betrayals-nightfall__plane {
+  animation: betrayals-castle-camera 4450ms cubic-bezier(0.25, 0.52, 0.41, 0.97) both;
 }
 
 .betrayals-nightfall__plane img {
@@ -42,16 +82,19 @@
 /* The transparent unlit layer follows the glass. The clips select each wing. */
 .betrayals-nightfall__windows[data-wing='west'] {
   --switch-off: 560ms;
+  --switch-on: 1140ms;
   clip-path: inset(54% 65.5% 36% 19%);
 }
 
 .betrayals-nightfall__windows[data-wing='east'] {
   --switch-off: 1090ms;
+  --switch-on: 720ms;
   clip-path: inset(58% 11.5% 35% 78.3%);
 }
 
 .betrayals-nightfall__windows[data-wing='keep'] {
   --switch-off: 1620ms;
+  --switch-on: 1640ms;
   clip-path: inset(54% 38.9% 38% 48.5%);
 }
 
@@ -65,6 +108,23 @@
 
 .betrayals-nightfall:not([data-shot='courtyard']) [data-wing='east'] {
   clip-path: inset(44% 0 36% 67%);
+}
+
+.betrayals-nightfall[data-shot='west-tower'] [data-wing='west'],
+.betrayals-nightfall[data-shot='east-wing'] [data-wing='east'] {
+  --switch-off: 1680ms;
+  --switch-on: 650ms;
+}
+
+.betrayals-nightfall[data-shot='west-tower'] [data-wing='east'],
+.betrayals-nightfall[data-shot='east-wing'] [data-wing='west'] {
+  --switch-off: 650ms;
+  --switch-on: 1750ms;
+}
+
+.betrayals-nightfall:not([data-shot='courtyard']) [data-wing='keep'] {
+  --switch-off: 1160ms;
+  --switch-on: 1180ms;
 }
 
 .betrayals-nightfall__moon {
@@ -111,29 +171,106 @@
 }
 
 .betrayals-nightfall[data-morning] .betrayals-nightfall__windows {
-  animation: betrayals-windows-lighten 550ms calc(var(--switch-off) + 300ms) ease-out both;
+  animation: betrayals-windows-lighten 550ms var(--switch-on) ease-out both;
 }
 
 .betrayals-nightfall[data-morning] .betrayals-nightfall__plane {
-  animation: betrayals-dawn-exposure 2700ms 430ms ease-in-out both;
+  animation:
+    betrayals-castle-camera 4450ms cubic-bezier(0.25, 0.52, 0.41, 0.97) both,
+    betrayals-dawn-exposure 2700ms 430ms ease-in-out both;
 }
 
 .betrayals-nightfall[data-morning-weather='clear'] {
   --night-warmth: 0.25;
 }
 
-.betrayals-nightfall__daybreak {
+.betrayals-nightfall__sky-light {
   position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse at 83% 27%, #ffc89558, #c0c9dd30 35%, transparent 69%);
+  inset: -10%;
+  background: radial-gradient(
+    ellipse at var(--light-x) var(--light-y),
+    #8fa9c24c,
+    #485b7f28 33%,
+    transparent 66%
+  );
   mix-blend-mode: screen;
-  animation: betrayals-morning-sky 2450ms 580ms ease-in-out both;
+  animation: betrayals-last-light 2650ms ease-out both;
 }
 
-.betrayals-nightfall[data-morning-weather='mist'] .betrayals-nightfall__daybreak,
-.betrayals-nightfall[data-morning-weather='rain'] .betrayals-nightfall__daybreak,
-.betrayals-nightfall[data-morning-weather='snow'] .betrayals-nightfall__daybreak {
-  background: radial-gradient(ellipse at 81% 22%, #cdd8e056, #92a6bc24 51%, transparent 75%);
+.betrayals-nightfall[data-morning] .betrayals-nightfall__sky-light {
+  --sky-glow: #ffc98ca6;
+  --horizon-glow: #ffe0aa40;
+  background:
+    radial-gradient(
+      ellipse at var(--light-x) calc(var(--light-y) + 11%),
+      var(--sky-glow),
+      var(--horizon-glow) 25%,
+      transparent 55%
+    ),
+    radial-gradient(ellipse at 50% 62%, var(--horizon-glow), transparent 54%);
+  animation: betrayals-first-light 2750ms 420ms ease-out both;
+}
+
+.betrayals-nightfall:is(
+    [data-morning-weather='mist'],
+    [data-morning-weather='rain'],
+    [data-morning-weather='snow']
+  )
+  .betrayals-nightfall__sky-light {
+  --sky-glow: #cdd8e078;
+  --horizon-glow: #aabdce29;
+}
+
+.betrayals-nightfall[data-static]
+  :is(
+    .betrayals-nightfall__plane,
+    .betrayals-nightfall__windows,
+    .betrayals-nightfall__sky-light,
+    .betrayals-nightfall__departing-moon,
+    .betrayals-nightfall__weather-in,
+    .betrayals-nightfall__weather-out
+  ) {
+  animation: none;
+}
+
+.betrayals-nightfall[data-static]:not([data-morning]) .betrayals-nightfall__sky-light,
+.betrayals-nightfall[data-static][data-morning]
+  :is(
+    .betrayals-nightfall__windows,
+    .betrayals-nightfall__departing-moon,
+    .betrayals-nightfall__weather-out
+  ) {
+  display: none;
+}
+
+@keyframes betrayals-castle-camera {
+  from {
+    transform: var(--camera-entry);
+  }
+  to {
+    transform: var(--camera-exit);
+  }
+}
+
+@keyframes betrayals-last-light {
+  from {
+    opacity: 0.72;
+  }
+  to {
+    opacity: 0;
+    translate: var(--light-drift) -3%;
+  }
+}
+
+@keyframes betrayals-first-light {
+  from {
+    opacity: 0;
+    translate: 0 7%;
+  }
+  to {
+    opacity: 0.88;
+    translate: var(--light-drift) -2%;
+  }
 }
 
 .betrayals-nightfall__weather-out,

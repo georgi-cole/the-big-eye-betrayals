@@ -28,6 +28,7 @@ export function CastleNightfall({
       data-morning={Boolean(morningFrom) || undefined}
       data-morning-weather={morningFrom && weather}
       data-shot={shot}
+      data-static={reducedMotion || undefined}
     >
       <div className="betrayals-nightfall__plane">
         <img src={art.lit} alt="" />
@@ -52,7 +53,7 @@ export function CastleNightfall({
           </div>
         )}
       </div>
-      {morningFrom && <div className="betrayals-nightfall__daybreak" />}
+      <div className="betrayals-nightfall__sky-light" />
       <div
         className={
           morningFrom && morningFrom !== weather ? 'betrayals-nightfall__weather-out' : undefined

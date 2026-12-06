@@ -702,7 +702,7 @@ describe('Betrayals cinematic scenes', () => {
       'data-morning-weather',
       'mist'
     )
-    expect(container.querySelector('.betrayals-nightfall__daybreak')?.tagName).toBe('DIV')
+    expect(container.querySelector('.betrayals-nightfall__sky-light')?.tagName).toBe('DIV')
     expect(container.querySelector('.betrayals-nightfall__plane > img')).toHaveAttribute(
       'src',
       expect.stringContaining('castle-nightfall.jpg')

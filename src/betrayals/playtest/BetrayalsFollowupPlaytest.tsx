@@ -138,6 +138,25 @@ function newChecks(t: (source: string) => string) {
 function artChecks(t: (source: string) => string) {
   return [
     {
+      label: t('Courtyard at night'),
+      scene: {
+        id: 'courtyard-night',
+        kind: 'nightfall',
+        castleNightShot: 'courtyard',
+        weather: 'clear',
+      },
+    },
+    {
+      label: t('Courtyard at dawn'),
+      scene: {
+        id: 'courtyard-dawn',
+        kind: 'castle-wakes',
+        castleNightShot: 'courtyard',
+        nightWeather: 'clear',
+        weather: 'snow',
+      },
+    },
+    {
       label: t('West tower at night'),
       scene: {
         id: 'west-night',

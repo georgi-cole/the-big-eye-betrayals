@@ -61,6 +61,8 @@ const qaFollowupBg = Object.fromEntries([
     'Compare the full table and the close-up when a guest speaks.',
     'Сравни общия план и близкия кадър на говорещия гост.',
   ],
+  ['Courtyard at night', 'Дворът на замъка през нощта'],
+  ['Courtyard at dawn', 'Дворът на замъка по изгрев'],
   ['West tower at night', 'Западната кула през нощта'],
   ['West tower at dawn', 'Западната кула по изгрев'],
   ['East wing at night', 'Източното крило през нощта'],
