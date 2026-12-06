@@ -820,3 +820,9 @@ store listings or change configured prices.
   Reality Mode entitlement. Intel connections use the existing My Pulse
   entitlement. Store listings, configured prices and entitlement rules for
   existing actions stay the same.
+
+- 2026-12-06: Reviewed native checkout observability and failure classification.
+  The changes distinguish cancellations, pending payments, and billing errors
+  in the existing analytics stream. No product, pricing, reward, entitlement,
+  receipt-processing, or wallet-delivery rules have changed. The existing
+  marketplace catalog and store offers remain applicable.
