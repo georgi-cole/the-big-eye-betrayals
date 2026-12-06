@@ -935,5 +935,6 @@ export type CastleMoment = {
     choice?: CastleChoice
     result: 'shared' | 'guarded' | 'firsthand' | 'hearsay' | 'observed' | 'passed'
     reportId?: string
+    confidence?: true
   }
 }

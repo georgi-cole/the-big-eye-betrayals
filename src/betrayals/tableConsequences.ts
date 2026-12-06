@@ -1,4 +1,4 @@
-import { getSocialPersonality } from '../social/socialPersonalityBank.ts'
+import { getCastlePersonality } from './characterPersonality.ts'
 import { mulberry32 } from '../store/rng.ts'
 import type { Ballot, Run, SocialEntry, TableArgument } from './run.ts'
 import { hashId } from './run.ts'
@@ -9,21 +9,24 @@ export const TABLE_PRESSURE = {
   case: 0.16,
   campaign: 0.24,
   ballot: 0.22,
+  defense: 0.12,
 } as const
 export type TablePressure = keyof typeof TABLE_PRESSURE
 
 function addTablePressure(
-  run: Pick<Run, 'day' | 'humanId'>,
+  day: number,
   social: SocialEntry[],
+  actorId: string,
   targetId: string,
   tablePressure: TablePressure
 ): SocialEntry[] {
   if (
+    actorId === targetId ||
     social.some(
       (entry) =>
         entry.kind === 'table-pressure' &&
-        entry.day === run.day &&
-        entry.actorId === run.humanId &&
+        entry.day === day &&
+        entry.actorId === actorId &&
         entry.recipientId === targetId &&
         entry.tablePressure === tablePressure
     )
@@ -32,8 +35,8 @@ function addTablePressure(
   return [
     ...social,
     {
-      day: run.day,
-      actorId: run.humanId,
+      day,
+      actorId,
       recipientId: targetId,
       kind: 'table-pressure',
       tablePressure,
@@ -42,7 +45,6 @@ function addTablePressure(
 }
 
 export function rememberTableSpeech(run: Run, argument: TableArgument): SocialEntry[] {
-  if (argument.speakerId !== run.humanId || argument.stance === 'defend') return run.social
   const forceful = argument.tone === 'forceful'
   const pressure =
     argument.stance === 'question'
@@ -52,16 +54,27 @@ export function rememberTableSpeech(run: Run, argument: TableArgument): SocialEn
       : forceful
         ? 'campaign'
         : 'case'
-  return addTablePressure(run, run.social, argument.targetId, pressure)
+  return addTablePressure(
+    run.day,
+    run.social,
+    argument.speakerId,
+    argument.targetId,
+    argument.stance === 'defend' ? 'defense' : pressure
+  )
 }
 
 export function rememberOpenBallot(
-  run: Pick<Run, 'day' | 'humanId'>,
+  run: Pick<Run, 'day'>,
   social: SocialEntry[],
   ballots: readonly Ballot[] | undefined
 ) {
-  const ballot = ballots?.find(({ voterId }) => voterId === run.humanId)
-  return ballot ? addTablePressure(run, social, ballot.targetId, 'ballot') : social
+  return (
+    ballots?.reduce(
+      (entries, { voterId, targetId }) =>
+        addTablePressure(run.day, entries, voterId, targetId, 'ballot'),
+      social
+    ) ?? social
+  )
 }
 
 export function publicTableMemory(
@@ -83,6 +96,7 @@ export function publicTableMemory(
       entry.recipientId === targetId &&
       entry.tablePressure
     ) {
+      if (entry.tablePressure === 'defense') continue
       const pressure = TABLE_PRESSURE[entry.tablePressure]
       byDay.set(entry.day, Math.min(0.52, (byDay.get(entry.day) ?? 0) + pressure))
       spoke ||= entry.tablePressure !== 'question' && entry.tablePressure !== 'ballot'
@@ -110,7 +124,7 @@ function tableAftermath(
 ) {
   const { strain } = publicTableMemory(entries, speakerId, targetId, day - 1, day - 1)
   if (strain < TABLE_PRESSURE.press) return { strain, reaction: 'ignore' } as const
-  const profile = getSocialPersonality(targetId)
+  const profile = getCastlePersonality(targetId)
   const roll = mulberry32(seed ^ hashId(`table-after:${day}:${speakerId}:${targetId}`))()
   const retaliate = 0.035 + profile.dramaSeeking * 0.11 + profile.riskTolerance * 0.025
   if (strain >= TABLE_PRESSURE.ballot && roll < retaliate)

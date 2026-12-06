@@ -813,3 +813,10 @@ store listings or change configured prices.
 - 2026-12-05: Reviewed the Betrayals interstitial lead-in. Eligible breaks show
   the castle interstitial for two seconds before the native ad request.
   Ad eligibility, placement, prices, and entitlements stay the same.
+
+- 2026-12-06: Reviewed the Betrayals social-system update. Daytime Secret
+  meetings are a basic action for eligible Betrayers who know their teammates.
+  Consulting an alliance and the separate alliance vote pitch use the existing
+  Reality Mode entitlement. Intel connections use the existing My Pulse
+  entitlement. Store listings, configured prices and entitlement rules for
+  existing actions stay the same.

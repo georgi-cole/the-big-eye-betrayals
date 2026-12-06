@@ -9,6 +9,31 @@ import { startRun, viewFor } from './run'
 import type { Run } from './run'
 
 describe('Betrayals roster', () => {
+  it('opens a guest profile in browse mode and keeps target selection available', () => {
+    const run = startRun(
+      { id: 'human', name: 'Georgi' },
+      BETRAYALS_AI_POOL,
+      { realityMode: 'off' },
+      { id: 'profile', roleSeed: 81, publicSeed: 45 }
+    )
+    const [human, guest] = run.seats
+    const props = { view: viewFor(run, human.id), humanId: human.id, onSelect: vi.fn() }
+    const onOpenProfile = vi.fn()
+    const roster = render(<Roster {...props} onOpenProfile={onOpenProfile} />)
+
+    const avatar = screen.getByRole('button', { name: guest.name })
+    expect(avatar).toHaveAttribute('aria-haspopup', 'dialog')
+    fireEvent.click(avatar)
+    expect(onOpenProfile).toHaveBeenCalledWith(guest.id)
+    expect(props.onSelect).not.toHaveBeenCalled()
+
+    roster.rerender(<Roster {...props} onOpenProfile={onOpenProfile} selectableIds={[guest.id]} />)
+    expect(avatar).not.toHaveAttribute('aria-haspopup')
+    fireEvent.click(avatar)
+    expect(props.onSelect).toHaveBeenCalledWith(guest.id)
+    expect(onOpenProfile).toHaveBeenCalledTimes(1)
+  })
+
   it('only badges the Betrayers the player has met at the Conclave', () => {
     const opening = startRun(
       { id: 'human', name: 'Georgi' },

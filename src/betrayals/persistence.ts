@@ -16,6 +16,7 @@ import {
 import { TABLE_PRESSURE } from './tableConsequences.ts'
 import { CASTLE_ALLIANCE_CHANGES } from './allianceRecords.ts'
 import { isAllianceConsultationTopic } from './allianceConsultation.ts'
+import { isSecretMeetingAgenda } from './dayMeetings.ts'
 import {
   CASTLE_ROLE_CATALOG,
   COLUMBUS_GROUP_SIZE,
@@ -263,22 +264,23 @@ function validVotePlans(value: unknown, ids: Set<string>, day: number, humanId: 
   )
 }
 
-function validTablePressure(entries: unknown[], ids: Set<string>, day: number, humanId: string) {
+function validTablePressure(entries: unknown[], ids: Set<string>, day: number) {
   const recorded = new Set<string>()
   for (const record of entries) {
     const entry = asObject(record)
     if (entry?.kind !== 'table-pressure') continue
     if (
       !onOrBefore(entry.day, day) ||
-      entry.actorId !== humanId ||
+      typeof entry.actorId !== 'string' ||
+      !ids.has(entry.actorId) ||
       typeof entry.recipientId !== 'string' ||
-      entry.recipientId === humanId ||
+      entry.recipientId === entry.actorId ||
       !ids.has(entry.recipientId) ||
       typeof entry.tablePressure !== 'string' ||
       !Object.hasOwn(TABLE_PRESSURE, entry.tablePressure)
     )
       return false
-    const key = JSON.stringify([entry.day, entry.recipientId, entry.tablePressure])
+    const key = JSON.stringify([entry.day, entry.actorId, entry.recipientId, entry.tablePressure])
     if (recorded.has(key)) return false
     recorded.add(key)
   }
@@ -292,7 +294,7 @@ function validIncomingResponses(value: unknown, day: number): boolean {
     responses &&
     Object.entries(responses).every(([id, answer]) => {
       const match =
-        /^([1-9]\d*):(social:[12]|after-immunity:[12]|round-table:1|shield-(?:question|request)|shield-note:[1-9]\d*|table-aftermath:[1-9]\d*)$/.exec(
+        /^([1-9]\d*):(social:[12]|after-immunity:[12]|round-table:1|shield-(?:question|request)|shield-note:[1-9]\d*|(?:table-aftermath|quiet-castle):[1-9]\d*)$/.exec(
           id
         )
       return match && Number(match[1]) <= day && INCOMING_ANSWERS.some((valid) => answer === valid)
@@ -370,9 +372,34 @@ function validRoleDisclosures(
   return true
 }
 
+function validDayMeeting(entry: Record<string, unknown>, ids: Set<string>): boolean {
+  const { kind } = entry
+  if (entry.meeting === undefined) return kind !== 'sway-alliance' && kind !== 'secret-meeting'
+  const meeting = asObject(entry.meeting)
+  if (
+    !meeting ||
+    (kind !== 'consult-alliance' && kind !== 'sway-alliance' && kind !== 'secret-meeting')
+  )
+    return false
+  const { participantIds, agenda, id } = meeting
+  if (
+    typeof id !== 'string' ||
+    !/^meeting:[0-9]+$/.test(id) ||
+    !Array.isArray(participantIds) ||
+    participantIds.length < 2 ||
+    new Set(participantIds).size !== participantIds.length ||
+    !participantIds.every((guest) => typeof guest === 'string' && ids.has(guest)) ||
+    !participantIds.includes(entry.actorId) ||
+    !participantIds.includes(entry.recipientId)
+  )
+    return false
+  return kind === 'secret-meeting' ? isSecretMeetingAgenda(agenda) : agenda === undefined
+}
+
 function validShieldConversations(entries: unknown[], ids: Set<string>, day: number) {
   return entries.every((value) => {
     const entry = asObject(value)
+    if (entry && !validDayMeeting(entry, ids)) return false
     if (entry?.kind === 'consult-alliance' && entry.consultation !== undefined)
       return isAllianceConsultationTopic(entry.consultation)
     if (entry?.kind === 'found-alliance' || entry?.kind === 'alliance-update') {
@@ -905,6 +932,13 @@ function validCastleMoments(
     if (moment.response === undefined) return true
     const response = asObject(moment.response)
     if (!response) return false
+    if (
+      response.confidence !== undefined &&
+      (response.confidence !== true ||
+        response.choice !== 'rapport' ||
+        response.result !== 'shared')
+    )
+      return false
     if (response.result === 'passed')
       return response.choice === undefined && response.reportId === undefined
     if (!scene.choices.some(({ action }) => action === response.choice)) return false
@@ -1268,6 +1302,30 @@ function validLoyalSweep(run: Run, raw: unknown) {
   )
 }
 
+function validEngagement(value: unknown, ids: Set<string>, day: number) {
+  if (value === undefined) return true
+  if (!Array.isArray(value) || value.length > 24) return false
+  const sources = new Set<string>()
+  return value.every((note) => {
+    if (
+      !note ||
+      typeof note.source !== 'string' ||
+      note.source.length > 100 ||
+      sources.has(note.source)
+    )
+      return false
+    sources.add(note.source)
+    return (
+      Number.isInteger(note.day) &&
+      note.day > 0 &&
+      note.day <= day &&
+      (note.kind === 'forfeited'
+        ? note.guestId === undefined
+        : (note.kind === 'passed' || note.kind === 'talked') && ids.has(note.guestId))
+    )
+  })
+}
+
 function isRun(value: unknown): value is Run {
   const item = asObject(value)
   if (!item || item.edition !== 'betrayals' || item.version !== RULES_VERSION) return false
@@ -1386,7 +1444,7 @@ function isRun(value: unknown): value is Run {
         lastShieldSave.day >= 2 &&
         lastShieldSave.day <= item.day)) &&
     validShieldConversations(item.social, ids, item.day) &&
-    validTablePressure(item.social, ids, item.day, item.humanId) &&
+    validTablePressure(item.social, ids, item.day) &&
     validRoleDisclosures(item.social, ids, item.day, item.humanId, hidden.castleRoles) &&
     (item.runoffIds === undefined || validIds(item.runoffIds, ids, 2, CAST_SIZE)) &&
     (item.tableRound === undefined || validTableRound(item.tableRound)) &&
@@ -1420,6 +1478,7 @@ function isRun(value: unknown): value is Run {
     (item.challengeHistory === undefined ||
       (Array.isArray(item.challengeHistory) &&
         item.challengeHistory.every((key) => typeof key === 'string'))) &&
+    validEngagement(item.engagement, ids, item.day) &&
     validIncomingResponses(item.incomingResponses, item.day) &&
     (item.activity === undefined ||
       (Array.isArray(item.activity) &&

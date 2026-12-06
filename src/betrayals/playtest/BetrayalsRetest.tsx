@@ -19,6 +19,15 @@ const checks: readonly {
   cases: readonly (readonly [RetestScenario, string])[]
 }[] = [
   {
+    title: 'Castle social playtest',
+    steps:
+      'Tap a guest portrait to read their profile. Open Social and choose Gallery Circle to consult the group or make a separate vote pitch. The Betrayer case also starts with teammates you already know, so you can hold a Secret meeting before the vote.',
+    cases: [
+      ['social-alliance', 'Play as a Loyal'],
+      ['social-betrayer', 'Play as a Betrayer'],
+    ],
+  },
+  {
     title: 'Finale videos',
     steps:
       'Choose The End on the winner reveal. Let the credits finish, then watch the promo and check that the game returns to the hub. Try Skip on a fresh run.',

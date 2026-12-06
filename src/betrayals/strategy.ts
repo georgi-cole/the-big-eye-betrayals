@@ -1,4 +1,5 @@
-import { getSocialPersonality } from '../social/socialPersonalityBank.ts'
+import { getCastlePersonality } from './characterPersonality.ts'
+import { engagementRead } from './engagement.ts'
 import { mulberry32 } from '../store/rng.ts'
 import { confrontationBanishmentPressure } from './betrayerConfrontation.ts'
 import { incidentPressure } from './intel.ts'
@@ -38,6 +39,7 @@ type Perspective = {
   finalePressure?: { id: string; strength: number }
   nightPitch?: { id: string; weight: number }
   confrontation?: { targetId: string; pressure: number }
+  disengagement?: { targetId: string; pressure: number }
 }
 
 export function resolutionPerspective(
@@ -76,9 +78,10 @@ export function resolutionPerspective(
   const finalVote = run.phase === 'final-banishment' || run.phase === 'end-vote'
   const honestMemory =
     finale && finalVote && run.seats.some(({ id, exit }) => id === finale.guestId && !exit)
-  const skepticism = honestMemory ? getSocialPersonality(actorId).strategicCalculation : 0
+  const skepticism = honestMemory ? getCastlePersonality(actorId).strategicCalculation : 0
   const bond = honestMemory ? relationship(run.social, actorId, run.humanId).bond : 0
   const confrontationPressure = confrontationBanishmentPressure(run, actorId)
+  const disengagement = finalVote ? undefined : engagementRead(run, actorId)
   return {
     actorId,
     role: view.role ?? 'loyal',
@@ -103,6 +106,7 @@ export function resolutionPerspective(
     ),
     provisionalTarget: run.dayFlow?.provisional?.[actorId],
     nightWitnesses: run.lastTable?.witnesses,
+    disengagement: disengagement && { targetId: run.humanId, pressure: disengagement.pressure },
     confrontation:
       confrontationPressure > 0
         ? { targetId: run.humanId, pressure: confrontationPressure }
@@ -150,7 +154,14 @@ function privateSignals({ actorId, day, ownConversations, spokenReports }: Persp
     if (!incoming || entry.day < day - 1) continue
     if (kind === 'share-suspicion' && currentSuspicions.get(entry.day + ':' + speaker) !== entry)
       continue
-    if (kind === 'plan-diversion' && entry.day === day && entry.accepted)
+    if (kind === 'sway-alliance' && entry.day === day && entry.reaction === 'landed')
+      caseFor.set(suspectId, Math.max(caseFor.get(suspectId) ?? 0, 0.26))
+    if (
+      (kind === 'plan-diversion' ||
+        (kind === 'secret-meeting' && entry.meeting?.agenda === 'cut-loose')) &&
+      entry.day === day &&
+      entry.accepted
+    )
       caseFor.set(suspectId, Math.max(caseFor.get(suspectId) ?? 0, 0.34))
     if (kind === 'question' || (kind === 'share-suspicion' && entry.reaction === 'landed')) {
       const speakers = rumors.get(suspectId) ?? new Set<string>()
@@ -215,7 +226,7 @@ function scoreChoice(
     context === 'table' && perspective.tableRound ? Math.imul(perspective.tableRound, 229) : 0
   const random = mulberry32(seed ^ Math.imul(day, 1021) ^ hashId(actorId + ':' + id) ^ roundSalt)
   const { bond } = relationship(ownConversations, actorId, id)
-  const personality = getSocialPersonality(actorId)
+  const personality = getCastlePersonality(actorId)
   // In a larger table there are more competing impressions, and a shared lead matters more.
   const crowdedTable =
     context === 'table' && perspective.tableDebate
@@ -281,7 +292,8 @@ function scoreChoice(
     uncertainty +
     suspicion +
     revenge +
-    confrontation -
+    confrontation +
+    (perspective.disengagement?.targetId === id ? perspective.disengagement.pressure : 0) -
     teammateCost -
     bond * (0.22 + personality.loyalty * 0.28)
   if (context === 'case') return read

@@ -408,7 +408,7 @@ describe('Betrayals season review', () => {
 
     fireEvent.click(inboxButton)
     const reopened = within(screen.getByRole('dialog', { name: 'Incoming interactions' }))
-    await clickAndSave(reopened.getByRole('button', { name: 'Pass' }))
+    await clickAndSave(reopened.getByRole('button', { name: 'Decline' }))
     expect(reopened.getByText('You let the moment pass.')).toBeVisible()
     fireEvent.click(reopened.getByRole('button', { name: 'Close inbox' }))
     expect(broadcast.queryByText('Reply in the Inbox to continue')).not.toBeInTheDocument()

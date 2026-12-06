@@ -158,10 +158,17 @@ test('a public runoff records a vote when each count is shown but counts repeate
   assert.ok(tied.runoffIds?.includes(mimi))
   assert.ok(!tied.social.some(({ tablePressure }) => tablePressure === 'ballot'))
   const runoff = advanceTableRound(tied, commandToken(tied))
+  assert.ok(
+    runoff.social.some(
+      ({ tablePressure, actorId, recipientId }) =>
+        tablePressure === 'ballot' && actorId === rival && recipientId === mimi
+    )
+  )
   const after = spareMimi(runoff)
   assert.equal(
     after.social.filter(
-      ({ tablePressure, recipientId }) => tablePressure === 'ballot' && recipientId === mimi
+      ({ tablePressure, actorId, recipientId }) =>
+        tablePressure === 'ballot' && actorId === human && recipientId === mimi
     ).length,
     1
   )

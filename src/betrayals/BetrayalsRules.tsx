@@ -141,7 +141,12 @@ function HandbookSpecials() {
         </p>
         <p>
           {t(
-            'An invitation needs the group’s approval and the guest’s consent. The leader breaks tied admission votes. Consult Alliance gives private advice for the current phase, from comparing accounts at breakfast to planning a case or discussing Night Shield deals.'
+            'An invitation needs the group’s approval and the guest’s consent. The leader breaks tied admission votes. Consult Alliance lets each member share a private view of the current phase.'
+          )}
+        </p>
+        <p>
+          {t(
+            'Sway the vote lets you make a case to your alliance before the Round Table. Each member can agree, push back or keep their own view.'
           )}
         </p>
         <p>
@@ -174,6 +179,11 @@ function HandbookSpecials() {
         <p>
           {t(
             'Social and the Inbox share one set of balances. Check the cost icons on a card or reply before you spend. You can vote even when all three balances are empty.'
+          )}
+        </p>
+        <p>
+          {t(
+            'Some Inbox messages need an answer or acknowledgment before you move on. You can decline a request without spending Energy. Guests may notice when you repeatedly avoid conversations or choose to sit out a challenge.'
           )}
         </p>
         <p>
@@ -274,6 +284,11 @@ function HandbookChapter({ chapter }: { chapter: (typeof chapters)[number]['key'
           <p>
             {t(
               'Once you know a fellow Betrayer from the Conclave, you can plan a diversion, ask them to back you in public or agree to keep your distance. They can refuse. A new accepted agreement replaces your previous plan for public cover that day.'
+            )}
+          </p>
+          <p>
+            {t(
+              'Use Secret meeting in Social to speak in daylight with the Betrayers you know. You can share a warning, arrange cover, compare night options or ask for support against a teammate.'
             )}
           </p>
           <p>

@@ -1,10 +1,10 @@
-import { getVoiceProfile, pickVariantText } from '../social/interactionVariantBank.ts'
+import { pickVariantText } from '../social/interactionVariantBank.ts'
 import type { VariantFamily, VoiceTag } from '../social/interactionVariantBank.ts'
 import { mulberry32 } from '../store/rng.ts'
 import { formatInvestigationMessage } from './investigationRecords.ts'
 import { hashId } from './run.ts'
 import type { Run, TableArgument } from './run.ts'
-import { getSocialPersonality } from '../social/socialPersonalityBank.ts'
+import { getCastlePersonality, getCastleVoiceProfile } from './characterPersonality.ts'
 import { getSocialView, relationship } from './perception.ts'
 import {
   roundTableCases,
@@ -111,7 +111,7 @@ function voiceLine(
   voices: DialogueVoices,
   beat: string
 ) {
-  const traits = getSocialPersonality(actorId)
+  const traits = getCastlePersonality(actorId)
   // Use established relationships; reacting to a public line must not retroactively change it.
   const connections = getSocialView(run, actorId).filter(({ kind }) => relationshipTopics.has(kind))
   const { bond } = relationship(connections, actorId, counterpartId)
@@ -332,7 +332,7 @@ export function tableDialogue(
       )
       const line = pickVariantText(
         bank,
-        getVoiceProfile(speakerId),
+        getCastleVoiceProfile(speakerId),
         usedFamilies,
         0,
         random,

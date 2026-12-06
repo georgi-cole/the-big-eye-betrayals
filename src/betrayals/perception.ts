@@ -61,6 +61,10 @@ export function relationship(entries: readonly SocialEntry[], observerId: string
       checkInsByDay.set(slot, checkIns + 1)
     }
     if (entry.kind === 'group-chat') connection += 0.08
+    if (entry.kind === 'table-pressure' && entry.tablePressure === 'defense') {
+      connection += entry.recipientId === observerId ? 0.12 : 0.045
+      if (entry.recipientId === observerId) reliability = clamp(reliability + 0.035, -0.36, 0.24)
+    }
     if (entry.kind === 'shield-gift' && entry.recipientId === observerId) receivedShield = true
     if (
       entry.kind === 'shield-gift' &&

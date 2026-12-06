@@ -160,7 +160,7 @@ describe('Betrayals private conversations', () => {
     expect(share.queryByText(/Earn|\+\d+/)).toBeNull()
   })
 
-  it('uses alliance and portrait chips to pick the consultation and clears a stale guest', () => {
+  it('chooses a consultation group without requiring a target and gives sway its own flow', () => {
     const onGeneralMove = vi.fn()
     render(
       <BetrayalsSocialPanel
@@ -187,20 +187,73 @@ describe('Betrayals private conversations', () => {
     expect(execute).toBeDisabled()
 
     fireEvent.click(alliances.getByRole('button', { name: 'The Lanterns' }))
-    const guests = within(actions.getByRole('group', { name: 'Guest to discuss' }))
-    expect(guests.queryByRole('button', { name: 'Sable' })).toBeNull()
-    fireEvent.click(guests.getByRole('button', { name: 'Opal' }))
+    expect(actions.queryByRole('group', { name: 'Choose a vote target' })).toBeNull()
     expect(execute).toBeEnabled()
-    fireEvent.click(alliances.getByRole('button', { name: 'Pact with Ren' }))
-    expect(guests.getByRole('button', { name: 'Opal' })).toHaveAttribute('aria-pressed', 'false')
-    expect(guests.queryByRole('button', { name: 'Ren' })).toBeNull()
-    expect(execute).toBeDisabled()
-    fireEvent.click(guests.getByRole('button', { name: 'Sable' }))
     fireEvent.click(execute)
     expect(onGeneralMove).toHaveBeenCalledExactlyOnceWith('consult-alliance', [], {
+      allianceId: 'lanterns',
+    })
+
+    fireEvent.click(actions.getByRole('button', { name: /Sway the vote/ }))
+    fireEvent.click(actions.getByRole('button', { name: 'Pact with Ren' }))
+    const targets = within(actions.getByRole('group', { name: 'Choose a vote target' }))
+    expect(targets.queryByRole('button', { name: 'Ren' })).toBeNull()
+    expect(execute).toBeDisabled()
+    fireEvent.click(targets.getByRole('button', { name: 'Sable' }))
+    fireEvent.click(execute)
+    expect(onGeneralMove).toHaveBeenLastCalledWith('sway-alliance', [], {
       allianceId: 'pact:ren',
       subjectId: 'sable',
     })
+  })
+
+  it('shows every consultation reply together in the latest result and history', () => {
+    const meeting = { id: 'meeting:6', participantIds: ['human', 'ren', 'sable'] }
+    const replies: SocialEntry[] = [
+      {
+        day: 2,
+        actorId: 'human',
+        recipientId: 'ren',
+        kind: 'consult-alliance',
+        consultation: 'banishment',
+        reaction: 'wary',
+        suspectId: 'opal',
+        meeting,
+      },
+      {
+        day: 2,
+        actorId: 'human',
+        recipientId: 'sable',
+        kind: 'consult-alliance',
+        consultation: 'banishment',
+        reaction: 'uncertain',
+        meeting,
+      },
+    ]
+    render(
+      <BetrayalsSocialPanel
+        actorId="human"
+        prospects={prospects}
+        resources={resources}
+        day={2}
+        conversation={[formedAlliance, ...replies]}
+        onClose={vi.fn()}
+        onMove={vi.fn()}
+      />
+    )
+    const wire = within(screen.getByRole('region', { name: 'Private notes' }))
+    const expectBothReplies = () => {
+      expect(
+        wire.getByText('Ren would raise what they know about Opal at the Round Table.')
+      ).toBeVisible()
+      expect(
+        wire.getByText('Sable is still listening before putting a name forward.')
+      ).toBeVisible()
+      expect(wire.getByText('Consult Alliance')).toBeVisible()
+    }
+    expectBothReplies()
+    fireEvent.click(wire.getByRole('button', { name: /History/ }))
+    expectBothReplies()
   })
 
   it('shows group and member cards with the original action-specific confirmations', () => {
@@ -267,12 +320,10 @@ describe('Betrayals private conversations', () => {
     const groupActions = getActions()
     fireEvent.click(groupActions.getByRole('button', { name: /Consult Alliance/ }))
     expect(groupActions.queryByRole('group', { name: 'Choose an alliance' })).toBeNull()
-    const subjects = within(groupActions.getByRole('group', { name: 'Guest to discuss' }))
-    fireEvent.click(subjects.getByRole('button', { name: 'Opal' }))
+    expect(groupActions.queryByRole('group', { name: 'Choose a vote target' })).toBeNull()
     fireEvent.click(groupActions.getByRole('button', { name: 'Consult' }))
     expect(onGeneralMove).toHaveBeenCalledExactlyOnceWith('consult-alliance', [], {
       allianceId: 'lanterns',
-      subjectId: 'opal',
     })
 
     fireEvent.click(group)

@@ -191,6 +191,8 @@ import { applySocialMove, betrayerSocialContacts, getSocialView, socialMoveKinds
 import { canRechargeSocialEnergy, rechargeSocialEnergy, socialWalletFor } from './socialResources'
 import { abandonRun, restoreRun, saveRun } from './persistence'
 import { Roster } from './Roster'
+import { BetrayalsCastProfile } from './BetrayalsCastProfile'
+import { getCastleCharacter } from './characterPersonality'
 import {
   FINAL_SURVIVOR_COUNT,
   NIGHT_SHIELD_COUNT,
@@ -322,6 +324,7 @@ export default function BetrayalsScreen({
   const current = useRef(run)
   const [name, setName] = useState('')
   const [selected, setSelected] = useState<string>()
+  const [castProfile, setCastProfile] = useState<{ runId: string; guestId: string }>()
   const [invitationBallot, setInvitationBallot] = useState<string>()
   const [spectatorSkipNotice, setSpectatorSkipNotice] = useState<string>()
   const [socialOpen, setSocialOpen] = useState(playtestSetup?.panel === 'social')
@@ -1152,6 +1155,33 @@ export default function BetrayalsScreen({
   const countKey = [run.id, run.day, stage, activeCast.length, run.tableCount?.round].join(':')
   const selectedSeat = view.seats.find(({ id }) => id === selected)
   const isTarget = !!selected && targets.includes(selected)
+  const browsingCast =
+    !cue &&
+    !departure &&
+    !actionArmed &&
+    !targets.length &&
+    [
+      'dawn',
+      'social',
+      'immunity',
+      'after-immunity',
+      'safety',
+      'shield-deals',
+      'cocktail',
+      'settled',
+    ].includes(stage)
+  const profileGuest =
+    browsingCast && castProfile?.runId === run.id
+      ? view.seats.find(({ id }) => castProfile.guestId === id)
+      : undefined
+  const profileCharacter = profileGuest && getCastleCharacter(profileGuest.id)
+  const profileConfidence =
+    profileGuest &&
+    run.castleMoments?.some(
+      ({ contactId, response }) => contactId === profileGuest.id && response?.confidence
+    )
+      ? profileCharacter?.confidence.en
+      : undefined
   const investigate = (action: InvestigationAction) => {
     const product = investigationProductFor(action)
     if (!commerce[product]) return openUpgrade(product)
@@ -1503,7 +1533,8 @@ export default function BetrayalsScreen({
   async function finishChallenge(
     score?: number,
     tieBreak?: number,
-    completion?: ReactMinigameCompletion
+    completion?: ReactMinigameCompletion,
+    voluntaryForfeit = false
   ) {
     if (!game) return false
     return (
@@ -1520,7 +1551,8 @@ export default function BetrayalsScreen({
           game.publicResults,
           active.phase === 'final-challenge' && game.key === 'chainOfGreed'
             ? (score ?? 0)
-            : undefined
+            : undefined,
+          voluntaryForfeit
         )
       )) ?? false
     )
@@ -1580,7 +1612,7 @@ export default function BetrayalsScreen({
           premiumGames={commerce.premiumGames}
           motion={motion}
           tutorial={tutorialAt('challenge-rules')}
-          onForfeit={() => finishChallenge()}
+          onForfeit={() => finishChallenge(undefined, undefined, undefined, true)}
         >
           <Suspense
             fallback={
@@ -2761,8 +2793,11 @@ export default function BetrayalsScreen({
           <section ref={rosterSection} className="betrayals-cast" aria-label={t('Cast seats')}>
             <Roster
               view={view}
-              selectedId={selected}
+              selectedId={browsingCast ? undefined : selected}
               selectedIds={columbusChoice ? columbusIds : undefined}
+              onOpenProfile={
+                browsingCast ? (guestId) => setCastProfile({ runId: run.id, guestId }) : undefined
+              }
               humanId={run.humanId}
               sleeping={
                 (stage === 'night' && (!conclaveChoice || conclave?.sealed || Boolean(cue))) ||
@@ -2796,6 +2831,23 @@ export default function BetrayalsScreen({
             )}
           </section>
         </div>
+
+        {profileGuest && (
+          <BetrayalsCastProfile
+            guest={profileGuest}
+            bio={profileCharacter?.bio.en}
+            confidence={profileConfidence}
+            onClose={() => setCastProfile(undefined)}
+            onDiscuss={
+              canSocialize && !profileGuest.exit
+                ? () => {
+                    setCastProfile(undefined)
+                    openSocial(profileGuest.id)
+                  }
+                : undefined
+            }
+          />
+        )}
 
         {saveIssue && (
           <p className="betrayals-save-issue" role="status">

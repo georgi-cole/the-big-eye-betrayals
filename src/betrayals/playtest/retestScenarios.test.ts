@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { challengeGame } from '../challengeRotation'
 import { getConclaveView } from '../night'
 import { requiredRecruiterId } from '../recruitment'
+import { betrayerSocialContacts } from '../social'
+import { activeCastleAlliances } from '../allianceRecords'
 import { tableDiscussion } from '../table'
 import { challengeRetests, retestRun } from './retestScenarios'
 
@@ -13,6 +15,17 @@ describe('Betrayals retest scenarios', () => {
       expect(challengeGame(run, challengeRetests[scenario])?.key).toBe(challengeRetests[scenario])
     }
   )
+
+  it('opens the real social phase with an alliance and correctly known teammates', () => {
+    const loyal = retestRun('social-alliance', 'fixture')
+    const betrayer = retestRun('social-betrayer', 'fixture')
+    expect(loyal.phase).toBe('social')
+    expect(betrayerSocialContacts(loyal)).toEqual([])
+    expect(betrayerSocialContacts(betrayer)).toEqual(expect.arrayContaining(['echo', 'dex']))
+    expect(
+      activeCastleAlliances(loyal.social, new Set(loyal.seats.map(({ id }) => id)))[0]?.name
+    ).toBe('Gallery Circle')
+  })
 
   it('queues the real finale and both videos', () => {
     const run = retestRun('finale', 'fixture')

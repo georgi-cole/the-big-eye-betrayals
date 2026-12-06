@@ -20,6 +20,7 @@ import {
 import { getIncomingInteractions, respondToIncomingInteraction } from '../src/betrayals/incoming.ts'
 import { answerRecruitment, recruitmentFor } from '../src/betrayals/recruitment.ts'
 import { acknowledgeRole, commandToken, startRun } from '../src/betrayals/run.ts'
+import { fireVoterIds } from '../src/betrayals/fireRules.ts'
 import { resolveEndVote } from '../src/betrayals/settlement.ts'
 import { restoreRun, saveRun } from '../src/betrayals/persistence.ts'
 import {
@@ -44,7 +45,13 @@ function advance(run) {
   const incoming = getIncomingInteractions(run).find(
     ({ required, response }) => required && !response
   )
-  if (incoming) return respondToIncomingInteraction(run, token, incoming.id, 'dismiss')
+  if (incoming)
+    return respondToIncomingInteraction(
+      run,
+      token,
+      incoming.id,
+      incoming.policy === 'acknowledgement-required' ? 'acknowledge' : 'decline'
+    )
   const human = run.humanId
   if (run.private.departurePower) {
     return resolveDeparturePower(run, token, run.seats.find(({ exit }) => !exit)?.id)
@@ -104,7 +111,7 @@ function advance(run) {
       return resolveEndVote(
         run,
         token,
-        run.seats.filter(({ exit }) => !exit).map(({ id }) => ({ voterId: id, choice: 'end' }))
+        fireVoterIds(run).map((voterId) => ({ voterId, choice: 'end' }))
       )
     default:
       return run

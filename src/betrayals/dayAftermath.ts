@@ -1,6 +1,6 @@
 import { isCurrentCommand } from './run.ts'
 import type { CommandToken, Run } from './run.ts'
-import { hasRequiredIncoming } from './incoming.ts'
+import { hasRequiredIncoming, settleOptionalContacts } from './incoming.ts'
 import { canAskPlayerForNightShield } from './nightShields.ts'
 import { finishShieldConversations, prepareShieldConversations } from './shieldSocial.ts'
 import { hasAlliance, rapport } from './perception.ts'
@@ -40,12 +40,12 @@ export function advanceDayAftermath(run: Run, token: CommandToken): Run {
   )
     return run
   if (run.phase === 'cocktail') {
-    const next = closeCastleMoment(run)
+    const next = closeCastleMoment(settleOptionalContacts(run))
     return { ...next, revision: next.revision + 1, phase: 'night' }
   }
   if (run.phase === 'after-immunity') {
     if (run.dayFlow?.castleDay) {
-      const previous = prepareVotePlans(closeCastleMoment(run))
+      const previous = prepareVotePlans(closeCastleMoment(settleOptionalContacts(run)))
       const afternoon: Run = { ...previous, revision: previous.revision + 1, phase: 'social' }
       return openCastleMoment(openAfternoonInvestigation(afternoon), 'afternoon')
     }
@@ -55,7 +55,7 @@ export function advanceDayAftermath(run: Run, token: CommandToken): Run {
 
   if (run.phase === 'shield-deals') {
     const next = settleDayWitnesses(
-      resolveSafetyPledge(finishShieldConversations(closeCastleMoment(run)))
+      resolveSafetyPledge(finishShieldConversations(closeCastleMoment(settleOptionalContacts(run))))
     )
     const standings = next.private.safetyStandings
     return preparePolitician({

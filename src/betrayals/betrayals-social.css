@@ -200,6 +200,14 @@
   font-size: 0.72rem;
 }
 
+.betrayals-meeting-reply {
+  display: block;
+}
+
+.betrayals-meeting-reply + .betrayals-meeting-reply {
+  margin-top: 0.4rem;
+}
+
 .betrayals-social-dialog .sp2-consult-alliance-chip {
   min-height: 42px;
   border-color: #785f48;

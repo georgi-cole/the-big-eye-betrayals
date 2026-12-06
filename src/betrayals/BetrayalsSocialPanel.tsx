@@ -21,6 +21,7 @@ import {
 } from './allianceRecords'
 import { allianceActionCards } from './allianceActionCards'
 import { allianceConsultationReply } from './allianceConsultation'
+import { secretMeetingReply } from './dayMeetings'
 import { hasPersonalAlliance, relationship } from './perception'
 import { publicTableMemory } from './tableConsequences'
 import { BetrayalsAllianceChip, BetrayalsAllianceGroup } from './BetrayalsAllianceGroup'
@@ -456,7 +457,18 @@ function exchangeText(
             guests: entry.declinedIds?.map(label).join(', ') || t('An invitee'),
           })
     case 'consult-alliance':
-      return t(allianceConsultationReply(entry), { person, subject })
+      return t(allianceConsultationReply(entry), { person: label(entry.recipientId), subject })
+    case 'sway-alliance':
+      return t(
+        entry.reaction === 'landed'
+          ? '{person} will consider voting for {subject}.'
+          : entry.reaction === 'backfired'
+            ? '{person} pushes back on the case against {subject}.'
+            : '{person} is holding to their own read of {subject}.',
+        { person: label(entry.recipientId), subject }
+      )
+    case 'secret-meeting':
+      return t(secretMeetingReply(entry), { person: label(entry.recipientId), subject })
     case 'alliance-update': {
       const name = entry.alliance ? allianceTitle(entry.alliance) : t('the alliance')
       switch (entry.allianceChange) {
@@ -734,8 +746,18 @@ function CastleWire({
       latest.suspectId,
       latest.accepted,
     ].join(':')
+  const repliesByMeeting = new Map<string, SocialEntry[]>()
+  for (const note of notes) {
+    if (!note.meeting) continue
+    const replies = repliesByMeeting.get(note.meeting.id)
+    if (replies) replies.push(note)
+    else repliesByMeeting.set(note.meeting.id, [note])
+  }
+  const conversations = notes.filter(
+    (note) => !note.meeting || repliesByMeeting.get(note.meeting.id)?.at(-1) === note
+  )
   const entries = showHistory
-    ? notes.slice().reverse()
+    ? conversations.slice().reverse()
     : latest && resultKey !== dismissedResult
       ? [latest]
       : []
@@ -748,14 +770,14 @@ function CastleWire({
       <div className="ra-header">
         <span className="ra-title">{t('Castle wire')}</span>
         <span className="ra-header__actions">
-          {notes.length > 0 && (
+          {conversations.length > 0 && (
             <button
               type="button"
               className="ra-history-btn"
               aria-label={
                 showHistory
                   ? t('Show latest activity')
-                  : t('History · {count}', { count: notes.length })
+                  : t('History · {count}', { count: conversations.length })
               }
               aria-expanded={showHistory}
               onClick={() => setShowHistory(!showHistory)}
@@ -766,7 +788,7 @@ function CastleWire({
                 <>
                   <span>{t('History')}</span>
                   <span className="ra-history-btn__count" aria-hidden="true">
-                    {notes.length}
+                    {conversations.length}
                   </span>
                 </>
               )}
@@ -792,8 +814,11 @@ function CastleWire({
                       )
                       .map((note) => label(note.recipientId))
                   : []
+              const meetingReplies = entry.meeting
+                ? repliesByMeeting.get(entry.meeting.id)
+                : undefined
               return (
-                <li className="ra-entry" key={entries.length - index}>
+                <li className="ra-entry" key={entry.meeting?.id ?? entries.length - index}>
                   <span
                     className={
                       'ra-entry__icon ' +
@@ -814,16 +839,24 @@ function CastleWire({
                           : allianceAction && t(allianceAction.execute)}
                     </span>
                     <span className="ra-entry__narrative">
-                      {group.length
-                        ? t('You hosted a group chat with {guests}.', { guests: group.join(', ') })
-                        : exchangeText(entry, actorId, label, t, (alliance) => {
-                            const position = notes.indexOf(entry)
-                            const relevant = position >= 0 ? notes.slice(0, position + 1) : notes
-                            const founder = defaultAllianceFounder(alliance, relevant)
-                            return founder
-                              ? t("{name}'s alliance", { name: founder })
-                              : alliance.name
-                          })}
+                      {meetingReplies?.length
+                        ? meetingReplies.map((reply) => (
+                            <span className="betrayals-meeting-reply" key={reply.recipientId}>
+                              {exchangeText(reply, actorId, label, t, () => '')}
+                            </span>
+                          ))
+                        : group.length
+                          ? t('You hosted a group chat with {guests}.', {
+                              guests: group.join(', '),
+                            })
+                          : exchangeText(entry, actorId, label, t, (alliance) => {
+                              const position = notes.indexOf(entry)
+                              const relevant = position >= 0 ? notes.slice(0, position + 1) : notes
+                              const founder = defaultAllianceFounder(alliance, relevant)
+                              return founder
+                                ? t("{name}'s alliance", { name: founder })
+                                : alliance.name
+                            })}
                     </span>
                   </span>
                   <span className="ra-entry__time">{t('Day {day}', { day: entry.day })}</span>
@@ -1467,6 +1500,8 @@ export function BetrayalsSocialPanel({
               actorId={actorId}
               notes={notes}
               hasRealityMode={hasRealityMode}
+              betrayerContactIds={betrayerContactIds}
+              voteTargetIds={voteTargetIds}
               alliance={alliance}
               member={member}
               onUpgrade={() => onUpgrade?.('realityMode')}

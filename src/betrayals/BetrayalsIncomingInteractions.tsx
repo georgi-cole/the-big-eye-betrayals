@@ -129,6 +129,12 @@ const cards: Record<IncomingInteraction['kind'], ConversationCard> = {
     priority: 'low',
     choices: { dismiss: 'Pass' },
   },
+  'quiet-castle': {
+    icon: 'check_in',
+    label: 'Checking in',
+    priority: 'low',
+    choices: { engage: 'Talk it through', dismiss: 'Pass' },
+  },
   'table-aftermath': {
     icon: 'check_in',
     label: 'After the Round Table',
@@ -288,9 +294,11 @@ function InboxMessage({
   const showActions = !response || hasOpenFollowUp(interaction)
   const answers: readonly IncomingAnswer[] = confrontation
     ? []
-    : moment
-      ? ['dismiss']
-      : ['engage', 'listen', 'dismiss']
+    : interaction.policy === 'acknowledgement-required'
+      ? ['engage']
+      : moment
+        ? ['dismiss']
+        : ['engage', 'listen', 'dismiss']
   const reportGuest = moment?.reportGuestId
   const callbackGuest = moment?.callbackGuestId
   function intelLink(guestId: string, label: string) {
@@ -371,7 +379,11 @@ function InboxMessage({
           status={
             !response
               ? interaction.required
-                ? t('Reply required')
+                ? t(
+                    interaction.policy === 'acknowledgement-required'
+                      ? 'Acknowledgment required'
+                      : 'Reply required'
+                  )
                 : unread
                   ? t('New')
                   : null
@@ -414,7 +426,11 @@ function InboxMessage({
               ))
             ) : (
               <p className="inbox-item__outcome">
-                {moment?.reportText ? t(moment.reportText) : outcome(interaction, t)}
+                {moment?.personalDetail
+                  ? t(moment.personalDetail)
+                  : moment?.reportText
+                    ? t(moment.reportText)
+                    : outcome(interaction, t)}
               </p>
             )}
           </div>
@@ -486,17 +502,28 @@ function InboxMessage({
             answers.map((answer) => {
               if (answer === 'engage' && interaction.voteAgreement === 'spent') return null
               const choice =
-                answer === 'engage' && interaction.voteAgreement === 'current'
-                  ? 'Keep our plan'
-                  : answer === 'listen' && interaction.coordinatedVote
-                    ? 'Hear the plan'
-                    : choices[answer]
+                answer === 'dismiss' && interaction.required && choices.dismiss === 'Pass'
+                  ? 'Decline'
+                  : answer === 'engage' && interaction.voteAgreement === 'current'
+                    ? 'Keep our plan'
+                    : answer === 'listen' && interaction.coordinatedVote
+                      ? 'Hear the plan'
+                      : choices[answer]
               return choice ? (
                 <button
                   key={answer}
                   type="button"
                   className={`inbox-action inbox-action--${answerStyles[answer]}`}
-                  onClick={() => onRespond(id, answer)}
+                  onClick={() =>
+                    onRespond(
+                      id,
+                      interaction.policy === 'acknowledgement-required'
+                        ? 'acknowledge'
+                        : interaction.required && answer === 'dismiss'
+                          ? 'decline'
+                          : answer
+                    )
+                  }
                 >
                   {t(choice)}
                 </button>

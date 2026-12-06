@@ -102,6 +102,19 @@ it('translates the heading, claim, provenance and save action in My Pulse', () =
           activePacts: [],
           alliances: [],
           commitments: [],
+          coverFocus: false,
+          connections: [
+            {
+              id: 'public-pressure-day-2',
+              kind: 'public-pressure',
+              day: 2,
+              guestIds: ['ivy', 'blue'],
+              ballots: [
+                { voterId: 'ivy', targetId: 'human' },
+                { voterId: 'blue', targetId: 'human' },
+              ],
+            },
+          ],
           accounts: [
             {
               id: 'account',
@@ -126,6 +139,8 @@ it('translates the heading, claim, provenance and save action in My Pulse', () =
       />
     </Bulgarian>
   )
+  expect(screen.getByText('Твоето име на Кръглата маса')).toBeVisible()
+  expect(screen.getByText(/2 гости гласуваха срещу теб/)).toBeVisible()
   expect(screen.getByText('Сведение от втора ръка')).toBeVisible()
   expect(screen.getByText('Реми предложи на друг гост да гласува срещу Аш.')).toBeVisible()
   expect(screen.getByText('Блу, чрез Айви')).toBeVisible()

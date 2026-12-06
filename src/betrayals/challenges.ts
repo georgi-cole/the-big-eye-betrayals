@@ -9,6 +9,7 @@ import { recordBetrayalsChallengeRewards } from './economy.ts'
 import { FINALE_CAST_SIZE, NIGHT_SHIELD_COUNT } from './seasonPhases.ts'
 import { castleRoleFor, eligibleCastleRole, recordCastleRoleUse } from './castleRoles.ts'
 import { shieldRoll } from './nightShields.ts'
+import { recordEngagement } from './engagement.ts'
 
 export type RankedScore = {
   contestantId: string
@@ -80,7 +81,8 @@ export function resolveChallenge(
   scores: readonly RankedScore[],
   gameKey?: string,
   publicResults = false,
-  sharedBank?: number
+  sharedBank?: number,
+  voluntaryForfeit = false
 ): Run {
   if (!isCurrentCommand(run, token)) return run
   if (
@@ -128,6 +130,15 @@ export function resolveChallenge(
         }
       : {}),
     socialWallets: walletsAfterChallenge(run, standings),
+  }
+  if (
+    voluntaryForfeit &&
+    (run.phase === 'immunity' || (run.phase === 'safety' && publicResults)) &&
+    standings.some(({ contestantId, forfeited }) => contestantId === run.humanId && forfeited)
+  ) {
+    afterChallenge = recordEngagement(afterChallenge, [
+      { source: `challenge:${run.day}:${run.phase}`, day: run.day, kind: 'forfeited' },
+    ])
   }
   const tired = run.private.castleRoles?.find(({ roleId }) => roleId === 'fatigued')
   if (
