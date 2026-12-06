@@ -12,7 +12,7 @@ test('Betrayals releases use the approved launcher artwork', () => {
   // Review these fingerprints alongside any intentional update to the launcher artwork.
   const artwork = {
     [iosDirectory + '/AppIcon-512@2x.png']:
-      '6f8799dcabf54486d50214341cd0f818e3be111825f37cf3073253373b4e35b0',
+      'c8c4bd630c03b7556cc27f20380305bab6d462b08543ef15eb2e074a00ec401e',
     [androidDirectory + '/ic_launcher.png']:
       '42ec625807e2a3814624cf3572d282c801c2af650e712c8c12d9ed6205858ce0',
     [androidDirectory + '/ic_launcher_foreground.png']:
