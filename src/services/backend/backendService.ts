@@ -1,4 +1,5 @@
 import type { store as appStore } from '../../store/store'
+import { subscribePlayerSafety } from '../../safety/playerSafety'
 import {
   subscribeProductEvents,
   trackProductEvent,
@@ -7,6 +8,7 @@ import {
 import { getBackendConfig } from './config'
 import { resolveAppEnvironment } from './appEnvironment'
 import { sanitizeAnalyticsEvent } from './analyticsSchema'
+import { AD_REVENUE_EVENT, adRevenueTrackingEnabled } from '../ads/adRevenueTelemetry'
 import { readDeviceAnalyticsContext } from './deviceContext'
 import { serializeProfileBackup } from './profileBackup'
 import { authenticatedBackend, subscribeBackendAuth } from './supabaseTransport'
@@ -29,6 +31,7 @@ let lastSynced: string | null = null
 const listeners = new Set<() => void>()
 
 function eventIsDeployed(name: string): boolean {
+  if (name === AD_REVENUE_EVENT) return adRevenueTrackingEnabled()
   // The new event name needs the same migration as player accounts. Keep old
   // analytics batches valid until that deployment is explicitly enabled.
   return name !== 'tribunal_action' || import.meta.env.VITE_PLAYER_ACCOUNTS_ENABLED === 'true'
@@ -123,6 +126,11 @@ export function initializeCloudBackend(store: typeof appStore): () => void {
     }
   }
   const readEvents = () => {
+    if (!adRevenueTrackingEnabled() && events.some((event) => event.name === AD_REVENUE_EVENT)) {
+      events = events.filter((event) => event.name !== AD_REVENUE_EVENT)
+      expiresAt = earliestExpiry()
+      eventsDirty = true
+    }
     if (Date.now() >= expiresAt) {
       events = events.filter((event) => Date.parse(event.occurredAt) > Date.now() - MAX_EVENT_AGE)
       expiresAt = earliestExpiry()
@@ -356,6 +364,20 @@ export function initializeCloudBackend(store: typeof appStore): () => void {
   const unsubscribeStore = store.subscribe(() => {
     if (store.getState().profiles !== previousProfiles) contextChanged()
   })
+  let hadRevenueConsent = adRevenueTrackingEnabled()
+  const unsubscribeRevenueConsent = subscribePlayerSafety(() => {
+    const allowed = adRevenueTrackingEnabled()
+    if (allowed === hadRevenueConsent) return
+    hadRevenueConsent = allowed
+    if (!allowed) {
+      controller.abort()
+      controller = new AbortController()
+      writeEvents(readEvents().filter((event) => event.name !== AD_REVENUE_EVENT))
+      persistEvents()
+      if (busy) resyncAfterFlush = true
+      schedule()
+    }
+  })
   const unsubscribeAccount = subscribeBackendAuth('profile_backup', (ownerId) => {
     if (backupOwnerId === ownerId) return
     const hadOwner = backupOwnerId !== undefined
@@ -414,6 +436,7 @@ export function initializeCloudBackend(store: typeof appStore): () => void {
     unsubscribeEvents()
     unsubscribeStore()
     unsubscribeAccount()
+    unsubscribeRevenueConsent()
     window.removeEventListener('online', schedule)
     window.removeEventListener('pagehide', persistEvents)
     window.removeEventListener('storage', onStorage)
