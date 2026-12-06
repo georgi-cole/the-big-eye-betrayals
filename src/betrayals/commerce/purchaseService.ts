@@ -10,7 +10,10 @@ import {
 import { saveProfilesStateChecked, type ProfilesState } from '../../store/profilesSlice'
 import { withNativeBilling } from '../../vip/nativeBillingQueue'
 import { configureNativePurchaseLifecycle } from '../../vip/nativePurchaseLifecycle'
-import { classifyPurchaseFailure, type PurchaseFailureReason } from '../../vip/purchaseFailureReason'
+import {
+  classifyPurchaseFailure,
+  type PurchaseFailureReason,
+} from '../../vip/purchaseFailureReason'
 import { trackProductEvent } from '../../services/liveOps/productTelemetry'
 import {
   BETRAYALS_PRODUCTS,
