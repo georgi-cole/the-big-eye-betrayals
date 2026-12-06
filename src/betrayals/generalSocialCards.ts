@@ -42,6 +42,21 @@ export const generalActionCards = [
     title: 'Consult Alliance',
     category: 'alliance',
     icon: '💬',
-    description: 'Ask your allies privately what they make of another guest.',
+    description: 'Hear where the group stands and what each ally is considering.',
+  },
+  {
+    id: 'sway-alliance',
+    title: 'Sway the vote',
+    category: 'alliance',
+    icon: '🗣️',
+    description:
+      'Make a private case to your alliance. Each ally decides how much weight to give it.',
+  },
+  {
+    id: 'secret-meeting',
+    title: 'Secret meeting',
+    category: 'strategic',
+    icon: '🕯️',
+    description: 'Speak in daylight with the Betrayers you know.',
   },
 ] satisfies (Omit<SocialActionDefinition, 'baseCost'> & { id: GeneralSocialMove })[]

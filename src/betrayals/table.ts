@@ -742,7 +742,17 @@ export function revealTable(run: Run, token: CommandToken): Run {
       ? run.social
       : rememberOpenBallot(
           run,
-          run.tableCount?.round === 1 ? settleVotePacts(run, run.tableCount.ballots) : run.social,
+          (run.tableArguments ?? [])
+            .filter(
+              ({ speakerId, evidence, investigation }) =>
+                speakerId !== run.humanId && !evidence && !investigation
+            )
+            .reduce(
+              (social, argument) => rememberTableSpeech({ ...run, social }, argument),
+              run.tableCount?.round === 1
+                ? settleVotePacts(run, run.tableCount.ballots)
+                : run.social
+            ),
           run.tableCount?.ballots
         ),
     tableRound: undefined,

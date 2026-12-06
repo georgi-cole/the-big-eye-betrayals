@@ -1,9 +1,11 @@
 import { IS_BETRAYALS_QA_BUILD } from '../qaBuild'
+import { characterPersonalityBg } from '../characterPersonality'
 import { numberGuessQuestionsBg } from './numberGuessQuestionsBg'
 import { numberTriviaQuestionsBg } from './numberTriviaQuestionsBg'
 import { betrayalsStrategyChallengesBg } from './strategyChallengesBg'
 import { castleLifeBg } from './castleLifeBg'
 import { confrontationBg } from './confrontationBg'
+import { intelConnectionsBg } from './intelConnectionsBg'
 import { castleChallengeGameplayBg } from './castleChallengeGameplayBg'
 import { gridOfLuckEventsBg } from './gridOfLuckEventsBg'
 import { betrayalsHandbookBg } from './handbookBg'
@@ -18,14 +20,21 @@ import { roundTableVoicesBg } from './roundTableVoices'
 import { betrayalsSeasonBg } from './seasonBg'
 import { settingsAndStoreBg } from './settingsAndStoreBg'
 import { betrayalsSocialBg } from './socialBg'
+import { dayMeetingsBg } from './dayMeetingsBg'
 
 export const betrayalsBg: Readonly<Record<string, string>> = {
   ...betrayalsStrategyChallengesBg,
+  ...characterPersonalityBg,
+  'What they shared': 'Какво сподели',
+  'Talk privately': 'Поговорете насаме',
+  '{guest} remembers that you made time to listen.':
+    '{guest} помни, че отдели време да го изслушаш.',
   ...numberGuessQuestionsBg,
   ...numberTriviaQuestionsBg,
   ...betrayalsSeasonBg,
   ...castleLifeBg,
   ...confrontationBg,
+  ...intelConnectionsBg,
   ...betrayalsHandbookBg,
   ...betrayalsTutorialBg,
   ...betrayalsNarrativeBg,
@@ -37,6 +46,7 @@ export const betrayalsBg: Readonly<Record<string, string>> = {
   ...percentagePromptsB,
   ...percentagePromptsC,
   ...betrayalsSocialBg,
+  ...dayMeetingsBg,
   ...settingsAndStoreBg,
   ...gridOfLuckEventsBg,
   ...((import.meta.env.DEV || IS_BETRAYALS_QA_BUILD) && {

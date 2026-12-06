@@ -11,6 +11,7 @@ export const BASIC_BETRAYALS_ACTIONS: readonly SocialEntry['kind'][] = [
   'plan-diversion',
   'arrange-cover',
   'keep-distance',
+  'secret-meeting',
   'end-pact',
   'lay-low',
   'explore-castle',

@@ -1,4 +1,10 @@
-import { hashId, isCurrentCommand } from './run.ts'
+import { eligibleBanishmentTargets, hashId, isCurrentCommand } from './run.ts'
+import {
+  isSecretMeetingAgenda,
+  secretMeetingEntries,
+  type DayMeeting,
+  type SecretMeetingAgenda,
+} from './dayMeetings.ts'
 import type { CastleAlliance, CommandToken, Run, SocialEntry } from './run.ts'
 import { mulberry32, seededPick } from '../store/rng.ts'
 import { ALLIANCE_LIMITS } from '../social/reality/allianceIdentity.ts'
@@ -7,7 +13,12 @@ import {
   canManageCastleAlliance,
   type CastleAllianceChange,
 } from './allianceRecords.ts'
-import { allianceConsultationRead } from './allianceConsultation.ts'
+import {
+  allianceConsultationRead,
+  alliancePitchReply,
+  allianceTalkingPoint,
+  allianceVoteWindow,
+} from './allianceConsultation.ts'
 import { addIntelReport, isVoteClaim } from './investigationRecords.ts'
 import { hasPersonalAlliance, rapport } from './perception.ts'
 import {
@@ -24,9 +35,15 @@ export const GENERAL_SOCIAL_MOVES = [
   'eavesdrop',
   'found-alliance',
   'consult-alliance',
+  'sway-alliance',
+  'secret-meeting',
 ] as const
 export type GeneralSocialMove = (typeof GENERAL_SOCIAL_MOVES)[number]
-export type AllianceMoveDetails = { allianceId?: string; subjectId?: string }
+export type AllianceMoveDetails = {
+  allianceId?: string
+  subjectId?: string
+  agenda?: SecretMeetingAgenda
+}
 export const MIN_CHAT_GUESTS = 2
 export const MAX_CHAT_GUESTS = 4
 
@@ -51,7 +68,7 @@ export function consultableAlliances(
   entries: readonly SocialEntry[],
   actorId: string,
   activeIds: readonly string[]
-) {
+): CastleAlliance[] {
   const groups = activeCastleAlliances(entries, new Set(activeIds)).filter(({ memberIds }) =>
     memberIds.includes(actorId)
   )
@@ -283,13 +300,28 @@ export function applyGeneralSocialMove(
     if (!invitation) return run
     entries = [invitation]
   }
-  if (kind === 'consult-alliance') {
+  if (kind === 'consult-alliance' || kind === 'sway-alliance') {
     const group = consultableAlliances(run.social, actorId, [...active]).find(
       (candidate) => candidate.id === details.allianceId
     )
     const subjectId = details.subjectId
-    if (!group || !subjectId || !active.has(subjectId) || group.memberIds.includes(subjectId))
+    if (!group || (subjectId && (!active.has(subjectId) || group.memberIds.includes(subjectId))))
       return run
+    if (
+      kind === 'sway-alliance' &&
+      (!allianceVoteWindow(run.phase) ||
+        !subjectId ||
+        !eligibleBanishmentTargets(run, actorId).includes(subjectId))
+    )
+      return run
+    const meeting: DayMeeting = {
+      id: `meeting:${run.revision}`,
+      participantIds: group.memberIds.slice(),
+    }
+    const candidates = eligibleBanishmentTargets(run, actorId).filter(
+      (id) => !group.memberIds.includes(id)
+    )
+    const leadership = group.leaderId === actorId ? 0.08 : group.coLeaderId === actorId ? 0.04 : 0
     entries = group.memberIds
       .filter((id) => id !== actorId)
       .map((recipientId) => ({
@@ -297,9 +329,28 @@ export function applyGeneralSocialMove(
         actorId,
         recipientId,
         kind,
-        suspectId: subjectId,
-        ...allianceConsultationRead(run, recipientId, subjectId),
+        meeting,
+        ...(kind === 'sway-alliance' && subjectId
+          ? {
+              suspectId: subjectId,
+              reaction: alliancePitchReply(run, recipientId, subjectId, leadership),
+            }
+          : subjectId
+            ? { suspectId: subjectId, ...allianceConsultationRead(run, recipientId, subjectId) }
+            : allianceTalkingPoint(run, recipientId, candidates)),
       }))
+    if (!entries.length) return run
+  }
+  if (kind === 'secret-meeting') {
+    if (!isSecretMeetingAgenda(details.agenda)) return run
+    if (
+      details.agenda === 'cut-loose' &&
+      (!allianceVoteWindow(run.phase) ||
+        !eligibleBanishmentTargets(run, actorId).includes(details.subjectId ?? ''))
+    )
+      return run
+    entries = secretMeetingEntries(run, details.agenda, details.subjectId)
+    if (!entries.length) return run
   }
   if (kind === 'explore-castle' && run.lastTable?.blind === false) {
     entries[0].suspectId = Object.entries(run.lastTable.tally)

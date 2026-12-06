@@ -246,6 +246,53 @@
   gap: 9px;
 }
 
+.pulse-connections,
+.pulse-connection__sources {
+  display: grid;
+  gap: 8px;
+}
+
+.pulse-connections > h3 {
+  margin: 0;
+  font-size: 0.94rem;
+}
+
+.pulse-connection > header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pulse-connection h4 {
+  margin: 0;
+  font-size: 0.87rem;
+}
+
+.pulse-connection small {
+  color: var(--journal-muted);
+  font-size: 0.73rem;
+  white-space: nowrap;
+}
+
+.pulse-connection p {
+  margin: 6px 0;
+  color: var(--journal-muted);
+  font-size: 0.82rem;
+  line-height: 1.42;
+  overflow-wrap: anywhere;
+}
+
+.pulse-connection summary {
+  display: list-item;
+  min-height: 32px;
+  align-content: center;
+}
+
+.pulse-connection__sources {
+  padding-top: 6px;
+}
+
 .pulse-timeline details,
 .pulse-ballots,
 .pulse-comparison,

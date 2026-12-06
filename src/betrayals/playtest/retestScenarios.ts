@@ -13,7 +13,18 @@ export const challengeRetests = {
   chamber: 'gridOfLuck',
 } as const
 
-const requiredGuests = new Set(['ash', 'jax', 'mimi', 'nico', 'quinn', 'rae', 'remy', 'sol'])
+const requiredGuests = new Set([
+  'echo',
+  'dex',
+  'ash',
+  'jax',
+  'mimi',
+  'nico',
+  'quinn',
+  'rae',
+  'remy',
+  'sol',
+])
 const cast = [
   ...BETRAYALS_AI_POOL.filter(({ id }) => requiredGuests.has(id)),
   ...BETRAYALS_AI_POOL.filter(({ id }) => !requiredGuests.has(id)),
@@ -27,6 +38,8 @@ type RetestSeason =
   | 'send-ultimatum'
   | 'shared-conclave'
   | 'solo-conclave'
+  | 'social-alliance'
+  | 'social-betrayer'
 
 export type RetestScenario = RetestSeason | 'short-break'
 
@@ -65,6 +78,58 @@ export function retestRun(scenario: RetestSeason, take: string): Run {
     { realityMode: 'off' },
     { id: 'qa-retest-' + take, roleSeed: 32, publicSeed: 28 }
   )
+
+  if (scenario === 'social-alliance' || scenario === 'social-betrayer') {
+    const betrayer = scenario === 'social-betrayer'
+    const { humanId } = run
+    const recentVote = { voterId: 'mimi', targetId: 'dex' }
+    const prepared: Run = {
+      ...run,
+      day: 2,
+      phase: 'night',
+      options: { ...run.options, realityMode: 'tv' },
+      social: [
+        {
+          day: 1,
+          kind: 'found-alliance',
+          actorId: humanId,
+          recipientId: 'mimi',
+          accepted: true,
+          alliance: {
+            id: 'castle-alliance:0',
+            name: 'Gallery Circle',
+            memberIds: [humanId, 'mimi', 'echo'],
+            leaderId: humanId,
+          },
+        },
+        { day: 1, kind: 'rapport', actorId: humanId, recipientId: 'mimi' },
+        { day: 1, kind: 'rapport', actorId: humanId, recipientId: 'echo' },
+      ],
+      private: {
+        ...run.private,
+        betrayers: betrayer ? [humanId, 'echo', 'dex', 'quinn'] : ['ash', 'jax', 'rae', 'quinn'],
+      },
+    }
+    const known = betrayer ? rememberHumanConclave(prepared) : prepared
+    return {
+      ...known,
+      phase: 'social',
+      seats: run.seats.map((seat) =>
+        seat.id === 'sol' ? { ...seat, exit: { day: 1, cause: 'banished' as const } } : seat
+      ),
+      investigation: {
+        ...investigationFor(run),
+        votes: [{ day: 1, ballots: [recentVote] }],
+      },
+      lastTable: {
+        banishedId: 'sol',
+        blind: false,
+        tally: { sol: 3, dex: 1 },
+        tiedByDraw: false,
+        revealedBallots: [recentVote],
+      },
+    }
+  }
 
   if (scenario === 'finale') {
     const finalists = run.seats.slice(0, 5).map(({ id }) => id)

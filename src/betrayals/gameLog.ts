@@ -30,7 +30,11 @@ function departure(seat: Run['seats'][number]): GameLogEntry[] {
 function personalActivity(run: Run, entries: readonly SocialEntry[]): GameLogEntry[] {
   return entries.flatMap(
     ({ day, actorId, recipientId, kind, accepted, alliance, shieldPlan, suspectId }) => {
-      if (kind === 'table-pressure' || (actorId !== run.humanId && recipientId !== run.humanId))
+      if (
+        kind === 'table-pressure' ||
+        kind === 'secret-meeting' ||
+        (actorId !== run.humanId && recipientId !== run.humanId)
+      )
         return []
       const guest = guestName(run, actorId === run.humanId ? recipientId : actorId)
       if (kind === 'lay-low') return [{ day, text: 'You laid low.', kind: 'conversation' }]

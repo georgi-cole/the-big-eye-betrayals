@@ -1,6 +1,9 @@
 import { BETRAYALS_RESOURCE_HELP } from '../socialResourcePresentation'
 
 export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
+  'Some Inbox messages need an answer or acknowledgment before you move on. You can decline a request without spending Energy. Guests may notice when you repeatedly avoid conversations or choose to sit out a challenge.':
+    'Някои съобщения изискват отговор или потвърждение, преди да продължиш. Можеш да откажеш молба, без да харчиш енергия. Гостите може да забележат, ако често избягваш разговори или сам решиш да пропуснеш предизвикателство.',
+
   'Handbook chapters': 'Раздели на наръчника',
   'The Castle Handbook': 'Наръчник на замъка',
   Loyals: 'Лоялни',
@@ -55,6 +58,12 @@ export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
     'Всички чуват обсъждането на Кръглата маса. Уговори свидетелите, посъветвай се със съюзниците си и размени Нощни щитове преди началото. По време на публичното обсъждане можеш да повикаш предварително уговорен свидетел.',
   'Pressure Plank lasts up to 150 seconds. If guests survive equally long, compare remaining stability, then time in the green zone. If those also match, draw lots.':
     '„Дъска под напрежение“ продължава до 150 секунди. При равно време решава оставащата стабилност, а после времето в зелената зона. При пълно равенство се тегли жребий.',
+  'An invitation needs the group’s approval and the guest’s consent. The leader breaks tied admission votes. Consult Alliance lets each member share a private view of the current phase.':
+    'За покана са нужни одобрението на съюза и съгласието на госта. При равенство решава лидерът. При консултация всеки съюзник може да сподели насаме мнението си за текущия етап.',
+  'Sway the vote lets you make a case to your alliance before the Round Table. Each member can agree, push back or keep their own view.':
+    'С „Повлияй на вота“ можеш да изложиш аргументи пред съюза си преди Кръглата маса. Всеки може да се съгласи, да възрази или да остане на своето мнение.',
+  'Use Secret meeting in Social to speak in daylight with the Betrayers you know. You can share a warning, arrange cover, compare night options or ask for support against a teammate.':
+    'Отвори „Тайна среща“ в „Общуване“, за да поговориш през деня с Предателите, които познаваш. Можеш да ги предупредиш, да уговорите прикритие, да обсъдите нощта или да потърсиш подкрепа срещу съотборник.',
   'Shields and immunity': 'Щитове и имунитет',
   'Full Immunity makes you safe at the Round Table and at night. A Night Shield protects against the Conclave’s attack.':
     'Пълният имунитет те пази на Кръглата маса и през нощта. Нощният щит те пази от нападението на Конклава.',

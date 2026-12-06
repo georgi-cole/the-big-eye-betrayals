@@ -1,4 +1,4 @@
-import { getSocialPersonality } from '../social/socialPersonalityBank.ts'
+import { getCastleCharacter, getCastlePersonality } from './characterPersonality.ts'
 import { mulberry32 } from '../store/rng.ts'
 import { CASTLE_SCENES } from './castleLifeBank.ts'
 import type { CastleChoice, CastleMoment, CastlePeriod, CastleSceneId } from './castleLifeBank.ts'
@@ -174,7 +174,7 @@ export function openCastleMoment(run: Run, period: CastlePeriod): Run {
               : (incident?.guestId ?? subjects[Math.floor(random() * subjects.length)]?.id)
       if ((context === 'vote' || context === 'immunity') && (!subjectId || subjectId === contactId))
         return []
-      const person = getSocialPersonality(contactId)
+      const person = getCastlePersonality(contactId)
       const voice =
         scene.voice === 'composure' ? 1 - person.emotionalReactivity : person[scene.voice]
       const affinity = rapport(visible, contactId, run.humanId)
@@ -401,7 +401,23 @@ export function playCastleChoice(run: Run, token: CommandToken, choice: CastleCh
           : (action && report) || guarded
             ? 'guarded'
             : 'shared'
-  return remember(next, moment, { choice, result, reportId: report?.id })
+  const personality = getCastlePersonality(moment.contactId)
+  const variation = storyRandom(run, `${moment.contactId}:confidence`)()
+  const trustNeeded = 0.12 + (1 - personality.warmth) * 0.16 - variation * 0.14
+  const firstConfidence =
+    choice === 'rapport' &&
+    result === 'shared' &&
+    getCastleCharacter(moment.contactId) &&
+    rapport(next.social, moment.contactId, run.humanId) >= trustNeeded &&
+    !run.castleMoments?.some(
+      ({ contactId, response }) => contactId === moment.contactId && response?.confidence
+    )
+  return remember(next, moment, {
+    choice,
+    result,
+    reportId: report?.id,
+    ...(firstConfidence ? { confidence: true } : {}),
+  })
 }
 
 /** The other guests use the time even if the player spends it elsewhere. */
@@ -428,7 +444,7 @@ export function closeCastleMoment(run: Run): Run {
     if (
       next !== run &&
       moment.incidentId &&
-      random() < 0.5 + getSocialPersonality(moment.contactId).gossipPropensity * 0.35
+      random() < 0.5 + getCastlePersonality(moment.contactId).gossipPropensity * 0.35
     ) {
       const state = investigationFor(next)
       const incidents = state.incidents.map((incident) => {
@@ -489,6 +505,13 @@ export function castleSocialMoment(run: Run, t?: CastleMomentTranslate) {
   const priorChoice =
     prior &&
     CASTLE_SCENES[prior.scene].choices.find(({ action }) => action === prior.response?.choice)
+  const personalPrior = (run.castleMoments ?? []).find(
+    (entry) =>
+      entry !== moment &&
+      entry.contactId === moment.contactId &&
+      entry.day >= run.day - 3 &&
+      entry.response?.confidence
+  )
   const response = moment.response
   const state = investigationFor(run)
   const report = response && state.reports.find(({ id }) => id === response.reportId)
@@ -518,7 +541,14 @@ export function castleSocialMoment(run: Run, t?: CastleMomentTranslate) {
       teammates && !useTeammateOpening
         ? `${t?.(privatePreface) ?? privatePreface} ${opening}`
         : opening,
-    callback: prior && priorChoice ? copyFor(run, prior, priorChoice.remembered, t) : undefined,
+    callback: personalPrior
+      ? copyFor(run, moment, '{guest} remembers that you made time to listen.', t)
+      : prior && priorChoice
+        ? copyFor(run, prior, priorChoice.remembered, t)
+        : undefined,
+    personalDetail: response?.confidence
+      ? getCastleCharacter(moment.contactId)?.confidence.en
+      : undefined,
     callbackGuestId: callbackReport ? callbackReport.guestId : undefined,
     options: response
       ? []

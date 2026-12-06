@@ -1,6 +1,8 @@
 import { getSocialView, hasPersonalAlliance, relationship } from './perception.ts'
 import { publicNightShieldWinners } from './run.ts'
-import type { Phase, Run, SocialEntry } from './run.ts'
+import type { Phase, Run, SocialEntry, SocialReaction } from './run.ts'
+import { meetingDayRoll } from './dayMeetings.ts'
+import { getCastlePersonality } from './characterPersonality.ts'
 
 const phaseTopics = {
   dawn: 'breakfast',
@@ -16,12 +18,12 @@ type PhaseTopic = (typeof phaseTopics)[keyof typeof phaseTopics]
 type Read = 'wary' | 'trusts' | 'uncertain'
 
 const descriptions: Record<PhaseTopic, string> = {
-  breakfast: 'Compare a guest’s breakfast account and first impressions.',
-  'immunity-challenge': 'Ask whether a guest is worth comparing approaches with before Immunity.',
-  banishment: 'Privately compare a possible Round Table case.',
-  'safety-challenge': 'Ask whether to make a deal before the Night Shield trial.',
-  'shield-deals': 'Talk through a Night Shield deal before the Round Table.',
-  cocktails: 'Discuss a guest’s conduct and any public votes before nightfall.',
+  breakfast: 'Compare what the group heard at breakfast.',
+  'immunity-challenge': 'Hear how the group wants to approach Immunity.',
+  banishment: 'Privately compare the cases the group is considering.',
+  'safety-challenge': 'Talk through how the group wants to approach the Night Shield trial.',
+  'shield-deals': 'Compare possible Night Shield deals.',
+  cocktails: 'Discuss what the open vote changed for the group.',
 }
 
 const replyByTopic = {
@@ -110,9 +112,27 @@ export function allianceConsultationRead(
   return { consultation: topic, reaction }
 }
 
-export function allianceConsultationReply(entry: Pick<SocialEntry, 'consultation' | 'reaction'>) {
+export function allianceVoteWindow(phase: Phase) {
+  return ['social', 'immunity', 'after-immunity', 'safety', 'shield-deals'].includes(phase)
+}
+
+const quietByTopic: Record<PhaseTopic, string> = {
+  breakfast: '{person} wants to hear more breakfast accounts first.',
+  'immunity-challenge': '{person} is keeping their challenge approach to themselves for now.',
+  banishment: '{person} is still listening before putting a name forward.',
+  'safety-challenge': '{person} wants to see who needs help in Safety.',
+  'shield-deals': '{person} is waiting to hear what people are willing to promise.',
+  cocktails: '{person} wants to hear why people voted the way they did.',
+}
+
+export function allianceConsultationReply(
+  entry: Pick<SocialEntry, 'consultation' | 'reaction' | 'meeting' | 'suspectId'>
+) {
   const { consultation, reaction } = entry
   if (reaction === 'held-back') return '{person} was reluctant to give you a read.'
+  if (entry.meeting && !entry.suspectId) {
+    return quietByTopic[consultation as PhaseTopic] ?? quietByTopic.banishment
+  }
   if (!consultation) {
     if (reaction === 'trusts') return '{person} says they trust {subject}.'
     if (reaction === 'wary') return '{person} is wary of {subject} after the last vote.'
@@ -122,4 +142,76 @@ export function allianceConsultationReply(entry: Pick<SocialEntry, 'consultation
   return typeof copy === 'string'
     ? copy
     : copy[reaction === 'trusts' || reaction === 'wary' ? reaction : 'uncertain']
+}
+
+/** Choose a talking point from the listener's own observations and the open vote. */
+export function allianceTalkingPoint(
+  run: Run,
+  allyId: string,
+  candidates: readonly string[]
+): Pick<SocialEntry, 'consultation' | 'reaction' | 'suspectId'> {
+  const view = getSocialView(run, allyId)
+  const topic = phaseTopic(run.phase)
+  const trust = relationship(run.social, allyId, run.humanId)
+  if (
+    !hasPersonalAlliance(run.social, run.humanId, allyId) &&
+    trust.bond + trust.reliability < 0.18
+  )
+    return { consultation: topic, reaction: 'held-back' }
+
+  const planning = topic === 'banishment' || topic === 'breakfast' || topic === 'cocktails'
+  const personality = getCastlePersonality(allyId)
+  const points = candidates
+    .map((id) => {
+      const currentRead = relationship(run.social, allyId, id)
+      const firsthand = view.some(
+        ({ actorId, recipientId, suspectId, kind, day, reaction }) =>
+          suspectId === id &&
+          day >= run.day - 1 &&
+          kind === 'share-suspicion' &&
+          (actorId === allyId || (recipientId === allyId && reaction === 'landed'))
+      )
+      const votes = run.lastTable?.blind === false ? (run.lastTable.tally[id] ?? 0) : 0
+      const value = planning
+        ? Number(firsthand) * (0.48 + personality.strategicCalculation * 0.13) +
+          Math.min(votes, 4) * (0.08 + personality.assertiveness * 0.05) -
+          currentRead.bond * (0.34 + personality.loyalty * 0.17)
+        : (currentRead.bond + currentRead.reliability) * (0.84 + personality.warmth * 0.32)
+      return { id, value: value + meetingDayRoll(run, allyId, id) * 0.12 }
+    })
+    .sort((a, b) => b.value - a.value)
+
+  const strongest = points[0]
+  if (!strongest || strongest.value < (planning ? 0.32 : 0.25))
+    return { consultation: topic, reaction: 'uncertain' }
+  return {
+    ...allianceConsultationRead(run, allyId, strongest.id),
+    suspectId: strongest.id,
+  }
+}
+
+export function alliancePitchReply(
+  run: Run,
+  recipientId: string,
+  subjectId: string,
+  leadership: number
+): SocialReaction {
+  const speaker = relationship(run.social, recipientId, run.humanId)
+  const subject = relationship(run.social, recipientId, subjectId)
+  const read = allianceConsultationRead(run, recipientId, subjectId)
+  const personality = getCastlePersonality(recipientId)
+  const score =
+    0.29 +
+    (1 - personality.assertiveness) * 0.08 +
+    leadership * (1 - personality.assertiveness * 0.55) +
+    (speaker.bond + speaker.reliability) * 0.48 -
+    subject.bond * (0.45 + personality.loyalty * 0.3) +
+    (read.reaction === 'wary' ? 0.22 : 0) -
+    (read.reaction === 'held-back' ? 0.18 : 0)
+  const roll = meetingDayRoll(run, recipientId, 'pitch:' + subjectId)
+  return roll < score
+    ? 'landed'
+    : subject.bond > speaker.bond + 0.25 && roll > score + 0.25
+      ? 'backfired'
+      : 'unmoved'
 }

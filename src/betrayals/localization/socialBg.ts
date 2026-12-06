@@ -1,4 +1,15 @@
 export const betrayalsSocialBg: Readonly<Record<string, string>> = {
+  Decline: 'Откажи',
+  'Acknowledgment required': 'Изисква потвърждение',
+  'Checking in': 'Разговор насаме',
+  'Talk it through': 'Да поговорим',
+  'I wrote your name down yesterday. If you have a minute, I want to tell you why.':
+    'Вчера гласувах срещу теб. Ако имаш минутка, искам да ти кажа защо.',
+  'You sat out of the challenge. Were you saving your strength, or did you feel safe already?':
+    'Пропусна предизвикателството. Пазеше си силите или се чувстваше в безопасност?',
+  'We keep missing each other. Do you want some space, or are you keeping your plans close?':
+    'Все се разминаваме. Имаш нужда от спокойствие или пазиш плановете си в тайна?',
+
   'Plan a diversion': 'Отклони вниманието',
   'Ask your fellow Betrayer to raise doubts about another guest at the Round Table.':
     'Помоли другия предател да насочи подозренията към друг гост на Кръглата маса.',

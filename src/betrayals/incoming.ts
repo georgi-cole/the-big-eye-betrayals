@@ -1,4 +1,4 @@
-import { getVoiceProfile, pickVariantText } from '../social/interactionVariantBank.ts'
+import { pickVariantText } from '../social/interactionVariantBank.ts'
 import type { VariantFamily, VoiceTag } from '../social/interactionVariantBank.ts'
 import { SOCIAL_RESOURCE_CALIBRATION as calibration } from '../social/socialResourceCalibration.ts'
 import { mulberry32 } from '../store/rng.ts'
@@ -41,6 +41,8 @@ import { recordSocialWallet } from './socialResources.ts'
 import { chooseTarget, resolutionPerspective } from './strategy.ts'
 import { voteOfferId } from './votePlans.ts'
 import { publicTableMemory, tableAftermathFor } from './tableConsequences.ts'
+import { getCastleVoiceProfile } from './characterPersonality.ts'
+import { engagementRead, recordEngagement } from './engagement.ts'
 
 type OrdinaryEncounter = 'confidence' | 'alliance' | 'vote-plan'
 type EncounterKind =
@@ -51,11 +53,14 @@ type EncounterKind =
   | 'shield-request'
   | 'castle-moment'
   | 'table-aftermath'
+  | 'quiet-castle'
 export type IncomingAction =
   | IncomingAnswer
   | ShieldFollowUpAction
   | CastleChoice
   | BetrayerConfrontationChoice
+  | 'decline'
+  | 'acknowledge'
 
 export type IncomingInteraction = {
   id: string
@@ -66,6 +71,7 @@ export type IncomingInteraction = {
   title?: string
   response?: IncomingAnswer
   required?: boolean
+  policy?: 'reply-required' | 'acknowledgement-required'
   voteAgreement?: 'current' | 'spent'
   coordinatedVote?: boolean
   castleMoment?: ReturnType<typeof castleSocialMoment>
@@ -348,6 +354,9 @@ function shieldInteractions(run: Run): IncomingInteraction[] {
     messages.push({
       id,
       kind: entry.kind === 'shield-gift' ? 'shield-gift' : 'shield-message',
+      ...(entry.kind === 'shield-gift' && run.phase === 'shield-deals' && run.dayFlow?.castleDay
+        ? { required: true, policy: 'acknowledgement-required' as const }
+        : {}),
       speaker: { id: seat.id, name: seat.name, portrait: seat.portrait },
       text,
       response: run.incomingResponses?.[id],
@@ -397,7 +406,7 @@ function shieldInteractions(run: Run): IncomingInteraction[] {
     : 'shield-question'
   const { text } = pickVariantText(
     linesFor(run, contact.id, question),
-    getVoiceProfile(contact.id),
+    getCastleVoiceProfile(contact.id),
     new Set(),
     0,
     random
@@ -417,7 +426,7 @@ function shieldInteractions(run: Run): IncomingInteraction[] {
 function phaseLine(run: Run, id: string, kind: keyof typeof lines) {
   return pickVariantText(
     linesFor(run, id, kind),
-    getVoiceProfile(id),
+    getCastleVoiceProfile(id),
     new Set(),
     0,
     mulberry32(run.publicSeed ^ Math.imul(run.day, 17137) ^ hashId(id))
@@ -521,10 +530,48 @@ function ordinaryIncomingInteractions(run: Run): IncomingInteraction[] {
         : undefined,
     })
   }
+  if (!explanation) {
+    const followUp = active.find((speaker) => {
+      const memory = publicTableMemory(earlier, speaker.id, run.humanId, run.day - 1, run.day - 1)
+      return memory.voted && memory.strain > 0.1
+    })
+    if (followUp) {
+      const id = `${run.day}:table-aftermath:${run.seats.indexOf(followUp) + 1}`
+      messages.push({
+        id,
+        kind: 'table-aftermath',
+        speaker: followUp,
+        text: 'I wrote your name down yesterday. If you have a minute, I want to tell you why.',
+        response: run.incomingResponses?.[id],
+      })
+    } else {
+      const anObserver = active.find(({ id }) => engagementRead(run, id))
+      const read = anObserver && engagementRead(run, anObserver.id)
+      if (anObserver && read) {
+        const id = `${run.day}:quiet-castle:${run.seats.indexOf(anObserver) + 1}`
+        messages.push({
+          id,
+          kind: 'quiet-castle',
+          speaker: anObserver,
+          text:
+            read.observation === 'forfeited'
+              ? 'You sat out of the challenge. Were you saving your strength, or did you feel safe already?'
+              : 'We keep missing each other. Do you want some space, or are you keeping your plans close?',
+          response: run.incomingResponses?.[id],
+        })
+      }
+    }
+  }
   const speakers = aftermath
     .filter(
       ({ speaker, reaction }) =>
-        speaker.id !== explanation?.speaker.id && reaction !== 'distance' && reaction !== 'revenge'
+        !messages.some(
+          (message) =>
+            message.speaker.id === speaker.id &&
+            (message.kind === 'table-aftermath' || message.kind === 'quiet-castle')
+        ) &&
+        reaction !== 'distance' &&
+        reaction !== 'revenge'
     )
     .map(({ speaker }) => {
       const trust = rapport(earlier, run.humanId, speaker.id)
@@ -560,7 +607,7 @@ function ordinaryIncomingInteractions(run: Run): IncomingInteraction[] {
       )
     const target = candidates.find(({ id }) => id === targetId)
     if (kind === 'vote-plan' && !target) kind = 'confidence'
-    const voice = getVoiceProfile(speaker.id)
+    const voice = getCastleVoiceProfile(speaker.id)
     const { text } = pickVariantText(
       linesFor(run, speaker.id, kind),
       voice,
@@ -587,10 +634,15 @@ export function getIncomingInteractions(
   if (run.phase === 'round-table') return []
   const ordinary = ordinaryIncomingInteractions(run).map((interaction): IncomingInteraction => {
     const { kind, target, speaker, response } = interaction
-    if (kind !== 'vote-plan' || !target) return interaction
-    const encounter = isKnownConclaveTeammate(run, speaker.id)
-      ? { ...interaction, coordinatedVote: true }
-      : interaction
+    if (kind !== 'vote-plan' || !target)
+      return interaction.required && !interaction.policy
+        ? { ...interaction, policy: 'reply-required' }
+        : interaction
+    const encounter: IncomingInteraction = {
+      ...interaction,
+      ...(interaction.required ? { policy: 'reply-required' } : {}),
+      ...(isKnownConclaveTeammate(run, speaker.id) ? { coordinatedVote: true } : {}),
+    }
     if (response) return encounter
     const pact = latestPact(run.social, run.humanId, speaker.id, run.day)
     if (pact?.suspectId === target.id) return { ...encounter, voteAgreement: 'current' }
@@ -613,6 +665,7 @@ export function getIncomingInteractions(
     text: castleMoment.opening,
     castleMoment,
     required: castleMoment.required,
+    policy: castleMoment.required ? 'reply-required' : undefined,
     response:
       castleMoment.response === 'passed' ? 'dismiss' : castleMoment.response ? 'engage' : undefined,
   }
@@ -627,6 +680,45 @@ export function hasRequiredIncoming(run: Run) {
     !!run.dayFlow?.castleDay &&
     getIncomingInteractions(run).some(({ required, response }) => required && !response)
   )
+}
+
+function isPersonalInvitation(encounter: IncomingInteraction) {
+  return (
+    !encounter.required &&
+    (encounter.kind === 'confidence' ||
+      encounter.kind === 'alliance' ||
+      (encounter.kind === 'castle-moment' &&
+        encounter.castleMoment?.options.some(({ shortfall }) => !shortfall)) ||
+      encounter.kind === 'quiet-castle')
+  )
+}
+
+export function settleOptionalContacts(run: Run) {
+  const notes = getIncomingInteractions(run).flatMap((encounter) =>
+    !encounter.response && isPersonalInvitation(encounter)
+      ? [
+          {
+            source: encounter.id,
+            guestId: encounter.speaker.id,
+            day: run.day,
+            kind: 'passed' as const,
+          },
+        ]
+      : []
+  )
+  return recordEngagement(run, notes)
+}
+
+function recordContact(run: Run, encounter: IncomingInteraction, passed: boolean) {
+  if (!isPersonalInvitation(encounter)) return run
+  return recordEngagement(run, [
+    {
+      source: encounter.id,
+      guestId: encounter.speaker.id,
+      day: run.day,
+      kind: passed ? 'passed' : 'talked',
+    },
+  ])
 }
 
 function responseEntry(
@@ -659,6 +751,7 @@ function responseEntry(
     return hasSocialStrain(run.social, speaker.id, run.humanId)
       ? { ...participants, kind: 'mend-fences', reaction: 'repaired' }
       : undefined
+  if (kind === 'quiet-castle') return { ...participants, kind: 'rapport' }
   if (kind === 'confidence') return { ...participants, kind: 'rapport' }
   if (!hasAlliance(run.social, speaker.id, run.humanId)) {
     return { ...participants, kind: 'alliance', accepted: true }
@@ -673,7 +766,18 @@ export function respondToIncomingInteraction(
 ): Run {
   if (!isCurrentCommand(run, token)) return run
   const encounter = getIncomingInteractions(run).find(({ id }) => id === interactionId)
-  if (!encounter) return run
+  if (!encounter || run.presentation?.length) return run
+  if (encounter.policy === 'acknowledgement-required') {
+    if (answer !== 'acknowledge' || encounter.response) return run
+    return {
+      ...run,
+      revision: run.revision + 1,
+      incomingResponses: { ...run.incomingResponses, [interactionId]: 'engage' },
+    }
+  }
+  if (answer === 'dismiss' && encounter.required) return run
+  if (answer === 'decline' && !encounter.required) return run
+  if (answer === 'acknowledge') return run
   if (encounter.confrontation) {
     const choice = BETRAYER_CONFRONTATION_CHOICES.find((choice) => choice === answer)
     if (!choice || encounter.response || encounter.confrontation.reply || run.presentation?.length)
@@ -703,9 +807,15 @@ export function respondToIncomingInteraction(
   }
   if (encounter.kind === 'castle-moment') {
     if (encounter.response || run.presentation?.length) return run
-    if (answer === 'dismiss') return { ...closeCastleMoment(run), revision: run.revision + 1 }
+    if (answer === 'dismiss' || answer === 'decline')
+      return recordContact(
+        { ...closeCastleMoment(run), revision: run.revision + 1 },
+        encounter,
+        true
+      )
     const choice = CASTLE_CHOICES.find((choice) => choice === answer)
-    return choice ? playCastleChoice(run, token, choice) : run
+    const next = choice ? playCastleChoice(run, token, choice) : run
+    return next === run ? next : recordContact(next, encounter, false)
   }
   if (answer === 'request-shield' || answer === 'ask-shield-plans') {
     if (!encounter.shieldFollowUp || encounter.response === 'dismiss') return run
@@ -716,7 +826,9 @@ export function respondToIncomingInteraction(
       incomingResponses: { ...next.incomingResponses, [interactionId]: 'engage' },
     }
   }
-  const reply = INCOMING_ANSWERS.find((reply) => reply === answer)
+  const reply = INCOMING_ANSWERS.find(
+    (reply) => reply === (answer === 'decline' ? 'dismiss' : answer)
+  )
   if (!reply || encounter.response || (reply === 'engage' && encounter.voteAgreement === 'spent'))
     return run
   if (encounter.kind === 'shield-request') {
@@ -750,11 +862,15 @@ export function respondToIncomingInteraction(
       : entry?.kind === 'question'
         ? recordSocialWallet(run, run.humanId, { info: calibration.incoming.credibleInfo })
         : run.socialWallets
-  return {
-    ...run,
-    revision: run.revision + 1,
-    social: entry ? [...run.social, entry] : run.social,
-    socialWallets,
-    incomingResponses: { ...run.incomingResponses, [interactionId]: reply },
-  }
+  return recordContact(
+    {
+      ...run,
+      revision: run.revision + 1,
+      social: entry ? [...run.social, entry] : run.social,
+      socialWallets,
+      incomingResponses: { ...run.incomingResponses, [interactionId]: reply },
+    },
+    encounter,
+    reply === 'dismiss'
+  )
 }

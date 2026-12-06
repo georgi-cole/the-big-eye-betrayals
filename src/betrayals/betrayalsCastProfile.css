@@ -1,0 +1,67 @@
+.betrayals-cast-profile {
+  width: min(390px, calc(100vw - 28px));
+  max-height: min(580px, calc(100dvh - 28px));
+  overflow-y: auto;
+  color: #ede5d7;
+}
+
+.betrayals-cast-profile .betrayals-utility-dialog__inner {
+  padding: clamp(16px, 5vw, 23px);
+}
+
+.betrayals-cast-profile__header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.betrayals-cast-profile__header > img {
+  width: 60px;
+  height: 66px;
+  object-fit: cover;
+  border: 1px solid #c0a266;
+  border-radius: 12px;
+}
+
+.betrayals-cast-profile__header h2 {
+  grid-column: 2;
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: #f0dfbf;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 1.8rem;
+  line-height: 1.1;
+}
+
+.betrayals-cast-profile .betrayals-utility-dialog__close {
+  grid-column: 3;
+  align-self: start;
+  position: static;
+}
+
+.betrayals-cast-profile__bio,
+.betrayals-cast-profile__memory {
+  margin-block: 16px;
+  line-height: 1.5;
+}
+
+.betrayals-cast-profile__memory {
+  padding-inline-start: 12px;
+  border-inline-start: 1px solid #b39461;
+  color: #e4d3b6;
+}
+
+.betrayals-cast-profile__memory h3 {
+  margin: 0 0 4px;
+  font-size: 0.875rem;
+  color: #eddaad;
+}
+
+.betrayals-cast-profile__memory blockquote {
+  margin: 0;
+}
+
+.betrayals-cast-profile .betrayals-primary {
+  width: 100%;
+}

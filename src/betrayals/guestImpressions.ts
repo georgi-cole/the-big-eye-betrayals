@@ -1,4 +1,4 @@
-import { getSocialPersonality } from '../social/socialPersonalityBank.ts'
+import { getCastlePersonality } from './characterPersonality.ts'
 import { mulberry32 } from '../store/rng.ts'
 import { investigationFor, PROFILE_TRAITS } from './investigationRecords.ts'
 import type { ProfileTrait, TableImpression } from './investigationRecords.ts'
@@ -36,7 +36,7 @@ export function guestImpressions(run: Run, guestId: string) {
     // passing impressions from completed days, including on saves before this feature.
     // The sample uses cast personality as a bias, with no access to allegiances, hidden
     // conversations, or unrevealed game results. A single day is only a passing read.
-    const p = getSocialPersonality(guestId)
+    const p = getCastlePersonality(guestId)
     const tendencies = {
       sociability: (p.socialEnergy + p.warmth) / 2,
       openness: (p.warmth + p.gossipPropensity) / 2,

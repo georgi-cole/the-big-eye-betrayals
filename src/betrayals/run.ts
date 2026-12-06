@@ -106,6 +106,8 @@ export type SocialEntry = {
     | 'eavesdrop'
     | 'found-alliance'
     | 'consult-alliance'
+    | 'sway-alliance'
+    | 'secret-meeting'
     | 'alliance-update'
     | 'shield-request'
     | 'shield-plans'
@@ -128,6 +130,7 @@ export type SocialEntry = {
   accepted?: boolean
   alliance?: CastleAlliance
   consultation?: import('./allianceConsultation.ts').AllianceConsultationTopic
+  meeting?: import('./dayMeetings.ts').DayMeeting
   allianceChange?: import('./allianceRecords.ts').CastleAllianceChange
   allianceVotePassed?: boolean
   declinedIds?: string[]
@@ -264,6 +267,7 @@ export type Run = {
   investigation?: import('./investigationRecords.ts').Investigation
   witnessLead?: import('./intel.ts').WitnessLead
   socialWallets?: Record<string, SocialWallet>
+  engagement?: import('./engagement.ts').EngagementNote[]
   incomingResponses?: Record<string, IncomingAnswer>
   presentation?: PresentationCue[]
   immunityId?: string

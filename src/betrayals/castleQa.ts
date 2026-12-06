@@ -63,7 +63,13 @@ function simulateBeat(run: Run): Run {
   const required = getIncomingInteractions(run).find(
     ({ required, response }) => required && !response
   )
-  if (required) return respondToIncomingInteraction(run, token, required.id, 'dismiss')
+  if (required)
+    return respondToIncomingInteraction(
+      run,
+      token,
+      required.id,
+      required.policy === 'acknowledgement-required' ? 'acknowledge' : 'decline'
+    )
 
   const human = run.humanId
   const random = mulberry32(run.publicSeed ^ Math.imul(run.day, 4187) ^ run.revision)

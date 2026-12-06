@@ -182,8 +182,12 @@ test('breakfast, lunch and the castle afternoon each resolve in the new daily sc
   const incoming = getIncomingInteractions(breakfast)[0]
   assert.equal(incoming.required, true)
   assert.strictEqual(advanceDayBeat(restore(breakfast)).phase, 'dawn')
+  assert.strictEqual(
+    respondToIncomingInteraction(breakfast, commandToken(breakfast), incoming.id, 'dismiss'),
+    breakfast
+  )
   const declined = restore(
-    respondToIncomingInteraction(breakfast, commandToken(breakfast), incoming.id, 'dismiss')
+    respondToIncomingInteraction(breakfast, commandToken(breakfast), incoming.id, 'decline')
   )
   assert.equal(socialWalletFor(declined, 'me').energy, socialWalletFor(breakfast, 'me').energy)
   assert.equal(advanceDayBeat(declined).phase, 'immunity')
@@ -521,7 +525,7 @@ test('an invalidated vote pact and a direct shield request pause the correspondi
   assert.equal(request.required, true)
   assert.strictEqual(advanceDayAftermath(requested, commandToken(requested)), requested)
   const kept = restore(
-    respondToIncomingInteraction(requested, commandToken(requested), request.id, 'dismiss')
+    respondToIncomingInteraction(requested, commandToken(requested), request.id, 'decline')
   )
   assert(kept.private.nightShieldIds.includes('me'))
   assert.equal(advanceDayAftermath(kept, commandToken(kept)).phase, 'round-table')
@@ -580,7 +584,17 @@ test('a guest who gifted the player a Night Shield cannot ask for one back that 
     ),
     stale
   )
-  assert.equal(advanceDayAftermath(stale, commandToken(stale)).phase, 'round-table')
+  const notice = getIncomingInteractions(stale).find(({ kind }) => kind === 'shield-gift')
+  assert.equal(notice.policy, 'acknowledgement-required')
+  assert.strictEqual(advanceDayAftermath(stale, commandToken(stale)), stale)
+  assert.strictEqual(
+    respondToIncomingInteraction(stale, commandToken(stale), notice.id, 'dismiss'),
+    stale
+  )
+  const acknowledged = restore(
+    respondToIncomingInteraction(stale, commandToken(stale), notice.id, 'acknowledge')
+  )
+  assert.equal(advanceDayAftermath(acknowledged, commandToken(acknowledged)).phase, 'round-table')
 
   const anotherAlly = openShieldDeals({
     ...gifted,

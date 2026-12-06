@@ -17,6 +17,7 @@ export type CastleAllianceChange = (typeof CASTLE_ALLIANCE_CHANGES)[number]
 
 export function socialEntryVisibleTo(entry: SocialEntry, actorId: string): boolean {
   return (
+    entry.meeting?.participantIds.includes(actorId) === true ||
     entry.actorId === actorId ||
     entry.recipientId === actorId ||
     Boolean(entry.accepted && entry.alliance?.memberIds.includes(actorId))

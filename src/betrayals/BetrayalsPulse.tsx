@@ -7,6 +7,7 @@ import { compareReportAccounts } from './investigationEvidence'
 import type { InvestigationAction } from './investigation'
 import type { GameLogEntry } from './gameLog'
 import { InvestigationAccountCard } from './InvestigationAccountCard'
+import { BetrayalsIntelConnections } from './BetrayalsIntelConnections'
 import { InvestigationButton } from './BetrayalsInvestigationOptions'
 import type { InvestigationControls } from './socialInvestigation'
 import { isVoteClaim, witnessReply } from './investigationRecords'
@@ -318,6 +319,17 @@ export function BetrayalsPulse({
                 ))}
               </div>
             </div>
+            {!savedOnly && (
+              <BetrayalsIntelConnections
+                connections={view.connections.filter(
+                  ({ guestIds }) => !guestId || guestIds.includes(guestId)
+                )}
+                coverFocus={view.coverFocus}
+                accounts={view.accounts}
+                name={name}
+                investigation={investigation}
+              />
+            )}
             {selected.length > 0 && (
               <section className="pulse-comparison" aria-label={t('Compare accounts')}>
                 <header>

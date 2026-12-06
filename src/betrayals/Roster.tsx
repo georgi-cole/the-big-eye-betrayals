@@ -19,6 +19,7 @@ type Props = {
   compactExitId?: string
   mourning?: boolean
   onSelect: (id: string) => void
+  onOpenProfile?: (id: string) => void
 }
 
 export function Roster({
@@ -33,6 +34,7 @@ export function Roster({
   compactExitId,
   mourning,
   onSelect,
+  onOpenProfile,
 }: Props) {
   const { t } = useBetrayalsLanguage()
   return (
@@ -53,6 +55,7 @@ export function Roster({
                 : 'Night Shield'
               : 'Won a Night Shield')
         const selectable = !selectableIds || selectableIds.includes(seat.id)
+        const openProfile = !selectableIds && seat.id !== humanId ? onOpenProfile : undefined
         const tied = runoffIds?.includes(seat.id)
         const highlightedInRunoff = tied && (!selectableIds?.length || selectable)
         const confirmedRole = seat.exit?.revealedRole ?? seat.finaleRole
@@ -75,7 +78,14 @@ export function Roster({
               type="button"
               className="betrayals-roster__seat"
               aria-label={label}
-              aria-pressed={selectedIds ? selectedIds.includes(seat.id) : seat.id === selectedId}
+              aria-haspopup={openProfile ? 'dialog' : undefined}
+              aria-pressed={
+                openProfile
+                  ? undefined
+                  : selectedIds
+                    ? selectedIds.includes(seat.id)
+                    : seat.id === selectedId
+              }
               aria-disabled={!selectable || undefined}
               data-seat-id={seat.id}
               data-you={seat.id === humanId || undefined}
@@ -83,7 +93,7 @@ export function Roster({
               data-role={confirmedRole}
               data-asleep={asleep || undefined}
               data-runoff={runoffIds?.length ? (highlightedInRunoff ? 'tied' : 'other') : undefined}
-              onClick={selectable ? () => onSelect(seat.id) : undefined}
+              onClick={selectable ? () => (openProfile ?? onSelect)(seat.id) : undefined}
             >
               <span className="betrayals-roster__portrait" aria-hidden="true">
                 {seat.portrait ? (

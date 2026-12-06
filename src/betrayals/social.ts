@@ -84,9 +84,11 @@ export function latestPublicCover(
       entry.actorId === actorId &&
       entry.recipientId === recipientId &&
       entry.accepted &&
-      (entry.kind === 'arrange-cover' || entry.kind === 'keep-distance')
+      (entry.kind === 'arrange-cover' ||
+        entry.kind === 'keep-distance' ||
+        (entry.kind === 'secret-meeting' && entry.meeting?.agenda === 'cover'))
     )
-      return entry.kind
+      return entry.kind === 'secret-meeting' ? 'arrange-cover' : entry.kind
   }
 }
 
@@ -284,7 +286,12 @@ export function hasSocialStrain(entries: readonly SocialEntry[], actorId: string
       !(entry.actorId === peerId ? result.actor : result.recipient)
     )
       return true
-    if (entry.kind === 'table-pressure' && entry.tablePressure !== 'question') return true
+    if (
+      entry.kind === 'table-pressure' &&
+      entry.tablePressure !== 'question' &&
+      entry.tablePressure !== 'defense'
+    )
+      return true
     if (entry.reaction === 'backfired' || entry.reaction === 'repaired') {
       return entry.reaction === 'backfired'
     }

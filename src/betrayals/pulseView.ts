@@ -1,5 +1,7 @@
 import { castleAlliances, defaultAllianceFounder } from './allianceRecords.ts'
+import { isConcealedSecretBetrayer } from './castleRoles.ts'
 import { guestImpressions } from './guestImpressions.ts'
+import { buildIntelConnections } from './intelConnections.ts'
 import {
   describeClaim,
   formatInvestigationMessage,
@@ -8,7 +10,7 @@ import {
 } from './investigationRecords.ts'
 import type { IntelReport } from './investigationRecords.ts'
 import { getSocialView, hasPersonalAlliance } from './perception.ts'
-import type { Run } from './run.ts'
+import type { Contestant, Run } from './run.ts'
 
 export type PlayerAccount = Omit<IntelReport, 'incidentId'>
 
@@ -85,9 +87,13 @@ export type GuestProfile = ReturnType<typeof profileForGuest>
 export function pulseView(run: Run) {
   const state = investigationFor(run)
   const social = getSocialView(run, run.humanId)
-  const guests = run.seats.filter(({ id }) => id !== run.humanId)
+  const guests: Contestant[] = run.seats.flatMap(({ id, name, portrait }) =>
+    id !== run.humanId ? [{ id, name, portrait }] : []
+  )
   const activePacts = guests.filter(
-    ({ id, exit }) => !exit && hasPersonalAlliance(social, run.humanId, id)
+    ({ id }) =>
+      run.seats.some((seat) => seat.id === id && !seat.exit) &&
+      hasPersonalAlliance(social, run.humanId, id)
   )
   const alliances = castleAlliances(social)
     .filter(({ memberIds }) => memberIds.includes(run.humanId))
@@ -100,16 +106,60 @@ export function pulseView(run: Run) {
         (entry.actorId === run.humanId || entry.recipientId === run.humanId)
     )
     .reverse()
+  const accounts = knownAccounts(run)
+  const votes = state.votes.slice().reverse()
+  const table = run.lastTable?.blind === false ? run.lastTable : undefined
+  const tableDay = run.seats.find(({ id }) => id === table?.banishedId)?.exit?.day
+  const connections = buildIntelConnections({
+    day: run.day,
+    humanId: run.humanId,
+    accounts,
+    votes: votes.map(({ day, ballots }) => ({
+      day,
+      ballots: ballots.map(({ voterId, targetId }) => ({ voterId, targetId })),
+    })),
+    publicDefenses:
+      table && tableDay
+        ? (table.defenses ?? []).map(({ speakerId, targetId }) => ({
+            day: tableDay,
+            speakerId,
+            targetId,
+          }))
+        : [],
+    agreements: commitments.flatMap(({ day, actorId, recipientId, suspectId, pledgeResult }) => {
+      if (!suspectId) return []
+      const initiated = actorId === run.humanId
+      return [
+        {
+          day,
+          guestId: initiated ? recipientId : actorId,
+          targetId: suspectId,
+          changed: Boolean(
+            pledgeResult &&
+            pledgeResult !== 'void' &&
+            !pledgeResult[initiated ? 'recipient' : 'actor']
+          ),
+        },
+      ]
+    }),
+  })
+  const coverFocus =
+    run.phase !== 'role-reveal' &&
+    run.seats.some(({ id, exit }) => id === run.humanId && !exit) &&
+    run.private.betrayers.includes(run.humanId) &&
+    !isConcealedSecretBetrayer(run, run.humanId)
   return {
     guests,
     activePacts,
     alliances,
     commitments,
-    accounts: knownAccounts(run),
+    accounts,
+    connections,
+    coverFocus,
     saved: state.saved,
     watches: state.watches.slice().reverse(),
     witnesses: state.witnesses.slice().reverse(),
     notes: state.notes,
-    votes: state.votes.slice().reverse(),
+    votes,
   }
 }

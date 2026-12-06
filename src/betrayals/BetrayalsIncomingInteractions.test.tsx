@@ -171,6 +171,7 @@ describe('Betrayals incoming inbox', () => {
           },
         ],
         callback: undefined,
+        personalDetail: undefined,
         callbackGuestId: undefined,
         reportGuestId: undefined,
         reportText: undefined,

@@ -89,6 +89,8 @@ const actionEconomy: Record<
   eavesdrop: { cost: { energy: 2, influence: 0, info: 0 } },
   'found-alliance': { cost: { energy: 2, influence: 0, info: 0 } },
   'consult-alliance': { cost: { energy: 1, influence: 0, info: 0 } },
+  'sway-alliance': { cost: { energy: 1, influence: 0, info: 0 } },
+  'secret-meeting': { cost: { energy: 1, influence: 0, info: 0 } },
   'alliance-update': { cost: { energy: 0, influence: 0, info: 0 } },
 }
 
