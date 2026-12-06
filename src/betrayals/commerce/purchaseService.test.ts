@@ -284,6 +284,39 @@ describe('Betrayals native commerce', () => {
     expect(getProfiles().profiles[0].eyeoleans).toBe(10_100)
   })
 
+  it('records the real checkout funnel but not restores, without exposing native receipts', async () => {
+    const { service } = await setup()
+    const { subscribeProductEvents } = await import('../../services/liveOps/productTelemetry')
+    const observed = vi.fn()
+    const unsubscribe = subscribeProductEvents(observed)
+    try {
+      native.purchaseProduct.mockRejectedValueOnce({
+        code: 'USER_CANCELED',
+        message: 'User cancelled',
+      })
+      expect(await service.purchaseBetrayalsProduct('eyeros10000', 'first')).toBe(false)
+      native.purchaseProduct.mockResolvedValueOnce(transaction('private-order'))
+      expect(await service.purchaseBetrayalsProduct('eyeros10000', 'first')).toBe(true)
+      await service.restoreBetrayalsPurchases('first')
+      expect(
+        observed.mock.calls
+          .filter(([event]) => event.name.startsWith('store_purchase_'))
+          .map(([event, profileId]) => [event.name, event.properties, profileId])
+      ).toEqual([
+        ['store_purchase_started', { product_key: 'eyeros10000' }, 'first'],
+        [
+          'store_purchase_failed',
+          { product_key: 'eyeros10000', failure_reason: 'cancelled' },
+          'first',
+        ],
+        ['store_purchase_started', { product_key: 'eyeros10000' }, 'first'],
+        ['store_purchase_completed', { product_key: 'eyeros10000' }, 'first'],
+      ])
+    } finally {
+      unsubscribe()
+    }
+  })
+
   it('allows retry after a product is unavailable without clearing a genuinely pending payment', async () => {
     const { service, getProfiles } = await setup()
     native.purchaseProduct.mockRejectedValueOnce({
