@@ -1,6 +1,7 @@
 import { getBetrayalsPortrait } from '../betrayalsAppearance'
 import type { BetrayalsPlaytestSetup } from '../BetrayalsScreen'
 import { BETRAYALS_AI_POOL } from '../cast'
+import { challengeContestantIds, resolveChallenge } from '../challenges'
 import { investigationFor } from '../investigationRecords'
 import { rememberHumanConclave } from '../night'
 import { CAST_SIZE, commandToken, startRun, type Run } from '../run'
@@ -22,8 +23,15 @@ export const followupScenarios = {
   conclave: { title: 'Mimi at the Conclave', setup: {} },
   aftermath: { title: 'The next day with Mimi', setup: { panel: 'inbox' } },
   'aftermath-trust': { title: 'Mimi after working together', setup: { panel: 'inbox' } },
+  consultation: { setup: { panel: 'social' } },
+  'lunch-context': { setup: { panel: 'inbox' } },
+  'cocktail-context': { setup: { panel: 'inbox' } },
+  'table-pace': { setup: {} },
+  'conclave-allies': { setup: { panel: 'social' } },
+  'mixed-allies': { setup: { panel: 'social' } },
+  'shield-witness': { setup: { panel: 'inbox' } },
   revisions: { title: 'Social revisions', setup: { panel: 'social', guestId: 'kian' } },
-} as const satisfies Record<string, { title: string; setup: BetrayalsPlaytestSetup }>
+} as const satisfies Record<string, { title?: string; setup: BetrayalsPlaytestSetup }>
 
 export type FollowupScenario = keyof typeof followupScenarios
 
@@ -31,7 +39,22 @@ export function isFollowupScenario(value: string | null): value is FollowupScena
   return value !== null && Object.hasOwn(followupScenarios, value)
 }
 
-const requiredGuests = new Set(['mimi', 'ash', 'quinn', 'sol', 'kian', 'dex', 'echo'])
+const requiredGuests = new Set([
+  'mimi',
+  'ash',
+  'quinn',
+  'sol',
+  'kian',
+  'dex',
+  'echo',
+  'pax',
+  'finn',
+  'remy',
+  'bea',
+  'rey',
+  'blue',
+  'noa',
+])
 const playtestCast = [
   ...BETRAYALS_AI_POOL.filter(({ id }) => requiredGuests.has(id)),
   ...BETRAYALS_AI_POOL.filter(({ id }) => !requiredGuests.has(id)),
@@ -138,6 +161,147 @@ function afterMimiSurvives(run: Run): Run {
 export function followupRun(scenario: FollowupScenario, take: string): Run {
   const run = makeRun(take)
   switch (scenario) {
+    case 'consultation': {
+      const group = [run.humanId, 'dex', 'bea', 'rey']
+      return withWallet(
+        {
+          ...mimiVoteHistory(run),
+          publicSeed: 1,
+          social: [
+            {
+              day: 1,
+              actorId: run.humanId,
+              recipientId: run.humanId,
+              kind: 'found-alliance',
+              accepted: true,
+              alliance: {
+                id: 'qa-alliance',
+                leaderId: run.humanId,
+                name: "Georgi's alliance",
+                memberIds: group,
+              },
+            },
+            {
+              day: 2,
+              actorId: 'dex',
+              recipientId: run.humanId,
+              kind: 'question',
+              suspectId: 'pax',
+            },
+            {
+              day: 2,
+              actorId: 'bea',
+              recipientId: run.humanId,
+              kind: 'question',
+              suspectId: 'quinn',
+            },
+            {
+              day: 2,
+              actorId: 'rey',
+              recipientId: run.humanId,
+              kind: 'question',
+              suspectId: 'finn',
+            },
+            ...[1, 1, 1, 2, 2, 2].map((day) => ({
+              day,
+              actorId: 'rey',
+              recipientId: 'pax',
+              kind: 'rapport' as const,
+            })),
+          ],
+        },
+        12
+      )
+    }
+    case 'lunch-context':
+      return withWallet(
+        {
+          ...run,
+          phase: 'after-immunity',
+          immunityId: 'mimi',
+          castleMoments: [
+            { day: run.day, scene: 'behind-the-applause', contactId: 'ash', subjectId: 'mimi' },
+          ],
+        },
+        10
+      )
+    case 'cocktail-context': {
+      const afterVote = cocktails(run, false)
+      const blueBallot = { voterId: 'blue', targetId: 'pax' }
+      return withWallet(
+        {
+          ...afterVote,
+          lastTable: afterVote.lastTable && {
+            ...afterVote.lastTable,
+            tally: { ...afterVote.lastTable.tally, pax: 1 },
+            revealedBallots: [...(afterVote.lastTable.revealedBallots ?? []), blueBallot],
+          },
+          castleMoments: [
+            { day: run.day, scene: 'back-of-the-room', contactId: 'blue', subjectId: 'pax' },
+          ],
+        },
+        10
+      )
+    }
+    case 'table-pace': {
+      const tableRun = mimiVoteHistory(run)
+      const paxToFinn = { voterId: 'pax', targetId: 'finn' }
+      return {
+        ...tableRun,
+        day: 5,
+        phase: 'round-table',
+        seats: tableRun.seats.map((seat) =>
+          seat.id === 'sol' && seat.exit ? { ...seat, exit: { ...seat.exit, day: 4 } } : seat
+        ),
+        lastTable: {
+          ...tableRun.lastTable!,
+          revealedBallots: [paxToFinn],
+          tally: { finn: 1, sol: 3 },
+        },
+        investigation: {
+          ...investigationFor(tableRun),
+          votes: [
+            { day: 3, ballots: [{ voterId: 'pax', targetId: 'remy' }] },
+            { day: 4, ballots: [paxToFinn] },
+          ],
+        },
+      }
+    }
+    case 'conclave-allies':
+    case 'mixed-allies':
+      return withWallet(
+        {
+          ...withKnownTeammates(run),
+          social: [1, 1, 1, 2, 2, 2].map((day) => ({
+            day,
+            actorId: run.humanId,
+            recipientId: 'kian',
+            kind: 'rapport',
+          })),
+        },
+        18
+      )
+    case 'shield-witness': {
+      const safety: Run = {
+        ...run,
+        phase: 'safety',
+        social: [
+          {
+            day: run.day,
+            actorId: run.humanId,
+            recipientId: 'ash',
+            kind: 'alliance',
+            accepted: true,
+          },
+        ],
+      }
+      const scores = challengeContestantIds(safety).map((contestantId) => ({
+        contestantId,
+        score: contestantId === safety.humanId ? 100 : contestantId === 'ash' ? 0 : 50,
+        potContribution: 0,
+      }))
+      return withWallet(resolveChallenge(safety, commandToken(safety), scores), 10)
+    }
     case 'energy-social':
       return withWallet(run, 0)
     case 'energy-inbox':

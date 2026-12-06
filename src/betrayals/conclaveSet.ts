@@ -55,9 +55,20 @@ export type StageDirection = {
   revealed: ReadonlySet<string>
 }
 
-type Sprite = { width: number; height: number }
+type Sprite = { width: number; height: number; originalHeight?: number }
 export type StageAssets = Record<string, Sprite>
 type Box = { x: number; y: number; w: number; h: number }
+
+export function seatedSpriteBands(height: number) {
+  const head = Math.round(height * 0.3)
+  const hem = Math.round(height * 0.88)
+  // Extend the draped torso and legs while keeping the head and footwear at their original scale.
+  return [
+    { source: head, fitted: head },
+    { source: hem - head, fitted: Math.round((hem - head) * 1.36) },
+    { source: height - hem, fitted: height - hem },
+  ]
+}
 
 export type StageLayer =
   | (Box & { kind: 'shadow' | 'foot' })
@@ -214,9 +225,8 @@ function seatedLayer(
   const close = shot.frame === 'portrait' || shot.frame === 'hood'
   const brightness = focused ? 0.96 : fromBehind ? 0.66 : 0.86
   const blur = close && !focused ? (fromBehind ? 2.35 : 1.25) : undefined
-  const h = location.scale * (1.39 + 0.003 * breath)
+  const originalHeight = location.scale * (1.39 + 0.003 * breath)
   const center = location.x + location.scale * (0.004 * breath + 0.009 * lean)
-  const y = location.y - h
   const layered: StageLayer[] = [
     {
       kind: 'foot',
@@ -229,7 +239,10 @@ function seatedLayer(
   function person(src: string, opacity = 1, mirror = false) {
     const picture = assets[src]
     if (!picture || opacity <= 0) return
-    const w = (h * picture.width) / picture.height
+    const scale = originalHeight / (picture.originalHeight ?? picture.height)
+    const w = picture.width * scale
+    const h = picture.height * scale
+    const y = location.y - h
     layered.push({
       kind: 'image',
       src,
@@ -242,6 +255,7 @@ function seatedLayer(
       blur,
       mirror,
     })
+    return y
   }
   if (fromBehind) {
     // Both rear plates include the occupant, the chair and its four feet.
@@ -250,18 +264,17 @@ function seatedLayer(
   } else {
     const lift = lifting || revealing ? 1 : 0
     const hoodAmount = body ? 1 - faceAmount : 1
-    person('hood', hoodAmount * (1 - lift))
-    person('lift', hoodAmount * lift)
+    const cloakTop = person(lift ? 'lift' : 'hood', hoodAmount)
     if (body) person('art:' + guest.id, faceAmount)
-    else if (portrait && faceAmount > 0) {
-      const headHeight = h * 0.13
-      const headWidth = h * 0.1
+    else if (portrait && faceAmount > 0 && cloakTop !== undefined) {
+      const headHeight = originalHeight * 0.13
+      const headWidth = originalHeight * 0.1
       const side = Math.min(portrait.width, portrait.height * 0.61)
       layered.push({
         kind: 'image',
         src: 'portrait:' + guest.id,
         x: center - headWidth / 2,
-        y: y + h * 0.06,
+        y: cloakTop + originalHeight * 0.06,
         w: headWidth,
         h: headHeight,
         mask: 'ellipse',

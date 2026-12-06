@@ -20,7 +20,11 @@ import {
   type CastleAllianceChange,
 } from './allianceRecords'
 import { allianceActionCards } from './allianceActionCards'
-import { allianceConsultationReply } from './allianceConsultation'
+import {
+  allianceCompromiseCopy,
+  allianceConsultationReply,
+  allianceOpinionCopy,
+} from './allianceConsultation'
 import { secretMeetingReply } from './dayMeetings'
 import { hasPersonalAlliance, relationship } from './perception'
 import { publicTableMemory } from './tableConsequences'
@@ -478,8 +482,23 @@ function exchangeText(
         : t('{guests} declined. The alliance did not form.', {
             guests: entry.declinedIds?.map(label).join(', ') || t('An invitee'),
           })
-    case 'consult-alliance':
-      return t(allianceConsultationReply(entry), { person: label(entry.recipientId), subject })
+    case 'consult-alliance': {
+      const reply = allianceOpinionCopy(entry, (template) =>
+        t(template, { subject, previous: label(entry.voteOpinion?.previousId) })
+      )
+      if (!reply)
+        return t(allianceConsultationReply(entry), { person: label(entry.recipientId), subject })
+      const compromise = entry.voteOpinion?.compromiseId ?? entry.voteOpinion?.opposedId
+      const followUp = compromise
+        ? allianceCompromiseCopy(entry, (template) =>
+            t(template, { compromise: label(compromise) })
+          )
+        : undefined
+      return t('{person} says, “{reply}”', {
+        person: label(entry.recipientId),
+        reply: followUp ? reply + ' ' + followUp : reply,
+      })
+    }
     case 'sway-alliance':
       return t(
         entry.reaction === 'landed'
@@ -549,8 +568,14 @@ function exchangeText(
         : t('You listened around the castle. +{info} Info.', { info: CASTLE_EXPLORATION_INFO })
     case 'rapport':
       return t('You built trust with {person}.', { person })
-    case 'question':
-      return t('{person} wanted to compare notes about {subject}.', { person, subject })
+    case 'question': {
+      const reply = allianceOpinionCopy(entry, (template) =>
+        t(template, { subject, previous: label(entry.voteOpinion?.previousId) })
+      )
+      return reply
+        ? t('{person} says, “{reply}”', { person, reply })
+        : t('{person} wanted to compare notes about {subject}.', { person, subject })
+    }
     case 'alliance':
       if (entry.accepted) return t('You formed an alliance with {person}.', { person })
       return outgoing
@@ -878,7 +903,12 @@ function CastleWire({
                               const relevant = position >= 0 ? notes.slice(0, position + 1) : notes
                               const founder = defaultAllianceFounder(alliance, relevant)
                               return founder
-                                ? t("{name}'s alliance", { name: founder })
+                                ? t(
+                                    alliance.conclave
+                                      ? "{name}'s Conclave alliance"
+                                      : "{name}'s alliance",
+                                    { name: founder }
+                                  )
                                 : alliance.name
                             })}
                     </span>
@@ -981,7 +1011,9 @@ export function BetrayalsSocialPanel({
   ).filter(({ memberIds }) => memberIds.includes(actorId))
   function allianceTitle(alliance: CastleAlliance) {
     const founder = defaultAllianceFounder(alliance, notes)
-    return founder ? t("{name}'s alliance", { name: founder }) : alliance.name
+    return founder
+      ? t(alliance.conclave ? "{name}'s Conclave alliance" : "{name}'s alliance", { name: founder })
+      : alliance.name
   }
   const sharesGroup = (id: string) => groups.some(({ memberIds }) => memberIds.includes(id))
   const relationships: RelationshipsMap = {
@@ -1342,7 +1374,7 @@ export function BetrayalsSocialPanel({
               contacts={contacts}
               selectedMember={member?.id}
               onChooseMember={(id) => {
-                if (!manageAlliance) {
+                if (!manageAlliance || alliance.conclave) {
                   chooseContact(id)
                   return
                 }

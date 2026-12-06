@@ -8,6 +8,7 @@ import { getCastlePersonality, getCastleVoiceProfile } from './characterPersonal
 import { getSocialView, relationship } from './perception.ts'
 import {
   roundTableCases,
+  roundTableContextVoices,
   roundTableFollowUps,
   roundTableQuestionReplies,
   type DialogueVoices,
@@ -89,6 +90,10 @@ type Translate = typeof formatInvestigationMessage
 type Speech = { speakerId: string; targetId: string; verb: string; argument: string }
 type TableTurn = Speech & { reply?: Speech }
 
+function respond(speakerId: string, targetId: string, argument: string): Speech {
+  return { speakerId, targetId, verb: 'replies to', argument }
+}
+
 const accusations = (argumentsAtTable: readonly TableArgument[], targetId: string) =>
   [...argumentsAtTable].reverse().filter((claim) => claim.targetId === targetId && !claim.stance)
 
@@ -103,33 +108,49 @@ const relationshipTopics = new Set([
   'alliance-update',
 ])
 
-function voiceLine(
-  run: Run,
-  actorId: string,
-  counterpartId: string,
-  tone: TableArgument['tone'],
-  voices: DialogueVoices,
-  beat: string
-) {
-  const traits = getCastlePersonality(actorId)
-  // Use established relationships; reacting to a public line must not retroactively change it.
-  const connections = getSocialView(run, actorId).filter(({ kind }) => relationshipTopics.has(kind))
-  const { bond } = relationship(connections, actorId, counterpartId)
-  const chanceOfCandor =
-    actorId === run.humanId
-      ? 0.5
-      : 0.45 +
-        traits.assertiveness * 0.24 +
-        traits.publicConflictComfort * 0.18 -
-        traits.warmth * 0.22 -
-        bond * 0.3
-  const random = mulberry32(
-    run.publicSeed ^
-      Math.imul(run.day, 3911) ^
-      hashId(`${actorId}:${counterpartId}:${tone}:${beat}`)
-  )
-  return voices[random() < chanceOfCandor ? 1 : 0][0]
+function makeVoicePicker(run: Run) {
+  const spoken = new Map<string, number>()
+  return function voiceLine(
+    actorId: string,
+    counterpartId: string,
+    tone: TableArgument['tone'],
+    voices: DialogueVoices,
+    beat: string
+  ) {
+    const traits = getCastlePersonality(actorId)
+    // Keep an earlier line stable when new arguments change a relationship.
+    const connections = getSocialView(run, actorId).filter(({ kind }) =>
+      relationshipTopics.has(kind)
+    )
+    const { bond } = relationship(connections, actorId, counterpartId)
+    const chanceOfCandor =
+      actorId === run.humanId
+        ? 0.5
+        : 0.45 +
+          traits.assertiveness * 0.24 +
+          traits.publicConflictComfort * 0.18 -
+          traits.warmth * 0.22 -
+          bond * 0.3
+    const random = mulberry32(
+      run.publicSeed ^
+        Math.imul(run.day, 3911) ^
+        hashId(`${actorId}:${counterpartId}:${tone}:${beat}`)
+    )
+    const candid = random() < chanceOfCandor ? 1 : 0
+    const uses = (line: string) => spoken.get(line) ?? 0
+    const leastUsed = Math.min(...voices.map(([line]) => uses(line)))
+    const fresh = voices.filter(([line]) => uses(line) === leastUsed)
+    const inVoice = voices.filter(
+      ([line], index) => index % 2 === candid && uses(line) === leastUsed
+    )
+    const options = inVoice.length ? inVoice : fresh
+    const [line] = options[Math.floor(random() * options.length)]
+    spoken.set(line, uses(line) + 1)
+    return line
+  }
 }
+
+type VoicePicker = ReturnType<typeof makeVoicePicker>
 
 function observationParams(
   target: string,
@@ -157,7 +178,8 @@ function caseExchange(
   claim: TableArgument,
   earlier: readonly TableArgument[],
   name: (id: string) => string,
-  t: Translate
+  t: Translate,
+  voiceLine: VoicePicker
 ) {
   const { speakerId, targetId, tone, basis } = claim
   const observation = tableObservation(run, speakerId, targetId)
@@ -182,10 +204,10 @@ function caseExchange(
     : undefined
   const bank = followUp ? roundTableFollowUps[followUp] : roundTableCases[kind][tone]
   const params = observationParams(name(targetId), observation, name)
-  const beat = followUp ?? kind
+  const beat = (followUp ?? kind) + ':' + (claim.stance ?? 'case')
   return {
-    opening: t(voiceLine(run, speakerId, targetId, tone, bank.opening, `${beat}:opening`), params),
-    reply: t(voiceLine(run, targetId, speakerId, tone, bank.reply, `${beat}:reply`), params),
+    opening: t(voiceLine(speakerId, targetId, tone, bank.opening, `${beat}:opening`), params),
+    reply: t(voiceLine(targetId, speakerId, tone, bank.reply, `${beat}:reply`), params),
   }
 }
 
@@ -194,20 +216,22 @@ function contextualLine(
   claim: TableArgument,
   earlier: readonly TableArgument[],
   name: (id: string) => string,
-  t: Translate
+  t: Translate,
+  voiceLine: VoicePicker
 ) {
   const { speakerId, targetId, stance, tone, basis } = claim
   const target = name(targetId)
+  const contextualVoice = (
+    key: keyof typeof roundTableContextVoices,
+    params: Record<string, string>
+  ) => t(voiceLine(speakerId, targetId, tone, roundTableContextVoices[key], key), params)
   const againstSpeaker = accusations(earlier, speakerId).find(
     (argument) => argument.speakerId === targetId
   )
   if (stance === 'question' && againstSpeaker) {
     return {
-      opening:
-        tone === 'forceful'
-          ? t('{target}, you put my name out there. Say exactly what you saw.', { target })
-          : t('{target}, you raised my name. Which part can we actually check?', { target }),
-      reply: answerForCase(run, againstSpeaker, name, t),
+      opening: contextualVoice('checkCase', { target }),
+      reply: answerForCase(run, againstSpeaker, speakerId, name, t, voiceLine),
       responderId: targetId,
     }
   }
@@ -225,15 +249,10 @@ function contextualLine(
     )
     const accuser = name(caseAgainst.speakerId)
     return {
-      opening: dealtWithTarget
-        ? t('I spoke with {target} today. {accuser}, let’s hear their answer before we pile on.', {
-            target,
-            accuser,
-          })
-        : t('{accuser}, you’ve made your case. Give {target} a chance to answer.', {
-            target,
-            accuser,
-          }),
+      opening: contextualVoice(dealtWithTarget ? 'defendContact' : 'defendOther', {
+        target,
+        accuser,
+      }),
     }
   }
 
@@ -258,15 +277,9 @@ function contextualLine(
         ? 'reconsiderRecord'
         : 'reconsiderImpression'
     return {
-      opening: corroborating
-        ? t('I’d heard {target}’s name too. {accuser}, are we working from the same story?', {
-            target,
-            accuser,
-          })
-        : t('{accuser}, what would change your mind about {target}?', { target, accuser }),
+      opening: contextualVoice(corroborating ? 'heardSame' : 'reconsider', { target, accuser }),
       reply: t(
         voiceLine(
-          run,
           caseAgainst.speakerId,
           speakerId,
           tone,
@@ -279,23 +292,23 @@ function contextualLine(
     }
   }
   if (observation) {
-    return { ...caseExchange(run, claim, earlier, name, t), responderId: targetId }
+    return { ...caseExchange(run, claim, earlier, name, t, voiceLine), responderId: targetId }
   }
 }
 
 function openQuestionReply(
-  run: Run,
   question: TableArgument,
   earlier: readonly TableArgument[],
   name: (id: string) => string,
-  t: Translate
+  t: Translate,
+  voiceLine: VoicePicker
 ) {
   const { speakerId, targetId, tone, basis } = question
   const ownCase = [...earlier]
     .reverse()
     .find((claim) => claim.speakerId === targetId && !claim.stance)
   const kind = basis === 'conversation' ? 'heardMyName' : ownCase ? 'statedCase' : 'undecided'
-  return t(voiceLine(run, targetId, speakerId, tone, roundTableQuestionReplies[kind], kind), {
+  return t(voiceLine(targetId, speakerId, tone, roundTableQuestionReplies[kind], kind), {
     target: name(ownCase?.targetId ?? targetId),
   })
 }
@@ -305,6 +318,7 @@ export function tableDialogue(
   argumentsAtTable: readonly TableArgument[],
   t = formatInvestigationMessage
 ): TableTurn[] {
+  const voiceLine = makeVoicePicker(run)
   const usedFamilies = new Set<string>()
   const usedLines = new Set<string>()
   const names = new Map(run.seats.map(({ id, name }) => [id, name]))
@@ -314,11 +328,12 @@ export function tableDialogue(
   )
   return argumentsAtTable.flatMap((claim, index) => {
     const { speakerId, targetId, stance, tone, basis, evidence, investigation, exchange } = claim
-    if (evidence || investigation || exchange) return []
+    if (evidence || investigation) return []
     const earlier = argumentsAtTable.slice(0, index)
+    if (exchange) return [exchangeTurn(run, claim, earlier, t, voiceLine)]
     const context = stance
-      ? contextualLine(run, claim, earlier, name, t)
-      : { ...caseExchange(run, claim, earlier, name, t), responderId: targetId }
+      ? contextualLine(run, claim, earlier, name, t, voiceLine)
+      : { ...caseExchange(run, claim, earlier, name, t, voiceLine), responderId: targetId }
     let argument = context?.opening
     if (!argument) {
       const bank =
@@ -345,12 +360,11 @@ export function tableDialogue(
     const responderId = context?.responderId ?? targetId
     const reply =
       stance !== 'defend' && activeNpcIds.has(speakerId) && activeNpcIds.has(responderId)
-        ? {
-            speakerId: responderId,
-            targetId: speakerId,
-            verb: 'replies to',
-            argument: context?.reply ?? openQuestionReply(run, claim, earlier, name, t),
-          }
+        ? respond(
+            responderId,
+            speakerId,
+            context?.reply ?? openQuestionReply(claim, earlier, name, t, voiceLine)
+          )
         : undefined
     return [
       {
@@ -371,116 +385,108 @@ export function tableDialogue(
   })
 }
 
-function answerForCase(run: Run, claim: TableArgument, name: (id: string) => string, t: Translate) {
-  const target = name(claim.targetId)
-  if (claim.evidence || claim.investigation) {
-    return t('I’ve shared the account. Which detail do you want to check?')
-  }
+const observedCaseVoices = {
+  'changed-case': roundTableContextVoices.answerChangedCase,
+  'voting-pattern': roundTableContextVoices.answerPattern,
+  'vote-against-me': roundTableContextVoices.answerAgainst,
+  'dawn-vote': roundTableContextVoices.answerDawn,
+  'stood-up-for': roundTableContextVoices.answerDefense,
+  'my-vote': roundTableContextVoices.answerMyVote,
+  tally: roundTableContextVoices.answerCount,
+} satisfies Record<TableObservation['kind'], DialogueVoices>
+
+function answerForCase(
+  run: Run,
+  claim: TableArgument,
+  questionerId: string,
+  name: (id: string) => string,
+  t: Translate,
+  voiceLine: VoicePicker
+) {
   const observation = tableObservation(run, claim.speakerId, claim.targetId)
-  if (observation?.kind === 'changed-case') {
-    return t(
-      '{target} made a case against {topic}, then voted for {guest}. I want to know what changed.',
-      {
-        target,
-        topic: name(observation.topicId),
-        guest: name(observation.voteId),
-      }
-    )
-  }
-  if (observation?.kind === 'voting-pattern') {
-    return t(
-      '{target} wrote {topic} before, then {guest}. I wanted to hear why the vote changed.',
-      {
-        target,
-        topic: name(observation.earlierVoteId),
-        guest: name(observation.voteId),
-      }
-    )
-  }
-  if (observation?.kind === 'vote-against-me') {
-    return t('{target} voted for me. I’m asking what they based that on.', { target })
-  }
-  if (observation?.kind === 'dawn-vote') {
-    return t(
-      '{guest} voted for {target}. That matters to me, even if it doesn’t tell us why they’re gone.',
-      {
-        guest: name(observation.departedId),
-        target,
-      }
-    )
-  }
-  if (observation?.kind === 'stood-up-for') {
-    return t('{target} defended {guest}. I want to hear what convinced them.', {
-      target,
-      guest: name(observation.guestId),
-    })
-  }
-  if (observation?.kind === 'my-vote') {
-    return t('My vote for {target} is on the record. I raised it so we could hear their side.', {
-      target,
-    })
-  }
-  if (observation) return t('The last ballot is where my doubts started. A vote alone isn’t proof.')
-  if (claim.basis === 'conversation') {
-    return t('I heard it in private. I’d like a second account before I decide.')
-  }
-  return t('It’s a hunch so far. I’m asking the room to test it.')
+  const voices =
+    claim.evidence || claim.investigation
+      ? roundTableContextVoices.answerEvidence
+      : observation
+        ? observedCaseVoices[observation.kind]
+        : claim.basis === 'conversation'
+          ? roundTableContextVoices.answerHeard
+          : roundTableContextVoices.answerHunch
+  return t(
+    voiceLine(claim.speakerId, questionerId, claim.tone, voices, 'answer-case'),
+    observationParams(name(claim.targetId), observation, name)
+  )
 }
 
-export function tableExchangeDialogue(
+function exchangeTurn(
   run: Run,
   claim: TableArgument,
   previous: readonly TableArgument[],
-  t = formatInvestigationMessage
-): Speech[] {
+  t: Translate,
+  voiceLine: VoicePicker
+): TableTurn {
   const { speakerId, targetId, stance, tone } = claim
   const name = (id: string) => run.seats.find((seat) => seat.id === id)?.name ?? t('that guest')
   const target = name(targetId)
-  const recent = [...previous].reverse()
   const accusation = accusations(previous, targetId).find(
     (argument) => argument.speakerId !== speakerId
   )
-  const responder = stance === 'question' && accusation ? accusation.speakerId : targetId
-  const theirCase = recent.find((argument) => argument.speakerId === targetId && !argument.stance)
-  const read = stance && contextualLine(run, claim, previous, name, t)?.opening
+  const context =
+    stance && !(stance === 'question' && accusation)
+      ? contextualLine(run, claim, previous, name, t, voiceLine)
+      : undefined
+  let responder = context?.responderId ?? targetId
   let question: string
   let reply: string
   if (stance === 'question') {
-    question = accusation
-      ? t('{accuser}, what makes you suspect {target}?', { accuser: name(responder), target })
-      : (read ?? t('{target}, what are you weighing before you vote?', { target }))
-    reply = accusation
-      ? answerForCase(run, accusation, name, t)
-      : theirCase
-        ? t('I still have questions for {target}. Has anyone seen something I missed?', {
-            target: name(theirCase.targetId),
-          })
-        : t('I’m still listening. I’d like a reason I can check before I vote.')
+    if (accusation) {
+      responder = accusation.speakerId
+      question = t(
+        voiceLine(speakerId, responder, tone, roundTableContextVoices.askReason, 'ask-reason'),
+        { accuser: name(responder), target }
+      )
+      reply = answerForCase(run, accusation, speakerId, name, t, voiceLine)
+    } else {
+      question =
+        context?.opening ??
+        t(
+          voiceLine(
+            speakerId,
+            targetId,
+            tone,
+            roundTableContextVoices.publicQuestion,
+            'public-question'
+          ),
+          { target }
+        )
+      reply = context?.reply ?? openQuestionReply(claim, previous, name, t, voiceLine)
+    }
   } else if (stance === 'defend') {
-    question = read ?? t('Hear {target} out before putting their name down.', { target })
-    reply = accusation
-      ? t('Thanks. Let’s talk about what actually happened. What are you asking me to explain?')
-      : t('I appreciate that. I’m still weighing my vote like everyone else.')
+    question =
+      context?.opening ??
+      t(voiceLine(speakerId, targetId, tone, roundTableContextVoices.openDefense, 'open-defense'), {
+        target,
+      })
+    const key = accusation ? 'defended' : 'defendedOpen'
+    reply = t(voiceLine(targetId, speakerId, tone, roundTableContextVoices[key], key))
   } else {
-    const response = caseExchange(run, claim, previous, name, t)
+    const response = caseExchange(run, claim, previous, name, t, voiceLine)
     question = response.opening
     reply = response.reply
   }
 
-  return [
-    {
-      speakerId,
-      targetId: stance === 'question' ? responder : targetId,
-      verb:
-        stance === 'defend'
-          ? 'defends'
-          : stance
-            ? 'questions'
-            : tone === 'forceful'
-              ? 'presses the case against'
-              : 'names',
-      argument: question,
-    },
-    { speakerId: responder, targetId: speakerId, verb: 'replies to', argument: reply },
-  ]
+  return {
+    speakerId,
+    targetId: stance === 'question' ? responder : targetId,
+    verb:
+      stance === 'defend'
+        ? 'defends'
+        : stance
+          ? 'questions'
+          : tone === 'forceful'
+            ? 'presses the case against'
+            : 'names',
+    argument: question,
+    reply: respond(responder, speakerId, reply),
+  }
 }

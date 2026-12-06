@@ -112,7 +112,7 @@ import { getBetrayalsPortrait, useBetrayalsUtilities } from './betrayalsPreferen
 import type { Run, Phase, PresentationCue, RealityPreset, SocialEntry } from './run'
 import { acknowledgeRole, commandToken, eligibleBanishmentTargets, startRun, viewFor } from './run'
 import { BETRAYALS_AI_POOL } from './cast'
-import { clearMoonSky, nightfallArt, nightfallWindows } from './CastleNightfall'
+import { castleExteriorAngles, clearMoonSky } from './castleNightfallArt'
 import {
   canRevealSafetyWinners,
   challengeContestantIds,
@@ -137,6 +137,7 @@ import {
 } from './night'
 import {
   castleWeather,
+  castleNightShot,
   cinematicFor,
   dawnBroadcast,
   departurePowerBroadcasts,
@@ -144,7 +145,7 @@ import {
   presentationAfter,
 } from './presentation'
 import { DawnWeather } from './DawnWeather'
-import { chooseTarget, resolutionPerspective } from './strategy'
+import { banishmentOpinion } from './banishmentOpinion'
 import { advanceDayBeat } from './daySocial'
 import { advanceDayAftermath } from './dayAftermath'
 import {
@@ -424,12 +425,14 @@ export default function BetrayalsScreen({
   const playNightFilm = !utilities.preferences.reducedMotion && !systemReducedMotion
   const prepareNightfall =
     playNightFilm && (run?.phase === 'table-reveal' || run?.phase === 'cocktail')
+  const upcomingExterior = prepareNightfall && run ? castleNightShot(run, run.day) : undefined
   useEffect(() => {
-    if (!prepareNightfall) return
-    void preloadImage(nightfallArt)
-    void preloadImage(nightfallWindows)
-    void preloadImage(clearMoonSky)
-  }, [prepareNightfall])
+    if (!upcomingExterior) return
+    const { lit, unlit } = castleExteriorAngles[upcomingExterior]
+    void preloadImage(lit)
+    void preloadImage(unlit)
+    if (upcomingExterior === 'courtyard') void preloadImage(clearMoonSky)
+  }, [upcomingExterior])
   const motion = utilities.preferences.reducedMotion ? 'reduced' : undefined
   const portrait = profiles ? player?.portrait : getBetrayalsPortrait(utilities.preferences.lookId)
   const needsLook = Boolean(profiles && !portrait)
@@ -3094,18 +3097,11 @@ export default function BetrayalsScreen({
                 if (!canSocialize) return active
                 const choice =
                   kind === 'question'
-                    ? chooseTarget(
-                        resolutionPerspective(
-                          active,
-                          recipientId,
-                          activeCast
-                            .map((seat) => seat.id)
-                            .filter(
-                              (candidate) => candidate !== recipientId && candidate !== run.humanId
-                            )
-                        ),
-                        'table'
-                      )
+                    ? banishmentOpinion(
+                        active,
+                        recipientId,
+                        eligibleBanishmentTargets(active, active.humanId)
+                      )?.suspectId
                     : suspectId
                 return applySocialMove(active, token, {
                   actorId: active.humanId,

@@ -3,9 +3,9 @@ import { hasAlliance, rapport } from './perception.ts'
 import { eligibleBanishmentTargets } from './run.ts'
 import type { Run } from './run.ts'
 import { latestPact } from './social.ts'
-import { chooseTarget, resolutionPerspective } from './strategy.ts'
+import { banishmentOpinion, type VoteOpinion } from './banishmentOpinion.ts'
 
-type Contact = { speakerId: string; targetId?: string }
+type Contact = { speakerId: string; targetId?: string; voteOpinion?: VoteOpinion }
 
 export type VotePlans = {
   day: number
@@ -37,21 +37,22 @@ export function prepareVotePlans(run: Run): Run {
 
   function offer(speakerId: string) {
     const targets = eligibleBanishmentTargets(run, speakerId).filter((id) => playerTargets.has(id))
-    return chooseTarget(resolutionPerspective(run, speakerId, targets), 'table')
+    const opinion = banishmentOpinion(run, speakerId, targets)
+    return { speakerId, targetId: opinion?.suspectId, voteOpinion: opinion?.voteOpinion }
   }
 
   for (const { id } of contacts) {
     const previous = latestPact(run.social, run.humanId, id, run.day)?.suspectId
     if (!previous || previous !== run.immunityId) continue
-    const targetId = offer(id)
-    if (targetId) {
+    const replacement = offer(id)
+    if (replacement.targetId) {
       return {
         ...run,
         votePlans: {
           day: run.day,
           kind: 'change',
           previousTargetId: previous,
-          contacts: [{ speakerId: id, targetId }],
+          contacts: [replacement],
         },
       }
     }
@@ -71,9 +72,10 @@ export function prepareVotePlans(run: Run): Run {
       )
     : contacts
   for (const { id } of candidates.slice(0, 5)) {
-    const targetId = offer(id)
-    if (!targetId || proposals.some((proposal) => proposal.targetId === targetId)) continue
-    proposals.push({ speakerId: id, targetId })
+    const proposal = offer(id)
+    if (!proposal.targetId || proposals.some(({ targetId }) => targetId === proposal.targetId))
+      continue
+    proposals.push(proposal)
     if (proposals.length === 2) {
       return { ...run, votePlans: { day: run.day, kind: 'offers', contacts: proposals } }
     }
@@ -86,7 +88,7 @@ export function prepareVotePlans(run: Run): Run {
         votePlans: {
           day: run.day,
           kind: 'check-in',
-          contacts: [{ speakerId, targetId: run.dayFlow ? offer(speakerId) : undefined }],
+          contacts: [run.dayFlow ? offer(speakerId) : { speakerId }],
         },
       }
     : run

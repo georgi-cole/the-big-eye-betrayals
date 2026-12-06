@@ -212,7 +212,7 @@ function outcome(
   if (castleMoment?.response) {
     return t(
       {
-        shared: 'You had a moment to talk.',
+        shared: 'You finished the conversation.',
         guarded: 'They held back. There may be another side to hear.',
         firsthand: 'Their firsthand account is in Intel.',
         hearsay: 'Their secondhand account is in Intel.',
@@ -234,7 +234,9 @@ function outcome(
     return t('The handoff from {name} was recorded in your private notes.', { name })
   if (kind === 'shield-message') return t('You heard what {name} had to say.', { name })
   if (kind === 'table-aftermath' && response === 'engage')
-    return t('You took a moment to hear their side.')
+    return target
+      ? t('{name} went over their ballot for {target} with you.', { name, target: target.name })
+      : t('{name} heard you out and asked to start fresh before the next vote.', { name })
   if (response === 'dismiss') return t('You let {name} go.', { name })
   if (response === 'listen' && target && coordinatedVote)
     return t('You heard {name}’s plan for shifting the vote toward {target}.', {
@@ -428,9 +430,7 @@ function InboxMessage({
               <p className="inbox-item__outcome">
                 {moment?.personalDetail
                   ? t(moment.personalDetail)
-                  : moment?.reportText
-                    ? t(moment.reportText)
-                    : outcome(interaction, t)}
+                  : (moment?.reportText ?? moment?.reply ?? outcome(interaction, t))}
               </p>
             )}
           </div>

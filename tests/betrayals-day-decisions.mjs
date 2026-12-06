@@ -175,6 +175,70 @@ test('every castle scene is translated without changing guest details or deliver
   )
 })
 
+test('a guest who brings up an Immunity winner gives their take even at low trust', () => {
+  const base = getToVotePlans(seed())
+  const scene = { day: base.day, scene: 'behind-the-applause', contactId: 'pax', subjectId: 'noa' }
+  const lunch = {
+    ...base,
+    immunityId: 'noa',
+    castleMoments: [scene],
+    social: [],
+  }
+  const momentId = castleSocialMoment(lunch).id
+  assert.match(castleSocialMoment(lunch).opening, /applauded noa/)
+  const after = restore(
+    respondToIncomingInteraction(lunch, commandToken(lunch), momentId, 'ask-about')
+  )
+  assert.equal(after.social.at(-1).reaction, 'uncertain')
+  assert.equal(castleSocialMoment(after).response, 'shared')
+  assert.match(castleSocialMoment(after).reply, /noa is safe/)
+  assert.equal(castleSocialMoment(after).reportGuestId, undefined)
+
+  const earlierQuestion = applySocialMove(lunch, commandToken(lunch), {
+    actorId: lunch.humanId,
+    recipientId: 'pax',
+    suspectId: 'noa',
+    kind: 'ask-about',
+  })
+  assert.equal(earlierQuestion.social.at(-1).reaction, 'held-back')
+  const followup = respondToIncomingInteraction(
+    earlierQuestion,
+    commandToken(earlierQuestion),
+    momentId,
+    'ask-about'
+  )
+  assert.deepEqual(followup.socialWallets, earlierQuestion.socialWallets)
+  assert.deepEqual(followup.social, earlierQuestion.social)
+  assert.match(castleSocialMoment(followup).reply, /noa is safe/)
+})
+
+test('a guest who offers to compare ballots names their public vote', () => {
+  const base = seed()
+  const run = {
+    ...base,
+    phase: 'cocktail',
+    social: [],
+    castleMoments: [
+      { day: base.day, scene: 'back-of-the-room', contactId: 'pax', subjectId: 'noa' },
+    ],
+    lastTable: {
+      banishedId: 'finn',
+      tally: { finn: 2, noa: 1 },
+      revealedBallots: [{ voterId: 'pax', targetId: 'noa' }],
+      tiedByDraw: false,
+      blind: false,
+    },
+  }
+  const after = respondToIncomingInteraction(
+    run,
+    commandToken(run),
+    castleSocialMoment(run).id,
+    'debrief'
+  )
+  assert.equal(castleSocialMoment(after).response, 'shared')
+  assert.match(castleSocialMoment(after).reply, /I wrote noa/)
+})
+
 test('breakfast, lunch and the castle afternoon each resolve in the new daily schedule', () => {
   const breakfast = seed()
   assert.equal(castleSocialMoment(breakfast).title, 'At breakfast')

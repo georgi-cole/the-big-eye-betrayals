@@ -15,6 +15,7 @@ import { useAppDispatch, useAppSelector } from '../../store/hooks'
 import settingsReducer from '../../store/settingsSlice'
 import type { RootState } from '../../store/store'
 import BetrayalsScreen, { type BetrayalsPlaytestSetup } from '../BetrayalsScreen'
+import { CinematicScene, type CinematicSceneData } from '../CinematicScene'
 import { useBetrayalsLanguage } from '../localization/useBetrayalsLanguage'
 import {
   followupRun,
@@ -87,6 +88,109 @@ const checks = [
   steps: string
 }[]
 
+function newChecks(t: (source: string) => string) {
+  return [
+    {
+      title: t('Alliance vote conversations'),
+      launches: [['consultation', t('Consult Dex, Bea and Rey')]],
+      steps: t(
+        'Open your alliance and consult it. Compare each guest’s first choice and willingness to back another name. Ask a member about the vote in Social, then check their Inbox messages.'
+      ),
+    },
+    {
+      title: t('Guest-initiated conversations'),
+      launches: [
+        ['lunch-context', t('Ash asks about Mimi')],
+        ['cocktail-context', t('Blue talks after the vote')],
+      ],
+      steps: t('Ask the guest what they mean. Read how the reply follows the opening topic.'),
+    },
+    {
+      title: t('Round Table pacing'),
+      launches: [['table-pace', t('Question Pax about the vote')]],
+      steps: t(
+        'Watch the pause between messages. Use Ask at the table, select Pax, and ask for a reason. Compare the reply about Finn and Remy.'
+      ),
+    },
+    {
+      title: t('Betrayer alliances'),
+      launches: [
+        ['conclave-allies', t('Teammates only')],
+        ['mixed-allies', t('Mixed membership')],
+      ],
+      steps: t(
+        'Found an alliance with Mimi and Dex, then open Conclave planning. In Mixed membership, invite Mimi and Kian together and compare the available actions. Try Mimi and another guest to see how a refusal works.'
+      ),
+    },
+    {
+      title: t('Witnessed shield request'),
+      launches: [['shield-witness', t('Open Ash’s request')]],
+      steps: t('Read how Ash explains seeing you claim the shield.'),
+    },
+    {
+      title: t('Conclave seating'),
+      launches: [['conclave', t('Watch the Conclave')]],
+      steps: t('Compare the full table and the close-up when a guest speaks.'),
+    },
+  ] satisfies { title: string; launches: [FollowupScenario, string][]; steps: string }[]
+}
+
+function artChecks(t: (source: string) => string) {
+  return [
+    {
+      label: t('West tower at night'),
+      scene: {
+        id: 'west-night',
+        kind: 'nightfall',
+        castleNightShot: 'west-tower',
+        weather: 'snow',
+      },
+    },
+    {
+      label: t('West tower at dawn'),
+      scene: {
+        id: 'west-dawn',
+        kind: 'castle-wakes',
+        castleNightShot: 'west-tower',
+        nightWeather: 'snow',
+        weather: 'mist',
+      },
+    },
+    {
+      label: t('East wing at night'),
+      scene: { id: 'east-night', kind: 'nightfall', castleNightShot: 'east-wing', weather: 'rain' },
+    },
+    {
+      label: t('East wing at dawn'),
+      scene: {
+        id: 'east-dawn',
+        kind: 'castle-wakes',
+        castleNightShot: 'east-wing',
+        nightWeather: 'rain',
+        weather: 'clear',
+      },
+    },
+    {
+      label: t('Hotel from the foot of the bed'),
+      scene: {
+        id: 'footboard',
+        kind: 'death-letter',
+        weather: 'rain',
+        nightRoom: { angle: 'footboard', sky: 'storm', silhouette: 'narrow' },
+      },
+    },
+    {
+      label: t('Hotel from beside the bed'),
+      scene: {
+        id: 'bedside',
+        kind: 'death-letter',
+        weather: 'snow',
+        nightRoom: { angle: 'bedside', sky: 'full', silhouette: 'broad' },
+      },
+    },
+  ] satisfies { label: string; scene: CinematicSceneData }[]
+}
+
 function makePreviewStore(base: RootState) {
   const ads = adsReducer(undefined, { type: 'qa/init' })
   let used = 0
@@ -135,7 +239,8 @@ function TestSeason({ scenario, take }: { scenario: FollowupScenario; take: stri
 
 function TestCases() {
   const [search, setSearch] = useSearchParams()
-  const { language, setLanguage } = useBetrayalsLanguage()
+  const { t, language, setLanguage } = useBetrayalsLanguage()
+  const [film, setFilm] = useState<CinematicSceneData>()
   const dispatch = useAppDispatch()
   const usage = useAppSelector((state) => state.ads.dailyUsage[rechargePlacement])
   const scenario = search.get('scenario')
@@ -188,6 +293,34 @@ function TestCases() {
           </div>
         </header>
         <div className="followup-playtest__cases">
+          <section className="followup-playtest__case followup-playtest__case--wide">
+            <h2>{t('Castle and hotel artwork')}</h2>
+            <p>
+              {t(
+                'Compare the new camera angles. Watch the castle windows and weather, and the weather framed by each bedroom window.'
+              )}
+            </p>
+            <div className="followup-playtest__launches">
+              {artChecks(t).map(({ label, scene }) => (
+                <button type="button" key={scene.id} onClick={() => setFilm(scene)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </section>
+          {newChecks(t).map(({ title, launches, steps }) => (
+            <section key={title} className="followup-playtest__case">
+              <h2>{title}</h2>
+              <p>{steps}</p>
+              <div className="followup-playtest__launches">
+                {launches.map(([id, label]) => (
+                  <button type="button" key={id} onClick={() => launch(id)}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </section>
+          ))}
           {checks.map(({ title, scenarios, steps }) => (
             <section key={title} className="followup-playtest__case">
               <h2>{title}</h2>
@@ -195,7 +328,7 @@ function TestCases() {
               <div className="followup-playtest__launches">
                 {scenarios.map((scenario) => (
                   <button type="button" key={scenario} onClick={() => launch(scenario)}>
-                    {followupScenarios[scenario].title}
+                    {'title' in followupScenarios[scenario] && followupScenarios[scenario].title}
                   </button>
                 ))}
               </div>
@@ -203,6 +336,7 @@ function TestCases() {
           ))}
         </div>
       </div>
+      {film && <CinematicScene key={film.id} scene={film} onComplete={() => setFilm(undefined)} />}
     </main>
   )
 }

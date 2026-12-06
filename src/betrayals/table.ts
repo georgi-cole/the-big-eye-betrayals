@@ -23,7 +23,7 @@ import { argumentBasis, hearArgument, relationship, trackRecord } from './percep
 import { getSocialView, latestPublicCover, settleVotePacts } from './social.ts'
 import { chooseTarget, resolutionPerspective } from './strategy.ts'
 import { activeLead, canPresentEvidence, evidenceSpeech, voluntaryWitness } from './intel.ts'
-import { tableDialogue, tableExchangeDialogue } from './tableDialogue.ts'
+import { tableDialogue } from './tableDialogue.ts'
 import { specificTableObservation, tableObservation } from './tableObservations.ts'
 import {
   canPresentInvestigation,
@@ -440,7 +440,7 @@ export function tableArgumentPressure(
 export function tableDiscussion(run: Run, t = formatInvestigationMessage): TableSpeech[] {
   const tableArguments = argumentsAtTable(run)
   const ordinary = tableDialogue(run, tableArguments, t).values()
-  return tableArguments.flatMap((argument, index): TableSpeech[] => {
+  return tableArguments.flatMap((argument): TableSpeech[] => {
     if (argument.evidence) {
       const testimony = evidenceSpeech({ ...run, tableArguments: [argument] }, t)
       if (argument.speakerId === run.humanId) {
@@ -463,9 +463,6 @@ export function tableDiscussion(run: Run, t = formatInvestigationMessage): Table
             ),
           ]
         : []
-    }
-    if (argument.exchange) {
-      return tableExchangeDialogue(run, argument, tableArguments.slice(0, index), t)
     }
     const turn = ordinary.next().value
     if (!turn) return []

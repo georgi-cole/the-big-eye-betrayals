@@ -158,7 +158,8 @@ function privateSignals({ actorId, day, ownConversations, spokenReports }: Persp
       caseFor.set(suspectId, Math.max(caseFor.get(suspectId) ?? 0, 0.26))
     if (
       (kind === 'plan-diversion' ||
-        (kind === 'secret-meeting' && entry.meeting?.agenda === 'cut-loose')) &&
+        (kind === 'secret-meeting' &&
+          (entry.meeting?.agenda === 'cut-loose' || entry.meeting?.agenda === 'banish'))) &&
       entry.day === day &&
       entry.accepted
     )

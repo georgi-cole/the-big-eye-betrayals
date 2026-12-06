@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { RoundTableDiscussion } from './RoundTableDiscussion'
 import { commandToken, startRun, type Run } from './run'
@@ -132,10 +132,10 @@ describe('Round Table premium interactions', () => {
     fireEvent.click(screen.getByRole('button', { name: suspect.name }))
     fireEvent.click(screen.getByRole('button', { name: 'Ask for a reason' }))
     const question = chat().getAllByRole('article').at(-2)
-    expect(question).toHaveTextContent('what makes you suspect ' + suspect.name)
+    expect(question).toHaveTextContent(suspect.name)
     const reply = chat().getAllByRole('article').at(-1)
     expect(reply).toHaveTextContent(seats[5].name + ' replies to Georgi')
-    expect(reply).toHaveTextContent('The last ballot is where my doubts started.')
+    expect(reply).toHaveTextContent(/ballot|count|vote/u)
     expect(reply).not.toHaveTextContent(accuser.name + ' replies')
     expect(onVote).not.toHaveBeenCalled()
 
@@ -158,14 +158,45 @@ describe('Round Table premium interactions', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next action' }))
     fireEvent.click(screen.getByRole('button', { name: 'Next action' }))
     fireEvent.click(screen.getByRole('button', { name: 'Press hard' }))
-    expect(chat().getAllByRole('article').at(-1)).toHaveTextContent(
-      /Pick one argument|If a tally is all you have/
-    )
+    expect(chat().getAllByRole('article').at(-1)).toHaveTextContent(/argument|tally|ballot/u)
     expect(screen.queryByRole('button', { name: 'Ask at the table' })).not.toBeInTheDocument()
     expect(onVote).not.toHaveBeenCalled()
 
     fireEvent.click(screen.getByRole('button', { name: 'Voting' }))
     expect(onVote).toHaveBeenCalledOnce()
+  })
+
+  it('shows typing dots and leaves time to read before the next speaker', () => {
+    vi.useFakeTimers()
+    try {
+      const run = { ...discussionRun(), witnessLead: undefined, investigation: undefined }
+      render(
+        <RoundTableDiscussion
+          run={run}
+          open
+          art="/table.webp"
+          onBack={vi.fn()}
+          onListen={vi.fn()}
+          onSway={vi.fn()}
+        />
+      )
+      const chat = within(screen.getByRole('log', { name: 'Round Table conversation' }))
+      expect(chat.getByRole('status', { name: 'A guest takes the floor…' })).toBeVisible()
+      expect(chat.queryAllByRole('article')).toHaveLength(0)
+      act(() => vi.advanceTimersByTime(550))
+      expect(chat.getAllByRole('article')).toHaveLength(1)
+      act(() => vi.advanceTimersByTime(2000))
+      expect(chat.getAllByRole('article')).toHaveLength(1)
+      expect(chat.getByRole('status', { name: 'A guest takes the floor…' })).toBeVisible()
+      act(() => vi.advanceTimersByTime(6000))
+      expect(chat.getAllByRole('article')).toHaveLength(2)
+      fireEvent.click(screen.getByRole('button', { name: 'Read all' }))
+      expect(chat.getAllByRole('article')).toHaveLength(tableDiscussion(run).length)
+      expect(chat.queryByRole('status')).toBeNull()
+      expect(screen.getByRole('button', { name: 'Voting' })).toBeEnabled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('offers evidence to Reality owners and removes it if access changes', () => {

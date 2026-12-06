@@ -6,7 +6,7 @@ import { activeConfrontation } from './betrayerConfrontation.ts'
 import { getSocialView, relationship } from './perception.ts'
 import { betrayerSocialContacts } from './social.ts'
 
-export const SECRET_MEETING_AGENDAS = ['warn', 'cover', 'night', 'cut-loose'] as const
+export const SECRET_MEETING_AGENDAS = ['banish', 'warn', 'cover', 'night', 'cut-loose'] as const
 export type SecretMeetingAgenda = (typeof SECRET_MEETING_AGENDAS)[number]
 
 export type DayMeeting = {
@@ -38,14 +38,16 @@ function visiblePressure(run: Run, id: string) {
 export function secretMeetingEntries(
   run: Run,
   agenda: SecretMeetingAgenda,
-  subjectId?: string
+  subjectId?: string,
+  participants?: readonly string[]
 ): SocialEntry[] {
   const actorId = run.humanId
-  const living = new Set(run.seats.filter(({ exit }) => !exit).map(({ id }) => id))
-  const known = betrayerSocialContacts(run).filter((id) => living.has(id))
-  if (agenda === 'cut-loose' && (!subjectId || !known.includes(subjectId))) return []
-  if (agenda !== 'cut-loose' && subjectId) return []
-  const guests = known.filter((id) => id !== subjectId)
+  const known = betrayerSocialContacts(run)
+  const invited = known.filter((id) => !participants || participants.includes(id))
+  if (agenda === 'cut-loose' && (!subjectId || !invited.includes(subjectId))) return []
+  if (agenda === 'banish' && (!subjectId || known.includes(subjectId))) return []
+  if (agenda !== 'cut-loose' && agenda !== 'banish' && subjectId) return []
+  const guests = invited.filter((id) => id !== subjectId)
   if (!guests.length) return []
 
   const meeting: DayMeeting = {
@@ -105,6 +107,10 @@ export function secretMeetingReply(entry: Pick<SocialEntry, 'meeting' | 'suspect
       return entry.accepted
         ? '{person} will look for a natural moment to speak up for you.'
         : '{person} thinks stepping in would make both of you look worse.'
+    case 'banish':
+      return entry.accepted
+        ? '{person} will look for a reason to vote for {subject} that stands on its own.'
+        : '{person} thinks targeting {subject} together would draw too much attention.'
     case 'cut-loose':
       return entry.accepted
         ? '{person} is open to making a public case against {subject} if the discussion turns.'

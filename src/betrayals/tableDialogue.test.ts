@@ -3,7 +3,8 @@ import { translateBetrayals } from './localization/useBetrayalsLanguage'
 import { investigationFor } from './investigationRecords'
 import { commandToken, startRun, type Run, type TableArgument } from './run'
 import { listenToTable, recordTableExchange, tableDiscussion } from './table'
-import { tableDialogue, tableExchangeDialogue } from './tableDialogue'
+import { tableDialogue } from './tableDialogue'
+import { roundTableVoicesBg } from './localization/roundTableVoices'
 import { tableObservation } from './tableObservations'
 
 function fixture(useNames = false): Run {
@@ -55,9 +56,10 @@ describe('Round Table contextual dialogue', () => {
       stance: 'question',
       exchange: true,
     } as const
-    const [, response] = tableExchangeDialogue(run, ask, [claim])
-    expect(response.speakerId).toBe(speaker.id)
-    expect(response.argument).toContain(`${first.name}, then voted for ${second.name}`)
+    const response = tableDialogue(run, [claim, ask]).at(-1)?.reply
+    expect(response?.speakerId).toBe(speaker.id)
+    expect(response?.argument).toContain(first.name)
+    expect(response?.argument).toContain(second.name)
   })
 
   it('makes a case and presses harder on Mimi’s vote change without repeating the exchange', () => {
@@ -114,6 +116,62 @@ describe('Round Table contextual dialogue', () => {
     expect(localized[2].argument).toMatch(/Ash.*Quinn/u)
   })
 
+  it('answers a direct question with the public vote change and varies repeated topics across speakers', () => {
+    const run = fixture()
+    const [, pax, fin, remy, banished] = run.seats
+    run.lastTable = {
+      banishedId: banished.id,
+      blind: false,
+      tally: { [fin.id]: 1 },
+      tiedByDraw: false,
+      revealedBallots: [{ voterId: pax.id, targetId: fin.id }],
+    }
+    run.investigation = {
+      ...investigationFor(run),
+      votes: [{ day: 1, ballots: [{ voterId: pax.id, targetId: remy.id }] }],
+    }
+    const ask = {
+      ...caseAgainst(run.humanId, pax.id),
+      stance: 'question',
+      exchange: true,
+    } as const
+    const voices = new Set<string>()
+    for (let publicSeed = 0; publicSeed < 50; publicSeed++) {
+      const current = { ...run, publicSeed, tableArguments: [ask] }
+      const [question, response] = tableDiscussion(current)
+      expect(question.argument).toContain(fin.name)
+      expect(question.argument).toContain(remy.name)
+      expect(response.speakerId).toBe(pax.id)
+      expect(response.argument).toContain(fin.name)
+      expect(tableDiscussion(current, bg)[1].argument).toMatch(/[А-Яа-я]/u)
+      voices.add(response.argument)
+    }
+    expect(voices.size).toBe(4)
+
+    const repeatedQuestions = [
+      ...run.seats.slice(5, 8).map(({ id }) => ({
+        ...caseAgainst(id, pax.id),
+        stance: 'question' as const,
+      })),
+      ask,
+    ]
+    const responses = tableDiscussion({ ...run, tableArguments: repeatedQuestions }).filter(
+      ({ verb }) => verb === 'replies to'
+    )
+    expect(responses).toHaveLength(4)
+    expect(new Set(responses.map(({ argument }) => argument)).size).toBe(4)
+  })
+
+  it('keeps over two hundred localized templates with matching placeholders', () => {
+    const lines = Object.entries(roundTableVoicesBg)
+    expect(lines.length).toBeGreaterThan(240)
+    const slots = (text: string) => new Set(text.match(/\{\w+\}/gu))
+    for (const [source, translation] of lines) {
+      expect(slots(translation)).toEqual(slots(source))
+      expect(translation).toMatch(/[А-Яа-я]/u)
+    }
+  })
+
   it('lets the named guest challenge a forceful accusation and a connected guest defend it separately', () => {
     const run = fixture()
     const [, speaker, target, ally] = run.seats
@@ -131,9 +189,12 @@ describe('Round Table contextual dialogue', () => {
       targetId: speaker.id,
       verb: 'replies to',
     })
-    expect(speeches[2].argument).toBe(
-      `${speaker.name}, you put my name out there. Say exactly what you saw.`
-    )
+    expect(speeches[2]).toMatchObject({
+      speakerId: target.id,
+      targetId: speaker.id,
+      verb: 'questions',
+    })
+    expect(speeches[2].argument).toContain(speaker.name)
     expect(speeches[3]).toMatchObject({
       speakerId: speaker.id,
       targetId: target.id,
@@ -144,9 +205,7 @@ describe('Round Table contextual dialogue', () => {
 
     run.social = [{ day: run.day, actorId: ally.id, recipientId: target.id, kind: 'rapport' }]
     const defense = { ...caseAgainst(ally.id, target.id), stance: 'defend' } as const
-    expect(tableDialogue(run, [accusation, defense])[1].argument).toContain(
-      `I spoke with ${target.name} today. ${speaker.name}`
-    )
+    expect(tableDialogue(run, [accusation, defense])[1].argument).toContain(target.name)
   })
 
   it('lets the accuser answer a question about another guest, in either language', () => {
@@ -158,9 +217,8 @@ describe('Round Table contextual dialogue', () => {
 
     const [opening, reply] = tableDiscussion(run).slice(-2)
     expect(opening).toMatchObject({ speakerId: questioner.id, targetId: accuser.id })
-    expect(opening.argument).toBe(
-      `${accuser.name}, what would change your mind about ${suspect.name}?`
-    )
+    expect(opening.argument).toContain(accuser.name)
+    expect(opening.argument).toContain(suspect.name)
     expect(reply).toMatchObject({
       speakerId: accuser.id,
       targetId: questioner.id,

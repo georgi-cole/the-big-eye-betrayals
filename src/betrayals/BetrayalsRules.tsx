@@ -156,6 +156,11 @@ function HandbookSpecials() {
         </p>
         <p>
           {t(
+            'Known Conclave teammates accept your alliance invitations. An alliance with only known teammates can privately plan a banishment, coordinate public cover or compare targets for the night. When other guests join a regular alliance, the usual discussion and management actions apply.'
+          )}
+        </p>
+        <p>
+          {t(
             'Everyone hears the Round Table discussion. Arrange witnesses, consult allies and trade Night Shields before the Table opens. You can call a prepared witness during the public discussion.'
           )}
         </p>
@@ -169,7 +174,7 @@ function HandbookSpecials() {
         </p>
         <p>
           {t(
-            'When Shield Trial winners are hidden, you can watch an ad on the results screen to see privately who earned them. If you skip, any unrevealed winners stay hidden. Guests can pass shields to someone else afterward.'
+            'When Shield Trial results are private, you can watch an ad on the results screen to see who earned the shields. Even with private results, an ally who sees you collect a shield may ask you for it. Guests can pass shields to someone else afterward.'
           )}
         </p>
         <p>{t('A guest who gives you a Night Shield will not ask you for one that evening.')}</p>

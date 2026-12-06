@@ -201,6 +201,58 @@ describe('Betrayals private conversations', () => {
     expect(share.queryByText(/Earn|\+\d+/)).toBeNull()
   })
 
+  it('offers Conclave plans only for a private teammate alliance', () => {
+    const onGeneralMove = vi.fn()
+    const { alliance } = formedAlliance
+    const ordinaryAlliance = {
+      ...formedAlliance,
+      alliance: {
+        ...alliance!,
+        id: 'gallery',
+        name: 'The Gallery',
+        memberIds: ['human', 'ren', 'opal'],
+      },
+    }
+    render(
+      <BetrayalsSocialPanel
+        hasRealityMode
+        actorId="human"
+        prospects={prospects}
+        resources={resources}
+        day={2}
+        phase="social"
+        betrayerContactIds={['ren', 'sable']}
+        onClose={vi.fn()}
+        onMove={vi.fn()}
+        onGeneralMove={onGeneralMove}
+        onAllianceChange={vi.fn()}
+        conversation={[
+          { ...formedAlliance, alliance: { ...alliance!, conclave: true } },
+          ordinaryAlliance,
+        ]}
+      />
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'The Lanterns' }))
+    const privateActions = within(screen.getByRole('region', { name: 'Conclave alliance actions' }))
+    expect(privateActions.queryByRole('button', { name: /Consult Alliance/ })).toBeNull()
+    fireEvent.click(privateActions.getByRole('button', { name: /Conclave planning/ }))
+    fireEvent.click(privateActions.getByRole('button', { name: 'Plan a banishment' }))
+    const targets = within(privateActions.getByRole('group', { name: 'Choose a vote target' }))
+    expect(targets.queryByRole('button', { name: 'Ren' })).toBeNull()
+    fireEvent.click(targets.getByRole('button', { name: 'Opal' }))
+    fireEvent.click(privateActions.getByRole('button', { name: 'Meet in secret' }))
+    expect(onGeneralMove).toHaveBeenCalledWith('secret-meeting', [], {
+      agenda: 'banish',
+      allianceId: 'lanterns',
+      subjectId: 'opal',
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'The Gallery' }))
+    const regularActions = within(screen.getByRole('region', { name: 'Alliance actions' }))
+    expect(regularActions.queryByRole('button', { name: /Conclave planning/ })).toBeNull()
+    expect(regularActions.getByRole('button', { name: /Consult Alliance/ })).toBeVisible()
+    expect(regularActions.getByRole('button', { name: /Sway the vote/ })).toBeVisible()
+  })
+
   it('chooses a consultation group without requiring a target and gives sway its own flow', () => {
     const onGeneralMove = vi.fn()
     render(

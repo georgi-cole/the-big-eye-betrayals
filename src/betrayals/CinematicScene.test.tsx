@@ -736,6 +736,61 @@ describe('Betrayals cinematic scenes', () => {
     expect(new Set(shots).size).toBe(3)
   })
 
+  it.each([
+    ['west-tower', 'west'],
+    ['east-wing', 'east'],
+  ] as const)('uses separate %s art and window layers during dawn weather', (shot, angle) => {
+    const { container } = render(
+      <CinematicScene
+        scene={{
+          id: 'alternate-dawn',
+          kind: 'castle-wakes',
+          castleNightShot: shot,
+          nightWeather: 'snow',
+          weather: 'mist',
+        }}
+        onComplete={vi.fn()}
+      />
+    )
+    expect(container.querySelector('.betrayals-nightfall__plane > img')).toHaveAttribute(
+      'src',
+      expect.stringContaining('castle-nightfall-' + angle + '.webp')
+    )
+    expect(container.querySelector('.betrayals-nightfall__windows')).toHaveAttribute(
+      'src',
+      expect.stringContaining('castle-nightfall-' + angle + '-unlit.webp')
+    )
+    expect(container.querySelector('[data-weather-particles="snow"]')).toBeInTheDocument()
+    expect(container.querySelector('[data-weather-particles="mist"]')).toBeInTheDocument()
+  })
+
+  it.each(['footboard', 'bedside'] as const)(
+    'keeps rain inside the %s shot’s bedroom window',
+    (angle) => {
+      vi.useFakeTimers()
+      const { container } = render(
+        <CinematicScene
+          scene={{
+            id: 'alternate-hotel',
+            kind: 'death-letter',
+            nightRoom: { angle, sky: 'storm', silhouette: 'narrow' },
+          }}
+          onComplete={vi.fn()}
+        />
+      )
+      act(() => vi.advanceTimersByTime(2200))
+      const bedroom = container.querySelector('.betrayals-hotel__bedroom')
+      expect(bedroom).toHaveAttribute('data-angle', angle)
+      expect(bedroom?.querySelector('img')).toHaveAttribute(
+        'src',
+        expect.stringContaining('asleep-' + angle + '.webp')
+      )
+      expect(
+        bedroom?.querySelector('.betrayals-hotel__window [data-weather-particles="rain"]')
+      ).toBeInTheDocument()
+    }
+  )
+
   it('skips the castle transition without waiting when motion is reduced', () => {
     vi.useFakeTimers()
     const onComplete = vi.fn()
@@ -861,6 +916,9 @@ describe('Betrayals cinematic scenes', () => {
       expect(sleeping.weather).toBe(recalled.weather)
       return sleeping.nightRoom!
     })
+    expect(new Set(rooms.map(({ angle }) => angle))).toEqual(
+      new Set([undefined, 'footboard', 'bedside'])
+    )
     expect(new Set(rooms.map(({ sky }) => sky)).size).toBe(6)
     expect(new Set(rooms.map(({ sky, silhouette }) => sky + ':' + silhouette)).size).toBe(12)
   })

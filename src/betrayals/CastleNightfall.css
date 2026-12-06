@@ -18,14 +18,8 @@
   filter: brightness(var(--night-brightness)) saturate(var(--night-saturation));
 }
 
-.betrayals-nightfall[data-shot='west-tower'] .betrayals-nightfall__plane {
-  translate: -46% -49%;
-  scale: 1.12;
-}
-
-.betrayals-nightfall[data-shot='east-wing'] .betrayals-nightfall__plane {
-  translate: -58% -51%;
-  scale: 1.2;
+.betrayals-nightfall:not([data-shot='courtyard']) .betrayals-nightfall__plane {
+  translate: -50% -50%;
 }
 
 .betrayals-nightfall__plane img {
@@ -39,14 +33,6 @@
 .betrayals-nightfall[data-weather='snow'] {
   --night-brightness: 0.78;
   --night-saturation: 0.84;
-}
-
-.betrayals-nightfall[data-shot='west-tower'] {
-  --night-saturation: 0.72;
-}
-
-.betrayals-nightfall[data-shot='east-wing'] {
-  --night-saturation: 1.2;
 }
 
 .betrayals-nightfall__windows {
@@ -69,18 +55,16 @@
   clip-path: inset(54% 38.9% 38% 48.5%);
 }
 
-.betrayals-nightfall[data-shot='west-tower'] [data-wing='west'],
-.betrayals-nightfall[data-shot='east-wing'] [data-wing='keep'] {
-  --switch-off: 1620ms;
+.betrayals-nightfall:not([data-shot='courtyard']) [data-wing='west'] {
+  clip-path: inset(44% 64% 36% 0);
 }
 
-.betrayals-nightfall[data-shot='west-tower'] [data-wing='keep'],
-.betrayals-nightfall[data-shot='east-wing'] [data-wing='east'] {
-  --switch-off: 560ms;
+.betrayals-nightfall:not([data-shot='courtyard']) [data-wing='keep'] {
+  clip-path: inset(44% 33% 36% 36%);
 }
 
-.betrayals-nightfall[data-shot='east-wing'] [data-wing='west'] {
-  --switch-off: 1090ms;
+.betrayals-nightfall:not([data-shot='courtyard']) [data-wing='east'] {
+  clip-path: inset(44% 0 36% 67%);
 }
 
 .betrayals-nightfall__moon {

@@ -22,6 +22,58 @@ import { settingsAndStoreBg } from './settingsAndStoreBg'
 import { betrayalsSocialBg } from './socialBg'
 import { dayMeetingsBg } from './dayMeetingsBg'
 
+const qaFollowupBg = Object.fromEntries([
+  ['Alliance vote conversations', 'Разговори за гласуването в съюза'],
+  ['Consult Dex, Bea and Rey', 'Посъветвай се с Декс, Беа и Рей'],
+  [
+    'Open your alliance and consult it. Compare each guest’s first choice and willingness to back another name. Ask a member about the vote in Social, then check their Inbox messages.',
+    'Отвори съюза и се посъветвай с него. Сравни първия избор на всеки и готовността му да подкрепи друг кандидат. Попитай член за вота в „Социални“ и провери входящите съобщения.',
+  ],
+  ['Guest-initiated conversations', 'Разговори, започнати от гостите'],
+  ['Ash asks about Mimi', 'Аш пита за Мими'],
+  ['Blue talks after the vote', 'Блу говори след вота'],
+  [
+    'Ask the guest what they mean. Read how the reply follows the opening topic.',
+    'Попитай госта какво има предвид. Виж как отговорът продължава започнатата тема.',
+  ],
+  ['Round Table pacing', 'Темпо на Кръглата маса'],
+  ['Question Pax about the vote', 'Попитай Пакс за вота'],
+  [
+    'Watch the pause between messages. Use Ask at the table, select Pax, and ask for a reason. Compare the reply about Finn and Remy.',
+    'Проследи паузата между репликите. Избери въпрос на масата, посочи Пакс и попитай за причината. Сравни отговора за Фин и Реми.',
+  ],
+  ['Betrayer alliances', 'Съюзи на предателите'],
+  ['Teammates only', 'Само съотборници'],
+  ['Mixed membership', 'Смесен съюз'],
+  [
+    'Found an alliance with Mimi and Dex, then open Conclave planning. In Mixed membership, invite Mimi and Kian together and compare the available actions. Try Mimi and another guest to see how a refusal works.',
+    'Основи съюз с Мими и Декс и отвори планирането на Конклава. В смесения сценарий покани Мими и Киан заедно и сравни действията. Опитай с Мими и друг гост, за да видиш какво става при отказ.',
+  ],
+  ['Witnessed shield request', 'Молба от свидетел на награждаването'],
+  ['Open Ash’s request', 'Отвори молбата на Аш'],
+  [
+    'Read how Ash explains seeing you claim the shield.',
+    'Прочети как Аш обяснява, че те е видял да вземаш щита.',
+  ],
+  ['Conclave seating', 'Гости на масата на Конклава'],
+  ['Watch the Conclave', 'Виж Конклава'],
+  [
+    'Compare the full table and the close-up when a guest speaks.',
+    'Сравни общия план и близкия кадър на говорещия гост.',
+  ],
+  ['West tower at night', 'Западната кула през нощта'],
+  ['West tower at dawn', 'Западната кула по изгрев'],
+  ['East wing at night', 'Източното крило през нощта'],
+  ['East wing at dawn', 'Източното крило по изгрев'],
+  ['Hotel from the foot of the bed', 'Хотелската стая откъм краката на леглото'],
+  ['Hotel from beside the bed', 'Хотелската стая отстрани на леглото'],
+  ['Castle and hotel artwork', 'Илюстрации на замъка и хотела'],
+  [
+    'Compare the new camera angles. Watch the castle windows and weather, and the weather framed by each bedroom window.',
+    'Сравни новите ракурси. Проследи прозорците на замъка и времето навън, както и гледката през прозореца на всяка спалня.',
+  ],
+])
+
 export const betrayalsBg: Readonly<Record<string, string>> = {
   ...betrayalsStrategyChallengesBg,
   ...characterPersonalityBg,
@@ -53,6 +105,7 @@ export const betrayalsBg: Readonly<Record<string, string>> = {
     'Open Castle QA': 'Отвори тестовото меню на замъка',
   }),
   ...(IS_BETRAYALS_QA_BUILD && {
+    ...qaFollowupBg,
     'Simulate top-up': 'Симулирай зареждане',
     'QA Eyeros top-up: {title} added.': 'Тестово зареждане. Добавени са {title}.',
   }),

@@ -38,7 +38,12 @@ import {
   rapport,
 } from './social.ts'
 import { recordSocialWallet } from './socialResources.ts'
-import { chooseTarget, resolutionPerspective } from './strategy.ts'
+import {
+  banishmentOpinion,
+  opinionChangeCopy,
+  opinionVoice,
+  type VoteOpinion,
+} from './banishmentOpinion.ts'
 import { voteOfferId } from './votePlans.ts'
 import { publicTableMemory, tableAftermathFor } from './tableConsequences.ts'
 import { getCastleVoiceProfile } from './characterPersonality.ts'
@@ -73,6 +78,7 @@ export type IncomingInteraction = {
   required?: boolean
   policy?: 'reply-required' | 'acknowledgement-required'
   voteAgreement?: 'current' | 'spent'
+  voteOpinion?: VoteOpinion
   coordinatedVote?: boolean
   castleMoment?: ReturnType<typeof castleSocialMoment>
   shieldFollowUp?: ReturnType<typeof shieldFollowUpFor>
@@ -93,7 +99,9 @@ const lines: Record<
   | 'shield-question'
   | 'visible-night-shield-question'
   | 'vote-change'
-  | 'shield-request',
+  | 'shield-request'
+  | 'witnessed-shield-request'
+  | 'public-shield-request',
   VariantFamily[]
 > = {
   confidence: [
@@ -190,14 +198,42 @@ const lines: Record<
       'shield-request-direct',
       ['direct', 'strategic'],
       [
-        'I think I’m exposed tonight. Would you trust me with your Night Shield?',
-        'If you can spare your shield, I could use it tonight. This stays between us.',
+        'If you picked up a Night Shield, would you trust me with it tonight?',
+        'If you came away with a shield and can spare it, I could use it tonight.',
       ]
     ),
     family(
       'shield-request-quiet',
       ['sincere', 'soft'],
-      ['I could use your help getting through tonight. Would you pass me your shield?']
+      ['If you won a Night Shield, would you consider passing it to me?']
+    ),
+  ],
+  'witnessed-shield-request': [
+    family(
+      'witnessed-shield-request',
+      ['direct', 'strategic'],
+      [
+        'I saw you take a Night Shield when the others were leaving. I’ll keep it to myself. If you still have it, would you pass it to me?',
+        'I caught a glimpse when you picked up your shield. Your secret is safe with me. Any chance you could spare it?',
+      ]
+    ),
+    family(
+      'witnessed-shield-request-quiet',
+      ['sincere', 'soft'],
+      [
+        'I was close enough to see you collect a shield. I haven’t told anyone. Would you let me hold it tonight?',
+        'I saw the shield go into your hand. I’ll let you decide who else knows. Could I borrow it for tonight?',
+      ]
+    ),
+  ],
+  'public-shield-request': [
+    family(
+      'public-shield-request',
+      ['direct', 'strategic'],
+      [
+        'I saw your name on the Safety results. If you still have the shield, would you give it to me?',
+        'We all saw you win a Night Shield. If you’re willing to part with it, I could use it tonight.',
+      ]
     ),
   ],
   'shield-question': [
@@ -283,7 +319,26 @@ const conclaveTeammateLines: Record<keyof typeof lines, VariantFamily[]> = {
       'conclave-shield-request',
       ['direct', 'strategic'],
       [
-        'Could you pass me your Night Shield? I could offer it to someone who might back us at the Table.',
+        'If you have a Night Shield to spare, I could offer it to someone who might back us at the Table.',
+      ]
+    ),
+  ],
+  'witnessed-shield-request': [
+    family(
+      'conclave-witnessed-shield-request',
+      ['direct', 'strategic'],
+      [
+        'I saw you pick up your shield. I’ll keep that between us. If you can spare it, I could use it to win someone over before the vote.',
+        'I was there when you took the shield. I’ll keep quiet. Could you pass it to me so I can offer someone a reason to back us?',
+      ]
+    ),
+  ],
+  'public-shield-request': [
+    family(
+      'conclave-public-shield-request',
+      ['direct', 'strategic'],
+      [
+        'Everyone saw you win. If you still have the shield, could you pass it to me? I could use it to win someone over before the vote.',
       ]
     ),
   ],
@@ -365,7 +420,8 @@ function shieldInteractions(run: Run): IncomingInteraction[] {
   }
 
   if (!nightShieldWindowOpen(run)) return messages
-  const requestId = run.private.safetyStandings?.requestId
+  const standings = run.private.safetyStandings
+  const requestId = standings?.requestId
   const requester = run.phase === 'shield-deals' && guests.get(requestId ?? '')
   const requestKey = `${run.day}:shield-request`
   const reply = run.incomingResponses?.[requestKey]
@@ -383,7 +439,15 @@ function shieldInteractions(run: Run): IncomingInteraction[] {
         kind: 'shield-request',
         required: run.dayFlow?.castleDay,
         speaker: requester,
-        text: phaseLine(run, requester.id, 'shield-request'),
+        text: phaseLine(
+          run,
+          requester.id,
+          standings?.requestSawAward
+            ? 'witnessed-shield-request'
+            : publicNightShieldWinners(run).includes(run.humanId)
+              ? 'public-shield-request'
+              : 'shield-request'
+        ),
         response: reply,
       },
     ]
@@ -439,7 +503,7 @@ function afterImmunityInteractions(run: Run): IncomingInteraction[] {
   const eligible = eligibleBanishmentTargets(run, run.humanId)
   const guest = (id?: string) => run.seats.find((seat) => seat.id === id && !seat.exit)
   const previous = guest(plans.previousTargetId)
-  return plans.contacts.flatMap(({ speakerId, targetId }, index) => {
+  return plans.contacts.flatMap(({ speakerId, targetId, voteOpinion }, index) => {
     const speaker = guest(speakerId)
     const target = guest(targetId)
     if (!speaker || (targetId && (!target || !eligible.includes(targetId)))) return []
@@ -449,7 +513,16 @@ function afterImmunityInteractions(run: Run): IncomingInteraction[] {
       plans.kind === 'change' &&
       run.dayFlow?.castleDay &&
       latestPact(run.social, run.humanId, speakerId, run.day)?.suspectId
-    const text = phaseLine(run, speakerId, plans.kind === 'change' ? 'vote-change' : kind)
+    const explainedChange = opinionChangeCopy(
+      voteOpinion?.change,
+      opinionVoice({ day: run.day, actorId: speakerId, recipientId: run.humanId })
+    )
+    const oldTarget =
+      guest(voteOpinion?.previousId) ??
+      run.seats.find(({ id }) => id === voteOpinion?.previousId) ??
+      previous
+    const text =
+      explainedChange ?? phaseLine(run, speakerId, plans.kind === 'change' ? 'vote-change' : kind)
     return [
       {
         id,
@@ -462,6 +535,7 @@ function afterImmunityInteractions(run: Run): IncomingInteraction[] {
         ),
         speaker,
         target,
+        voteOpinion,
         title:
           plans.kind === 'change'
             ? 'Change of Plan'
@@ -469,7 +543,8 @@ function afterImmunityInteractions(run: Run): IncomingInteraction[] {
               ? 'Two Offers'
               : undefined,
         text: text
-          .replace('{previous}', () => previous?.name ?? 'Our first pick')
+          .replace('{previous}', () => oldTarget?.name ?? 'Our first pick')
+          .replace('{subject}', () => target?.name ?? 'that guest')
           .replace('{target}', () => target?.name ?? 'that guest'),
         response: run.incomingResponses?.[id],
       },
@@ -497,6 +572,11 @@ function ordinaryIncomingInteractions(run: Run): IncomingInteraction[] {
     speaker,
     reaction: tableAftermathFor(earlierRun, speaker.id),
   }))
+  const ballots = run.lastTable?.blind === false ? run.lastTable.revealedBallots : undefined
+  const ballotTarget = (id: string) => {
+    const targetId = ballots?.find(({ voterId }) => voterId === id)?.targetId
+    return run.seats.find(({ id }) => id === targetId)
+  }
   const explanation = aftermath
     .map(({ speaker, reaction }) => ({
       speaker,
@@ -519,6 +599,7 @@ function ordinaryIncomingInteractions(run: Run): IncomingInteraction[] {
       id,
       kind: 'table-aftermath',
       speaker,
+      target: ballotTarget(speaker.id),
       text: teammate
         ? 'Can we talk about yesterday? I want to know if that was the plan or if I need to watch my back with you.'
         : voted
@@ -541,6 +622,7 @@ function ordinaryIncomingInteractions(run: Run): IncomingInteraction[] {
         id,
         kind: 'table-aftermath',
         speaker: followUp,
+        target: ballotTarget(followUp.id),
         text: 'I wrote your name down yesterday. If you have a minute, I want to tell you why.',
         response: run.incomingResponses?.[id],
       })
@@ -592,20 +674,15 @@ function ordinaryIncomingInteractions(run: Run): IncomingInteraction[] {
     else if (trust >= 0.12 && !hasAlliance(earlier, run.humanId, speaker.id)) kind = 'alliance'
 
     const candidates = active.filter(({ id }) => id !== speaker.id)
-    const targetId =
-      kind === 'vote-plan' &&
-      chooseTarget(
-        {
-          ...resolutionPerspective(
+    const opinion =
+      kind === 'vote-plan'
+        ? banishmentOpinion(
             earlierRun,
             speaker.id,
             candidates.map(({ id }) => id)
-          ),
-          ownConversations: prior,
-        },
-        'table'
-      )
-    const target = candidates.find(({ id }) => id === targetId)
+          )
+        : undefined
+    const target = candidates.find(({ id }) => id === opinion?.suspectId)
     if (kind === 'vote-plan' && !target) kind = 'confidence'
     const voice = getCastleVoiceProfile(speaker.id)
     const { text } = pickVariantText(
@@ -615,12 +692,21 @@ function ordinaryIncomingInteractions(run: Run): IncomingInteraction[] {
       Number(hasTalked),
       random
     )
+    const changed = opinionChangeCopy(
+      opinion?.voteOpinion.change,
+      opinionVoice({ day: run.day, actorId: speaker.id, recipientId: run.humanId })
+    )
+    const previous = run.seats.find(({ id }) => id === opinion?.voteOpinion.previousId)
     return {
       id,
       kind,
       speaker: { id: speaker.id, name: speaker.name, portrait: speaker.portrait },
       target: target && { id: target.id, name: target.name, portrait: target.portrait },
-      text: text.replace('{target}', () => target?.name ?? 'that guest'),
+      voteOpinion: opinion?.voteOpinion,
+      text: (changed ?? text)
+        .replace('{target}', () => target?.name ?? 'that guest')
+        .replace('{subject}', () => target?.name ?? 'that guest')
+        .replace('{previous}', () => previous?.name ?? 'Our first pick'),
       response: run.incomingResponses?.[id],
     }
   })
@@ -741,10 +827,21 @@ function responseEntry(
   if (kind === 'vote-plan' && target) {
     if (answer !== 'engage') {
       if (encounter.coordinatedVote) return
-      return { ...participants, kind: 'question', suspectId: target.id }
+      return {
+        ...participants,
+        kind: 'question',
+        suspectId: target.id,
+        voteOpinion: encounter.voteOpinion,
+      }
     }
     if (encounter.voteAgreement === 'current') return
-    return { ...participants, kind: 'vote-plan', suspectId: target.id, accepted: true }
+    return {
+      ...participants,
+      kind: 'vote-plan',
+      suspectId: target.id,
+      accepted: true,
+      voteOpinion: encounter.voteOpinion,
+    }
   }
   if (answer === 'listen') return
   if (kind === 'table-aftermath')

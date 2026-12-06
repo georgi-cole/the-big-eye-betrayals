@@ -772,6 +772,19 @@
   );
 }
 
+.betrayals-hotel__bedroom[data-angle] {
+  width: max(100cqw, calc(100cqh * 510 / 766));
+  aspect-ratio: 510 / 766;
+}
+
+.betrayals-hotel__bedroom[data-angle='footboard'] .betrayals-hotel__window {
+  inset: 7% 3% 47% 56%;
+}
+
+.betrayals-hotel__bedroom[data-angle='bedside'] .betrayals-hotel__window {
+  inset: 5% 50% 45% 5%;
+}
+
 .betrayals-hotel__bedroom[data-weather='mist'] .betrayals-hotel__window {
   background: linear-gradient(0deg, #b3c5d84d, transparent 72%);
 }

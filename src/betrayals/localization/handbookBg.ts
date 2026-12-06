@@ -60,6 +60,8 @@ export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
     '„Дъска под напрежение“ продължава до 150 секунди. При равно време решава оставащата стабилност, а после времето в зелената зона. При пълно равенство се тегли жребий.',
   'An invitation needs the group’s approval and the guest’s consent. The leader breaks tied admission votes. Consult Alliance lets each member share a private view of the current phase.':
     'За покана са нужни одобрението на съюза и съгласието на госта. При равенство решава лидерът. При консултация всеки съюзник може да сподели насаме мнението си за текущия етап.',
+  'Known Conclave teammates accept your alliance invitations. An alliance with only known teammates can privately plan a banishment, coordinate public cover or compare targets for the night. When other guests join a regular alliance, the usual discussion and management actions apply.':
+    'Познатите ти съучастници от Конклава приемат поканите ти за съюз. В съюз само с познати съучастници можете насаме да планирате прогонване, да се уговорите как да се защитите пред останалите или да обсъдите цели за нощта. В обикновения съюз с други гости важат обичайните действия за обсъждане и управление.',
   'Sway the vote lets you make a case to your alliance before the Round Table. Each member can agree, push back or keep their own view.':
     'С „Повлияй на вота“ можеш да изложиш аргументи пред съюза си преди Кръглата маса. Всеки може да се съгласи, да възрази или да остане на своето мнение.',
   'Use Secret meeting in Social to speak in daylight with the Betrayers you know. You can share a warning, arrange cover, compare night options or ask for support against a teammate.':
@@ -67,8 +69,8 @@ export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
   'Shields and immunity': 'Щитове и имунитет',
   'Full Immunity makes you safe at the Round Table and at night. A Night Shield protects against the Conclave’s attack.':
     'Пълният имунитет те пази на Кръглата маса и през нощта. Нощният щит те пази от нападението на Конклава.',
-  'When Shield Trial winners are hidden, you can watch an ad on the results screen to see privately who earned them. If you skip, any unrevealed winners stay hidden. Guests can pass shields to someone else afterward.':
-    'Ако победителите в изпитанието за щит са скрити, можеш да гледаш реклама на екрана с резултатите, за да разбереш насаме кой е спечелил щитовете. Ако я пропуснеш, неразкритите победители остават в тайна. След това гостите могат да предадат щитовете си на друг.',
+  'When Shield Trial results are private, you can watch an ad on the results screen to see who earned the shields. Even with private results, an ally who sees you collect a shield may ask you for it. Guests can pass shields to someone else afterward.':
+    'Когато резултатите от изпитанието за щит са поверителни, можеш да гледаш реклама на екрана с резултатите, за да видиш кой е спечелил щитовете. Дори при поверителни резултати съюзник, който те види да вземаш щит, може да ти го поиска. Гостите могат да предадат щитовете си на друг.',
   'A guest who gives you a Night Shield will not ask you for one that evening.':
     'Гост, който ти е дал нощен щит, няма да ти поиска такъв същата вечер.',
   'Social resources': 'Ресурси за общуване',

@@ -26,7 +26,8 @@ import { WeatherAtmosphere } from './WeatherAtmosphere'
 import { ConclaveFilm } from './ConclaveFilm'
 import { RecruitmentReplyShot, RecruitmentVisitor } from './RecruitmentCinematic'
 import { recruitmentDeclineLabel, type RecruitmentKind } from './recruitment'
-import { CastleNightfall, nightfallArt } from './CastleNightfall'
+import { CastleNightfall } from './CastleNightfall'
+import { nightfallArt } from './castleNightfallArt'
 import {
   conclaveCueVolume,
   conclaveOpeningBeats,
@@ -397,7 +398,7 @@ function hotelShot(
   if (beat === 1) {
     const { sky = 'full', silhouette = 'narrow' } = nightRoom ?? {}
     return {
-      src: hotelArt + 'asleep-' + silhouette + '-' + sky + '.webp',
+      src: hotelArt + 'asleep-' + (nightRoom?.angle ?? silhouette + '-' + sky) + '.webp',
       fallback: hotelArt + 'asleep-narrow-full.webp',
     }
   }
@@ -443,7 +444,8 @@ function HotelCamera({
   const cutout = composeGuest && lookId && !cutoutFailed ? seatedCutout(lookId) : undefined
   const reader = composeGuest && (cutout?.src ?? portrait)
   const sleepingRoom = beat === 1 && current !== corridor
-  const sky = current === shot.fallback ? 'full' : (nightRoom?.sky ?? 'full')
+  const isOriginalShot = current === shot.src
+  const sky = isOriginalShot ? (nightRoom?.sky ?? 'full') : 'full'
   const outside = sky === 'storm' ? 'rain' : (weather ?? 'clear')
   const backdrop = (
     <img
@@ -467,7 +469,12 @@ function HotelCamera({
       aria-hidden="true"
     >
       {sleepingRoom ? (
-        <div className="betrayals-hotel__bedroom" data-sky={sky} data-weather={outside}>
+        <div
+          className="betrayals-hotel__bedroom"
+          data-sky={sky}
+          data-weather={outside}
+          data-angle={isOriginalShot ? nightRoom?.angle : undefined}
+        >
           {backdrop}
           <div className="betrayals-hotel__window">
             <WeatherAtmosphere weather={outside} reducedMotion={reducedMotion} strength={1.45} />

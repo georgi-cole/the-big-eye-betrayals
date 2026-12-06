@@ -76,6 +76,7 @@ export type SocialReaction =
   | 'banish'
 
 export type CastleAlliance = {
+  conclave?: true
   id: string
   name: string
   leaderId: string
@@ -131,6 +132,7 @@ export type SocialEntry = {
   shieldPlan?: NightShieldPlan
   accepted?: boolean
   alliance?: CastleAlliance
+  voteOpinion?: import('./banishmentOpinion.ts').VoteOpinion
   consultation?: import('./allianceConsultation.ts').AllianceConsultationTopic
   meeting?: import('./dayMeetings.ts').DayMeeting
   allianceChange?: import('./allianceRecords.ts').CastleAllianceChange
@@ -236,6 +238,7 @@ export type Run = {
       rewardedReveal?: true
       rows: SafetyStanding[]
       requestId?: string
+      requestSawAward?: true
       dealsClosed?: true
     }
     pendingTable?: TableReceipt
