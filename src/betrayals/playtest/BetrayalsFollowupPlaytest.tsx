@@ -88,6 +88,16 @@ const checks = [
   steps: string
 }[]
 
+function conclaveCheck(t: (source: string) => string) {
+  return {
+    title: t('Conclave action cards'),
+    launches: [['conclave-cards', t('Open the Conclave alliance')]],
+    steps: t(
+      'Choose a card and select a target if prompted. Return to this menu to try another action.'
+    ),
+  } satisfies { title: string; launches: [FollowupScenario, string][]; steps: string }
+}
+
 function newChecks(t: (source: string) => string) {
   return [
     {
@@ -119,7 +129,7 @@ function newChecks(t: (source: string) => string) {
         ['mixed-allies', t('Mixed membership')],
       ],
       steps: t(
-        'Found an alliance with Mimi and Dex, then open Conclave planning. In Mixed membership, invite Mimi and Kian together and compare the available actions. Try Mimi and another guest to see how a refusal works.'
+        'Found an alliance with Mimi and Dex, then open it to see the separate Conclave action cards. In Mixed membership, invite Mimi and Kian together and compare the available actions. Try Mimi and another guest to see how a refusal works.'
       ),
     },
     {
@@ -137,6 +147,52 @@ function newChecks(t: (source: string) => string) {
 
 function artChecks(t: (source: string) => string) {
   return [
+    {
+      label: t('Ridge view at night'),
+      scene: { id: 'ridge-night', kind: 'nightfall', castleNightShot: 'ridge', weather: 'mist' },
+    },
+    {
+      label: t('Ridge view at dawn'),
+      scene: {
+        id: 'ridge-dawn',
+        kind: 'castle-wakes',
+        castleNightShot: 'ridge',
+        nightWeather: 'mist',
+        weather: 'clear',
+      },
+    },
+    {
+      label: t('Castle gate at night'),
+      scene: { id: 'gate-night', kind: 'nightfall', castleNightShot: 'gate', weather: 'rain' },
+    },
+    {
+      label: t('Castle gate at dawn'),
+      scene: {
+        id: 'gate-dawn',
+        kind: 'castle-wakes',
+        castleNightShot: 'gate',
+        nightWeather: 'rain',
+        weather: 'snow',
+      },
+    },
+    {
+      label: t('Hotel from above'),
+      scene: {
+        id: 'hotel-overhead',
+        kind: 'death-letter',
+        weather: 'mist',
+        nightRoom: { angle: 'overhead', sky: 'quarter', silhouette: 'narrow' },
+      },
+    },
+    {
+      label: t('Hotel at pillow height'),
+      scene: {
+        id: 'hotel-pillow',
+        kind: 'death-letter',
+        weather: 'rain',
+        nightRoom: { angle: 'pillow', sky: 'storm', silhouette: 'broad' },
+      },
+    },
     {
       label: t('Courtyard at night'),
       scene: {
@@ -264,6 +320,9 @@ function TestCases() {
   const usage = useAppSelector((state) => state.ads.dailyUsage[rechargePlacement])
   const scenario = search.get('scenario')
   const take = search.get('take')
+  const focus = search.get('focus')
+  const conclaveAndArt = focus === 'conclave-art'
+  const focused = focus === 'latest' || conclaveAndArt
 
   useEffect(() => {
     try {
@@ -278,7 +337,7 @@ function TestCases() {
   }
 
   function launch(scenario: FollowupScenario) {
-    setSearch({ scenario, take: crypto.randomUUID() })
+    setSearch({ scenario, take: crypto.randomUUID(), ...(focus ? { focus } : {}) })
   }
 
   return (
@@ -287,8 +346,13 @@ function TestCases() {
         <header className="followup-playtest__intro">
           <h1>Betrayals playtest</h1>
           <p>
-            Each launch opens a fresh season at the point you need. Use your browser’s Back button
-            to return here and try another case.
+            {conclaveAndArt
+              ? t(
+                  'Play a cutscene or open a ready-made Conclave alliance. Use your browser’s Back button to return here.'
+                )
+              : t(
+                  'Each launch opens a fresh season at the point you need. Use your browser’s Back button to return here and try another case.'
+                )}
           </p>
           <div className="followup-playtest__settings">
             <label>
@@ -301,14 +365,19 @@ function TestCases() {
                 <option value="bg">Български</option>
               </select>
             </label>
-            <div className="followup-playtest__ads">
-              <span role="status">
-                Simulated recharge ads · {adUsesOnDate(usage, adUsageDay())}/{dailyLimit} used
-              </span>
-              <button type="button" onClick={() => dispatch(resetDailyUsage())}>
-                Reset test ads
-              </button>
-            </div>
+            {!focused && (
+              <div className="followup-playtest__ads">
+                <span role="status">
+                  {t('Simulated recharge ads · {used}/{limit} used', {
+                    used: adUsesOnDate(usage, adUsageDay()),
+                    limit: dailyLimit,
+                  })}
+                </span>
+                <button type="button" onClick={() => dispatch(resetDailyUsage())}>
+                  {t('Reset test ads')}
+                </button>
+              </div>
+            )}
           </div>
         </header>
         <div className="followup-playtest__cases">
@@ -327,32 +396,35 @@ function TestCases() {
               ))}
             </div>
           </section>
-          {newChecks(t).map(({ title, launches, steps }) => (
-            <section key={title} className="followup-playtest__case">
-              <h2>{title}</h2>
-              <p>{steps}</p>
-              <div className="followup-playtest__launches">
-                {launches.map(([id, label]) => (
-                  <button type="button" key={id} onClick={() => launch(id)}>
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </section>
-          ))}
-          {checks.map(({ title, scenarios, steps }) => (
-            <section key={title} className="followup-playtest__case">
-              <h2>{title}</h2>
-              <p>{steps}</p>
-              <div className="followup-playtest__launches">
-                {scenarios.map((scenario) => (
-                  <button type="button" key={scenario} onClick={() => launch(scenario)}>
-                    {'title' in followupScenarios[scenario] && followupScenarios[scenario].title}
-                  </button>
-                ))}
-              </div>
-            </section>
-          ))}
+          {[conclaveCheck(t), ...(conclaveAndArt ? [] : newChecks(t))].map(
+            ({ title, launches, steps }) => (
+              <section key={title} className="followup-playtest__case">
+                <h2>{title}</h2>
+                <p>{steps}</p>
+                <div className="followup-playtest__launches">
+                  {launches.map(([id, label]) => (
+                    <button type="button" key={id} onClick={() => launch(id)}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )
+          )}
+          {!focused &&
+            checks.map(({ title, scenarios, steps }) => (
+              <section key={title} className="followup-playtest__case">
+                <h2>{title}</h2>
+                <p>{steps}</p>
+                <div className="followup-playtest__launches">
+                  {scenarios.map((scenario) => (
+                    <button type="button" key={scenario} onClick={() => launch(scenario)}>
+                      {'title' in followupScenarios[scenario] && followupScenarios[scenario].title}
+                    </button>
+                  ))}
+                </div>
+              </section>
+            ))}
         </div>
       </div>
       {film && <CinematicScene key={film.id} scene={film} onComplete={() => setFilm(undefined)} />}

@@ -16,4 +16,12 @@ export const castleExteriorAngles = {
     lit: castleArtRoot + 'castle-nightfall-east.webp',
     unlit: castleArtRoot + 'castle-nightfall-east-unlit.webp',
   },
+  ridge: {
+    lit: castleArtRoot + 'castle-nightfall-ridge.webp',
+    unlit: castleArtRoot + 'castle-nightfall-ridge-unlit.webp',
+  },
+  gate: {
+    lit: castleArtRoot + 'castle-nightfall-gate.webp',
+    unlit: castleArtRoot + 'castle-nightfall-gate-unlit.webp',
+  },
 } satisfies Record<CastleNightShot, { lit: string; unlit: string }>

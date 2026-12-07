@@ -147,6 +147,29 @@ export const dayMeetingsBg: Readonly<Record<string, string>> = {
   'Speak in daylight with the Betrayers you know.':
     'Поговори през деня с Предателите, които познаваш.',
   'Meet in secret': 'Срещнете се тайно',
+  ...Object.fromEntries([
+    ['Secret meeting target', 'Цел на тайната среща'],
+    [
+      'Pick a guest and sound out your teammates before the Round Table.',
+      'Избери гост и разбери какво мислят съотборниците ти преди Кръглата маса.',
+    ],
+    [
+      'Privately warn teammates who are drawing suspicion.',
+      'Предупреди насаме съотборниците, към които има подозрения.',
+    ],
+    [
+      'Ask teammates whether they can give you cover in public.',
+      'Попитай съотборниците дали могат да те прикрият пред останалите.',
+    ],
+    [
+      'Hear who your teammates are considering for tonight.',
+      'Чуй кого обмислят съотборниците ти за тази нощ.',
+    ],
+    [
+      'Ask the other teammates about voting against a Betrayer you know.',
+      'Попитай останалите съотборници дали биха гласували срещу Предател, когото познаваш.',
+    ],
+  ]),
   'Secret meeting agenda': 'Тема на тайната среща',
   'What do you want to discuss?': 'Какво искаш да обсъдите?',
   'Share a warning': 'Предупреди съюзниците',

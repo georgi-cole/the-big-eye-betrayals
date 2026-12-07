@@ -726,19 +726,23 @@ describe('Betrayals cinematic scenes', () => {
       { realityMode: 'off' },
       { id: 'castle-views', roleSeed: 18, publicSeed: 728 }
     )
-    const shots = [1, 2, 3].map((day) => {
+    const shots = [1, 2, 3, 4, 5].map((day) => {
       const dusk = cinematicFor({ ...run, day }, 'nightfall', 'human', '')
       const dawn = cinematicFor({ ...run, day: day + 1 }, 'castle-wakes', 'human', '')
       expect(dawn.castleNightShot).toBe(dusk.castleNightShot)
       expect(dawn.nightWeather).toBe(dusk.weather)
       return dusk.castleNightShot
     })
-    expect(new Set(shots).size).toBe(3)
+    expect(new Set(shots)).toEqual(
+      new Set(['courtyard', 'ridge', 'west-tower', 'gate', 'east-wing'])
+    )
   })
 
   it.each([
     ['west-tower', 'west'],
     ['east-wing', 'east'],
+    ['ridge', 'ridge'],
+    ['gate', 'gate'],
   ] as const)('uses separate %s art and window layers during dawn weather', (shot, angle) => {
     const { container } = render(
       <CinematicScene
@@ -764,7 +768,7 @@ describe('Betrayals cinematic scenes', () => {
     expect(container.querySelector('[data-weather-particles="mist"]')).toBeInTheDocument()
   })
 
-  it.each(['footboard', 'bedside'] as const)(
+  it.each(['footboard', 'bedside', 'overhead', 'pillow'] as const)(
     'keeps rain inside the %s shot’s bedroom window',
     (angle) => {
       vi.useFakeTimers()
@@ -917,7 +921,7 @@ describe('Betrayals cinematic scenes', () => {
       return sleeping.nightRoom!
     })
     expect(new Set(rooms.map(({ angle }) => angle))).toEqual(
-      new Set([undefined, 'footboard', 'bedside'])
+      new Set([undefined, 'footboard', 'bedside', 'overhead', 'pillow'])
     )
     expect(new Set(rooms.map(({ sky }) => sky)).size).toBe(6)
     expect(new Set(rooms.map(({ sky, silhouette }) => sky + ':' + silhouette)).size).toBe(12)

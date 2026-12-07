@@ -363,6 +363,7 @@ type Props = {
   day?: number
   phase?: Phase
   initialContact?: string
+  initialAllianceId?: string
   initialAction?: SocialEntry['kind']
   dayContext?: ReturnType<typeof daySocialContext>
   nightShieldCount?: number
@@ -947,6 +948,7 @@ export function BetrayalsSocialPanel({
   day = 1,
   phase = 'social',
   initialContact,
+  initialAllianceId,
   initialAction,
   dayContext,
   nightShieldCount = 0,
@@ -976,7 +978,9 @@ export function BetrayalsSocialPanel({
   const actionHeading = useRef<HTMLDivElement>(null)
   const actionOptions = useRef<HTMLDivElement>(null)
   const [contactId, setContactId] = useState(initialContact)
-  const [allianceChoice, setAllianceChoice] = useState<{ id: string; memberId?: string }>()
+  const [allianceChoice, setAllianceChoice] = useState<
+    { id: string; memberId?: string } | undefined
+  >(() => (initialAllianceId ? { id: initialAllianceId } : undefined))
   const [selectedAction, setSelectedAction] = useState<MoveId | undefined>(initialAction)
   const [investigationInput, setInvestigationInput] = useState<InvestigationInput>({})
   const [target, setTarget] = useState<string>()

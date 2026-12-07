@@ -43,6 +43,22 @@
   --light-drift: -15%;
 }
 
+.betrayals-nightfall[data-shot='ridge'] {
+  --camera-entry: translate(-2%, 0%) scale(1.05);
+  --camera-exit: translate(1%, -0.5%) scale(1.19);
+  --light-x: 17%;
+  --light-y: 26%;
+  --light-drift: 17%;
+}
+
+.betrayals-nightfall[data-shot='gate'] {
+  --camera-entry: translate(0%, -3%) scale(1.12);
+  --camera-exit: translate(-1%, 4%) scale(1.15);
+  --light-x: 88%;
+  --light-y: 25%;
+  --light-drift: -22%;
+}
+
 .betrayals-nightfall[data-morning] {
   --camera-entry: translate(0%, -2%) scale(1.16);
   --camera-exit: translate(1%, 0%) scale(1.04);
@@ -56,6 +72,16 @@
 .betrayals-nightfall[data-morning][data-shot='east-wing'] {
   --camera-entry: translate(-3%, 1%) scale(1.14);
   --camera-exit: translate(2.5%, -2%) scale(1.17);
+}
+
+.betrayals-nightfall[data-morning][data-shot='ridge'] {
+  --camera-entry: translate(1%, -0.5%) scale(1.19);
+  --camera-exit: translate(-2%, 0%) scale(1.05);
+}
+
+.betrayals-nightfall[data-morning][data-shot='gate'] {
+  --camera-entry: translate(-1%, 4%) scale(1.15);
+  --camera-exit: translate(1%, -3%) scale(1.12);
 }
 
 .betrayals-nightfall__plane {
@@ -125,6 +151,34 @@
 .betrayals-nightfall:not([data-shot='courtyard']) [data-wing='keep'] {
   --switch-off: 1160ms;
   --switch-on: 1180ms;
+}
+
+.betrayals-nightfall[data-shot='ridge'] [data-wing='west'] {
+  clip-path: inset(37% 49% 42% 0);
+}
+
+.betrayals-nightfall[data-shot='ridge'] [data-wing='keep'] {
+  clip-path: inset(37% 40% 42% 51%);
+}
+
+.betrayals-nightfall[data-shot='ridge'] [data-wing='east'] {
+  clip-path: inset(37% 0 42% 60%);
+}
+
+.betrayals-nightfall[data-shot='gate'] [data-wing='west'] {
+  clip-path: inset(76% 32% 0 31%);
+  --switch-off: 1670ms;
+  --switch-on: 610ms;
+}
+
+.betrayals-nightfall[data-shot='gate'] [data-wing='keep'] {
+  clip-path: inset(33% 34% 26% 40%);
+}
+
+.betrayals-nightfall[data-shot='gate'] [data-wing='east'] {
+  clip-path: inset(42% 0 23% 66%);
+  --switch-off: 610ms;
+  --switch-on: 1670ms;
 }
 
 .betrayals-nightfall__moon {

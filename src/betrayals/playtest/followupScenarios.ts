@@ -8,6 +8,8 @@ import { CAST_SIZE, commandToken, startRun, type Run } from '../run'
 import { socialWalletFor } from '../socialResources'
 import { recordTableExchange, resolveTable, revealTable } from '../table'
 
+const privateAllianceId = 'qa-conclave-cards'
+
 export const followupScenarios = {
   'energy-social': { title: 'Energy in Social', setup: { panel: 'social' } },
   'energy-inbox': { title: 'Energy in Inbox', setup: { panel: 'inbox' } },
@@ -27,6 +29,7 @@ export const followupScenarios = {
   'lunch-context': { setup: { panel: 'inbox' } },
   'cocktail-context': { setup: { panel: 'inbox' } },
   'table-pace': { setup: {} },
+  'conclave-cards': { setup: { panel: 'social', allianceId: privateAllianceId } },
   'conclave-allies': { setup: { panel: 'social' } },
   'mixed-allies': { setup: { panel: 'social' } },
   'shield-witness': { setup: { panel: 'inbox' } },
@@ -267,6 +270,29 @@ export function followupRun(scenario: FollowupScenario, take: string): Run {
         },
       }
     }
+    case 'conclave-cards':
+      return withWallet(
+        {
+          ...withKnownTeammates(run),
+          social: [
+            {
+              day: run.day - 1,
+              kind: 'found-alliance',
+              actorId: run.humanId,
+              recipientId: run.humanId,
+              accepted: true,
+              alliance: {
+                id: privateAllianceId,
+                name: 'Conclave',
+                leaderId: run.humanId,
+                memberIds: [run.humanId, 'mimi', 'dex'],
+                conclave: true,
+              },
+            },
+          ],
+        },
+        18
+      )
     case 'conclave-allies':
     case 'mixed-allies':
       return withWallet(

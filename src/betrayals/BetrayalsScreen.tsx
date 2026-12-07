@@ -290,6 +290,7 @@ export type BetrayalsPlaytestSetup = {
   challengeKey?: string
   panel?: 'social' | 'inbox'
   guestId?: string
+  allianceId?: string
   rechargeAd?: ReturnType<typeof useRewardedAd>
 }
 
@@ -3038,6 +3039,7 @@ export default function BetrayalsScreen({
             canAct={canSocialize}
             phase={stage}
             initialContact={socialEntry?.guestId}
+            initialAllianceId={socialEntry ? undefined : playtestSetup?.allianceId}
             initialAction={socialEntry?.action}
             dayContext={daySocialContext(run)}
             nightShieldCount={view.nightShieldCount}

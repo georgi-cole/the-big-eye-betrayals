@@ -235,8 +235,25 @@ describe('Betrayals private conversations', () => {
     fireEvent.click(screen.getByRole('button', { name: 'The Lanterns' }))
     const privateActions = within(screen.getByRole('region', { name: 'Conclave alliance actions' }))
     expect(privateActions.queryByRole('button', { name: /Consult Alliance/ })).toBeNull()
-    fireEvent.click(privateActions.getByRole('button', { name: /Conclave planning/ }))
-    fireEvent.click(privateActions.getByRole('button', { name: 'Plan a banishment' }))
+    expect(privateActions.queryByRole('button', { name: /Conclave planning/ })).toBeNull()
+    for (const action of [
+      'Plan a banishment',
+      'Share a warning',
+      'Coordinate cover',
+      'Compare night options',
+      'Sound out support against a teammate',
+    ]) {
+      expect(privateActions.getByRole('button', { name: new RegExp(action) })).toBeVisible()
+    }
+    fireEvent.click(privateActions.getByRole('button', { name: /Share a warning/ }))
+    expect(privateActions.queryByRole('group', { name: 'Choose a vote target' })).toBeNull()
+    fireEvent.click(privateActions.getByRole('button', { name: 'Meet in secret' }))
+    expect(onGeneralMove).toHaveBeenLastCalledWith('secret-meeting', [], {
+      agenda: 'warn',
+      allianceId: 'lanterns',
+      subjectId: undefined,
+    })
+    fireEvent.click(privateActions.getByRole('button', { name: /Plan a banishment/ }))
     const targets = within(privateActions.getByRole('group', { name: 'Choose a vote target' }))
     expect(targets.queryByRole('button', { name: 'Ren' })).toBeNull()
     fireEvent.click(targets.getByRole('button', { name: 'Opal' }))
@@ -248,7 +265,9 @@ describe('Betrayals private conversations', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: 'The Gallery' }))
     const regularActions = within(screen.getByRole('region', { name: 'Alliance actions' }))
-    expect(regularActions.queryByRole('button', { name: /Conclave planning/ })).toBeNull()
+    expect(
+      regularActions.queryByRole('button', { name: /Plan a banishment|Share a warning/ })
+    ).toBeNull()
     expect(regularActions.getByRole('button', { name: /Consult Alliance/ })).toBeVisible()
     expect(regularActions.getByRole('button', { name: /Sway the vote/ })).toBeVisible()
   })
