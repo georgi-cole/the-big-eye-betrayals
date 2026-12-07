@@ -1673,7 +1673,7 @@ describe('Betrayals season review', () => {
     expect(restored.getByText('You observed')).toBeVisible()
   })
 
-  it('restores the earned prize on the Faux TV and banks once before releasing private Safety results', async () => {
+  it('shows private Safety standings before the Faux TV prize and banks once across reloads', async () => {
     const start = startRun(
       { id: 'human', name: 'Georgi' },
       BETRAYALS_AI_POOL,
@@ -1694,14 +1694,16 @@ describe('Betrayals season review', () => {
     )
     saveRun(localStorage, 'edition-local', { ...result, presentation: ['safety-results'] })
     const app = render(<BetrayalsScreen />)
+    const standings = within(screen.getByRole('dialog', { name: 'Safety Challenge results' }))
+    expect(standings.getAllByLabelText('Hidden').length).toBeGreaterThan(1)
+    expect(screen.queryByText('1,000 Eyeros earned for the season pot')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Play: bank the challenge prize' })).toBeNull()
+    await clickAndSave(standings.getByRole('button', { name: 'Continue' }))
     const tv = within(screen.getByRole('region', { name: 'Faux TV' }))
     expect(tv.getByText('1,000 Eyeros earned for the season pot')).toBeVisible()
     expect(screen.queryByRole('dialog', { name: 'Safety Challenge results' })).toBeNull()
-    const toggle = tv.getByLabelText('More details about this prize')
-    fireEvent.click(toggle)
-    expect(tv.getByText('Field tap progress')).toBeVisible()
-    expect(tv.getByText('+700')).toBeVisible()
-    expect(tv.getByText('+300')).toBeVisible()
+    expect(tv.queryByText('More details')).toBeNull()
+    expect(tv.queryByText('Field tap progress')).toBeNull()
     for (const guest of run.seats) expect(tv.queryByText(guest.name)).toBeNull()
     expect(restoreRun(localStorage, 'edition-local')).toMatchObject({
       status: 'ready',
@@ -1721,9 +1723,74 @@ describe('Betrayals season review', () => {
     restored.unmount()
     render(<BetrayalsScreen />)
     expect(screen.queryByRole('button', { name: 'Play: bank the challenge prize' })).toBeNull()
-    expect(screen.getByRole('dialog', { name: 'Safety Challenge results' })).toBeVisible()
-    expect(screen.getAllByLabelText('Hidden').length).toBeGreaterThan(1)
+    expect(screen.queryByRole('dialog', { name: 'Safety Challenge results' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Continue to Round Table' })).toBeVisible()
   })
+
+  it.each([
+    ['forfeited Shared Chain', 'chainOfGreed', false, 425],
+    ['Loyal sweep', 'quickTap', true, undefined],
+  ] as const)(
+    'releases the %s prize after the final challenge results',
+    async (_, gameKey, loyalSweep, teamBank) => {
+      const start = startRun(
+        { id: 'human', name: 'Georgi' },
+        BETRAYALS_AI_POOL,
+        { realityMode: 'off' },
+        { id: 'final-prize-' + gameKey, roleSeed: 32, publicSeed: 12 }
+      )
+      const survivors = start.seats
+        .filter(({ id }) => !loyalSweep || !start.private.betrayers.includes(id))
+        .slice(0, loyalSweep ? 7 : 5)
+      const run = {
+        ...start,
+        phase: 'final-challenge' as const,
+        day: 8,
+        pot: 2400,
+        loyalSweep: loyalSweep ? {} : undefined,
+        seats: start.seats.map((seat) =>
+          survivors.includes(seat)
+            ? seat
+            : { ...seat, exit: { cause: 'banished' as const, day: 7 } }
+        ),
+      }
+      const after = resolveChallenge(
+        run,
+        commandToken(run),
+        challengeContestantIds(run).map((contestantId) => ({
+          contestantId,
+          score: 300,
+          potContribution: 0,
+          forfeited: !loyalSweep && contestantId === run.humanId,
+        })),
+        gameKey,
+        false,
+        teamBank,
+        !loyalSweep
+      )
+      const award = after.pendingChallengePrize!.amount
+      expect(award).toBeGreaterThan(0)
+      if (teamBank !== undefined) expect(award).toBe(teamBank)
+      saveRun(localStorage, 'edition-local', {
+        ...after,
+        presentation: after.presentation ?? presentationAfter(run, after),
+      })
+      render(<BetrayalsScreen />)
+      const standings = screen.getByRole('dialog')
+      if (!loyalSweep) expect(standings).toHaveAccessibleName('The team bank is sealed.')
+      expect(screen.queryByText(/Eyeros earned for the season pot/)).toBeNull()
+      await finishCinematic()
+      expect(screen.getByRole('region', { name: 'Faux TV' })).toHaveTextContent(
+        award.toLocaleString('en-US') + ' Eyeros earned for the season pot'
+      )
+      await bankChallengeOnTV()
+      expect(restoreRun(localStorage, 'edition-local')).toMatchObject({
+        status: 'ready',
+        run: { phase: 'end-vote', pot: run.pot + award },
+      })
+      expect(screen.getByRole('button', { name: 'Enter the Dark Forest' })).toBeVisible()
+    }
+  )
 
   it('takes over Tilt Labyrinth results once, preserving the time, ranking and shields', async () => {
     const initial = startRun(
@@ -1763,7 +1830,6 @@ describe('Betrayals season review', () => {
     expect(screen.queryByText('Maze results')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument()
     await act(async () => finishSave(true))
-    await bankChallengeOnTV()
     const scoreboard = within(screen.getByRole('dialog', { name: 'Safety Challenge results' }))
     expect(scoreboard.getByRole('region', { name: 'Standings' })).toHaveAttribute('tabindex', '0')
     expect(scoreboard.getByRole('columnheader', { name: 'Adjusted time' })).toBeVisible()
@@ -1771,6 +1837,7 @@ describe('Betrayals season review', () => {
     expect(scoreboard.getAllByText('Won')).toHaveLength(1)
     expect(scoreboard.getAllByLabelText('Hidden')).toHaveLength(23)
     await clickAndSave(scoreboard.getByRole('button', { name: 'Continue' }))
+    await bankChallengeOnTV()
     expect(
       screen.queryByRole('dialog', { name: 'Safety Challenge results' })
     ).not.toBeInTheDocument()
@@ -1815,11 +1882,11 @@ describe('Betrayals season review', () => {
     expect(wall.getByText(opponent.name)).toBeVisible()
     expect(wall.queryByText(immune.name)).not.toBeInTheDocument()
     await clickAndSave(finish)
-    await bankChallengeOnTV()
     const standings = within(screen.getByRole('dialog', { name: 'Safety Challenge results' }))
     expect(standings.getByRole('rowheader', { name: opponent.name })).toBeVisible()
     expect(standings.queryByLabelText('Hidden')).not.toBeInTheDocument()
     await clickAndSave(standings.getByRole('button', { name: 'Continue' }))
+    await bankChallengeOnTV()
     expect(screen.getByRole('heading', { name: /Shield Deals/ })).toBeVisible()
     const roster = within(screen.getByRole('list', { name: 'Contestant roster' }))
     expect(
@@ -1906,10 +1973,10 @@ describe('Betrayals season review', () => {
     openEye()
     fireEvent.click(screen.getByRole('menuitem', { name: /Forfeit challenge/ }))
     await clickAndSave(confirm().getByRole('button', { name: 'Confirm forfeit' }))
-    await bankChallengeOnTV()
-
     expect(screen.queryByRole('button', { name: 'Open minigame menu' })).not.toBeInTheDocument()
     expect(screen.getByRole('dialog')).toBeVisible()
+    await finishCinematic()
+    await bankChallengeOnTV()
   })
 
   it.each([
@@ -2288,8 +2355,8 @@ describe('Betrayals season review', () => {
       vi.useRealTimers()
     }
     await clickAndSave(await screen.findByRole('button', { name: 'Finish challenge' }))
-    await bankChallengeOnTV()
     await finishCinematic()
+    await bankChallengeOnTV()
     expect(screen.getByRole('heading', { name: 'Lunch' })).toBeVisible()
     await clickAndSave(screen.getByRole('button', { name: 'Enter the castle afternoon' }))
     expect(screen.getByRole('heading', { name: 'Around the Castle' })).toBeVisible()
@@ -2299,8 +2366,18 @@ describe('Betrayals season review', () => {
     fireEvent.click(afternoon.getByRole('button', { name: 'Close inbox' }))
     await clickAndSave(screen.getByRole('button', { name: 'Go to Safety Challenge' }))
     expect(screen.getByRole('heading', { name: 'Safety Challenge' })).toBeInTheDocument()
+    const spectatorTv = within(screen.getByRole('region', { name: 'Faux TV' }))
+    expect(spectatorTv.queryByText('More details')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Challenge rules' }))
+    const rules = within(screen.getByRole('dialog', { name: / rules$/i }))
+    expect(rules.getByText('How to Play')).toBeVisible()
+    expect(rules.getByRole('heading', { name: 'Up to 1,000 Eyeros for the pot' })).toBeVisible()
+    fireEvent.click(rules.getByLabelText('More details about prize conditions'))
+    expect(
+      rules.getByLabelText('More details about prize conditions').closest('details')
+    ).toHaveAttribute('open')
+    fireEvent.click(rules.getByRole('button', { name: 'Close rules' }))
     await clickAndSave(screen.getByRole('button', { name: 'See results' }))
-    await bankChallengeOnTV()
     const results = screen.getByRole('dialog', { name: 'Safety Challenge results' })
     const [, ...standings] = within(results).getAllByRole('row')
     expect(standings).toHaveLength(24)
@@ -2311,6 +2388,7 @@ describe('Betrayals season review', () => {
     const hiddenStanding = standings.find((row) => within(row).queryByLabelText('Hidden'))!
     expect(within(hiddenStanding).getByRole('cell', { name: 'Shield result hidden' })).toBeVisible()
     await finishCinematic()
+    await bankChallengeOnTV()
     expect(screen.getByRole('heading', { name: 'Before the Table' })).toBeVisible()
     await clickAndSave(screen.getByRole('button', { name: 'Continue to Round Table' }))
     await finishCinematic()

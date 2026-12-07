@@ -122,8 +122,8 @@ export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
   'Breakfast to afternoon': 'От закуска до следобед',
   'At breakfast, find out who returned and check the Inbox. Play the Immunity Challenge, catch up at lunch and spend the afternoon comparing accounts, speaking privately or arranging cover for the Safety Challenge.':
     'На закуска разбери кой се е върнал и провери входящите си съобщения. Участвай в изпитанието за имунитет, поговори с другите на обяд, а следобед сравнявай сведения, води лични разговори или търси защита преди изпитанието за щит.',
-  'Immunity can protect you from banishment and the Conclave. Safety awards Night Shields. After the rules, check how this game earns Eyeros for the pot. On the results TV, open More details for the breakdown, then press Play to add the reward.':
-    'Имунитетът може да те предпази от изгнание и от Конклава. В изпитанието за защита се печелят нощни щитове. След правилата виж как играта носи Eyeros за наградния фонд. На екрана с резултатите отвори „Повече подробности“ за разбивката и натисни бутона за пускане, за да добавиш наградата.',
+  'Immunity can protect you from banishment and the Conclave. Safety awards Night Shields. Before the challenge, open More details under the prize to see how the cast earns Eyeros. After the results, press Continue to reveal the prize on TV, then Play to add it to the pot.':
+    'Имунитетът може да те предпази от изгнание и от Конклава. В изпитанието за защита се печелят нощни щитове. Преди изпитанието отвори „Подробности“ под наградата, за да видиш как участниците печелят ейроси. След резултатите натисни „Продължи“, за да видиш наградата по телевизора, а после натисни бутона за пускане, за да я добавиш във фонда.',
   'Reply required': 'Изисква отговор',
   'Messages marked Reply required pause the day until you answer or decline. Other guests can carry on ordinary conversations while you spend your time elsewhere.':
     'Съобщенията с надпис „Изисква отговор“ спират деня, докато отговориш или откажеш. Обикновените разговори между другите гости продължават, докато ти се занимаваш с друго.',

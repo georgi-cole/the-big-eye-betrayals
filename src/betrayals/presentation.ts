@@ -299,6 +299,8 @@ export function cinematicFor(
       }
     case 'shield':
       return { ...scene, subject: seat(run.immunityId) }
+    case 'shared-chain-results':
+      return { ...scene, teamBank: run.pendingChallengePrize?.amount }
     case 'death-letter': {
       const beforeDawn = run.phase === 'night-resolved'
       const subject = seat(beforeDawn ? run.private.pendingNight?.targetId : victim)

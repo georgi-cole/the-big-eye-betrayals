@@ -3543,7 +3543,7 @@ export default function ChainOfGreed(
                       })
               }
             >
-              {localize(props.finaleTeamRound ? 'Enter the Dark Forest' : 'Proceed to Vote')}
+              {localize(props.finaleTeamRound ? 'Continue' : 'Proceed to Vote')}
             </button>
           </div>
         </div>

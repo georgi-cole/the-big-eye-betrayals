@@ -163,6 +163,7 @@ export const PRESENTATION_CUES = [
   'awakening',
   'shield',
   'safety-results',
+  'shared-chain-results',
   'death-letter',
   'recruitment-offer',
   'recruitment-answer',

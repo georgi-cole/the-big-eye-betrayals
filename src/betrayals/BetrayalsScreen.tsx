@@ -89,7 +89,7 @@ import {
   revealableCastleRole,
   revealCastleRole,
 } from './roleDisclosure'
-import { BetrayalsChallengeStage } from './BetrayalsChallengeStage'
+import { BetrayalsChallengeStage, SpectatorChallengeRules } from './BetrayalsChallengeStage'
 import { BetrayalsConclave, ConclaveDiscussion } from './BetrayalsConclave'
 import { BetrayalsDock, type BetrayalsDockProps } from './BetrayalsDock'
 import { BetrayalsHome, type CastleRolesPreview } from './BetrayalsHome'
@@ -131,7 +131,7 @@ import {
   simulateSharedChainBank,
 } from './challengeRotation'
 import { getGame } from '../minigames/registryBase'
-import { ChallengePrizeBrief, ChallengePrizeResult } from './ChallengePrizeDisplay'
+import { ChallengePrizeAmount, ChallengePrizeResult } from './ChallengePrizeDisplay'
 import { getChallengePrizeRule } from './challengePrizes'
 import type { ReactMinigameCompletion } from '../minigames/competitionResult'
 import { BriefRosterExit, CinematicScene, type CinematicCompletion } from './CinematicScene'
@@ -431,9 +431,15 @@ export default function BetrayalsScreen({
     prize: NonNullable<Run['pendingChallengePrize']>
   }>()
   const bankedPrize = banking && banking.runId === run?.id ? banking.prize : undefined
-  const prize = run?.pendingChallengePrize ?? bankedPrize
+  const queuedCue = run?.presentation?.[0]
+  const showingChallengeResult =
+    queuedCue === 'shield' ||
+    queuedCue === 'safety-results' ||
+    queuedCue === 'final-five' ||
+    queuedCue === 'shared-chain-results'
+  const prize = showingChallengeResult ? undefined : (run?.pendingChallengePrize ?? bankedPrize)
   const prizeBanked = Boolean(bankedPrize && !run?.pendingChallengePrize)
-  const firstCue = prize ? undefined : run?.presentation?.[0]
+  const firstCue = prize ? undefined : queuedCue
   const playingOutro = !homeOpen && (firstCue === 'credits' || firstCue === 'promo')
   const playingIntro = !homeOpen && run?.phase === 'role-reveal' && run.id === seasonIntro?.id
   const utilities = useBetrayalsUtilities(
@@ -464,7 +470,15 @@ export default function BetrayalsScreen({
   const showHome = !run || homeOpen || needsLook
   useGameMode(!showHome)
   useEffect(() => {
-    if (!CastleQaDialog || showHome || playing || playingOutro || prize) return
+    if (
+      !CastleQaDialog ||
+      showHome ||
+      playing ||
+      playingOutro ||
+      run?.pendingChallengePrize ||
+      prize
+    )
+      return
     function openQa(event: KeyboardEvent) {
       if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.code === 'KeyD') {
         event.preventDefault()
@@ -473,7 +487,7 @@ export default function BetrayalsScreen({
     }
     window.addEventListener('keydown', openQa)
     return () => window.removeEventListener('keydown', openQa)
-  }, [showHome, playing, playingOutro, prize])
+  }, [showHome, playing, playingOutro, run?.pendingChallengePrize, prize])
   const bypassHotel =
     firstCue === 'death-letter' && !playNightFilm && run?.presentation?.includes('awakening')
   const presentationId = run && `${run.id}:${run.day}:${run.revision}:${firstCue}`
@@ -1745,6 +1759,7 @@ export default function BetrayalsScreen({
 
   let message: ReactNode = null
   let detail: ReactNode = null
+  let spectatorRules: ReactNode = null
   let play: NonNullable<BetrayalsDockProps['play']>
   const outcome = run.lastTable
   const tableExit = outcome
@@ -1889,13 +1904,19 @@ export default function BetrayalsScreen({
           Boolean(run.loyalSweep),
           commerce.premiumGames
         )
-        if (rule)
+        if (rule) {
+          spectatorRules = (
+            <SpectatorChallengeRules game={game} rule={rule} premiumGames={commerce.premiumGames} />
+          )
           detail = (
             <>
-              {detail}
-              <ChallengePrizeBrief rule={rule} />
+              {typeof detail === 'string' ? t(detail) : detail}
+              <p>
+                <ChallengePrizeAmount rule={rule} />
+              </p>
             </>
           )
+        }
       }
       play =
         canPlay || stage === 'final-challenge'
@@ -3074,13 +3095,15 @@ export default function BetrayalsScreen({
                     }
           }
           utility={
-            prize ? undefined : finaleActions ||
+            prize ? undefined : spectatorRules ||
+              finaleActions ||
               recruitmentOffer ||
               showSpectatorSkip ||
               showRevealReward ||
               broadcastResult ||
               (votingOnCastleTV && canChooseFire) ? (
               <>
+                {spectatorRules}
                 {finaleActions}
                 {votingOnCastleTV && canChooseFire && (
                   <div className="betrayals-on-air__actions" role="group" aria-label="Finale vote">

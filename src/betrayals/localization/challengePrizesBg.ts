@@ -1,10 +1,10 @@
 export const challengePrizesBg: Readonly<Record<string, string>> = {
   'Challenge prize': 'Награда от изпитанието',
+  'Challenge rules': 'Правила на изпитанието',
   'Up to {amount} Eyeros for the pot': 'До {amount} ейроса за наградния фонд',
   'All banked Eyeros go to the pot': 'Всички запазени ейроси влизат в наградния фонд',
   'More details': 'Подробности',
   'More details about prize conditions': 'Подробности за условията за наградата',
-  'More details about this prize': 'Подробности за спечелената награда',
   '{amount} Eyeros earned for the season pot': 'Спечелени за наградния фонд: {amount} ейроса',
   '{amount} Eyeros added to the season pot': 'Добавени в наградния фонд: {amount} ейроса',
   'Play: bank the challenge prize': 'Играй: добави наградата във фонда',

@@ -216,7 +216,15 @@ export function resolveChallenge(
   }
   return recordBetrayalsChallengeRewards(
     run,
-    { ...afterChallenge, phase: 'end-vote', loyalSweep },
+    {
+      ...afterChallenge,
+      phase: 'end-vote',
+      loyalSweep,
+      // Played Chain rounds show their own team scoreboard. A forfeited round finishes offscreen.
+      ...(voluntaryForfeit &&
+        pendingChallengePrize?.gameKey === 'chainOfGreed' &&
+        !loyalSweep && { presentation: ['shared-chain-results'] }),
+    },
     standings
   )
 }

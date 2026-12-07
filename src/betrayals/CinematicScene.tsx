@@ -55,6 +55,7 @@ type SceneKind =
   | 'castle-wakes'
   | 'awakening'
   | 'shield'
+  | 'shared-chain-results'
   | 'death-letter'
   | 'recruitment-offer'
   | 'recruitment-answer'
@@ -84,6 +85,7 @@ export type CinematicSceneData = {
   backdrop?: string
   repeat?: boolean
   conclaveOpening?: boolean
+  teamBank?: number
   winnerPayouts?: Readonly<Record<string, number>>
   winners?: readonly CinematicCastMember[]
   revealedBetrayers?: readonly Pick<CinematicCastMember, 'id' | 'name'>[]
@@ -180,6 +182,10 @@ const direction: Record<SceneKind, { backdrop: string; beats: readonly SceneBeat
       { title: 'The challenge is over', hold: 860 },
       { title: 'Full Immunity', cue: 'shield' },
     ],
+  },
+  'shared-chain-results': {
+    backdrop: chamber,
+    beats: [{ title: 'The team bank is sealed.' }],
   },
   'death-letter': {
     backdrop: corridor,
@@ -613,6 +619,7 @@ function Stage({
     case 'recruitment-offer':
     case 'recruitment-answer':
     case 'interlude':
+    case 'shared-chain-results':
       return null
   }
 }
@@ -642,7 +649,7 @@ export function CinematicScene({
   onDepartureWalkChange?: (id: string | undefined) => void
   onDepartureBetrayalChange?: (id: string | undefined) => void
 }) {
-  const { t } = useBetrayalsLanguage()
+  const { t, language } = useBetrayalsLanguage()
   const dialog = useRef<HTMLDialogElement>(null)
   const lastCue = useRef('')
   const finished = useRef(false)
@@ -1165,6 +1172,11 @@ export function CinematicScene({
                 </h2>
                 {betrayalPhase === 'verdict' && (
                   <strong className="betrayals-cine__betrayer-verdict">{t('Betrayer')}</strong>
+                )}
+                {scene.teamBank !== undefined && (
+                  <p>
+                    {t('Round banked')} · {scene.teamBank.toLocaleString(language)}
+                  </p>
                 )}
                 {caption && <p>{caption}</p>}
               </div>

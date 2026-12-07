@@ -51,17 +51,26 @@ describe('Betrayals premium challenge briefing', () => {
       </BetrayalsChallengeStage>
     )
     const checkPrize = () => {
-      expect(screen.getByText('Up to 1,000 Eyeros for the pot')).toBeVisible()
+      const prize = screen.getByRole('heading', { name: 'Up to 1,000 Eyeros for the pot' })
+      expect(prize).toBeVisible()
+      const lastInstruction = screen.getByText(/Press and HOLD the wall panel/).closest('ul')!
       expect(
-        screen.getByText('The group can earn three payments by staying on the wall.')
-      ).toBeVisible()
+        lastInstruction.compareDocumentPosition(prize) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy()
+      const description = screen.getByText(
+        'The group can earn three payments by staying on the wall.'
+      )
+      expect(description).not.toBeVisible()
       const toggle = screen.getByLabelText('More details about prize conditions')
       expect(toggle).toHaveTextContent('More details')
       const conditions = toggle.closest('details')!
       expect(conditions.open).toBe(false)
       fireEvent.click(toggle)
       expect(conditions.open).toBe(true)
+      expect(description).toBeVisible()
       expect(screen.getByText(/Earn 400 if at least two/)).toBeVisible()
+      fireEvent.click(toggle)
+      expect(description).not.toBeVisible()
     }
     checkPrize()
     fireEvent.click(screen.getByRole('button', { name: 'Start competition' }))

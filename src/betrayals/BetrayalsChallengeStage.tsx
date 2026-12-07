@@ -7,11 +7,47 @@ import MinigameUtilityDock from '../components/MinigameUtilityDock/MinigameUtili
 import type { GameRegistryEntry } from '../minigames/registryBase'
 import { BetrayalsChallengeAccessContext } from './challengeAccessContext'
 import { ChallengePrizeBrief } from './ChallengePrizeDisplay'
-import { getChallengePrizeRule } from './challengePrizes'
+import { getChallengePrizeRule, type ChallengePrizeRule } from './challengePrizes'
 import type { Phase } from './run'
 import { betrayalsChallengeRules } from './challengeExperience'
 import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import './challengeTheme.css'
+
+export function SpectatorChallengeRules({
+  game,
+  rule,
+  premiumGames,
+}: {
+  game: GameRegistryEntry
+  rule: ChallengePrizeRule
+  premiumGames: boolean
+}) {
+  const { t } = useBetrayalsLanguage()
+  const [open, setOpen] = useState(false)
+  return (
+    <div data-minigame-theme="betrayals">
+      <button
+        type="button"
+        className="betrayals-ceremony-action--compact"
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
+        {t('Challenge rules')}
+      </button>
+      {open && (
+        <MinigameRules
+          modal
+          mode="reference"
+          game={betrayalsChallengeRules(game, premiumGames)}
+          prize={<ChallengePrizeBrief rule={rule} />}
+          localize={t}
+          confirmLabel={t('Close rules')}
+          onConfirm={() => setOpen(false)}
+        />
+      )}
+    </div>
+  )
+}
 
 type Props = {
   title: string

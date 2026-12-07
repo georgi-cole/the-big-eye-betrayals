@@ -141,8 +141,9 @@ legacy internal `eyeoleans` identifiers remain compatible.
 Awards have stable run/event identifiers. The profile keeps a permanent receipt
 ledger so repeated callbacks, reloads and season rewinds cannot award the same
 event twice. Spectator progression does not earn player participation/survival
-awards. Each minigame shows its prize conditions after the rules. The results TV holds the
-itemized reward until Play banks it in the season pot. At settlement the Wallet
+awards. Each minigame lists its prize after the rules, with the conditions under
+More details. After the challenge results, Continue reveals the earned amount
+on TV. Play adds that amount to the season pot. At settlement the Wallet
 credits the human winner’s exact share, including any remainder assigned by the
 season. A burned pot pays nobody. A season started before this change keeps
 its original challenge formula and 10,000-Eyeros victory reward.

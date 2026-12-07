@@ -342,7 +342,7 @@ function HandbookChapter({ chapter }: { chapter: (typeof chapters)[number]['key'
         </p>
         <p>
           {t(
-            'Immunity can protect you from banishment and the Conclave. Safety awards Night Shields. After the rules, check how this game earns Eyeros for the pot. On the results TV, open More details for the breakdown, then press Play to add the reward.'
+            'Immunity can protect you from banishment and the Conclave. Safety awards Night Shields. Before the challenge, open More details under the prize to see how the cast earns Eyeros. After the results, press Continue to reveal the prize on TV, then Play to add it to the pot.'
           )}
         </p>
       </section>
