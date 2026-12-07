@@ -62,10 +62,11 @@ const qaFollowupBg = Object.fromEntries([
     'Сравни общия план и близкия кадър на говорещия гост.',
   ],
   ['Conclave action cards', 'Действия на Конклава'],
+  ['Replan after Immunity', 'Промени плана след имунитет'],
   ['Open the Conclave alliance', 'Отвори съюза на Конклава'],
   [
-    'Choose a card and select a target if prompted. Return to this menu to try another action.',
-    'Избери карта и при нужда посочи цел. Върни се в менюто, за да опиташ друго действие.',
+    'Try public cover and a banishment plan in the same day. Use Replan after Immunity to replace a target who just became safe.',
+    'Опитай прикритие пред всички и план за прогонване в един и същи ден. Избери „Промени плана след имунитет“, за да замениш гост, който току-що е спечелил имунитет.',
   ],
   [
     'Play a cutscene or open a ready-made Conclave alliance. Use your browser’s Back button to return here.',

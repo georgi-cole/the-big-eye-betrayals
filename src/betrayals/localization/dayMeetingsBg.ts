@@ -170,6 +170,15 @@ export const dayMeetingsBg: Readonly<Record<string, string>> = {
       'Попитай останалите съотборници дали биха гласували срещу Предател, когото познаваш.',
     ],
   ]),
+  ...Object.fromEntries([
+    ['Replan banishment', 'Промени плана за прогонване'],
+    [
+      'Choose a different target to replace today’s plan.',
+      'Избери друг гост, за да замениш днешния план.',
+    ],
+    ['Today’s vote plan is settled.', 'Днешният план за гласуване е определен.'],
+    ['No new targets available.', 'Няма нови възможни цели.'],
+  ]),
   'Secret meeting agenda': 'Тема на тайната среща',
   'What do you want to discuss?': 'Какво искаш да обсъдите?',
   'Share a warning': 'Предупреди съюзниците',

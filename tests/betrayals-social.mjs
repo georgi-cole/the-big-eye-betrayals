@@ -338,6 +338,98 @@ test('known teammates found a private Conclave alliance and plan a public banish
   )
 })
 
+test('Conclave agendas stack with a vote plan, with one revision and an immunity replacement', () => {
+  const run = createRun()
+  const [actor, first, second, target, alternate, reserve] = run.seats.map(({ id }) => id)
+  const group = {
+    ...run,
+    phase: 'social',
+    private: {
+      ...run.private,
+      betrayers: [actor, first, second],
+      humanConclaveGuestIds: [actor, first, second],
+    },
+    social: [
+      {
+        kind: 'found-alliance',
+        day: run.day,
+        actorId: actor,
+        recipientId: actor,
+        accepted: true,
+        alliance: {
+          id: 'group',
+          name: 'Conclave',
+          conclave: true,
+          leaderId: actor,
+          memberIds: [actor, first, second],
+        },
+      },
+      ...Array.from({ length: 5 }, () => ({
+        kind: 'rapport',
+        day: run.day,
+        actorId: actor,
+        recipientId: first,
+      })),
+    ],
+    socialWallets: recordSocialWallet(run, actor, { energy: 15 }),
+  }
+  const meet = (state, agenda, subjectId, allianceId = 'group') =>
+    applyGeneralSocialMove(state, commandToken(state), 'secret-meeting', [], {
+      agenda,
+      allianceId,
+      subjectId,
+    })
+  const plan = meet(group, 'banish', target)
+  assert.notStrictEqual(plan, group)
+  assert.strictEqual(meet(plan, 'banish', target), plan)
+
+  let combined = plan
+  for (const agenda of ['warn', 'cover', 'night']) {
+    const next = meet(combined, agenda)
+    assert.notStrictEqual(next, combined, agenda)
+    assert.strictEqual(meet(next, agenda), next, agenda)
+    assert.strictEqual(
+      meet(next, agenda, undefined, ''),
+      next,
+      'public scope cannot reset the limit'
+    )
+    combined = next
+  }
+  assert.equal(socialWalletFor(combined, actor).energy, socialWalletFor(group, actor).energy - 4)
+  assert.equal(latestPublicCover(combined.social, actor, first, run.day), 'arrange-cover')
+
+  // Test which meeting can influence the ballot even when every pitch is accepted.
+  const caseFor = (state, id) => {
+    const perspective = resolutionPerspective(state, first, [id])
+    return strongestCase({
+      ...perspective,
+      ownConversations: perspective.ownConversations.map((entry) =>
+        entry.kind === 'secret-meeting' ? { ...entry, accepted: true } : entry
+      ),
+      evidence: new Map(),
+    })
+  }
+  assert.equal(caseFor(combined, target), 0.34)
+  const revised = meet(combined, 'cut-loose', second)
+  assert.notStrictEqual(revised, combined)
+  assert.equal(caseFor(revised, target), 0)
+  assert.equal(caseFor(revised, second), 0.34)
+  assert.strictEqual(meet(revised, 'banish', alternate), revised)
+
+  const afterImmunity = { ...revised, phase: 'after-immunity', immunityId: second }
+  assert.strictEqual(meet(afterImmunity, 'banish', target), afterImmunity)
+  const replaced = meet(afterImmunity, 'banish', reserve)
+  assert.notStrictEqual(replaced, afterImmunity)
+  assert.equal(caseFor(replaced, second), 0)
+  assert.equal(caseFor(replaced, reserve), 0.34)
+  const again = { ...replaced, immunityId: reserve }
+  assert.strictEqual(meet(again, 'banish', alternate), again)
+
+  const tomorrow = { ...replaced, phase: 'social', day: run.day + 1, immunityId: undefined }
+  assert.notStrictEqual(meet(tomorrow, 'warn'), tomorrow)
+  assert.notStrictEqual(meet(tomorrow, 'banish', target), tomorrow)
+})
+
 test('mixed alliances keep ordinary actions and only known teammates auto-accept', () => {
   const run = createRun()
   const [actor, first, concealed, outsider] = run.seats.map(({ id }) => id)

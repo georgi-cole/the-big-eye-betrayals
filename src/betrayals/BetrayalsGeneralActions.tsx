@@ -10,7 +10,13 @@ import {
   MEMBER_ALLIANCE_CHANGES,
 } from './allianceActionCards'
 import { allianceConsultationDescription, allianceVoteWindow } from './allianceConsultation'
-import { SECRET_MEETING_AGENDAS, type SecretMeetingAgenda } from './dayMeetings'
+import {
+  conclaveMeetingHistory,
+  conclaveVotePlanOpen,
+  isConclaveVoteAgenda,
+  SECRET_MEETING_AGENDAS,
+  type SecretMeetingAgenda,
+} from './dayMeetings'
 import {
   activeCastleAlliances,
   canManageCastleAlliance,
@@ -187,12 +193,19 @@ export function BetrayalsGeneralActions({
     : selected && isGeneralSocialMove(selected)
       ? selected
       : undefined
-  const secretTargets = contacts.filter(
-    ({ id }) =>
-      (secretAgenda === 'banish' ? !betrayerContactIds.includes(id) : secretMembers.includes(id)) &&
-      (!voteTargetIds || voteTargetIds.includes(id))
-  )
-  const choosingSecretTarget = secretAgenda === 'cut-loose' || secretAgenda === 'banish'
+  const conclaveHistory = conclaveMeetingHistory(notes, actorId, day)
+  const plannedTargets = new Set(conclaveHistory.votePlans.values())
+  const eligibleVoteTargets = voteTargetIds ?? activeIds
+  function newSecretVoteTargets(agenda: SecretMeetingAgenda) {
+    return contacts.filter(
+      ({ id }) =>
+        (agenda === 'banish' ? !betrayerContactIds.includes(id) : secretMembers.includes(id)) &&
+        eligibleVoteTargets.includes(id) &&
+        !plannedTargets.has(id)
+    )
+  }
+  const choosingSecretTarget = isConclaveVoteAgenda(secretAgenda)
+  const secretTargets = choosingSecretTarget ? newSecretVoteTargets(secretAgenda) : undefined
   const showPicker =
     multiselect ||
     choosingCouncil ||
@@ -243,7 +256,10 @@ export function BetrayalsGeneralActions({
   const costFor = (kind: GeneralSocialMove) =>
     socialMoveCost(kind, realityMode, Math.max(MIN_CHAT_GUESTS, invitedGuests.length))
   function unavailable(kind: GeneralSocialMove) {
-    if (notes.some((note) => note.day === day && note.actorId === actorId && note.kind === kind))
+    if (
+      kind !== 'secret-meeting' &&
+      notes.some((note) => note.day === day && note.actorId === actorId && note.kind === kind)
+    )
       return 'Already used today.'
     if (
       contacts.length < MIN_CHAT_GUESTS &&
@@ -264,15 +280,24 @@ export function BetrayalsGeneralActions({
       return t('Requires {amount} Energy.', { amount: costFor(kind).energy })
   }
 
+  function secretUnavailable(agenda: SecretMeetingAgenda) {
+    if (isConclaveVoteAgenda(agenda)) {
+      if (!conclaveVotePlanOpen(conclaveHistory, eligibleVoteTargets))
+        return t('Today’s vote plan is settled.')
+      if (!newSecretVoteTargets(agenda).length) return t('No new targets available.')
+    } else if (conclaveHistory.usedAgendas.has(agenda)) return t('Already used today.')
+    return unavailable('secret-meeting')
+  }
+
   const readyMove =
     onMove &&
     selectedMove &&
     canUseBetrayalsAction(selectedMove, hasRealityMode) &&
-    !unavailable(selectedMove) &&
+    !(secretAgenda ? secretUnavailable(secretAgenda) : unavailable(selectedMove)) &&
     (!multiselect || invitedGuests.length >= minimum) &&
     (!choosingAlliance || !!council) &&
     (!choosingPitch || subjects.some(({ id }) => id === guestId)) &&
-    (!choosingSecretTarget || secretTargets.some(({ id }) => id === guestId))
+    (!choosingSecretTarget || secretTargets?.some(({ id }) => id === guestId))
   const readyChange =
     alliance &&
     selectedChange &&
@@ -535,13 +560,19 @@ export function BetrayalsGeneralActions({
             )
           })}
           {availableAgendas.map((agenda) => {
-            const reason = unavailable('secret-meeting')
+            const reason = secretUnavailable(agenda)
             const cost = costFor('secret-meeting')
+            const card = secretMeetingCard(agenda, t)
+            const replanning = isConclaveVoteAgenda(agenda) && conclaveHistory.latestVotePlan
             return (
               <ActionCard
                 key={agenda}
                 action={{
-                  ...secretMeetingCard(agenda, t),
+                  ...card,
+                  title: replanning && agenda === 'banish' ? t('Replan banishment') : card.title,
+                  description: replanning
+                    ? t('Choose a different target to replace today’s plan.')
+                    : card.description,
                   id: 'secret-meeting:' + agenda,
                   category: 'strategic',
                   baseCost: cost.energy,

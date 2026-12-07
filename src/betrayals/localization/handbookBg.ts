@@ -60,6 +60,12 @@ export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
     '„Дъска под напрежение“ продължава до 150 секунди. При равно време решава оставащата стабилност, а после времето в зелената зона. При пълно равенство се тегли жребий.',
   'An invitation needs the group’s approval and the guest’s consent. The leader breaks tied admission votes. Consult Alliance lets each member share a private view of the current phase.':
     'За покана са нужни одобрението на съюза и съгласието на госта. При равенство решава лидерът. При консултация всеки съюзник може да сподели насаме мнението си за текущия етап.',
+  ...Object.fromEntries([
+    [
+      'You can share a warning, coordinate cover and compare night options once each per day. Banishment and votes against a teammate share {count} plans per day. Each new plan needs a different target and replaces the last one. If your latest target becomes ineligible, you can make one extra plan before the Round Table.',
+      'Веднъж дневно можеш да предупредиш съотборниците си, да уговориш прикритие и да обсъдиш вариантите за нощта. За прогонване или вот срещу съотборник имаш общо {count} плана на ден. Всеки нов план е за друг гост и заменя предишния. Ако последно избраният гост вече не може да бъде прогонен, имаш право на още един план преди Кръглата маса.',
+    ],
+  ]),
   'Known Conclave teammates accept your alliance invitations. An alliance with only known teammates can privately plan a banishment, coordinate public cover or compare targets for the night. When other guests join a regular alliance, the usual discussion and management actions apply.':
     'Познатите ти съучастници от Конклава приемат поканите ти за съюз. В съюз само с познати съучастници можете насаме да планирате прогонване, да се уговорите как да се защитите пред останалите или да обсъдите цели за нощта. В обикновения съюз с други гости важат обичайните действия за обсъждане и управление.',
   'Sway the vote lets you make a case to your alliance before the Round Table. Each member can agree, push back or keep their own view.':

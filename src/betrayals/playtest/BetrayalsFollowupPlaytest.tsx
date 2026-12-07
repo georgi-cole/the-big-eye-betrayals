@@ -91,9 +91,12 @@ const checks = [
 function conclaveCheck(t: (source: string) => string) {
   return {
     title: t('Conclave action cards'),
-    launches: [['conclave-cards', t('Open the Conclave alliance')]],
+    launches: [
+      ['conclave-cards', t('Open the Conclave alliance')],
+      ['conclave-replan', t('Replan after Immunity')],
+    ],
     steps: t(
-      'Choose a card and select a target if prompted. Return to this menu to try another action.'
+      'Try public cover and a banishment plan in the same day. Use Replan after Immunity to replace a target who just became safe.'
     ),
   } satisfies { title: string; launches: [FollowupScenario, string][]; steps: string }
 }

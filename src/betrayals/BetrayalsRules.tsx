@@ -3,6 +3,7 @@ import { CASTLE_ROLE_CATALOG, ROLE_IMPACT_MIN_CAST, type CastleRoleId } from './
 import { FINALE_CAST_SIZE, FINAL_SURVIVOR_COUNT, MIN_BETRAYERS } from './seasonPhases'
 import { ULTIMATUM_MIN_CAST } from './recruitment'
 import { BETRAYALS_RESOURCE_HELP } from './socialResourcePresentation'
+import { CONCLAVE_VOTE_PLANS_PER_DAY } from './dayMeetings'
 import { INBOX_RECHARGE_ENERGY, SOCIAL_RECHARGE_ENERGY } from './socialResources'
 import { BETRAYALS_SOCIAL_RECHARGE_DAILY_LIMIT } from '../services/ads/adDailyUsage'
 import { castleRoleDescription } from './localization/castleRoleText'
@@ -157,6 +158,12 @@ function HandbookSpecials() {
         <p>
           {t(
             'Known Conclave teammates accept your alliance invitations. An alliance with only known teammates can privately plan a banishment, coordinate public cover or compare targets for the night. When other guests join a regular alliance, the usual discussion and management actions apply.'
+          )}
+        </p>
+        <p>
+          {t(
+            'You can share a warning, coordinate cover and compare night options once each per day. Banishment and votes against a teammate share {count} plans per day. Each new plan needs a different target and replaces the last one. If your latest target becomes ineligible, you can make one extra plan before the Round Table.',
+            { count: CONCLAVE_VOTE_PLANS_PER_DAY }
           )}
         </p>
         <p>

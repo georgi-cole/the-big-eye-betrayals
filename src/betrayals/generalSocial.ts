@@ -1,5 +1,8 @@
 import { eligibleBanishmentTargets, hashId, isCurrentCommand } from './run.ts'
 import {
+  conclaveMeetingHistory,
+  conclaveVotePlanOpen,
+  isConclaveVoteAgenda,
   isSecretMeetingAgenda,
   secretMeetingEntries,
   type DayMeeting,
@@ -282,9 +285,10 @@ export function applyGeneralSocialMove(
   const active = new Set(run.seats.filter(({ exit }) => !exit).map(({ id }) => id))
   if (
     !active.has(actorId) ||
-    run.social.some(
-      (entry) => entry.day === run.day && entry.actorId === actorId && entry.kind === kind
-    )
+    (kind !== 'secret-meeting' &&
+      run.social.some(
+        (entry) => entry.day === run.day && entry.actorId === actorId && entry.kind === kind
+      ))
   )
     return run
   if (kind === 'group-chat' || kind === 'found-alliance') {
@@ -363,12 +367,18 @@ export function applyGeneralSocialMove(
   if (kind === 'secret-meeting') {
     const { agenda, allianceId, subjectId } = details
     if (!isSecretMeetingAgenda(agenda) || (agenda === 'banish' && !allianceId)) return run
-    if (
-      (agenda === 'cut-loose' || agenda === 'banish') &&
-      (!allianceVoteWindow(run.phase) ||
-        !eligibleBanishmentTargets(run, actorId).includes(subjectId ?? ''))
-    )
-      return run
+    const history = conclaveMeetingHistory(run.social, actorId, run.day)
+    if (isConclaveVoteAgenda(agenda)) {
+      const eligibleIds = eligibleBanishmentTargets(run, actorId)
+      if (
+        !subjectId ||
+        !allianceVoteWindow(run.phase) ||
+        !eligibleIds.includes(subjectId) ||
+        !conclaveVotePlanOpen(history, eligibleIds) ||
+        [...history.votePlans.values()].includes(subjectId)
+      )
+        return run
+    } else if (history.usedAgendas.has(agenda)) return run
     const group = allianceId
       ? activeCastleAlliances(run.social, active).find(
           ({ id, conclave, memberIds }) =>

@@ -2,6 +2,7 @@ import { getBetrayalsPortrait } from '../betrayalsAppearance'
 import type { BetrayalsPlaytestSetup } from '../BetrayalsScreen'
 import { BETRAYALS_AI_POOL } from '../cast'
 import { challengeContestantIds, resolveChallenge } from '../challenges'
+import { applyGeneralSocialMove } from '../generalSocial'
 import { investigationFor } from '../investigationRecords'
 import { rememberHumanConclave } from '../night'
 import { CAST_SIZE, commandToken, startRun, type Run } from '../run'
@@ -30,6 +31,7 @@ export const followupScenarios = {
   'cocktail-context': { setup: { panel: 'inbox' } },
   'table-pace': { setup: {} },
   'conclave-cards': { setup: { panel: 'social', allianceId: privateAllianceId } },
+  'conclave-replan': { setup: { panel: 'social', allianceId: privateAllianceId } },
   'conclave-allies': { setup: { panel: 'social' } },
   'mixed-allies': { setup: { panel: 'social' } },
   'shield-witness': { setup: { panel: 'inbox' } },
@@ -293,6 +295,17 @@ export function followupRun(scenario: FollowupScenario, take: string): Run {
         },
         18
       )
+    case 'conclave-replan': {
+      const first = followupRun('conclave-cards', take)
+      const plan = (state: Run, subjectId: string) =>
+        applyGeneralSocialMove(state, commandToken(state), 'secret-meeting', [], {
+          agenda: 'banish',
+          allianceId: privateAllianceId,
+          subjectId,
+        })
+      const revised = plan(plan(first, 'pax'), 'ash')
+      return { ...revised, phase: 'after-immunity', immunityId: 'ash' }
+    }
     case 'conclave-allies':
     case 'mixed-allies':
       return withWallet(

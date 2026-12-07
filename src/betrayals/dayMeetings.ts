@@ -19,6 +19,44 @@ export function isSecretMeetingAgenda(value: unknown): value is SecretMeetingAge
   return SECRET_MEETING_AGENDAS.some((agenda) => agenda === value)
 }
 
+export const CONCLAVE_VOTE_PLANS_PER_DAY = 2
+
+export function isConclaveVoteAgenda(agenda: SecretMeetingAgenda | undefined) {
+  return agenda === 'banish' || agenda === 'cut-loose'
+}
+
+export function conclaveMeetingHistory(
+  entries: readonly SocialEntry[],
+  actorId: string,
+  day: number
+) {
+  const usedAgendas = new Set<SecretMeetingAgenda>()
+  const votePlans = new Map<string, string>()
+  for (const entry of entries) {
+    const { meeting, suspectId } = entry
+    if (
+      entry.kind !== 'secret-meeting' ||
+      entry.actorId !== actorId ||
+      entry.day !== day ||
+      !meeting?.agenda
+    )
+      continue
+    usedAgendas.add(meeting.agenda)
+    if (isConclaveVoteAgenda(meeting.agenda) && suspectId) votePlans.set(meeting.id, suspectId)
+  }
+  const latestVotePlan = [...votePlans].at(-1)
+  return { usedAgendas, votePlans, latestVotePlan }
+}
+
+export function conclaveVotePlanOpen(
+  history: ReturnType<typeof conclaveMeetingHistory>,
+  eligibleIds: readonly string[]
+) {
+  const targetId = history.latestVotePlan?.[1]
+  const replacement = targetId !== undefined && !eligibleIds.includes(targetId)
+  return history.votePlans.size < CONCLAVE_VOTE_PLANS_PER_DAY + Number(replacement)
+}
+
 export function meetingDayRoll(run: Run, listenerId: string, subject: string) {
   return mulberry32(run.publicSeed ^ hashId(`${run.day}:meeting:${listenerId}:${subject}`))()
 }
