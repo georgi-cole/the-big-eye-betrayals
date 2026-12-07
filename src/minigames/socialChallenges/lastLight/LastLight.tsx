@@ -19,6 +19,7 @@ import {
   getLastLightDieSides,
   getProtectionTargets,
   initialFlames,
+  openingFlameShare,
   rankLastLight,
   resolveLastLightBallot,
   resolveLastLightDonations,
@@ -81,6 +82,7 @@ interface Match {
   deadline: number
   flames: Record<string, number>
   eliminated: string[][]
+  preserved: number
   latestBallot?: LastLightBallot
   target?: string
   gifts?: Record<string, string>
@@ -119,6 +121,7 @@ function startMatch(players: readonly ChallengePlayer[], autoStart?: boolean): M
     deadline: Date.now() + CHOICE_DURATION_MS,
     flames: initialFlames(players.map((player) => player.id)),
     eliminated: [],
+    preserved: 0,
   }
 }
 
@@ -355,6 +358,7 @@ export default function LastLight(props: GenericMinigameProps) {
               ...current,
               phase: 'consequence',
               flames: ballot.flames,
+              preserved: openingFlameShare(ballot, current.preserved),
               eliminated: ballot.eliminated.length
                 ? [...current.eliminated, ballot.eliminated]
                 : current.eliminated,
@@ -520,9 +524,9 @@ export default function LastLight(props: GenericMinigameProps) {
     return {
       rawValue: completion.rawValue ?? match.flames[match.winnerId],
       partial: false,
-      completion,
+      completion: { ...completion, prizeEvidence: { group: match.preserved } },
     }
-  }, [match.winnerId, match.flames, rankings, humanId])
+  }, [match.winnerId, match.flames, match.preserved, rankings, humanId])
   useCompetitionResultCheckpoint(result)
 
   function finish() {

@@ -50,6 +50,7 @@ export interface PercentagePanicState {
   eliminationGroups: string[][]
   humanId: string | null
   scores: Record<string, number>
+  surveyPrizeShares: number
   responseTotals: Record<string, number>
   phase: 'question' | 'reveal' | 'order' | 'duel' | 'winner'
   roundNumber: number
@@ -182,6 +183,7 @@ export function createPercentagePanic(
     eliminatedIds: [],
     eliminationGroups: [],
     humanId,
+    surveyPrizeShares: 0,
     scores: Object.fromEntries(contestants.map((id) => [id, 0])),
     responseTotals: Object.fromEntries(contestants.map((id) => [id, 0])),
     phase: 'question',
@@ -286,6 +288,40 @@ export function percentageEliminations(answers: PercentageAnswer[]): string[] {
   return last.filter((a) => a.responseMs === slowestMs).map((a) => a.playerId)
 }
 
+const SURVEY_COUNT = 9
+const DUEL_BONUS_GUESS_LIMIT = 5
+
+export function percentageSurveyShare(answers: Pick<PercentageAnswer, 'error'>[]): number {
+  const earned = answers.reduce(
+    (sum, answer) => sum + (answer.error <= 5 ? 1 : answer.error <= 10 ? 0.5 : 0),
+    0
+  )
+  return answers.length ? earned / answers.length : 0
+}
+
+export function percentagePanicPrizeEvidence(state: PercentagePanicState) {
+  return {
+    group: state.surveyPrizeShares / SURVEY_COUNT,
+    bonus: Number(
+      state.duelGuesses.at(-1)?.feedback === 'correct' &&
+        state.duelGuesses.length <= DUEL_BONUS_GUESS_LIMIT
+    ),
+  }
+}
+
+export function simulatePercentagePanic(ids: string[], seed: number, aiCapability?: number) {
+  let state: PercentagePanicState = { ...createPercentagePanic(ids, null, seed), aiCapability }
+  while (state.phase === 'question') state = advancePercentageRound(resolvePercentageRound(state))
+  state = choosePercentageDuelOrder(state, chooseAiPercentageDuelFirst(state)!)
+  while (state.phase === 'duel')
+    state = resolvePercentageDuelGuess(state, state.duelTurnId!, pickAiDuelGuess(state))
+  return {
+    rankedIds: percentagePanicRankedIds(state),
+    rawResults: state.scores,
+    prizeEvidence: percentagePanicPrizeEvidence(state),
+  }
+}
+
 export function resolvePercentageRound(
   state: PercentagePanicState,
   humanGuess?: number,
@@ -311,7 +347,7 @@ export function resolvePercentageRound(
     scores[a.playerId] += a.score
     responseTotals[a.playerId] += a.responseMs
   }
-  const isFinalistCut = state.roundNumber >= 9
+  const isFinalistCut = state.roundNumber >= SURVEY_COUNT
   const rankedIds = isFinalistCut
     ? [...state.activeIds].sort((a, b) => {
         const scoreDifference = scores[b] - scores[a]
@@ -336,6 +372,7 @@ export function resolvePercentageRound(
   return {
     ...state,
     scores,
+    surveyPrizeShares: state.surveyPrizeShares + percentageSurveyShare(answers),
     responseTotals,
     activeIds,
     eliminatedIds: [...state.eliminatedIds, ...eliminatedIds],

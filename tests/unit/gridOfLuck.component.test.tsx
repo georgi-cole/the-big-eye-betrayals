@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within, act } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PropsWithChildren } from 'react'
 import GridOfLuck from '../../src/components/GridOfLuck/GridOfLuck'
+import { simulateBoardOutcome } from '../../src/betrayals/challengeBoardScores'
 import { createInitialState } from '../../src/components/GridOfLuck/gridOfLuckLogic'
 import { I18nContext, useI18n } from '../../src/i18n/I18nContext'
 
@@ -21,6 +22,54 @@ describe('GridOfLuck component', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+  })
+
+  it('finishes a new-season board with the same scores and placement order as the seeded season simulation', () => {
+    const seed = 42
+    const players = Array.from({ length: 5 }, (_, i) => ({
+      id: 'p' + i,
+      name: 'Guest ' + i,
+      isHuman: false,
+      precomputedScore: 80 - i,
+      previousPR: null,
+      competitionProfile: {
+        physical: 0.5,
+        mental: 0.5,
+        precision: 0.5,
+        nerve: 0.5,
+        consistency: 0.5,
+        clutch: 0.5,
+        chokeRisk: 0.5,
+        luck: 0.5,
+      },
+    }))
+    const expected = simulateBoardOutcome('gridOfLuck', players, seed)!
+    const onFinish = vi.fn()
+    render(
+      <GridOfLuck
+        betrayalsPrizeRulesVersion={2}
+        participants={players}
+        seed={seed}
+        onFinish={onFinish}
+      />
+    )
+    fireEvent.click(screen.getByRole('checkbox'))
+    for (
+      let step = 0;
+      step < 100 && !screen.queryByRole('button', { name: 'Continue', exact: true });
+      step++
+    ) {
+      act(() => vi.advanceTimersByTime(3500))
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Continue', exact: true }))
+    expect(onFinish).toHaveBeenCalledWith(
+      expect.any(Number),
+      undefined,
+      expect.objectContaining({
+        rawResults: expected.rawResults,
+        authoritativeRankedIds: expected.rankedIds,
+      })
+    )
   })
 
   it('stages the box reveal before showing the compact ritual update and continue CTA', () => {

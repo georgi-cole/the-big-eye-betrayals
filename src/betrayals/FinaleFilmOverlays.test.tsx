@@ -140,8 +140,8 @@ describe('the Dark Forest verdict', () => {
     const [veraResult, echoResult] = within(
       screen.getByRole('list', { name: 'Winners' })
     ).getAllByRole('listitem')
-    expect(veraResult).toHaveTextContent('Vera40,003 points')
-    expect(echoResult).toHaveTextContent('Echo40,002 points')
+    expect(veraResult).toHaveTextContent('Vera+40,003 Eyeros')
+    expect(echoResult).toHaveTextContent('Echo+40,002 Eyeros')
     expect(screen.getByRole('list', { name: 'Betrayers revealed' })).toHaveTextContent('Rook')
     expect(screen.queryByRole('button', { name: 'Skip to results' })).not.toBeInTheDocument()
     expect(onReveal).toHaveBeenCalledOnce()

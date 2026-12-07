@@ -6,6 +6,9 @@ import MinigameRules from '../components/MinigameRules/MinigameRules'
 import MinigameUtilityDock from '../components/MinigameUtilityDock/MinigameUtilityDock'
 import type { GameRegistryEntry } from '../minigames/registryBase'
 import { BetrayalsChallengeAccessContext } from './challengeAccessContext'
+import { ChallengePrizeBrief } from './ChallengePrizeDisplay'
+import { getChallengePrizeRule } from './challengePrizes'
+import type { Phase } from './run'
 import { betrayalsChallengeRules } from './challengeExperience'
 import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import './challengeTheme.css'
@@ -13,6 +16,8 @@ import './challengeTheme.css'
 type Props = {
   title: string
   game: GameRegistryEntry
+  prizePhase?: Phase
+  loyalSweep?: boolean
   premiumGames?: boolean
   motion?: 'reduced'
   onForfeit: () => void
@@ -24,6 +29,8 @@ export function BetrayalsChallengeStage({
   title,
   game,
   premiumGames = false,
+  prizePhase,
+  loyalSweep,
   motion,
   onForfeit,
   tutorial,
@@ -47,6 +54,9 @@ export function BetrayalsChallengeStage({
   )
   const overlayOpen = utilityView === 'rules' || utilityView === 'forfeit'
   const challengeAccess = committedAccess ?? premiumGames
+  const rule =
+    prizePhase && getChallengePrizeRule(game.key, prizePhase, loyalSweep, challengeAccess)
+  const prize = rule && <ChallengePrizeBrief rule={rule} />
   const rulesGame = betrayalsChallengeRules(game, challengeAccess)
 
   useEffect(() => {
@@ -70,6 +80,7 @@ export function BetrayalsChallengeStage({
       {phase === 'rules' && !overlayOpen && (
         <MinigameRules
           game={rulesGame}
+          prize={prize}
           localize={t}
           showMetadata={rulesGame.key !== 'majorityRules' && rulesGame.instructions.length <= 4}
           onConfirm={() => {
@@ -115,6 +126,7 @@ export function BetrayalsChallengeStage({
             {utilityView === 'rules' ? (
               <MinigameRules
                 game={rulesGame}
+                prize={prize}
                 localize={t}
                 mode="reference"
                 confirmLabel={t(phase === 'countdown' ? 'Return to countdown' : 'Return to game')}

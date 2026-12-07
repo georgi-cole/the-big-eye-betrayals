@@ -1,0 +1,128 @@
+.betrayals-prize-brief {
+  margin: 12px 0;
+  padding: 10px 14px;
+  border-inline-start: 2px solid #d3ad67;
+  background: linear-gradient(100deg, #b8934721, transparent);
+  color: #f1e2c3;
+}
+
+.betrayals-prize-brief h3,
+.betrayals-prize-brief p {
+  margin: 0 0 5px;
+}
+
+.betrayals-prize-brief h3 {
+  font-size: 1rem;
+  color: #ffdf99;
+}
+
+.betrayals-prize-brief p,
+.betrayals-prize-brief li {
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.betrayals-prize-brief ul {
+  margin: 0.3rem 0;
+  padding-inline-start: 1.1rem;
+}
+
+.betrayals-prize-brief summary,
+.betrayals-prize-result summary {
+  cursor: pointer;
+  color: #f2d597;
+  font-size: 0.83rem;
+  padding-block: 0.45rem;
+  width: fit-content;
+}
+
+.betrayals-prize-result summary {
+  margin-inline: auto;
+}
+
+.betrayals-prize-result__total {
+  margin: 0;
+  color: var(--signal-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.betrayals-prize-result dl {
+  max-width: 32rem;
+  margin: 0.2rem auto;
+  padding: 0 0.2rem;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: #f6ede3;
+}
+
+.betrayals-prize-result dl div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.8rem;
+  padding: 0.2rem 0;
+  border-block-start: 1px solid #f4d79438;
+  text-align: start;
+}
+
+.betrayals-prize-result dt small {
+  display: block;
+  margin-block-start: 0.15rem;
+  font-size: 0.76rem;
+  font-weight: 400;
+  color: #dbcdbd;
+}
+
+.betrayals-prize-result dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.betrayals-status__pot[data-prize-banked] {
+  position: relative;
+}
+
+.betrayals-status__prize-credit {
+  position: absolute;
+  inset-block-end: 75%;
+  inset-inline-end: 0.4rem;
+  pointer-events: none;
+  color: #ffe2a4;
+  text-shadow: 0 1px 5px #180f04;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .betrayals-layout:not([data-betrayals-motion='reduced'])
+    .betrayals-status__pot[data-prize-banked] {
+    animation: betrayals-pot-credit 650ms ease-out;
+  }
+
+  .betrayals-layout:not([data-betrayals-motion='reduced']) .betrayals-status__prize-credit {
+    animation: betrayals-prize-credit 650ms ease-out both;
+  }
+}
+
+@keyframes betrayals-pot-credit {
+  35% {
+    color: #fff2d1;
+    filter: drop-shadow(0 0 4px #f2c56ab3);
+    transform: scale(1.05);
+  }
+}
+
+@keyframes betrayals-prize-credit {
+  from {
+    opacity: 0;
+    transform: translateY(0.3rem);
+  }
+  30% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-0.7rem);
+  }
+}

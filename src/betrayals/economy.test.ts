@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { challengeContestantIds, resolveChallenge, type RankedScore } from './challenges'
+import {
+  bankChallengePrize,
+  challengeContestantIds,
+  resolveChallenge,
+  type RankedScore,
+} from './challenges'
 import {
   BETRAYALS_REWARDED_SOCIAL_ACTIONS_PER_DAY,
   BETRAYALS_REWARD_AMOUNTS,
@@ -147,7 +152,7 @@ describe('Betrayals earned Eyeros receipts', () => {
 
   it('credits the actual competition result, independently of the next game key and revision', () => {
     const run = { ...start(), phase: 'immunity' as const }
-    const won = resolveChallenge(run, commandToken(run), scores(run), 'quick-tap')
+    const won = resolveChallenge(run, commandToken(run), scores(run), 'quickTap')
     expect(betrayalsRewardEvents(won).map(({ code, amount }) => [code, amount])).toEqual([
       ['immunity-played', BETRAYALS_REWARD_AMOUNTS.challengeParticipation],
       ['immunity-win', BETRAYALS_REWARD_AMOUNTS.immunityWin],
@@ -157,7 +162,7 @@ describe('Betrayals earned Eyeros receipts', () => {
       { ...run, economy: restored.economy, revision: 50 },
       { runId: run.id, phase: 'immunity', revision: 50 },
       scores(run),
-      'different-game'
+      'timingBar'
     )
     expect(betrayalsRewardEvents(replay)).toEqual(betrayalsRewardEvents(won))
   })
@@ -202,6 +207,78 @@ describe('Betrayals earned Eyeros receipts', () => {
     expect(betrayalsRewardEvents(gifted).map(({ code }) => code)).toEqual(['safety-played'])
   })
 
+  it('persists the receipt before Play and applies the exact amount only once', () => {
+    const challenge: Run = { ...start(), phase: 'immunity', pot: 100 }
+    const result = resolveChallenge(
+      challenge,
+      commandToken(challenge),
+      scores(challenge),
+      'holdWall',
+      true,
+      undefined,
+      false,
+      { milestones: [1, 1, 0] }
+    )
+    const pending = reload(result)
+    expect(pending.pendingChallengePrize?.amount).toBe(600)
+    expect(pending.pot).toBe(100)
+    const receipt = pending.pendingChallengePrize!
+    expect(
+      saveAndRestore({ ...pending, pendingChallengePrize: { ...receipt, amount: 601 } }).status
+    ).toBe('incompatible')
+    expect(bankChallengePrize(pending, commandToken(challenge))).toBe(pending)
+    const banked = reload(bankChallengePrize(pending, commandToken(pending)))
+    expect(banked.pot).toBe(700)
+    expect(banked.pendingChallengePrize).toBeUndefined()
+    expect(bankChallengePrize(banked, commandToken(banked))).toBe(banked)
+    expect(resolveChallenge(banked, commandToken(challenge), scores(challenge), 'holdWall')).toBe(
+      banked
+    )
+  })
+
+  it('keeps the promised reward and immediate challenge pot for a restored legacy season', () => {
+    const challenge = reload({ ...start(), prizeRulesVersion: undefined, phase: 'immunity' })
+    const result = resolveChallenge(
+      challenge,
+      commandToken(challenge),
+      scores(challenge),
+      'quickTap'
+    )
+    expect(result.pot).toBe(500)
+    expect(result.pendingChallengePrize).toBeUndefined()
+    const winner = recordBetrayalsEconomy(null, {
+      ...result,
+      phase: 'settled',
+      result: { reason: 'unanimous', winningRole: 'loyal', payouts: { human: 500 } },
+    })
+    expect(reload(winner).economy?.rewards.find((e) => e.code === 'season-winner')?.amount).toBe(
+      10_000
+    )
+  })
+
+  it('credits the exact settled pot share, retaining the same Wallet receipt on replay', () => {
+    const run = { ...night(5), pot: 12407 }
+    const human = run.humanId
+    const other = run.seats[1].id
+    const finalists: Run = {
+      ...run,
+      private: { ...run.private, betrayers: [human, other, run.seats[6].id] },
+      phase: 'end-vote',
+    }
+    const settled = recordBetrayalsEconomy(null, settleRun(finalists, 'unanimous'))
+    const share = settled.result!.payouts[human]
+    expect([6203, 6204]).toContain(share)
+    const receipt = settled.economy!.rewards.find((e) => e.code === 'season-winner')!
+    expect(receipt).toMatchObject({ amount: share, label: 'Season pot share' })
+    const restored = reload(settled)
+    expect(recordBetrayalsEconomy(null, restored).economy).toEqual(settled.economy)
+    const forged = {
+      ...settled,
+      economy: { ...settled.economy!, rewards: [{ ...receipt, amount: share + 1 }] },
+    }
+    expect(saveAndRestore(forged).status).toBe('incompatible')
+  })
+
   it('pays survival only after the player survives the resolved night', () => {
     const run = night(7)
     const resolved = resolveNight(run, commandToken(run), ballots(run, run.seats[4].id))
@@ -232,6 +309,7 @@ describe('Betrayals earned Eyeros receipts', () => {
       'season-completed',
       'season-winner',
     ])
+    expect(settled.economy?.rewards.find((e) => e.code === 'season-winner')?.amount).toBe(0)
     expect(recordBetrayalsEconomy(reload(settled), reload(settled)).economy).toEqual(
       settled.economy
     )

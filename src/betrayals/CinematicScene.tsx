@@ -84,6 +84,7 @@ export type CinematicSceneData = {
   backdrop?: string
   repeat?: boolean
   conclaveOpening?: boolean
+  winnerPayouts?: Readonly<Record<string, number>>
   winners?: readonly CinematicCastMember[]
   revealedBetrayers?: readonly Pick<CinematicCastMember, 'id' | 'name'>[]
   verdict?: 'loyal' | 'betrayer'
@@ -1051,6 +1052,7 @@ export function CinematicScene({
             titleId={titleId}
             verdict={scene.verdict}
             winners={scene.winners}
+            winnerPayouts={scene.winnerPayouts}
             revealedBetrayers={scene.revealedBetrayers}
             revealed={complete}
             reducedMotion={motionReduced}

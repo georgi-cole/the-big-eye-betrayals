@@ -11,8 +11,9 @@ export const BETRAYALS_REWARD_AMOUNTS = {
   finalChallengeWin: 1_000,
   finalist: 2_500,
   seasonCompleted: 1_000,
-  seasonWinner: 10_000,
 } as const
+
+const LEGACY_VICTORY_REWARD = 10_000
 
 export const BETRAYALS_REWARDED_SOCIAL_ACTIONS_PER_DAY = 4
 export const PAID_NIGHT_SHIELD_PRICE = 3_000
@@ -47,7 +48,7 @@ const REWARD_RULES = {
     amount: BETRAYALS_REWARD_AMOUNTS.seasonCompleted,
     label: 'Reached the season result',
   },
-  'season-winner': { amount: BETRAYALS_REWARD_AMOUNTS.seasonWinner, label: 'Season victory' },
+  'season-winner': { amount: LEGACY_VICTORY_REWARD, label: 'Season victory' },
 } as const
 
 export type BetrayalsRewardCode = keyof typeof REWARD_RULES
@@ -88,14 +89,25 @@ function humanAlive(run: Run) {
   return run.seats.some(({ id, exit }) => id === run.humanId && !exit)
 }
 
+/** A legacy season keeps its promised victory bonus even after the app updates. */
+export function seasonVictoryAmount(run: Run, winnerId: string): number {
+  const payouts = run.result?.payouts
+  if (!payouts || !Object.hasOwn(payouts, winnerId)) return 0
+  return run.prizeRulesVersion === 2 ? payouts[winnerId] : LEGACY_VICTORY_REWARD
+}
+
 function addReward(run: Run, code: BetrayalsRewardCode, day = run.day, ordinal = 1): Run {
   const id = rewardId(run.id, code, day, ordinal)
   if (run.economy?.rewards.some((reward) => reward.id === id)) return run
+  const reward =
+    code === 'season-winner' && run.prizeRulesVersion === 2
+      ? { amount: seasonVictoryAmount(run, run.humanId), label: 'Season pot share' }
+      : REWARD_RULES[code]
   return {
     ...run,
     economy: {
       paidNightShields: run.economy?.paidNightShields ?? [],
-      rewards: [...(run.economy?.rewards ?? []), { id, code, day, ordinal, ...REWARD_RULES[code] }],
+      rewards: [...(run.economy?.rewards ?? []), { id, code, day, ordinal, ...reward }],
     },
   }
 }
@@ -347,7 +359,8 @@ function object(value: unknown): Record<string, unknown> | undefined {
 }
 
 /** Strictly validate financial records without rejecting legacy saves that have none. */
-export function validBetrayalsEconomy(value: unknown, runId: string): boolean {
+export function validBetrayalsEconomy(value: unknown, run: Run): boolean {
+  const runId = run.id
   if (value === undefined) return true
   const economy = object(value)
   if (!economy || !Array.isArray(economy.rewards) || !Array.isArray(economy.paidNightShields)) {
@@ -375,11 +388,17 @@ export function validBetrayalsEconomy(value: unknown, runId: string): boolean {
       }
       const code = reward.code as BetrayalsRewardCode
       const id = rewardId(runId, code, reward.day, reward.ordinal)
+      const isPotShare = code === 'season-winner' && run.prizeRulesVersion === 2
+      const rule = isPotShare
+        ? { amount: run.result?.payouts?.[run.humanId], label: 'Season pot share' }
+        : REWARD_RULES[code]
       if (
+        !Number.isSafeInteger(rule.amount) ||
+        (rule.amount ?? -1) < 0 ||
         reward.id !== id ||
         rewardIds.has(id) ||
-        reward.amount !== REWARD_RULES[code].amount ||
-        reward.label !== REWARD_RULES[code].label
+        reward.amount !== rule.amount ||
+        reward.label !== rule.label
       ) {
         return false
       }

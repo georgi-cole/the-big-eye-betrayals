@@ -1,3 +1,4 @@
+import { seasonVictoryAmount } from './economy'
 import { Capacitor } from '@capacitor/core'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { appearanceFromAssetUrl } from '../appearance/catalog'
@@ -55,6 +56,7 @@ export type FinaleFilmRequest = {
 }
 
 export type ForestOutcome = {
+  walletPayouts?: Readonly<Record<string, number>>
   betrayer: boolean
   potBurned?: boolean
   loyalSweep?: boolean
@@ -77,6 +79,9 @@ export function forestOutcome(
     loyalSweep: Boolean(run.loyalSweep),
     reason: run.result?.reason,
     payouts,
+    walletPayouts: Object.fromEntries(
+      Object.keys(payouts).map((id) => [id, seasonVictoryAmount(run, id)])
+    ),
     winners: cast.filter(({ id }) => Object.hasOwn(payouts, id)),
     traitors: [...new Set(run.private.betrayers)].flatMap((id) => {
       const seat = run.seats.find((guest) => guest.id === id)

@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import { WHEEL_SECTORS, pickSectorIndex } from '../../../features/riskWheel/riskWheelSlice'
 import {
   abyssStandings,
+  abyssPrizeEvidence,
   settleHandoffs,
   simulateAbyss,
   spinPlayoff,
@@ -48,4 +49,29 @@ it.each([5, 8, 16])('settles a %i-player field with unique, seeded placements', 
   expect(first).toEqual(simulateAbyss(state, () => 0))
   expect(first.active).toHaveLength(1)
   expect(abyssStandings(first).slice().sort()).toEqual(ids.slice().sort())
+})
+
+it('banks the signed pre-handoff balance once per round and excludes playoff spins', () => {
+  const state: Abyss = {
+    ...startAbyss(['a', 'b', 'c'], 11, 'a'),
+    phase: 'handoff',
+    roundScores: { a: 500, b: -125, c: 0 },
+  }
+  const settled = settleHandoffs(state, () => 0, 'b')
+  expect(abyssPrizeEvidence(settled).group).toBe(0.25)
+  expect(abyssPrizeEvidence(settleHandoffs(settled, () => 0)).group).toBe(0.25)
+  expect(
+    abyssPrizeEvidence(spinPlayoff({ ...settled, phase: 'playoff', playoff: ['b', 'c'] })).group
+  ).toBe(0.25)
+  const failed = settleHandoffs(
+    {
+      ...settled,
+      phase: 'handoff',
+      active: ['a', 'b'],
+      eliminated: ['c'],
+      roundScores: { a: -200, b: 100 },
+    },
+    () => 0
+  )
+  expect(abyssPrizeEvidence(failed).group).toBe(0.25)
 })

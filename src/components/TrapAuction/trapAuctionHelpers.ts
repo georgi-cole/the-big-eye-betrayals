@@ -14,6 +14,7 @@ import {
   type BidRangeInfo,
   type RoundReveal,
   type TrapAuctionState,
+  type TrapAuctionPrizeType,
 } from './trapAuctionTypes';
 import { mulberry32 } from '../../store/rng';
 
@@ -541,4 +542,33 @@ export function computeAiBids(
  */
 export function nextPlacementFor(players: TrapAuctionPlayer[]): number {
   return players.filter((p) => p.isAlive).length;
+}
+
+export function buildInitialState(
+  participants: MinigameParticipant[],
+  seed: number,
+  prizeType: TrapAuctionPrizeType,
+  phase: 'intro' | 'bid'
+): TrapAuctionState {
+  const players = createInitialPlayers(participants, seed)
+  return {
+    phase,
+    round: 1,
+    players,
+    roundReveals: [],
+    revealIndex: 0,
+    lastEliminatedIds: [],
+    lastHighestBidderId: null,
+    winner: null,
+    humanEliminated: false,
+    spectating: false,
+    fastForward: false,
+    prizeType,
+    seed,
+    rematchCount: 0,
+  }
+}
+
+export function trapAuctionPrizeEvidence(players: TrapAuctionPlayer[]) {
+  return { group: players.reduce((sum, player) => sum + player.bank, 0) / (TRAP_AUCTION_CONFIG.startingBank * (players.length || 1)) }
 }

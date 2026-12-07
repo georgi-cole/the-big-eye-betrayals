@@ -7,7 +7,7 @@ import majorityRules, {
 } from '../features/majorityRules/majorityRulesSlice'
 import { BETRAYALS_AI_POOL } from './cast'
 import { challengeGame, challengePlayers, scoreField } from './challengeRotation'
-import { resolveChallenge, safetyResultsFor } from './challenges'
+import { bankChallengePrize, resolveChallenge, safetyResultsFor } from './challenges'
 import { restoreRun, saveRun } from './persistence'
 import { commandToken, startRun, viewFor, type Run } from './run'
 
@@ -47,10 +47,8 @@ it('rotates full-cast group and individual games before repeating', () => {
     const game = challengeGame(run)!
     expect(game.play).not.toBe('turn-based')
     played.push(game.key)
-    run = {
-      ...resolveChallenge(run, commandToken(run), scoreField(run, game), game.key),
-      phase: run.phase,
-    }
+    const resolved = resolveChallenge(run, commandToken(run), scoreField(run, game), game.key)
+    run = { ...bankChallengePrize(resolved, commandToken(resolved)), phase: run.phase }
   }
   expect(new Set(played).size).toBe(played.length)
   expect(played).toEqual(expect.arrayContaining(['majorityRules', 'cardClash', 'quickTapSeasons']))

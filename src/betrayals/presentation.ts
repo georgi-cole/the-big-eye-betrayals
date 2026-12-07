@@ -1,3 +1,4 @@
+import { seasonVictoryAmount } from './economy'
 import type { CinematicSceneData } from './CinematicScene'
 import { CASTLE_ROLE_CATALOG } from './castleRoles'
 import { aiGoodWitch, conclaveGuests, describeConclaveVerdict, hasActiveBetrayer } from './night'
@@ -387,6 +388,11 @@ export function cinematicFor(
               ? 'The Loyals win'
               : 'The Betrayers win',
         winners: result ? guests(cast.filter(({ id }) => Object.hasOwn(result.payouts, id))) : [],
+        winnerPayouts:
+          result &&
+          Object.fromEntries(
+            Object.keys(result.payouts).map((id) => [id, seasonVictoryAmount(run, id)])
+          ),
         revealedBetrayers: result
           ? run.seats
               .filter(({ id }) => run.private.betrayers.includes(id))

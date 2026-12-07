@@ -1,7 +1,7 @@
 import { getBetrayalsPortrait } from '../betrayalsAppearance'
 import type { BetrayalsPlaytestSetup } from '../BetrayalsScreen'
 import { BETRAYALS_AI_POOL } from '../cast'
-import { challengeContestantIds, resolveChallenge } from '../challenges'
+import { bankChallengePrize, challengeContestantIds, resolveChallenge } from '../challenges'
 import { applyGeneralSocialMove } from '../generalSocial'
 import { investigationFor } from '../investigationRecords'
 import { rememberHumanConclave } from '../night'
@@ -339,7 +339,8 @@ export function followupRun(scenario: FollowupScenario, take: string): Run {
         score: contestantId === safety.humanId ? 100 : contestantId === 'ash' ? 0 : 50,
         potContribution: 0,
       }))
-      return withWallet(resolveChallenge(safety, commandToken(safety), scores), 10)
+      const result = resolveChallenge(safety, commandToken(safety), scores, 'timingBar')
+      return withWallet(bankChallengePrize(result, commandToken(result)), 10)
     }
     case 'energy-social':
       return withWallet(run, 0)

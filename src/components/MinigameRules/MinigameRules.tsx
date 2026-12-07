@@ -1,6 +1,7 @@
 // MODULE: src/components/MinigameRules/MinigameRules.tsx
 // Shared rules modal shown before play and available again as an in-game reference.
 
+import type { ReactNode } from 'react'
 import type { TranslationKey, TranslationParams } from '../../i18n/messages'
 import { useI18n } from '../../i18n/I18nContext'
 import { getGame as getCanonicalGame, type GameRegistryEntry } from '../../minigames/registryBase'
@@ -16,6 +17,7 @@ interface Props {
   confirmLabel?: string
   /** Reference mode is used when the player reopens rules during a competition. */
   mode?: 'intro' | 'reference'
+  prize?: ReactNode
   showMetadata?: boolean
   localize?: (source: string, params?: TranslationParams) => string
 }
@@ -53,6 +55,7 @@ export default function MinigameRules({
   onSkip,
   confirmLabel,
   mode = 'intro',
+  prize,
   showMetadata = true,
   localize = localizeEnglish,
 }: Props) {
@@ -91,24 +94,27 @@ export default function MinigameRules({
         <h2 className="minigame-rules-title">
           {emoji} {localize(resolvedGame.title)}
         </h2>
-        <p className="minigame-rules-description">{localize(description)}</p>
+        <div className={prize ? 'minigame-rules-body' : 'minigame-rules-body--ordinary'}>
+          <p className="minigame-rules-description">{localize(description)}</p>
 
-        {!isReference && showMetadata && (
-          <div className="minigame-rules-meta">
-            {resolvedGame.key !== 'tetris' && (
-              <span>⏱ {formatTime(resolvedGame.timeLimitMs, localize)}</span>
-            )}
-            <span>📊 {localize(resolvedGame.metricLabel)}</span>
-            <span>🏷️ {localize(resolvedGame.category)}</span>
-          </div>
-        )}
+          {!isReference && showMetadata && (
+            <div className="minigame-rules-meta">
+              {resolvedGame.key !== 'tetris' && (
+                <span>⏱ {formatTime(resolvedGame.timeLimitMs, localize)}</span>
+              )}
+              <span>📊 {localize(resolvedGame.metricLabel)}</span>
+              <span>🏷️ {localize(resolvedGame.category)}</span>
+            </div>
+          )}
 
-        <p className="minigame-rules-section-title">{localize('How to Play')}</p>
-        <ul className="minigame-rules-list">
-          {instructions.map((instruction, index) => (
-            <li key={index}>{localize(instruction)}</li>
-          ))}
-        </ul>
+          {prize}
+          <p className="minigame-rules-section-title">{localize('How to Play')}</p>
+          <ul className="minigame-rules-list">
+            {instructions.map((instruction, index) => (
+              <li key={index}>{localize(instruction)}</li>
+            ))}
+          </ul>
+        </div>
 
         <div className="minigame-rules-actions">
           <button className="minigame-rules-btn-start" onClick={onConfirm} autoFocus>

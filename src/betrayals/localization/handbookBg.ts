@@ -105,8 +105,8 @@ export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
   'Rewind, rewards and saving': 'Връщане в играта, награди и запазване',
   'If the game offers Rewind after elimination, watch an ad to try again from the last checkpoint. When the start of the day is available, you can try the challenges again. You can also leave the castle or open advertising privacy settings.':
     'Ако след отпадане можеш да се върнеш в играта, гледай реклама, за да опиташ пак от последния запазен момент. Ако се върнеш в началото на деня, можеш да повториш изпитанията. Можеш също да напуснеш замъка или да отвориш настройките за поверителност на рекламите.',
-  'Your Eyeros go to your Wallet. The surviving winners share the season pot. On Home, choose Save for later to resume this season or Abandon the castle to end it. A new season starts at Day 1.':
-    'Спечелените Eyeros постъпват в портфейла ти. Останалите в играта победители си поделят общия фонд. От началния екран избери „Запази за по-късно“, за да продължиш този сезон, или „Напусни замъка“, за да го прекратиш. Новият сезон започва от Ден 1.',
+  'Winning a new season credits your share of the pot to your Wallet in Eyeros. Challenge and survival rewards are paid separately. On Home, choose Save for later to resume or Abandon the castle to end your season.':
+    'При победа в нов сезон твоят дял от наградния фонд постъпва в портфейла ти в Eyeros. Наградите за изпитания и оцеляване се плащат отделно. На началния екран избери „Запази за по-късно“, за да продължиш сезона, или „Напусни замъка“, за да го прекратиш.',
   'You know your own role. The other guests must earn your trust. Listen in Social, compare stories and decide whose actions match their words.':
     'Знаеш своята роля. Останалите трябва да заслужат доверието ти. Слушай разговорите, сравнявай разказите и прецени чии действия отговарят на думите им.',
   'What you can do': 'Какво можеш да правиш',
@@ -122,8 +122,8 @@ export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
   'Breakfast to afternoon': 'От закуска до следобед',
   'At breakfast, find out who returned and check the Inbox. Play the Immunity Challenge, catch up at lunch and spend the afternoon comparing accounts, speaking privately or arranging cover for the Safety Challenge.':
     'На закуска разбери кой се е върнал и провери входящите си съобщения. Участвай в изпитанието за имунитет, поговори с другите на обяд, а следобед сравнявай сведения, води лични разговори или търси защита преди изпитанието за щит.',
-  'The Immunity Challenge can protect you from banishment and the Conclave. The Safety Challenge offers Night Shields. Your performances help build the shared pot.':
-    'Изпитанието за имунитет може да ти донесе защита от прогонване и от Конклава. В изпитанието за щит можеш да спечелиш Нощен щит. Резултатите ти увеличават общия фонд.',
+  'Immunity can protect you from banishment and the Conclave. Safety awards Night Shields. After the rules, check how this game earns Eyeros for the pot. On the results TV, open More details for the breakdown, then press Play to add the reward.':
+    'Имунитетът може да те предпази от изгнание и от Конклава. В изпитанието за защита се печелят нощни щитове. След правилата виж как играта носи Eyeros за наградния фонд. На екрана с резултатите отвори „Повече подробности“ за разбивката и натисни бутона за пускане, за да добавиш наградата.',
   'Reply required': 'Изисква отговор',
   'Messages marked Reply required pause the day until you answer or decline. Other guests can carry on ordinary conversations while you spend your time elsewhere.':
     'Съобщенията с надпис „Изисква отговор“ спират деня, докато отговориш или откажеш. Обикновените разговори между другите гости продължават, докато ти се занимаваш с друго.',

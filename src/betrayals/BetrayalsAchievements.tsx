@@ -27,7 +27,7 @@ const rewards = [
     'Остани в играта до края на сезона',
     amounts.seasonCompleted,
   ],
-  ['Win the season', 'Спечели сезона', amounts.seasonWinner],
+  ['Win the season', 'Спечели сезона', null],
 ] as const
 
 const trophyArt = import.meta.env.BASE_URL + 'assets/intro_hub_icons/hall_of_fame.svg'
@@ -218,7 +218,13 @@ export function BetrayalsAchievements({
             {rewards.map(([english, translated, amount]) => (
               <div key={english}>
                 <dt>{bulgarian ? translated : english}</dt>
-                <dd>{number.format(amount)} Eyeros</dd>
+                <dd>
+                  {amount === null
+                    ? bulgarian
+                      ? 'Твоят дял от наградния фонд'
+                      : 'Your share of the season pot'
+                    : `${number.format(amount)} Eyeros`}
+                </dd>
               </div>
             ))}
           </dl>

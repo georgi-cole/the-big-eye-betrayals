@@ -10,6 +10,7 @@ import { useChallengeAudio } from '../useChallengeAudio'
 import { AbyssWheel, SECTOR_ANGLE } from './AbyssWheel'
 import {
   abyssStandings,
+  abyssPrizeEvidence,
   advanceVerdict,
   finishSpins,
   settleHandoffs,
@@ -177,7 +178,11 @@ export default function RiskWheelAbyss(props: GenericMinigameProps) {
       human,
       'survival'
     )
-    return { rawValue: completion.rawValue ?? 0, partial: false, completion }
+    return {
+      rawValue: completion.rawValue ?? 0,
+      partial: false,
+      completion: { ...completion, prizeEvidence: abyssPrizeEvidence(game) },
+    }
   }, [game, human])
   useCompetitionResultCheckpoint(result)
 

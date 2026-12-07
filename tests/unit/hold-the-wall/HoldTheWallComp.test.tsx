@@ -5,7 +5,9 @@ import { Provider } from 'react-redux'
 import HoldTheWallComp from '../../../src/components/HoldTheWallComp/HoldTheWallComp'
 import holdTheWallReducer, {
   offerFinalTwoDeal,
+  dropPlayer,
 } from '../../../src/features/holdTheWall/holdTheWallSlice'
+import { holdTheWallPrizeMilestones } from '../../../src/features/holdTheWall/prizeEvidence'
 import gameReducer from '../../../src/store/gameSlice'
 import socialReducer from '../../../src/social/socialSlice'
 
@@ -22,8 +24,15 @@ vi.mock('../../../src/ui/games/HoldTheWall/Hourglass', () => ({
 }))
 
 describe('HoldTheWallComp final-two negotiation', () => {
+  it('measures each milestone against the starting field at its exact deadline', () => {
+    expect(holdTheWallPrizeMilestones([9999, 9999, 10000, 20000, 35000])).toEqual([1, 1, 0])
+    expect(holdTheWallPrizeMilestones([0, 9999, 9999, 35000, 35000])).toEqual([0, 1, 1])
+    expect(holdTheWallPrizeMilestones([35000])).toEqual([0, 0, 0])
+  })
+
   it('pauses the initial no-hold deadline while the Final Two deal choice is open', async () => {
     vi.useFakeTimers()
+    const onComplete = vi.fn()
     const gameState = {
       ...gameReducer(undefined, { type: 'test/init' }),
       phase: 'loh_comp' as const,
@@ -49,6 +58,7 @@ describe('HoldTheWallComp final-two negotiation', () => {
           ]}
           prizeType="LOH"
           seed={42}
+          onComplete={onComplete}
         />
       </Provider>
     )
@@ -60,6 +70,18 @@ describe('HoldTheWallComp final-two negotiation', () => {
       expect(store.getState().holdTheWall.status).toBe('active')
       expect(store.getState().holdTheWall.droppedIds).not.toContain('human')
       expect(screen.getByTestId('htw-final-two-deal')).toBeInTheDocument()
+      vi.setSystemTime(Date.now() + 40_000)
+      act(() => {
+        store.dispatch(dropPlayer('human'))
+      })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5001)
+      })
+      expect(onComplete).toHaveBeenCalledWith(
+        expect.objectContaining({
+          prizeEvidence: { milestones: [0, 0, 0] },
+        })
+      )
     } finally {
       unmount()
       vi.useRealTimers()

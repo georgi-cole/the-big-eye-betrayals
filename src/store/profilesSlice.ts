@@ -1052,10 +1052,16 @@ const profilesSlice = createSlice({
           !event.id.startsWith('betrayals:') ||
           processed.has(event.id) ||
           !Number.isSafeInteger(event.amount) ||
-          event.amount <= 0 ||
+          event.amount < 0 ||
+          (event.amount === 0 && !event.id.endsWith(':reward:season-winner')) ||
           !event.label.trim()
         )
           continue
+        // A winner of an empty pot still earns the victory badge and consumes the receipt.
+        if (event.amount === 0) {
+          processed.add(event.id)
+          continue
+        }
         if (!Number.isSafeInteger((profile.eyeoleans ?? 0) + event.amount)) continue
         const credited = creditEyeoleans(profile, {
           ...event,

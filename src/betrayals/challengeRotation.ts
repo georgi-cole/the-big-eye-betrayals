@@ -9,15 +9,19 @@ import {
   rankPressurePlankResults,
 } from '../components/PressurePlank/pressurePlankLogic'
 import { getCompetitionProfile } from '../data/houseguests'
-import type { ReactMinigameCompletion } from '../minigames/competitionResult'
+import type {
+  ChallengePrizeEvidence,
+  ReactMinigameCompletion,
+} from '../minigames/competitionResult'
 import { getGame, supportsPlayerCount, type GameRegistryEntry } from '../minigames/registryBase'
-import { isSocialChallengeGameKey, socialPreference } from '../minigames/socialChallenges/shared'
 import { simulateSocialChallengeScores } from '../minigames/socialChallenges/simulation'
 import {
   abyssStandings,
   simulateAbyss,
   startAbyss,
 } from '../minigames/socialChallenges/abyss/abyssRules'
+import { isSocialChallengeGameKey, socialPreference } from '../minigames/socialChallenges/shared'
+import { simulatePrizeOutcome } from './challengePrizeSimulations'
 import { mulberry32, seededPickN } from '../store/rng'
 import { challengeRelationships } from './challengeRelationships'
 import { betrayalsChallengePotTarget } from './challengeExperience'
@@ -239,15 +243,75 @@ export function challengePlayers(
   })
 }
 
+// Scoring and settlement share the same seeded field outcome when nobody plays the round.
+const simulatedByRun = new WeakMap<Run, Map<string, ReturnType<typeof simulatePrizeOutcome>>>()
+
+function offlineOutcome(run: Run, game: ChallengeGame, vip = false) {
+  const entries = simulatedByRun.get(run) ?? new Map()
+  const key = game.key + (vip ? ':vip' : '')
+  if (!entries.has(key)) {
+    const players = challengePlayers(run, game)
+    const field = players.filter((p) => !p.isHuman)
+    const social = {
+      relationships: challengeRelationships(
+        run,
+        field.map((p) => p.id)
+      ),
+    }
+    entries.set(
+      key,
+      simulatePrizeOutcome(
+        game.key,
+        field,
+        challengeSeed(run),
+        (from, to) => socialPreference(social, from, to),
+        run.phase === 'final-challenge',
+        vip,
+        players.length - field.length
+      )
+    )
+    simulatedByRun.set(run, entries)
+  }
+  return entries.get(key) as ReturnType<typeof simulatePrizeOutcome>
+}
+
+export function collectChallengePrizeEvidence(
+  run: Run,
+  game: ChallengeGame,
+  completion?: ReactMinigameCompletion,
+  vip = false
+): ChallengePrizeEvidence {
+  const isVip =
+    completion?.prizeEvidence?.vip ?? (completion?.betrayalsQuickTapVariant !== undefined || vip)
+  const evidence = completion
+    ? completion.prizeEvidence
+    : offlineOutcome(run, game, isVip).prizeEvidence
+  return { ...evidence, vip: isVip }
+}
+
+export function simulateSharedChainBank(run: Run, game: ChallengeGame) {
+  return offlineOutcome(run, game).sharedBank ?? 0
+}
+
 export function scoreField(
   run: Run,
   game: ChallengeGame,
-  human?: { score: number; tieBreak?: number; completion?: ReactMinigameCompletion }
+  human?: { score: number; tieBreak?: number; completion?: ReactMinigameCompletion },
+  vip = false
 ): RankedScore[] {
   const players = challengePlayers(run, game)
+  const offline =
+    run.prizeRulesVersion === 2 &&
+    (!human || (!human.completion?.rawResults && game.key === 'estimationGame'))
+      ? offlineOutcome(run, game, vip)
+      : undefined
   const completion = human?.completion
   const potTarget = betrayalsChallengePotTarget(game, completion)
-  if (!human && (isSocialChallengeGameKey(game.key) || game.key === 'riskWheelAbyss')) {
+  if (
+    run.prizeRulesVersion !== 2 &&
+    !human &&
+    (isSocialChallengeGameKey(game.key) || game.key === 'riskWheelAbyss')
+  ) {
     const ids = players.filter(({ isHuman }) => !isHuman).map(({ id }) => id)
     const social = { relationships: challengeRelationships(run, ids) }
     const seed = challengeSeed(run)
@@ -288,7 +352,7 @@ export function scoreField(
   )
   const report = pressurePlankRanking?.map(({ playerId }) => playerId) ?? [
     completion?.authoritativeWinnerId,
-    ...(completion?.authoritativeRankedIds ?? []),
+    ...(completion?.authoritativeRankedIds ?? offline?.rankedIds ?? []),
   ]
   const field = new Set(players.map(({ id }) => id))
   const placed = new Map(
@@ -297,7 +361,13 @@ export function scoreField(
       .map((id, index) => [id, index + 1])
   )
   return players.map(({ id, contestantId, isHuman, precomputedScore }) => {
-    const raw = pressurePlankTimes.get(id) ?? completion?.rawResults?.[id]
+    const raw =
+      pressurePlankTimes.get(id) ??
+      completion?.rawResults?.[id] ??
+      offline?.rawResults?.[id] ??
+      (run.prizeRulesVersion === 2 && game.key === 'riskWheel' && completion?.rawResults
+        ? 0
+        : undefined)
     const placement =
       placed.get(id) ?? (id === completion?.authoritativeLastPlaceId ? players.length : undefined)
     const placementPoints = placement === undefined ? undefined : players.length + 1 - placement

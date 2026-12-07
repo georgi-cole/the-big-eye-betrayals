@@ -84,6 +84,7 @@ describe('Betrayals premium competition host', () => {
     })
     expect(onFinish).toHaveBeenCalledWith(750, undefined, {
       betrayalsQuickTapVariant: 'race',
+      prizeEvidence: { vip: true },
       authoritativeRankedIds: ids,
       rawResults: Object.fromEntries(ids.map((id, i) => [id, 750 - i * 10])),
     })

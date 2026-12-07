@@ -21,16 +21,11 @@ import {
   FOREST_WINNER_SHOT_MS,
   forestLoyalPortraitCenter,
 } from './darkForestCamera'
-import { BETRAYALS_REWARD_AMOUNTS } from './economy'
 import { forestPlates, forestPortrait } from './finaleFilmMedia'
 import type { FinaleFilmImages, ForestMember, ForestOutcome } from './finaleFilmMedia'
 import type { EndVote } from './run'
 import { fireButtonCopy, fireInstructions, fireVerdictCopy, type FireRules } from './fireRules'
-import {
-  translateBetrayals,
-  useBetrayalsLanguage,
-  type BetrayalsLanguage,
-} from './localization/useBetrayalsLanguage'
+import { useBetrayalsLanguage, type BetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import './ceremonyActions.css'
 import './DarkForestCeremony.css'
 import './FinaleFilmOverlays.css'
@@ -39,7 +34,6 @@ const base = import.meta.env.BASE_URL + 'assets/'
 const eye = base + 'ceremonies/shared/shock-eye-seal.webp'
 const letter = base + 'betrayals/wax-envelope.webp'
 const council = base + 'betrayals/council.jpg'
-const reward = '+' + BETRAYALS_REWARD_AMOUNTS.seasonWinner.toLocaleString('en-US') + ' Eyeros'
 
 function FinaleWindow({
   label,
@@ -331,11 +325,7 @@ function ForestResult({
               <li key={guest.id}>
                 <VerdictPortrait guest={guest} images={images} loyal={!outcome.betrayer} />
                 <span>{guest.name}</span>
-                <small>
-                  {outcome.betrayer || outcome.loyalSweep
-                    ? formatPayout(outcome.payouts[guest.id], language)
-                    : reward}
-                </small>
+                <small>{formatPayout(outcome, guest.id, language)}</small>
               </li>
             ))}
           </ul>
@@ -362,10 +352,9 @@ const betrayerRevealMs = 2940
 const betrayerWinnerMs = 2650
 const identityCueMs = 610
 
-function formatPayout(points: number, language: BetrayalsLanguage): string {
-  return translateBetrayals(language, points === 1 ? '{count} point' : '{count} points', {
-    count: points.toLocaleString(language === 'bg' ? 'bg-BG' : 'en-US'),
-  })
+function formatPayout(outcome: ForestOutcome, id: string, language: BetrayalsLanguage): string {
+  const amount = (outcome.walletPayouts ?? outcome.payouts)[id]
+  return `+${amount.toLocaleString(language === 'bg' ? 'bg-BG' : 'en-US')} Eyeros`
 }
 
 type VerdictBeat =
@@ -668,15 +657,10 @@ export function FinaleBroadcast({ scene }: { scene: BroadcastScene }) {
     message = outcome.potBurned
       ? 'Everyone poured gasoline. No one receives a payout.'
       : outcome.winners
-          .map(({ id, name }) =>
-            outcome.betrayer ? name + ' · ' + formatPayout(outcome.payouts[id], language) : name
-          )
+          .map(({ id, name }) => name + ' · ' + formatPayout(outcome, id, language))
           .join(' · ')
     detail = (
       <>
-        {!outcome.betrayer && !outcome.potBurned && !outcome.loyalSweep && (
-          <p>{t('{reward} for each winner', { reward })}</p>
-        )}
         {outcome.loyalSweep && <p>{t('Every Loyal who survived the sweep shares the pot.')}</p>}
         <TraitorsRevealed traitors={outcome.traitors} />
       </>

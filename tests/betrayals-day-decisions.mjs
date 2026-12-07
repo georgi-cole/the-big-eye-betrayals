@@ -102,7 +102,7 @@ function contest(run, tops, publicResults = false) {
     score: tops.includes(contestantId) ? 1000 - tops.indexOf(contestantId) : index,
     potContribution: 0.5,
   }))
-  return resolveChallenge(run, commandToken(run), score, 'test-game', publicResults)
+  return resolveChallenge(run, commandToken(run), score, undefined, publicResults)
 }
 
 function getToVotePlans(run) {

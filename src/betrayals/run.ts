@@ -263,6 +263,17 @@ export type Run = {
   }
   publicSeed: number
   pot: number
+  /** Seasons started before the per-game prize rules retain their original economy. */
+  prizeRulesVersion?: 2
+  pendingChallengePrize?: {
+    id: string
+    day: number
+    phase: 'immunity' | 'safety' | 'final-challenge'
+    gameKey: string
+    amount: number
+    lines: { label: string; amount: number; detail?: string }[]
+    cap: number | null
+  }
   challengeHistory?: string[]
   seasonRewards?: import('./seasonRewards.ts').SeasonRewards
   economy?: import('./economy.ts').BetrayalsEconomy
@@ -410,6 +421,7 @@ export function startRun(
       recruitmentSeed,
     },
     publicSeed: entropy.publicSeed,
+    prizeRulesVersion: 2,
     pot: 0,
     social: [],
     socialWallets: initializeSocialWallets(seats, 1, options.realityMode),

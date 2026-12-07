@@ -37,7 +37,7 @@ test('only an explicit and observable forfeit leaves a public social observation
     immunity,
     commandToken(immunity),
     scores(immunity),
-    'freefall',
+    undefined,
     false,
     undefined,
     true
@@ -53,7 +53,7 @@ test('only an explicit and observable forfeit leaves a public social observation
       safety,
       commandToken(safety),
       scores(safety),
-      'freefall',
+      undefined,
       false,
       undefined,
       true

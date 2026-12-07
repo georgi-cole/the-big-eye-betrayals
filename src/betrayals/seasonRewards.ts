@@ -75,6 +75,7 @@ export function recordSeasonCheckpoints(previous: Run | null, next: Run): Run {
 export function validSeasonCheckpoint(candidate: Checkpoint, current: Run, type: 'day' | 'table') {
   return (
     candidate.id === current.id &&
+    candidate.prizeRulesVersion === current.prizeRulesVersion &&
     candidate.seasonNumber === current.seasonNumber &&
     candidate.humanId === current.humanId &&
     candidate.day <= current.day &&

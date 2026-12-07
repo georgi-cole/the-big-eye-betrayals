@@ -63,6 +63,8 @@ export interface GenericMinigameProps {
   context?: 'loh' | 'battleBack' | 'challenge'
   /** Battery Low only: enable one-shot vote effects in compatible weekly formats. */
   voteEffectsEnabled?: boolean
+  /** Selects the same Grid of Luck effects used by the season prize simulation. */
+  betrayalsPrizeRulesVersion?: 2
   /** Authoritative participant ids forwarded from MinigameHost for hosted competitions. */
   participantIds?: string[]
   /** Full participant records forwarded when a game needs names/AI scoreboard data. */

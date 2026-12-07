@@ -9,6 +9,8 @@ import { recordBetrayalsChallengeRewards } from './economy.ts'
 import { FINALE_CAST_SIZE, NIGHT_SHIELD_COUNT } from './seasonPhases.ts'
 import { castleRoleFor, eligibleCastleRole, recordCastleRoleUse } from './castleRoles.ts'
 import { shieldRoll } from './nightShields.ts'
+import { calculateChallengePrize } from './challengePrizes.ts'
+import type { ReactMinigameCompletion } from '../minigames/competitionResult.ts'
 import { recordEngagement } from './engagement.ts'
 
 export type RankedScore = {
@@ -82,9 +84,10 @@ export function resolveChallenge(
   gameKey?: string,
   publicResults = false,
   sharedBank?: number,
-  voluntaryForfeit = false
+  voluntaryForfeit = false,
+  evidence?: ReactMinigameCompletion['prizeEvidence']
 ): Run {
-  if (!isCurrentCommand(run, token)) return run
+  if (!isCurrentCommand(run, token) || run.pendingChallengePrize) return run
   if (
     sharedBank !== undefined &&
     (run.phase !== 'final-challenge' || !Number.isSafeInteger(sharedBank) || sharedBank < 0)
@@ -110,16 +113,33 @@ export function resolveChallenge(
   }
 
   const standings = rank(run, scores)
-  const cap = run.phase === 'final-challenge' ? 2000 : 1000
-  const contribution = standings.reduce(
-    (total, result) => total + (result.forfeited ? 0 : result.potContribution),
-    0
-  )
-  const pot = run.pot + (sharedBank ?? Math.round((cap * contribution) / standings.length))
+  let pot = run.pot
+  let pendingChallengePrize: Run['pendingChallengePrize']
+  if (run.prizeRulesVersion === 2 && gameKey) {
+    if (run.phase !== 'immunity' && run.phase !== 'safety' && run.phase !== 'final-challenge')
+      return run
+    const receipt = calculateChallengePrize(run, gameKey, standings, evidence, sharedBank)
+    if (!receipt || !Number.isSafeInteger(pot + receipt.amount)) return run
+    pendingChallengePrize = {
+      ...receipt,
+      phase: run.phase,
+      id: challengePrizeId(run.id, run.day, run.phase),
+    }
+  } else {
+    // Older saves and callers which supply a score field without a minigame use the original contract.
+    const cap = run.phase === 'final-challenge' ? 2000 : 1000
+    const contribution = standings.reduce(
+      (total, result) => total + (result.forfeited ? 0 : result.potContribution),
+      0
+    )
+    pot += sharedBank ?? Math.round((cap * contribution) / standings.length)
+    if (!Number.isSafeInteger(pot)) return run
+  }
   const revision = run.revision + 1
   let afterChallenge: Run = {
     ...run,
     pot,
+    ...(pendingChallengePrize && { pendingChallengePrize }),
     revision,
     ...(gameKey
       ? {
@@ -199,6 +219,19 @@ export function resolveChallenge(
     { ...afterChallenge, phase: 'end-vote', loyalSweep },
     standings
   )
+}
+
+export function challengePrizeId(runId: string, day: number, phase: string) {
+  return `betrayals:${runId}:pot:${day}:${phase}`
+}
+
+/** Play accepts exactly the receipt which was persisted with this challenge result. */
+export function bankChallengePrize(run: Run, token: CommandToken): Run {
+  const receipt = run.pendingChallengePrize
+  if (!receipt || !isCurrentCommand(run, token)) return run
+  const pot = run.pot + receipt.amount
+  if (!Number.isSafeInteger(pot)) return run
+  return { ...run, revision: run.revision + 1, pot, pendingChallengePrize: undefined }
 }
 
 export function safetyResultsFor(

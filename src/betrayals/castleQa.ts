@@ -1,6 +1,6 @@
 import { mulberry32 } from '../store/rng.ts'
 import { resolveDeparturePower } from './castleRoleEvents.ts'
-import { challengeContestantIds, resolveChallenge } from './challenges.ts'
+import { bankChallengePrize, challengeContestantIds, resolveChallenge } from './challenges.ts'
 import { advanceDayAftermath } from './dayAftermath.ts'
 import { openDayFlow } from './dayFlow.ts'
 import { advanceDayBeat } from './daySocial.ts'
@@ -57,8 +57,9 @@ export function qaDestinationReached(run: Run, destination: QaDestination): bool
     : run.phase === destination
 }
 
-function simulateBeat(run: Run): Run {
+function simulateBeat(run: Run, playChallenge?: (active: Run) => Run): Run {
   const token = commandToken(run)
+  if (run.pendingChallengePrize) return bankChallengePrize(run, token)
   if (run.private.departurePower) return resolveDeparturePower(run, token)
   const required = getIncomingInteractions(run).find(
     ({ required, response }) => required && !response
@@ -83,6 +84,7 @@ function simulateBeat(run: Run): Run {
     case 'immunity':
     case 'safety':
     case 'final-challenge':
+      if (playChallenge && run.prizeRulesVersion === 2) return playChallenge(run)
       return resolveChallenge(
         run,
         token,
@@ -131,14 +133,15 @@ function simulateBeat(run: Run): Run {
 export function simulateCastleQa(
   run: Run,
   advance: QaAdvance,
-  landingPresentation?: (before: Run, after: Run) => Run['presentation']
+  landingPresentation?: (before: Run, after: Run) => Run['presentation'],
+  playChallenge?: (active: Run) => Run
 ) {
   const quickAdvance = advance === 'phase' || advance === 'day' || advance === 'season'
   if (run.result || (!quickAdvance && qaDestinationReached(run, advance))) return
   let current: Run = { ...run, presentation: undefined, pendingAdBreak: undefined }
   const limit = advance === 'phase' || advance === 'day' ? 160 : 1024
   for (let step = 0; step < limit; step++) {
-    let next = simulateBeat(current)
+    let next = simulateBeat(current, playChallenge)
     if (next === current) return
     if (next.phase !== current.phase && (next.phase === 'dawn' || next.phase === 'final-challenge'))
       next = openDayFlow(next)

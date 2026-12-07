@@ -1,23 +1,22 @@
 import { useState, type CSSProperties } from 'react'
 import type { CinematicCastMember } from './CinematicScene'
-import { BETRAYALS_REWARD_AMOUNTS } from './economy'
 import { FINALE_CAST_SIZE } from './seasonPhases'
 import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import './BetrayalsFinale.css'
 
 export const finaleBackdrop = import.meta.env.BASE_URL + 'assets/betrayals/finale-gallery.jpg'
 const wallDrips = import.meta.env.BASE_URL + 'assets/betrayals/final-five/finale-wall-drips.png'
-const victoryBonus = BETRAYALS_REWARD_AMOUNTS.seasonWinner.toLocaleString('en-US')
 
 function WinnerPortrait({
   winner,
   index,
-  showReward,
+  payout,
 }: {
   winner: CinematicCastMember
   index: number
-  showReward: boolean
+  payout?: number
 }) {
+  const { language } = useBetrayalsLanguage()
   const [missingPortrait, setMissingPortrait] = useState(false)
   return (
     <li className="betrayals-finale__winner" style={{ '--winner-order': index } as CSSProperties}>
@@ -37,7 +36,11 @@ function WinnerPortrait({
         </div>
       </div>
       <span className="betrayals-finale__name">{winner.name}</span>
-      {showReward && <span className="betrayals-finale__reward">+{victoryBonus} Eyeros</span>}
+      {payout !== undefined && (
+        <span className="betrayals-finale__reward">
+          +{payout.toLocaleString(language === 'bg' ? 'bg-BG' : 'en-US')} Eyeros
+        </span>
+      )}
     </li>
   )
 }
@@ -47,6 +50,7 @@ export function BetrayalsFinale({
   titleId,
   verdict,
   winners = [],
+  winnerPayouts,
   revealedBetrayers = [],
   revealed,
   reducedMotion,
@@ -55,6 +59,7 @@ export function BetrayalsFinale({
   title: string
   titleId: string
   verdict?: 'loyal' | 'betrayer'
+  winnerPayouts?: Readonly<Record<string, number>>
   winners?: readonly CinematicCastMember[]
   revealedBetrayers?: readonly Pick<CinematicCastMember, 'id' | 'name'>[]
   revealed: boolean
@@ -111,7 +116,7 @@ export function BetrayalsFinale({
                   key={winner.id}
                   winner={winner}
                   index={index}
-                  showReward={verdict === 'loyal'}
+                  payout={winnerPayouts?.[winner.id]}
                 />
               ))}
             </ul>
