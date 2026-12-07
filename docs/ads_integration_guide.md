@@ -176,8 +176,11 @@ AdMob unit IDs.
 There are two ordinary-day slots. A Final Five banishment uses only the final
 vote slot, never an additional ordinary banishment break. A pending event is
 saved with the run, then a durable receipt is claimed before native UI opens.
-The in-game break screen stays modal until dismissal/failure; a stuck request
-has a 45-second fallback. Run changes and unmounts invalidate late requests.
+The native SDK loads the ad before the two-second castle announcement. The
+announcement stays modal through dismissal or presentation failure. The bridge
+times out a stalled load after 10 seconds or an ad that never opens after five
+seconds. The game retains a 45-second overall fallback. Run changes and unmounts
+invalidate late requests.
 Betrayals VIP and standalone No Ads suppress these placements. Missing native
 inventory or unavailable storage does not stop the season. See
 `docs/betrayals-monetization.md` for the full schedule and live setup requirements.

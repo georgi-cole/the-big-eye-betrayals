@@ -107,6 +107,40 @@ describe('Betrayals interstitial lifecycle', () => {
     expect(bridge).toHaveBeenCalledOnce()
   })
 
+  it.each([true, false])(
+    'only shows the castle break if the native ad loads (%s)',
+    async (ready) => {
+      let finishLoad!: (loaded: boolean) => void
+      const loading = new Promise<boolean>((resolve) => (finishLoad = resolve))
+      const opened = vi.fn()
+      window.GameAds = {
+        managesAdLifecycle: true,
+        showInterstitial: vi.fn(async (_placement: string, beforeShow?: () => Promise<boolean>) => {
+          if (!(await loading) || !(await beforeShow?.())) return false
+          opened()
+          return true
+        }),
+        showRewarded: vi.fn(),
+      }
+      const hook = renderHook(() => useBetrayalsAdBreak({ runId: event.runId, noAds: false }), {
+        wrapper: Wrapper,
+      })
+      let completion!: Promise<boolean>
+      await act(async () => {
+        completion = hook.result.current.requestBreak(event)
+      })
+      expect(window.GameAds.showInterstitial).toHaveBeenCalledOnce()
+      expect(hook.result.current.active).toBe(false)
+      await act(async () => finishLoad(ready))
+      expect(hook.result.current.active).toBe(ready)
+      expect(opened).not.toHaveBeenCalled()
+      await act(() => vi.advanceTimersByTimeAsync(BETRAYALS_AD_BREAK_LEAD_MS))
+      expect(opened).toHaveBeenCalledTimes(ready ? 1 : 0)
+      expect(await completion).toBe(true)
+      expect(hook.result.current.active).toBe(false)
+    }
+  )
+
   it.each([
     { noAds: true, enabled: true },
     { noAds: false, enabled: false },

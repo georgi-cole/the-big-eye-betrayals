@@ -83,7 +83,10 @@ declare global {
     GameAds?: {
       managesAdLifecycle?: boolean
       supportsContextualInterstitials?: boolean
-      showInterstitial(placement: string): void | Promise<boolean>
+      showInterstitial(
+        placement: string,
+        beforeShow?: () => Promise<boolean>
+      ): void | Promise<boolean>
       showRewarded(placement: string): void | Promise<boolean>
     }
     onAdRewardGranted?: (placement: string, payload?: Record<string, unknown>) => void
@@ -188,7 +191,11 @@ export function showInterstitial(
   placement: AdPlacement,
   state: RootState,
   dispatch: AppDispatch,
-  options?: { isFinal3Week?: boolean; onDismissed?: () => void }
+  options?: {
+    isFinal3Week?: boolean
+    beforeShow?: () => Promise<boolean>
+    onDismissed?: () => void
+  }
 ): boolean {
   if (!canShowAd(placement, state, options)) return false
   if (!window.GameAds?.showInterstitial) {
@@ -206,7 +213,9 @@ export function showInterstitial(
     console.log(`[ads] requesting interstitial: ${placement}`)
   }
   try {
-    const result = window.GameAds.showInterstitial(placement)
+    const result = options?.beforeShow
+      ? window.GameAds.showInterstitial(placement, options.beforeShow)
+      : window.GameAds.showInterstitial(placement)
     if (result) {
       void result
         .then((shown) => {
