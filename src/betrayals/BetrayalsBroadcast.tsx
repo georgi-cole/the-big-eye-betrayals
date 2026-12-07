@@ -1,6 +1,8 @@
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import './BetrayalsBroadcast.css'
+
+export type BroadcastNotice = { id: string; title: string; message: ReactNode }
 
 export interface BetrayalsBroadcastProps {
   title: string
@@ -12,6 +14,7 @@ export interface BetrayalsBroadcastProps {
   opener?: ReactNode
   interactive?: boolean
   controlsRef?: (node: HTMLDivElement | null) => void
+  notices?: readonly BroadcastNotice[]
 }
 
 export function BetrayalsBroadcast({
@@ -24,8 +27,19 @@ export function BetrayalsBroadcast({
   opener,
   interactive = false,
   controlsRef,
+  notices,
 }: BetrayalsBroadcastProps) {
   const { t } = useBetrayalsLanguage()
+  const [readNotices, setReadNotices] = useState<readonly string[]>([])
+  const notice = notices?.find(({ id }) => !readNotices.includes(id))
+  const noticeId = notice?.id
+  useEffect(() => {
+    if (!noticeId) return
+    const timer = window.setTimeout(() => setReadNotices((read) => [...read, noticeId]), 4500)
+    return () => window.clearTimeout(timer)
+  }, [noticeId])
+  const visibleMessage = notice ? notice.message : message
+  const visibleDetail = notice ? undefined : detail
   return (
     <section
       className="betrayals-broadcast"
@@ -39,22 +53,23 @@ export function BetrayalsBroadcast({
         <div className="betrayals-broadcast__grain" aria-hidden="true" />
         <span className="betrayals-broadcast__lamp" aria-hidden="true" />
         <div
-          key={cueKey ?? title}
+          key={noticeId ?? cueKey ?? title}
           className="betrayals-broadcast__readout"
-          aria-live={interactive ? undefined : 'polite'}
-          aria-atomic={interactive ? undefined : true}
+          data-role-notice={Boolean(notice) || undefined}
+          aria-live={!notice && interactive ? undefined : 'polite'}
+          aria-atomic={notice || !interactive ? true : undefined}
           tabIndex={0}
         >
           <div className="betrayals-broadcast__transmission">
-            <h1 className="betrayals-broadcast__title">{t(title)}</h1>
-            {message && (
+            <h1 className="betrayals-broadcast__title">{t(notice?.title ?? title)}</h1>
+            {visibleMessage && (
               <div className="betrayals-broadcast__message">
-                {typeof message === 'string' ? t(message) : message}
+                {typeof visibleMessage === 'string' ? t(visibleMessage) : visibleMessage}
               </div>
             )}
-            {detail && (
+            {visibleDetail && (
               <div className="betrayals-broadcast__detail">
-                {typeof detail === 'string' ? t(detail) : detail}
+                {typeof visibleDetail === 'string' ? t(visibleDetail) : visibleDetail}
               </div>
             )}
           </div>

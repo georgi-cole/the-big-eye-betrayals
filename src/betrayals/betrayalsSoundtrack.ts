@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef } from 'react'
+import { useCallback, useEffect, useEffectEvent, useRef } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { SoundManager } from '../services/sound/SoundManager'
 import { watchBetrayerCredits } from './betrayalsFinaleTiming'
@@ -563,7 +563,7 @@ export function useBetrayalsSoundtrack(
   prepareWalk = false,
   fadeToCredits = false,
   onBetrayerCredits?: () => boolean
-): void {
+) {
   const controllerRef = useRef<BetrayalsSoundtrackController | null>(null)
   const canCueCredits = Boolean(onBetrayerCredits)
   const advanceToCredits = useEffectEvent(() => onBetrayerCredits?.())
@@ -600,5 +600,9 @@ export function useBetrayalsSoundtrack(
       document.removeEventListener('pointerdown', unlockAndResume, true)
       document.removeEventListener('keydown', unlockAndResume, true)
     }
+  }, [])
+
+  return useCallback(() => {
+    void controllerRef.current?.transition(null)
   }, [])
 }

@@ -17,7 +17,14 @@ const film = vi.hoisted(() => ({
   addEventListener: vi.fn(),
   removeEventListener: vi.fn(),
   getCurrentFrame: vi.fn(() => 0),
+  isPlaying: vi.fn(() => true),
 }))
+
+function emitFilmEvent(name: string, detail?: unknown) {
+  const listener = film.addEventListener.mock.calls.find(([event]) => event === name)?.[1]
+  if (!listener) throw new Error('Film event not registered: ' + name)
+  act(() => listener({ detail }))
+}
 
 vi.mock('@remotion/player', async () => {
   const { useImperativeHandle } = await import('react')
@@ -211,6 +218,8 @@ describe('Betrayals season opening', () => {
       />
     )
     await screen.findByTestId('opening-film')
+    expect(play).toHaveBeenCalledOnce()
+    emitFilmEvent('frameupdate', { frame: 1 })
     expect(play.mock.contexts).toEqual([preparedAudio.element, preparedAudio.element])
     expect(preparedAudio.element.volume).toBeCloseTo(0.66)
     expect(screen.getByRole('main').querySelectorAll('audio')).toHaveLength(1)
@@ -231,6 +240,8 @@ describe('Betrayals season opening', () => {
         onComplete={vi.fn()}
       />
     )
+    await screen.findByTestId('opening-film')
+    emitFilmEvent('frameupdate', { frame: 1 })
     const resume = await screen.findByRole('button', { name: 'Play intro music' })
     await act(async () => fireEvent.click(resume))
     expect(play).toHaveBeenCalledTimes(2)
@@ -248,6 +259,7 @@ describe('Betrayals season opening', () => {
       />
     )
     await screen.findByTestId('opening-film')
+    emitFilmEvent('frameupdate', { frame: 1 })
     const audio = screen.getByRole('main').querySelector('audio')!
     expect(audio.getAttribute('src')).toContain('haunting-score.mp3')
     fireEvent.error(audio)
@@ -256,5 +268,34 @@ describe('Betrayals season opening', () => {
       'data-cut',
       'compact'
     )
+  })
+
+  it('pauses the score while the film buffers and resumes at its next visible frame', async () => {
+    const preparedAudio = prepareSeasonOpeningAudio(2, false)
+    const play = vi.mocked(HTMLMediaElement.prototype.play)
+    const pause = vi.mocked(HTMLMediaElement.prototype.pause)
+    render(
+      <BetrayalsSeasonOpening
+        cast={cast}
+        seasonNumber={2}
+        reducedMotion={false}
+        volume={0.75}
+        preparedAudio={preparedAudio}
+        onComplete={vi.fn()}
+      />
+    )
+    await screen.findByTestId('opening-film')
+    emitFilmEvent('frameupdate', { frame: 30 })
+    expect(preparedAudio.element.currentTime).toBe(1)
+    pause.mockClear()
+    emitFilmEvent('waiting')
+    expect(pause).toHaveBeenCalledOnce()
+    preparedAudio.element.currentTime = 3
+    emitFilmEvent('frameupdate', { frame: 31 })
+    expect(play).toHaveBeenCalledTimes(2)
+    emitFilmEvent('resume')
+    emitFilmEvent('frameupdate', { frame: 33 })
+    expect(play).toHaveBeenCalledTimes(3)
+    expect(preparedAudio.element.currentTime).toBeCloseTo(1.1)
   })
 })
