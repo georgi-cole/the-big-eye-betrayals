@@ -60,7 +60,7 @@ type HomeProps = {
   castleRolesPreview?: { value: CastleRolesPreview; onChange: (value: CastleRolesPreview) => void }
   seasonState?: 'active' | 'settled'
   onReplayTutorial: () => void
-  onPlaySeason: () => void
+  prepareNewSeason: () => () => void
   onReturnToSeason: () => void
   onResumeLegacy?: () => void
 }
@@ -77,7 +77,7 @@ export function BetrayalsHome({
   castleRolesPreview,
   seasonState,
   onReplayTutorial,
-  onPlaySeason,
+  prepareNewSeason,
   onReturnToSeason,
   onResumeLegacy,
 }: HomeProps) {
@@ -137,7 +137,7 @@ export function BetrayalsHome({
       return
     }
 
-    const enterSeason = continuing ? onReturnToSeason : onPlaySeason
+    const enterSeason = continuing ? onReturnToSeason : prepareNewSeason()
     if (!christmas || reducedMotion || candle === 'out') {
       enterSeason()
       return

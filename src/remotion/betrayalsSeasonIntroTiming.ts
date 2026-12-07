@@ -10,6 +10,12 @@ export type IntroPortrait = {
 
 export type SeasonIntroCut = 'castle-tour' | 'haunting' | 'short'
 
+export const SEASON_INTRO_SCORE_FILES: Record<SeasonIntroCut, string> = {
+  'castle-tour': 'opening-score.mp3',
+  haunting: 'haunting-score.mp3',
+  short: 'short-score.mp3',
+}
+
 export type BetrayalsSeasonIntroProps = {
   assetBase: string
   cast: IntroPortrait[]

@@ -18,8 +18,13 @@ import {
   COMPACT_WELCOME_MS,
 } from './compactOpeningTiming'
 import castle from './season-opening-art/castle.webp?inline'
-import compactScoreInline from './season-opening-art/compact-score.mp3?inline'
-import compactScoreFile from './season-opening-art/compact-score.mp3?url'
+import {
+  createSeasonOpeningAudio,
+  seasonOpeningCut,
+  shouldUseCompactSeasonOpening,
+  type SeasonOpeningAudio,
+} from './seasonOpeningAudio'
+import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import './betrayals-season-opening.css'
 
 type Beat = 'castle' | 'corridor' | 'welcome'
@@ -38,36 +43,16 @@ function CompactOpening({
   cast,
   seasonNumber,
   reducedMotion,
-  volume,
   onComplete,
 }: {
   cast: IntroPortrait[]
   seasonNumber: number
   reducedMotion: boolean
-  volume: number
   onComplete: () => void
 }) {
   const [beat, setBeat] = useState<Beat>('castle')
   const [stillGroup, setStillGroup] = useState(0)
-  // Native builds can always read the local score. Only an offline tab needs an inline copy.
-  const [scoreSource] = useState(() =>
-    import.meta.env.VITE_NATIVE_BUILD !== 'true' &&
-    typeof navigator !== 'undefined' &&
-    navigator.onLine === false &&
-    !Capacitor.isNativePlatform()
-      ? compactScoreInline
-      : compactScoreFile
-  )
-  const score = useRef<HTMLAudioElement>(null)
   const groupCount = Math.ceil(cast.length / COMPACT_GUESTS_PER_GROUP)
-
-  useEffect(() => {
-    const audio = score.current
-    if (!audio) return
-    audio.volume = volume
-    void audio.play().catch(() => undefined)
-    return () => audio.pause()
-  }, [volume])
 
   useEffect(() => {
     const cuts = transitions.map(([time, next]) => window.setTimeout(() => setBeat(next), time))
@@ -89,7 +74,6 @@ function CompactOpening({
       data-motion={reducedMotion ? 'off' : 'on'}
       style={compactTimingStyle}
     >
-      {volume > 0 && <audio ref={score} src={scoreSource} preload="auto" />}
       {beat === 'castle' ? (
         <div className="betrayals-opening-stills__shot" data-scene="castle">
           <img className="betrayals-opening-stills__art" src={castle} alt="" />
@@ -119,32 +103,72 @@ export default function BetrayalsSeasonOpening({
   seasonNumber,
   reducedMotion,
   volume,
+  preparedAudio,
   onComplete,
 }: {
   cast: IntroPortrait[]
   seasonNumber: number
   reducedMotion: boolean
   volume: number
+  preparedAudio?: SeasonOpeningAudio
   onComplete: () => void
 }) {
+  const { t } = useBetrayalsLanguage()
   const requiresNetwork = !Capacitor.isNativePlatform()
   const [Film, setFilm] = useState<ComponentType<SeasonOpeningFilmProps>>()
-  const [fallback, setFallback] = useState(
-    () =>
-      reducedMotion ||
-      (requiresNetwork && typeof navigator !== 'undefined' && navigator.onLine === false)
-  )
+  const [fallback, setFallback] = useState(() => shouldUseCompactSeasonOpening(reducedMotion))
+  const [audio] = useState(() => preparedAudio ?? createSeasonOpeningAudio())
+  const [audioBlocked, setAudioBlocked] = useState(false)
+  const audioMount = useRef<HTMLDivElement>(null)
   const completed = useRef(false)
   const showCompact = fallback || reducedMotion
-  const cut = seasonNumber === 1 ? 'haunting' : 'short'
+  const cut = seasonOpeningCut(seasonNumber)
+  const audibleCut = showCompact ? 'compact' : Film ? cut : undefined
   const finish = useCallback(() => {
     if (completed.current) return
     completed.current = true
+    audio.pause()
     onComplete()
-  }, [onComplete])
+  }, [audio, onComplete])
   const fallBack = useCallback(() => {
     if (!completed.current) setFallback(true)
   }, [])
+
+  const playScore = useCallback(
+    (isActive: () => boolean) => {
+      if (!audibleCut || volume <= 0 || completed.current) return
+      void audio.play(audibleCut, volume).then(
+        () => {
+          if (isActive() && !completed.current) setAudioBlocked(false)
+        },
+        (error: unknown) => {
+          if (!isActive() || completed.current) return
+          if (error instanceof DOMException && error.name === 'NotAllowedError') {
+            setAudioBlocked(true)
+          } else if (!showCompact) {
+            fallBack()
+          }
+        }
+      )
+    },
+    [audio, audibleCut, volume, showCompact, fallBack]
+  )
+
+  useEffect(() => {
+    const mount = audioMount.current
+    if (!mount || !audibleCut || volume <= 0) return
+    const { element } = audio
+    if (!showCompact) element.addEventListener('error', fallBack)
+    mount.appendChild(element)
+    let active = true
+    playScore(() => active)
+    return () => {
+      active = false
+      audio.pause()
+      element.removeEventListener('error', fallBack)
+      element.remove()
+    }
+  }, [audio, audibleCut, playScore, volume, showCompact, fallBack])
 
   useEffect(() => {
     if (fallback) return
@@ -179,16 +203,13 @@ export default function BetrayalsSeasonOpening({
       className="betrayals-season-opening"
       aria-label="Season intro"
       data-cut={showCompact ? 'compact' : cut}
-      onErrorCapture={({ target }) => {
-        if (!showCompact && volume > 0 && target instanceof HTMLAudioElement) fallBack()
-      }}
     >
+      <div hidden ref={audioMount} />
       {showCompact ? (
         <CompactOpening
           cast={cast}
           seasonNumber={seasonNumber}
           reducedMotion={reducedMotion}
-          volume={volume}
           onComplete={finish}
         />
       ) : Film ? (
@@ -196,7 +217,6 @@ export default function BetrayalsSeasonOpening({
           cast={cast}
           seasonNumber={seasonNumber}
           cut={cut}
-          volume={volume}
           onComplete={finish}
           onFailure={fallBack}
         />
@@ -206,6 +226,15 @@ export default function BetrayalsSeasonOpening({
             <img className="betrayals-opening-stills__art" src={castle} alt="" />
           </div>
         </div>
+      )}
+      {audioBlocked && volume > 0 && (
+        <button
+          className="betrayals-season-opening__sound"
+          type="button"
+          onClick={() => playScore(() => true)}
+        >
+          {t('Play intro music')}
+        </button>
       )}
       <button type="button" onClick={finish} aria-label="Skip season intro">
         Skip

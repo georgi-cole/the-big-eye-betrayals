@@ -22,6 +22,12 @@
   font: inherit;
 }
 
+.betrayals-season-opening > .betrayals-season-opening__sound {
+  top: auto;
+  right: max(0.75rem, env(safe-area-inset-right));
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
 .betrayals-season-opening > button:focus-visible {
   outline: 2px solid #f6c382;
   outline-offset: 2px;

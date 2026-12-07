@@ -59,6 +59,7 @@ import { getAdAvailabilityMessage } from '../services/ads/adAvailability'
 import { useRewardedAd } from '../services/ads/useRewardedAd'
 import { BetrayalsBroadcast } from './BetrayalsBroadcast'
 import BetrayalsSeasonOpening from './BetrayalsSeasonOpening'
+import { prepareSeasonOpeningAudio, type SeasonOpeningAudio } from './seasonOpeningAudio'
 import { BetrayalsSeasonOutro } from './BetrayalsSeasonOutro'
 import { prepareBetrayalsCredits } from './betrayalsOutroMedia'
 import {
@@ -349,8 +350,9 @@ export default function BetrayalsScreen({
   const [incomingOpen, setIncomingOpen] = useState(playtestSetup?.panel === 'inbox')
   const [pulse, setPulse] = useState<PulseLocation>()
   const [homeOpen, setHomeOpen] = useState(false)
-  const [seasonIntroId, setSeasonIntroId] = useState<string>()
-  const finishSeasonIntro = useCallback(() => setSeasonIntroId(undefined), [])
+  const [seasonIntro, setSeasonIntro] = useState<{ id: string; audio?: SeasonOpeningAudio }>()
+  const finishSeasonIntro = useCallback(() => setSeasonIntro(undefined), [])
+  useEffect(() => () => seasonIntro?.audio?.pause(), [seasonIntro])
   const [revealedFinaleId, setRevealedFinaleId] = useState<string>()
   const [departureWalkId, setDepartureWalkId] = useState<string>()
   const [departureBetrayalId, setDepartureBetrayalId] = useState<string>()
@@ -416,7 +418,7 @@ export default function BetrayalsScreen({
 
   const firstCue = run?.presentation?.[0]
   const playingOutro = !homeOpen && (firstCue === 'credits' || firstCue === 'promo')
-  const playingIntro = !homeOpen && run?.phase === 'role-reveal' && run.id === seasonIntroId
+  const playingIntro = !homeOpen && run?.phase === 'role-reveal' && run.id === seasonIntro?.id
   const utilities = useBetrayalsUtilities(
     homeOpen ? undefined : run?.phase,
     playing || playingOutro || playingIntro,
@@ -617,32 +619,38 @@ export default function BetrayalsScreen({
     return saved
   }
 
-  function startSeason(name: string, realityMode: RealityPreset) {
+  function prepareNewSeason(name: string, realityMode: RealityPreset) {
     const active = current.current
-    if (
-      active !== run ||
-      financialBusy.current ||
-      (active && pendingPaidNightShieldPurchase(active))
-    )
-      return
     const saved = active ? undefined : restoreRun(saveStorage, saveId)
     const lastSeasonNumber = active
       ? (active.seasonNumber ?? 1)
       : saved?.status === 'empty'
         ? (saved.lastSeasonNumber ?? 0)
         : 0
-    const next = {
-      ...begin(
-        name,
-        realityMode,
-        portrait,
-        commerce.dramaMode && utilities.seasonOptions.castleRoles === true,
-        castleRolesPreview
-      ),
-      seasonNumber: lastSeasonNumber + 1,
+    const seasonNumber = lastSeasonNumber + 1
+    const playScore = utilities.preferences.musicOn && utilities.preferences.musicVolume > 0
+    const audio = playScore ? prepareSeasonOpeningAudio(seasonNumber, !playNightFilm) : undefined
+    return () => {
+      if (
+        active !== run ||
+        active !== current.current ||
+        financialBusy.current ||
+        (active && pendingPaidNightShieldPurchase(active))
+      )
+        return
+      const next = {
+        ...begin(
+          name,
+          realityMode,
+          portrait,
+          commerce.dramaMode && utilities.seasonOptions.castleRoles === true,
+          castleRolesPreview
+        ),
+        seasonNumber,
+      }
+      setSeasonIntro({ id: next.id, audio })
+      void commit(next)
     }
-    setSeasonIntroId(next.id)
-    void commit(next)
   }
 
   async function leaveSeason(abandon: boolean, declineRewind = false) {
@@ -970,8 +978,8 @@ export default function BetrayalsScreen({
           utilities.updatePreferences({ tutorialOn: true })
           utilities.closePanel()
         }}
-        onPlaySeason={() =>
-          startSeason(
+        prepareNewSeason={() =>
+          prepareNewSeason(
             player?.name ?? name,
             commerce.realityMode ? utilities.seasonOptions.realityMode : 'off'
           )
@@ -996,6 +1004,7 @@ export default function BetrayalsScreen({
           seasonNumber={run.seasonNumber ?? 1}
           reducedMotion={!playNightFilm}
           volume={utilities.preferences.musicOn ? utilities.preferences.musicVolume : 0}
+          preparedAudio={seasonIntro?.audio}
           onComplete={finishSeasonIntro}
         />
         <PortraitOrientationGuard />
@@ -2044,7 +2053,8 @@ export default function BetrayalsScreen({
         label: 'New season',
         actionText: 'New season',
 
-        onClick: () => startSeason(human?.name ?? 'You', utilities.seasonOptions.realityMode),
+        onClick: () =>
+          prepareNewSeason(human?.name ?? 'You', utilities.seasonOptions.realityMode)(),
       }
       break
   }
