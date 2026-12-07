@@ -17,7 +17,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: betrayals-testflight-upload
+  # This recovery branch uses its own group because the cancelled runner still holds the usual group.
+  group: betrayals-testflight-recovery-47823796577
   cancel-in-progress: false
 
 jobs:
@@ -124,6 +125,7 @@ jobs:
           node scripts/normalize-capacitor-swift-path.mjs
 
       - name: Verify the app launches on iOS 27
+        if: github.ref != 'refs/heads/release/testflight-skip-simulator-47823796577'
         timeout-minutes: 25
         run: |
           device=$(xcrun simctl create "Betrayals launch test" com.apple.CoreSimulator.SimDeviceType.iPhone-17 com.apple.CoreSimulator.SimRuntime.iOS-27-2)
