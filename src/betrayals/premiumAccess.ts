@@ -29,7 +29,7 @@ export function canUseBetrayalsAction(
   realityMode: boolean,
   dramaMode = false
 ) {
-  if (kind === 'reveal-castle-role') return dramaMode
+  if (kind === 'reveal-castle-role' || kind === 'ask-special-role') return dramaMode
   return realityMode || !isPremiumBetrayalsAction(kind)
 }
 

@@ -110,17 +110,20 @@ export function presentationAfter(
 
 const weather = ['clear', 'mist', 'rain', 'snow'] as const
 export type CastleWeather = (typeof weather)[number]
-const castleNightShots = ['courtyard', 'west-tower', 'east-wing'] as const
+const castleNightShots = ['courtyard', 'ridge', 'west-tower', 'gate', 'east-wing'] as const
 export type CastleNightShot = (typeof castleNightShots)[number]
 
-function castleNightShot(run: Run, night: number): CastleNightShot {
+export function castleNightShot(run: Pick<Run, 'publicSeed'>, night: number): CastleNightShot {
   return castleNightShots[((run.publicSeed >>> 0) + night - 1) % castleNightShots.length]
 }
 
 const nightSkies = ['crescent', 'quarter', 'gibbous', 'full', 'waning', 'storm'] as const
+const roomAngles = [undefined, 'overhead', 'footboard', 'pillow', 'bedside'] as const
+
 export type NightRoom = {
   sky: (typeof nightSkies)[number]
   silhouette: 'narrow' | 'broad'
+  angle?: (typeof roomAngles)[number]
 }
 
 function hotelNight(run: Run, night: number) {
@@ -129,6 +132,7 @@ function hotelNight(run: Run, night: number) {
   const nightRoom: NightRoom = {
     sky: nightSkies[skyIndex % nightSkies.length],
     silhouette: (night + skyCycle) % 2 === 0 ? 'narrow' : 'broad',
+    angle: roomAngles[skyIndex % roomAngles.length],
   }
   return { nightRoom, weather: castleWeather(run, night) }
 }

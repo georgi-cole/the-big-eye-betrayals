@@ -1,12 +1,8 @@
 import type { CastleNightShot, CastleWeather } from './presentation'
+import { castleExteriorAngles, clearMoonSky, nightfallArt } from './castleNightfallArt'
 import { WeatherAtmosphere } from './WeatherAtmosphere'
 import './CastleNightfall.css'
 
-export const nightfallArt = import.meta.env.BASE_URL + 'assets/betrayals/castle-nightfall.jpg'
-export const nightfallWindows =
-  import.meta.env.BASE_URL + 'assets/betrayals/castle-nightfall-unlit.png'
-export const clearMoonSky =
-  import.meta.env.BASE_URL + 'assets/betrayals/castle-nightfall-clear-sky.png'
 const wings = ['west', 'keep', 'east'] as const
 
 export function CastleNightfall({
@@ -21,7 +17,8 @@ export function CastleNightfall({
   shot?: CastleNightShot
 }) {
   const nightWeather = morningFrom ?? weather
-  const nightcap = nightWeather === 'clear' || nightWeather === 'mist'
+  const art = castleExteriorAngles[shot]
+  const nightcap = shot === 'courtyard' && (nightWeather === 'clear' || nightWeather === 'mist')
 
   return (
     <div
@@ -31,19 +28,20 @@ export function CastleNightfall({
       data-morning={Boolean(morningFrom) || undefined}
       data-morning-weather={morningFrom && weather}
       data-shot={shot}
+      data-static={reducedMotion || undefined}
     >
       <div className="betrayals-nightfall__plane">
-        <img src={nightfallArt} alt="" />
+        <img src={art.lit} alt="" />
         {wings.map((wing) => (
           <img
             key={wing}
             className="betrayals-nightfall__windows"
             data-wing={wing}
-            src={nightfallWindows}
+            src={art.unlit}
             alt=""
           />
         ))}
-        {morningFrom && (
+        {morningFrom && shot === 'courtyard' && (
           <>
             <img src={clearMoonSky} className="betrayals-nightfall__sky" alt="" />
             <img src={nightfallArt} className="betrayals-nightfall__departing-moon" alt="" />
@@ -55,7 +53,7 @@ export function CastleNightfall({
           </div>
         )}
       </div>
-      {morningFrom && <div className="betrayals-nightfall__daybreak" />}
+      <div className="betrayals-nightfall__sky-light" />
       <div
         className={
           morningFrom && morningFrom !== weather ? 'betrayals-nightfall__weather-out' : undefined

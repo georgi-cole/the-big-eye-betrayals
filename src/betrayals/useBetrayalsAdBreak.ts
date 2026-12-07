@@ -79,7 +79,7 @@ export function useBetrayalsAdBreak({ runId, noAds, enabled = true }: Options) {
         resolve = done
       })
       const timer = setTimeout(() => task.finish(true, true), BETRAYALS_AD_BREAK_TIMEOUT_MS)
-      let leadTimer: ReturnType<typeof setTimeout> | undefined
+      let cancelLeadIn: (() => void) | undefined
       const task: PendingBreak = {
         key,
         runId,
@@ -88,7 +88,7 @@ export function useBetrayalsAdBreak({ runId, noAds, enabled = true }: Options) {
           if (pending.current !== task) return
           pending.current = null
           clearTimeout(timer)
-          clearTimeout(leadTimer)
+          cancelLeadIn?.()
           if (invalidate) invalidateAdMobRequests()
           if (mounted.current) setActive(false)
           resolve(resume && mounted.current && options.current.runId === runId)
@@ -122,14 +122,26 @@ export function useBetrayalsAdBreak({ runId, noAds, enabled = true }: Options) {
         return promise
       }
 
-      const openNativeAd = () => {
+      const showLeadIn = () => {
+        if (pending.current !== task) return Promise.resolve(false)
+        setActive(true)
+        return new Promise<boolean>((ready) => {
+          const leadTimer = setTimeout(() => ready(true), BETRAYALS_AD_BREAK_LEAD_MS)
+          cancelLeadIn = () => {
+            clearTimeout(leadTimer)
+            ready(false)
+          }
+        })
+      }
+
+      const openNativeAd = (beforeShow?: () => Promise<boolean>) => {
         if (pending.current !== task) return
         try {
           const requested = showInterstitial(
             placement,
             context.store.getState() as RootState,
             context.store.dispatch as AppDispatch,
-            { onDismissed: () => task.finish(true) }
+            { beforeShow, onDismissed: () => task.finish(true) }
           )
           if (!requested) task.finish(true)
         } catch {
@@ -145,8 +157,11 @@ export function useBetrayalsAdBreak({ runId, noAds, enabled = true }: Options) {
             task.finish(true)
             return
           }
-          setActive(true)
-          leadTimer = setTimeout(openNativeAd, BETRAYALS_AD_BREAK_LEAD_MS)
+          if (window.GameAds?.managesAdLifecycle) {
+            openNativeAd(showLeadIn)
+          } else if (await showLeadIn()) {
+            openNativeAd()
+          }
         } catch {
           task.finish(true, true)
         }

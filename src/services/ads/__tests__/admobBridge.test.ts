@@ -51,6 +51,7 @@ vi.mock('@capacitor-community/admob', () => ({
     AdImpression: 'paid',
   },
   InterstitialAdPluginEvents: {
+    Showed: 'showed',
     Dismissed: 'closed',
     FailedToShow: 'failed',
     AdImpression: 'paid',
@@ -359,6 +360,58 @@ describe('native AdMob integration', () => {
     mock.handlers.get('closed')!()
     expect(await result).toBe(true)
   })
+
+  it.each(['test', 'live'] as const)(
+    'waits for the %s SDK to load before starting the castle break, then waits for dismissal',
+    async (mode) => {
+      if (mode === 'live') enableLiveAdFixtures()
+      let loaded!: () => void
+      mock.prepare.mockReturnValueOnce(new Promise<void>((resolve) => (loaded = resolve)))
+      let leadInComplete!: (ready: boolean) => void
+      const beforeShow = vi.fn(() => new Promise<boolean>((resolve) => (leadInComplete = resolve)))
+      await install()
+      const request = window.GameAds!.showInterstitial('betrayals_banishment_break', beforeShow)
+      await vi.waitFor(() => expect(mock.prepare).toHaveBeenCalledOnce())
+      expect(beforeShow).not.toHaveBeenCalled()
+      expect(mock.show).not.toHaveBeenCalled()
+      loaded()
+      await vi.waitFor(() => expect(beforeShow).toHaveBeenCalledOnce())
+      expect(mock.show).not.toHaveBeenCalled()
+      leadInComplete(true)
+      await vi.waitFor(() => expect(mock.show).toHaveBeenCalledOnce())
+      mock.handlers.get('showed')!()
+      expect(await window.GameAds!.showInterstitial('betrayals_murder_break')).toBe(false)
+      mock.handlers.get('closed')!()
+      expect(await request).toBe(true)
+    }
+  )
+
+  it.each(['loading', 'opening'] as const)(
+    'allows the next castle break when the SDK stalled while %s',
+    async (stage) => {
+      const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      vi.useFakeTimers()
+      try {
+        if (stage === 'loading') mock.prepare.mockReturnValueOnce(new Promise(() => {}))
+        await install()
+        const beforeShow = vi.fn().mockResolvedValue(true)
+        const first = window.GameAds!.showInterstitial('betrayals_banishment_break', beforeShow)
+        await vi.advanceTimersByTimeAsync(11_000)
+        expect(await first).toBe(false)
+        expect(beforeShow).toHaveBeenCalledTimes(stage === 'loading' ? 0 : 1)
+
+        const next = window.GameAds!.showInterstitial('betrayals_murder_break', beforeShow)
+        await vi.advanceTimersByTimeAsync(0)
+        mock.handlers.get('showed')!()
+        await vi.advanceTimersByTimeAsync(11_000)
+        mock.handlers.get('closed')!()
+        expect(await next).toBe(true)
+      } finally {
+        warning.mockRestore()
+        vi.useRealTimers()
+      }
+    }
+  )
 
   it('rechecks eligibility after loading so a new No Ads purchase suppresses a pending break', async () => {
     let eligible = true

@@ -1,3 +1,4 @@
+import { validVoteOpinion } from './banishmentOpinion.ts'
 import {
   CAST_SIZE,
   INCOMING_ANSWERS,
@@ -223,6 +224,8 @@ function validSafetyStandings(value: unknown, ids: Set<string>, day: number): bo
       (standings.rewardedReveal !== true || standings.publicResults === true)) ||
     (standings.dealsClosed !== undefined && standings.dealsClosed !== true) ||
     (standings.requestId !== undefined && !validIds([standings.requestId], ids, 1, 1)) ||
+    (standings.requestSawAward !== undefined &&
+      (standings.requestSawAward !== true || !standings.requestId || standings.publicResults)) ||
     !Array.isArray(standings.rows)
   ) {
     return false
@@ -250,6 +253,7 @@ function validVotePlans(value: unknown, ids: Set<string>, day: number, humanId: 
   if (plans.kind !== 'check-in' && plans.kind !== 'offers' && plans.kind !== 'change') return false
   const length = plans.kind === 'offers' ? 2 : 1
   const contacts = plans.contacts.map(asObject)
+  if (!contacts.every((contact) => validVoteOpinion(contact?.voteOpinion, ids))) return false
   const speakers = contacts.map((contact) => contact?.speakerId)
   if (!validIds(speakers, ids, length, length) || speakers.includes(humanId)) return false
   const targets = contacts.map((contact) => contact?.targetId)
@@ -399,7 +403,8 @@ function validDayMeeting(entry: Record<string, unknown>, ids: Set<string>): bool
 function validShieldConversations(entries: unknown[], ids: Set<string>, day: number) {
   return entries.every((value) => {
     const entry = asObject(value)
-    if (entry && !validDayMeeting(entry, ids)) return false
+    if (entry && (!validDayMeeting(entry, ids) || !validVoteOpinion(entry.voteOpinion, ids)))
+      return false
     if (entry?.kind === 'consult-alliance' && entry.consultation !== undefined)
       return isAllianceConsultationTopic(entry.consultation)
     if (entry?.kind === 'found-alliance' || entry?.kind === 'alliance-update') {
@@ -418,6 +423,7 @@ function validShieldConversations(entries: unknown[], ids: Set<string>, day: num
             Array.isArray(group.memberIds) &&
             group.memberIds.includes(group.coLeaderId))) &&
         (group.closed === undefined || typeof group.closed === 'boolean') &&
+        (group.conclave === undefined || group.conclave === true) &&
         typeof entry.accepted === 'boolean' &&
         (entry.allianceChange === undefined ||
           CASTLE_ALLIANCE_CHANGES.some((change) => change === entry.allianceChange)) &&

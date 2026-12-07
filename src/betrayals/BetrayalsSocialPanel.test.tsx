@@ -40,6 +40,47 @@ describe('Betrayals private conversations', () => {
 
   afterEach(() => vi.restoreAllMocks())
 
+  it('asks an eligible guest privately only in Drama Mode and labels their reply as a claim', () => {
+    const onMove = vi.fn()
+    const panel = (enabled: boolean, answered = false) => (
+      <BetrayalsSocialPanel
+        actorId="human"
+        prospects={prospects}
+        phase="social"
+        initialContact="ren"
+        resources={resources}
+        moveKinds={['rapport', 'ask-special-role']}
+        roleQuestionGuests={answered ? [] : ['ren']}
+        hasDramaMode={enabled}
+        onClose={vi.fn()}
+        onMove={onMove}
+        conversation={
+          answered
+            ? [
+                {
+                  kind: 'ask-special-role',
+                  roleClaim: 'doctor',
+                  day: 1,
+                  actorId: 'human',
+                  recipientId: 'ren',
+                },
+              ]
+            : []
+        }
+      />
+    )
+    const { rerender } = render(panel(false))
+    const ask = () => screen.queryByRole('button', { name: /Ask about their special role/ })
+    expect(ask()).toBeNull()
+    rerender(panel(true))
+    fireEvent.click(ask()!)
+    fireEvent.click(screen.getByRole('button', { name: 'Execute' }))
+    expect(onMove).toHaveBeenCalledWith('ask-special-role', undefined, 'ren')
+    rerender(panel(true, true))
+    expect(ask()).toBeNull()
+    expect(screen.getByText(/Doctor.*Unverified claim/)).toBeVisible()
+  })
+
   it('only offers private coordination with a Betrayer the player has met', () => {
     const onMove = vi.fn()
     render(
@@ -158,6 +199,77 @@ describe('Betrayals private conversations', () => {
     }
     expect(ask.queryByText(/Earn|\+\d+/)).toBeNull()
     expect(share.queryByText(/Earn|\+\d+/)).toBeNull()
+  })
+
+  it('offers Conclave plans only for a private teammate alliance', () => {
+    const onGeneralMove = vi.fn()
+    const { alliance } = formedAlliance
+    const ordinaryAlliance = {
+      ...formedAlliance,
+      alliance: {
+        ...alliance!,
+        id: 'gallery',
+        name: 'The Gallery',
+        memberIds: ['human', 'ren', 'opal'],
+      },
+    }
+    render(
+      <BetrayalsSocialPanel
+        hasRealityMode
+        actorId="human"
+        prospects={prospects}
+        resources={resources}
+        day={2}
+        phase="social"
+        betrayerContactIds={['ren', 'sable']}
+        onClose={vi.fn()}
+        onMove={vi.fn()}
+        onGeneralMove={onGeneralMove}
+        onAllianceChange={vi.fn()}
+        conversation={[
+          { ...formedAlliance, alliance: { ...alliance!, conclave: true } },
+          ordinaryAlliance,
+        ]}
+      />
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'The Lanterns' }))
+    const privateActions = within(screen.getByRole('region', { name: 'Conclave alliance actions' }))
+    expect(privateActions.queryByRole('button', { name: /Consult Alliance/ })).toBeNull()
+    expect(privateActions.queryByRole('button', { name: /Conclave planning/ })).toBeNull()
+    for (const action of [
+      'Plan a banishment',
+      'Share a warning',
+      'Coordinate cover',
+      'Compare night options',
+      'Sound out support against a teammate',
+    ]) {
+      expect(privateActions.getByRole('button', { name: new RegExp(action) })).toBeVisible()
+    }
+    fireEvent.click(privateActions.getByRole('button', { name: /Share a warning/ }))
+    expect(privateActions.queryByRole('group', { name: 'Choose a vote target' })).toBeNull()
+    fireEvent.click(privateActions.getByRole('button', { name: 'Meet in secret' }))
+    expect(onGeneralMove).toHaveBeenLastCalledWith('secret-meeting', [], {
+      agenda: 'warn',
+      allianceId: 'lanterns',
+      subjectId: undefined,
+    })
+    fireEvent.click(privateActions.getByRole('button', { name: /Plan a banishment/ }))
+    const targets = within(privateActions.getByRole('group', { name: 'Choose a vote target' }))
+    expect(targets.queryByRole('button', { name: 'Ren' })).toBeNull()
+    fireEvent.click(targets.getByRole('button', { name: 'Opal' }))
+    fireEvent.click(privateActions.getByRole('button', { name: 'Meet in secret' }))
+    expect(onGeneralMove).toHaveBeenCalledWith('secret-meeting', [], {
+      agenda: 'banish',
+      allianceId: 'lanterns',
+      subjectId: 'opal',
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'The Gallery' }))
+    const regularActions = within(screen.getByRole('region', { name: 'Alliance actions' }))
+    expect(
+      regularActions.queryByRole('button', { name: /Plan a banishment|Share a warning/ })
+    ).toBeNull()
+    expect(regularActions.getByRole('button', { name: /Consult Alliance/ })).toBeVisible()
+    expect(regularActions.getByRole('button', { name: /Sway the vote/ })).toBeVisible()
   })
 
   it('chooses a consultation group without requiring a target and gives sway its own flow', () => {

@@ -81,6 +81,8 @@ export function canManageCastleAlliance(
   targetId?: string
 ): boolean {
   if (group.closed || !group.memberIds.includes(actorId)) return false
+  if (group.conclave && change !== 'invite' && change !== 'leave' && change !== 'dissolve')
+    return false
   const leader = group.leaderId === actorId
   const officer = leader || group.coLeaderId === actorId
   const otherMember = targetId !== actorId && group.memberIds.some((id) => id === targetId)

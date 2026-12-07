@@ -1,4 +1,4 @@
-import { isCurrentCommand } from './run.ts'
+import { isCurrentCommand, nightShieldWinners } from './run.ts'
 import type { CommandToken, Run } from './run.ts'
 import { hasRequiredIncoming, settleOptionalContacts } from './incoming.ts'
 import { canAskPlayerForNightShield } from './nightShields.ts'
@@ -14,7 +14,13 @@ import { preparePolitician } from './castleRoleEvents.ts'
 export function openShieldDeals(run: Run): Run {
   const next = prepareShieldConversations(run)
   const standings = next.private.safetyStandings
-  if (!standings || !next.private.nightShieldIds.includes(next.humanId)) return next
+  if (
+    !standings ||
+    standings.requestId ||
+    !nightShieldWinners(next).includes(next.humanId) ||
+    !next.private.nightShieldIds.includes(next.humanId)
+  )
+    return next
 
   const requestId = next.seats
     .filter(
@@ -27,7 +33,17 @@ export function openShieldDeals(run: Run): Run {
     )[0]?.id
 
   return requestId
-    ? { ...next, private: { ...next.private, safetyStandings: { ...standings, requestId } } }
+    ? {
+        ...next,
+        private: {
+          ...next.private,
+          safetyStandings: {
+            ...standings,
+            requestId,
+            ...(!standings.publicResults && { requestSawAward: true as const }),
+          },
+        },
+      }
     : next
 }
 

@@ -4,7 +4,7 @@ import { cinematicLookId } from './cinematicCast'
 import type { CinematicCastMember } from './CinematicScene'
 import type { ConclaveFrame } from './conclaveDirection'
 import { conclaveMedia } from './conclaveMedia'
-import { getCamera, stageLayers, tableRadius, travelCamera } from './conclaveSet'
+import { getCamera, seatedSpriteBands, stageLayers, tableRadius, travelCamera } from './conclaveSet'
 import type { StageAssets, StageGuest, StageLayer } from './conclaveSet'
 import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import './ConclaveFilm.css'
@@ -55,6 +55,27 @@ const media = {
   letter: 'assets/betrayals/wax-envelope.webp',
 }
 
+const seatedSprites = new Set(['hood', 'rear', 'quarter', 'lift'])
+
+function fitSeatedSprite(picture: HTMLImageElement) {
+  const { naturalWidth: width, naturalHeight } = picture
+  const bands = seatedSpriteBands(naturalHeight)
+  const sprite = document.createElement('canvas')
+  sprite.width = width
+  sprite.height = bands.reduce((total, { fitted }) => total + fitted, 0)
+  const context = sprite.getContext('2d')
+  if (!context) return undefined
+
+  let sourceY = 0
+  let fittedY = 0
+  for (const { source, fitted } of bands) {
+    context.drawImage(picture, 0, sourceY, width, source, 0, fittedY, width, fitted)
+    sourceY += source
+    fittedY += fitted
+  }
+  return sprite
+}
+
 function stageGuest(member: CinematicCastMember, index: number): StageGuest {
   const guest = { id: member.id, slot: member.conclaveSeat ?? index, human: member.human }
   if (member.concealed) return guest
@@ -82,7 +103,7 @@ function frameDuration(frame: ConclaveFrame) {
 function paintLayer(
   context: CanvasRenderingContext2D,
   layer: StageLayer,
-  images: Record<string, HTMLImageElement>,
+  images: Record<string, CanvasImageSource>,
   table?: { top: HTMLCanvasElement; rim: HTMLCanvasElement }
 ) {
   const { x, y, w, h } = layer
@@ -210,7 +231,7 @@ export function ConclaveFilm({
       return
     }
     const cast: StageGuest[] = JSON.parse(route)
-    const images: Record<string, HTMLImageElement> = {}
+    const images: Record<string, CanvasImageSource> = {}
     const assets: StageAssets = {}
     const sources: Record<string, string> = { ...media }
     for (const guest of cast) {
@@ -251,8 +272,18 @@ export function ConclaveFilm({
             const picture = new Image()
             picture.onload = () => {
               if (live) {
-                images[key] = picture
-                assets[key] = { width: picture.naturalWidth, height: picture.naturalHeight }
+                const fitted =
+                  seatedSprites.has(key) || key.startsWith('art:')
+                    ? fitSeatedSprite(picture)
+                    : undefined
+                images[key] = fitted ?? picture
+                assets[key] = fitted
+                  ? {
+                      width: fitted.width,
+                      height: fitted.height,
+                      originalHeight: picture.naturalHeight,
+                    }
+                  : { width: picture.naturalWidth, height: picture.naturalHeight }
               }
               resolve()
             }

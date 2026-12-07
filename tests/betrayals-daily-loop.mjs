@@ -168,7 +168,24 @@ test('a private ally request moves real protection and closes before the Round T
   )
   const request = getIncomingInteractions(deals).find(({ kind }) => kind === 'shield-request')
   assert.equal(request.speaker.id, ally.id)
+  assert.equal(deals.private.safetyStandings.requestSawAward, true)
+  assert.match(request.text, /saw|glimpse|see/)
+  assert.match(request.text, /myself|safe with me|told anyone|who else knows/)
   assert.equal(viewFor(deals, null).knownNightShieldIds.length, 0)
+
+  const publicDeals = resolveChallenge(
+    safety,
+    commandToken(safety),
+    score(safety, [human.id, second.id]),
+    undefined,
+    true
+  )
+  const publicRequest = getIncomingInteractions(publicDeals).find(
+    ({ kind }) => kind === 'shield-request'
+  )
+  assert.equal(publicDeals.private.safetyStandings.requestSawAward, undefined)
+  assert.match(publicRequest.text, /results|all saw/)
+
   const gifted = reload(
     respondToIncomingInteraction(deals, commandToken(deals), request.id, 'engage')
   )

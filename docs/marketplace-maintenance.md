@@ -814,6 +814,11 @@ store listings or change configured prices.
   the castle interstitial for two seconds before the native ad request.
   Ad eligibility, placement, prices, and entitlements stay the same.
 
+- 2026-12-07: Reviewed native Betrayals ad breaks on the TestFlight and App
+  Store paths. The two-second castle announcement starts after the SDK loads
+  an ad. A stalled load or failed presentation releases the native slot for
+  future eligible breaks. Ad placements, prices, and entitlements are unchanged.
+
 - 2026-12-06: Reviewed the Betrayals social-system update. Daytime Secret
   meetings are a basic action for eligible Betrayers who know their teammates.
   Consulting an alliance and the separate alliance vote pitch use the existing
@@ -831,3 +836,6 @@ store listings or change configured prices.
   callback is an optional analytics observer; ad frequency, placement, audience
   eligibility, rewards, native billing, product benefits, prices and entitlements
   remain unchanged. The existing marketplace offers and catalog apply.
+
+- 2026-12-06: Reviewed private role questions. The existing Drama Mode purchase
+  covers this conversation in Castle Role seasons at its current price.

@@ -702,7 +702,7 @@ describe('Betrayals cinematic scenes', () => {
       'data-morning-weather',
       'mist'
     )
-    expect(container.querySelector('.betrayals-nightfall__daybreak')?.tagName).toBe('DIV')
+    expect(container.querySelector('.betrayals-nightfall__sky-light')?.tagName).toBe('DIV')
     expect(container.querySelector('.betrayals-nightfall__plane > img')).toHaveAttribute(
       'src',
       expect.stringContaining('castle-nightfall.jpg')
@@ -726,15 +726,74 @@ describe('Betrayals cinematic scenes', () => {
       { realityMode: 'off' },
       { id: 'castle-views', roleSeed: 18, publicSeed: 728 }
     )
-    const shots = [1, 2, 3].map((day) => {
+    const shots = [1, 2, 3, 4, 5].map((day) => {
       const dusk = cinematicFor({ ...run, day }, 'nightfall', 'human', '')
       const dawn = cinematicFor({ ...run, day: day + 1 }, 'castle-wakes', 'human', '')
       expect(dawn.castleNightShot).toBe(dusk.castleNightShot)
       expect(dawn.nightWeather).toBe(dusk.weather)
       return dusk.castleNightShot
     })
-    expect(new Set(shots).size).toBe(3)
+    expect(new Set(shots)).toEqual(
+      new Set(['courtyard', 'ridge', 'west-tower', 'gate', 'east-wing'])
+    )
   })
+
+  it.each([
+    ['west-tower', 'west'],
+    ['east-wing', 'east'],
+    ['ridge', 'ridge'],
+    ['gate', 'gate'],
+  ] as const)('uses separate %s art and window layers during dawn weather', (shot, angle) => {
+    const { container } = render(
+      <CinematicScene
+        scene={{
+          id: 'alternate-dawn',
+          kind: 'castle-wakes',
+          castleNightShot: shot,
+          nightWeather: 'snow',
+          weather: 'mist',
+        }}
+        onComplete={vi.fn()}
+      />
+    )
+    expect(container.querySelector('.betrayals-nightfall__plane > img')).toHaveAttribute(
+      'src',
+      expect.stringContaining('castle-nightfall-' + angle + '.webp')
+    )
+    expect(container.querySelector('.betrayals-nightfall__windows')).toHaveAttribute(
+      'src',
+      expect.stringContaining('castle-nightfall-' + angle + '-unlit.webp')
+    )
+    expect(container.querySelector('[data-weather-particles="snow"]')).toBeInTheDocument()
+    expect(container.querySelector('[data-weather-particles="mist"]')).toBeInTheDocument()
+  })
+
+  it.each(['footboard', 'bedside', 'overhead', 'pillow'] as const)(
+    'keeps rain inside the %s shot’s bedroom window',
+    (angle) => {
+      vi.useFakeTimers()
+      const { container } = render(
+        <CinematicScene
+          scene={{
+            id: 'alternate-hotel',
+            kind: 'death-letter',
+            nightRoom: { angle, sky: 'storm', silhouette: 'narrow' },
+          }}
+          onComplete={vi.fn()}
+        />
+      )
+      act(() => vi.advanceTimersByTime(2200))
+      const bedroom = container.querySelector('.betrayals-hotel__bedroom')
+      expect(bedroom).toHaveAttribute('data-angle', angle)
+      expect(bedroom?.querySelector('img')).toHaveAttribute(
+        'src',
+        expect.stringContaining('asleep-' + angle + '.webp')
+      )
+      expect(
+        bedroom?.querySelector('.betrayals-hotel__window [data-weather-particles="rain"]')
+      ).toBeInTheDocument()
+    }
+  )
 
   it('skips the castle transition without waiting when motion is reduced', () => {
     vi.useFakeTimers()
@@ -861,6 +920,9 @@ describe('Betrayals cinematic scenes', () => {
       expect(sleeping.weather).toBe(recalled.weather)
       return sleeping.nightRoom!
     })
+    expect(new Set(rooms.map(({ angle }) => angle))).toEqual(
+      new Set([undefined, 'footboard', 'bedside', 'overhead', 'pillow'])
+    )
     expect(new Set(rooms.map(({ sky }) => sky)).size).toBe(6)
     expect(new Set(rooms.map(({ sky, silhouette }) => sky + ':' + silhouette)).size).toBe(12)
   })

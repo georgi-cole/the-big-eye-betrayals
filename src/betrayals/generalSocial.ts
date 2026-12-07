@@ -1,5 +1,8 @@
 import { eligibleBanishmentTargets, hashId, isCurrentCommand } from './run.ts'
 import {
+  conclaveMeetingHistory,
+  conclaveVotePlanOpen,
+  isConclaveVoteAgenda,
   isSecretMeetingAgenda,
   secretMeetingEntries,
   type DayMeeting,
@@ -18,8 +21,10 @@ import {
   alliancePitchReply,
   allianceTalkingPoint,
   allianceVoteWindow,
+  findAllianceCompromise,
 } from './allianceConsultation.ts'
 import { addIntelReport, isVoteClaim } from './investigationRecords.ts'
+import { isKnownConclaveTeammate } from './social.ts'
 import { hasPersonalAlliance, rapport } from './perception.ts'
 import {
   missingSocialResource,
@@ -69,8 +74,8 @@ export function consultableAlliances(
   actorId: string,
   activeIds: readonly string[]
 ): CastleAlliance[] {
-  const groups = activeCastleAlliances(entries, new Set(activeIds)).filter(({ memberIds }) =>
-    memberIds.includes(actorId)
+  const groups = activeCastleAlliances(entries, new Set(activeIds)).filter(
+    ({ memberIds, conclave }) => !conclave && memberIds.includes(actorId)
   )
   return [
     ...groups,
@@ -101,6 +106,18 @@ function overAllianceLimit(groups: readonly CastleAlliance[], id: string) {
   )
 }
 
+function inviteAccepted(
+  run: Run,
+  groups: readonly CastleAlliance[],
+  memberIds: string[],
+  guestId: string
+) {
+  return (
+    isKnownConclaveTeammate(run, guestId) ||
+    (!overAllianceLimit(groups, guestId) && !inviteDeclined(run, memberIds, guestId, run.humanId))
+  )
+}
+
 function foundAlliance(run: Run, guestIds: readonly string[]): SocialEntry | undefined {
   const actorId = run.humanId
   const memberIds = [actorId, ...guestIds]
@@ -117,10 +134,9 @@ function foundAlliance(run: Run, guestIds: readonly string[]): SocialEntry | und
     )
   )
     return
-  const declinedIds = guestIds.filter(
-    (id) => overAllianceLimit(groups, id) || inviteDeclined(run, memberIds, id, actorId)
-  )
+  const declinedIds = guestIds.filter((id) => !inviteAccepted(run, groups, memberIds, id))
   const name = run.seats.find(({ id }) => id === actorId)?.name ?? 'Castle'
+  const conclave = guestIds.every((id) => isKnownConclaveTeammate(run, id))
   return {
     day: run.day,
     actorId,
@@ -131,6 +147,7 @@ function foundAlliance(run: Run, guestIds: readonly string[]): SocialEntry | und
       name: `${name}'s alliance`,
       leaderId: actorId,
       memberIds,
+      ...(conclave ? { conclave: true } : {}),
     },
     accepted: declinedIds.length === 0,
     declinedIds,
@@ -166,6 +183,7 @@ export function applyCastleAllianceChange(
       if (
         !value ||
         !active.has(value) ||
+        (alliance.conclave && !isKnownConclaveTeammate(run, value)) ||
         alliance.memberIds.includes(value) ||
         alliance.memberIds.length >= ALLIANCE_LIMITS.groupMembers ||
         run.social.some(
@@ -182,13 +200,12 @@ export function applyCastleAllianceChange(
       )
       entry.suspectId = value
       entry.allianceVotePassed =
+        alliance.conclave ||
         supporters.length * 2 > alliance.memberIds.length ||
         (supporters.length * 2 === alliance.memberIds.length &&
           supporters.includes(alliance.leaderId))
       entry.accepted =
-        entry.allianceVotePassed &&
-        !overAllianceLimit(groups, value) &&
-        !inviteDeclined(run, alliance.memberIds, value, actorId)
+        entry.allianceVotePassed && inviteAccepted(run, groups, alliance.memberIds, value)
       if (entry.accepted) alliance.memberIds.push(value)
       break
     }
@@ -268,14 +285,19 @@ export function applyGeneralSocialMove(
   const active = new Set(run.seats.filter(({ exit }) => !exit).map(({ id }) => id))
   if (
     !active.has(actorId) ||
-    run.social.some(
-      (entry) => entry.day === run.day && entry.actorId === actorId && entry.kind === kind
-    )
+    (kind !== 'secret-meeting' &&
+      run.social.some(
+        (entry) => entry.day === run.day && entry.actorId === actorId && entry.kind === kind
+      ))
   )
     return run
   if (kind === 'group-chat' || kind === 'found-alliance') {
+    const minimum =
+      kind === 'found-alliance' && guestIds.every((id) => isKnownConclaveTeammate(run, id))
+        ? 1
+        : MIN_CHAT_GUESTS
     if (
-      guestIds.length < MIN_CHAT_GUESTS ||
+      guestIds.length < minimum ||
       guestIds.length >
         (kind === 'group-chat' ? MAX_CHAT_GUESTS : ALLIANCE_LIMITS.groupMembers - 1) ||
       new Set(guestIds).size !== guestIds.length ||
@@ -340,16 +362,34 @@ export function applyGeneralSocialMove(
             : allianceTalkingPoint(run, recipientId, candidates)),
       }))
     if (!entries.length) return run
+    if (kind === 'consult-alliance' && !subjectId) findAllianceCompromise(run, entries)
   }
   if (kind === 'secret-meeting') {
-    if (!isSecretMeetingAgenda(details.agenda)) return run
-    if (
-      details.agenda === 'cut-loose' &&
-      (!allianceVoteWindow(run.phase) ||
-        !eligibleBanishmentTargets(run, actorId).includes(details.subjectId ?? ''))
-    )
-      return run
-    entries = secretMeetingEntries(run, details.agenda, details.subjectId)
+    const { agenda, allianceId, subjectId } = details
+    if (!isSecretMeetingAgenda(agenda) || (agenda === 'banish' && !allianceId)) return run
+    const history = conclaveMeetingHistory(run.social, actorId, run.day)
+    if (isConclaveVoteAgenda(agenda)) {
+      const eligibleIds = eligibleBanishmentTargets(run, actorId)
+      if (
+        !subjectId ||
+        !allianceVoteWindow(run.phase) ||
+        !eligibleIds.includes(subjectId) ||
+        !conclaveVotePlanOpen(history, eligibleIds) ||
+        [...history.votePlans.values()].includes(subjectId)
+      )
+        return run
+    } else if (history.usedAgendas.has(agenda)) return run
+    const group = allianceId
+      ? activeCastleAlliances(run.social, active).find(
+          ({ id, conclave, memberIds }) =>
+            id === allianceId &&
+            conclave &&
+            memberIds.includes(actorId) &&
+            memberIds.every((id) => id === actorId || isKnownConclaveTeammate(run, id))
+        )
+      : undefined
+    if (allianceId && !group) return run
+    entries = secretMeetingEntries(run, agenda, subjectId, group?.memberIds)
     if (!entries.length) return run
   }
   if (kind === 'explore-castle' && run.lastTable?.blind === false) {

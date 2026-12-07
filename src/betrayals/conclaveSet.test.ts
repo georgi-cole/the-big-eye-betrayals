@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { arrangeConclaveSeats, getCamera, stageLayers } from './conclaveSet'
+import { arrangeConclaveSeats, getCamera, seatedSpriteBands, stageLayers } from './conclaveSet'
 import type { StageAssets, StageDirection } from './conclaveSet'
 
 const cast = [
@@ -52,6 +52,37 @@ describe('Conclave seating edit', () => {
     }
     for (const l of layers('table', 0.6))
       if (l.kind === 'image' && ['quarter', 'rear'].includes(l.src)) expect(l.opacity).toBe(1)
+  })
+  it('lengthens the draped body without scaling the head, boots, or floor placement', () => {
+    const height = 560
+    const [head, body, boots] = seatedSpriteBands(height)
+    expect(head.fitted).toBe(head.source)
+    expect(boots.fitted).toBe(boots.source)
+    expect(body.fitted / body.source).toBeGreaterThan(1.3)
+
+    const shot = {
+      frame: 'portrait' as const,
+      focusId: 'ash',
+      discussion: true,
+      still: true,
+      revealed: new Set(['ash']),
+    }
+    const camera = getCamera(shot, cast)
+    const ashSprite = 'art:ash'
+    const before = stageLayers(390, 844, camera, cast, assets, shot, 0, 1).find(
+      (layer) => layer.kind === 'image' && layer.src === ashSprite
+    )!
+    const fittedHeight = head.fitted + body.fitted + boots.fitted
+    const fittedAssets = {
+      ...assets,
+      [ashSprite]: { width: 400, height: fittedHeight, originalHeight: height },
+    }
+    const after = stageLayers(390, 844, camera, cast, fittedAssets, shot, 0, 1).find(
+      (layer) => layer.kind === 'image' && layer.src === ashSprite
+    )!
+    expect(after.w).toBe(before.w)
+    expect(after.h / before.h).toBeCloseTo(fittedHeight / height)
+    expect(after.y + after.h).toBeCloseTo(before.y + before.h)
   })
   it('preserves the aspect ratio of the wax envelope', () => {
     const shot = {

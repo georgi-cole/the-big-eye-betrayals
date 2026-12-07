@@ -20,7 +20,11 @@ import {
   type CastleAllianceChange,
 } from './allianceRecords'
 import { allianceActionCards } from './allianceActionCards'
-import { allianceConsultationReply } from './allianceConsultation'
+import {
+  allianceCompromiseCopy,
+  allianceConsultationReply,
+  allianceOpinionCopy,
+} from './allianceConsultation'
 import { secretMeetingReply } from './dayMeetings'
 import { hasPersonalAlliance, relationship } from './perception'
 import { publicTableMemory } from './tableConsequences'
@@ -78,6 +82,16 @@ import '../components/SocialPanelV2/SocialPanelV2.css'
 import '../components/SocialPanelV2/RecentActivity.css'
 import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import './betrayals-social.css'
+
+function roleQuestionAction(t: (key: string) => string) {
+  return {
+    id: 'ask-special-role',
+    title: t('Ask about their special role'),
+    category: 'strategic',
+    description: t('Ask once, in private. Their word is the only evidence.'),
+    icon: '✧',
+  } as const
+}
 
 const actions = [
   {
@@ -349,10 +363,12 @@ type Props = {
   day?: number
   phase?: Phase
   initialContact?: string
+  initialAllianceId?: string
   initialAction?: SocialEntry['kind']
   dayContext?: ReturnType<typeof daySocialContext>
   nightShieldCount?: number
   publicNightShieldWinnerIds?: readonly string[]
+  roleQuestionGuests?: readonly string[]
   moveKinds?: readonly SocialEntry['kind'][]
   betrayerContactIds?: readonly string[]
   voteTargetIds?: readonly string[]
@@ -429,6 +445,17 @@ function exchangeText(
           : '{person} wants to make their own call about when to speak up.',
         { person }
       )
+    case 'ask-special-role': {
+      const claim = entry.roleClaim
+      if (claim === 'loyal')
+        return t('{person} says, “Loyal. You can hold me to that.”', { person })
+      if (!claim || claim === 'withheld' || CASTLE_ROLE_CATALOG[claim]?.faction !== 'loyal')
+        return t('{person} lowers their voice. “Some things stay with me.”', { person })
+      return t('{person} whispers, “Between us? I’m the {role}.” (Unverified claim)', {
+        person,
+        role: t(CASTLE_ROLE_CATALOG[claim].title),
+      })
+    }
     case 'reveal-castle-role': {
       const role = entry.disclosedRole ? t(CASTLE_ROLE_CATALOG[entry.disclosedRole].title) : ''
       return outgoing
@@ -456,8 +483,23 @@ function exchangeText(
         : t('{guests} declined. The alliance did not form.', {
             guests: entry.declinedIds?.map(label).join(', ') || t('An invitee'),
           })
-    case 'consult-alliance':
-      return t(allianceConsultationReply(entry), { person: label(entry.recipientId), subject })
+    case 'consult-alliance': {
+      const reply = allianceOpinionCopy(entry, (template) =>
+        t(template, { subject, previous: label(entry.voteOpinion?.previousId) })
+      )
+      if (!reply)
+        return t(allianceConsultationReply(entry), { person: label(entry.recipientId), subject })
+      const compromise = entry.voteOpinion?.compromiseId ?? entry.voteOpinion?.opposedId
+      const followUp = compromise
+        ? allianceCompromiseCopy(entry, (template) =>
+            t(template, { compromise: label(compromise) })
+          )
+        : undefined
+      return t('{person} says, “{reply}”', {
+        person: label(entry.recipientId),
+        reply: followUp ? reply + ' ' + followUp : reply,
+      })
+    }
     case 'sway-alliance':
       return t(
         entry.reaction === 'landed'
@@ -527,8 +569,14 @@ function exchangeText(
         : t('You listened around the castle. +{info} Info.', { info: CASTLE_EXPLORATION_INFO })
     case 'rapport':
       return t('You built trust with {person}.', { person })
-    case 'question':
-      return t('{person} wanted to compare notes about {subject}.', { person, subject })
+    case 'question': {
+      const reply = allianceOpinionCopy(entry, (template) =>
+        t(template, { subject, previous: label(entry.voteOpinion?.previousId) })
+      )
+      return reply
+        ? t('{person} says, “{reply}”', { person, reply })
+        : t('{person} wanted to compare notes about {subject}.', { person, subject })
+    }
     case 'alliance':
       if (entry.accepted) return t('You formed an alliance with {person}.', { person })
       return outgoing
@@ -800,7 +848,9 @@ function CastleWire({
         {entries.length > 0 ? (
           <ul className="ra-list">
             {entries.map((entry, index) => {
-              const action = [...actions, ...generalActionCards].find(({ id }) => id === entry.kind)
+              const action = [roleQuestionAction(t), ...actions, ...generalActionCards].find(
+                ({ id }) => id === entry.kind
+              )
               const allianceAction =
                 entry.allianceChange && allianceActionCards[entry.allianceChange]
               const group =
@@ -854,7 +904,12 @@ function CastleWire({
                               const relevant = position >= 0 ? notes.slice(0, position + 1) : notes
                               const founder = defaultAllianceFounder(alliance, relevant)
                               return founder
-                                ? t("{name}'s alliance", { name: founder })
+                                ? t(
+                                    alliance.conclave
+                                      ? "{name}'s Conclave alliance"
+                                      : "{name}'s alliance",
+                                    { name: founder }
+                                  )
                                 : alliance.name
                             })}
                     </span>
@@ -893,10 +948,12 @@ export function BetrayalsSocialPanel({
   day = 1,
   phase = 'social',
   initialContact,
+  initialAllianceId,
   initialAction,
   dayContext,
   nightShieldCount = 0,
   publicNightShieldWinnerIds = [],
+  roleQuestionGuests = [],
   moveKinds = socialMoveKinds({ phase }),
   betrayerContactIds = [],
   voteTargetIds,
@@ -921,7 +978,9 @@ export function BetrayalsSocialPanel({
   const actionHeading = useRef<HTMLDivElement>(null)
   const actionOptions = useRef<HTMLDivElement>(null)
   const [contactId, setContactId] = useState(initialContact)
-  const [allianceChoice, setAllianceChoice] = useState<{ id: string; memberId?: string }>()
+  const [allianceChoice, setAllianceChoice] = useState<
+    { id: string; memberId?: string } | undefined
+  >(() => (initialAllianceId ? { id: initialAllianceId } : undefined))
   const [selectedAction, setSelectedAction] = useState<MoveId | undefined>(initialAction)
   const [investigationInput, setInvestigationInput] = useState<InvestigationInput>({})
   const [target, setTarget] = useState<string>()
@@ -956,7 +1015,9 @@ export function BetrayalsSocialPanel({
   ).filter(({ memberIds }) => memberIds.includes(actorId))
   function allianceTitle(alliance: CastleAlliance) {
     const founder = defaultAllianceFounder(alliance, notes)
-    return founder ? t("{name}'s alliance", { name: founder }) : alliance.name
+    return founder
+      ? t(alliance.conclave ? "{name}'s Conclave alliance" : "{name}'s alliance", { name: founder })
+      : alliance.name
   }
   const sharesGroup = (id: string) => groups.some(({ memberIds }) => memberIds.includes(id))
   const relationships: RelationshipsMap = {
@@ -982,8 +1043,11 @@ export function BetrayalsSocialPanel({
   const planningOpen = generalSocialOpen({ phase }) && moveKinds.includes('alliance')
   const manageAlliance = planningOpen && hasRealityMode ? onAllianceChange : undefined
   const knownTeammate = peer !== undefined && betrayerContactIds.includes(peer.id)
-  const contactMoves = knownTeammate ? teammateSocialMoves(moveKinds) : moveKinds
-  const ordinaryActions = actions
+  const contactMoves = (knownTeammate ? teammateSocialMoves(moveKinds) : moveKinds).filter(
+    (kind) =>
+      kind !== 'ask-special-role' || (hasDramaMode && peer && roleQuestionGuests.includes(peer.id))
+  )
+  const ordinaryActions = [roleQuestionAction(t), ...actions]
     .filter(({ id }) => contactMoves.includes(id))
     .filter(({ id }) => id !== 'reveal-castle-role' || hasDramaMode)
     .filter(({ id }) => id !== 'end-pact' || personalPact)
@@ -1314,7 +1378,7 @@ export function BetrayalsSocialPanel({
               contacts={contacts}
               selectedMember={member?.id}
               onChooseMember={(id) => {
-                if (!manageAlliance) {
+                if (!manageAlliance || alliance.conclave) {
                   chooseContact(id)
                   return
                 }
@@ -1686,7 +1750,10 @@ export function BetrayalsSocialPanel({
                         selected={id === selectedAction}
                         premiumLocked={
                           !hasRealityMode &&
-                          (intel || (id !== 'reveal-castle-role' && isPremiumBetrayalsAction(id)))
+                          (intel ||
+                            (id !== 'ask-special-role' &&
+                              id !== 'reveal-castle-role' &&
+                              isPremiumBetrayalsAction(id)))
                         }
                         onPremiumLockedClick={() => onUpgrade?.('realityMode')}
                         disabled={Boolean(reason)}

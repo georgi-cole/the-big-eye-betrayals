@@ -1,4 +1,53 @@
 export const castleLifeBg: Readonly<Record<string, string>> = {
+  'Sit with me again tomorrow. It’s easier to face that room with someone.':
+    'Седни пак до мен утре. По-лесно е да влезеш в онази зала с някого.',
+  'I’m glad you stopped. It’s easier to talk when nobody is keeping score.':
+    'Радвам се, че се отби. По-лесно е да говорим, когато никой не брои точки.',
+  'Come find me later. I’d rather talk like this than shout across the hall.':
+    'Намери ме по-късно. Предпочитам да си говорим така, вместо да викаме през залата.',
+  'Thanks for sitting with me. I can think more clearly before the bell now.':
+    'Благодаря, че седна до мен. Сега мога да си подредя мислите, преди да удари звънецът.',
+  'I needed that after the vote. Save me a seat at breakfast?':
+    'Имах нужда от това след вота. Ще ми запазиш ли място на закуска?',
+  'For me, {subject} is worth a closer look. See if their account makes sense to you.':
+    'Според мен си струва да наблюдаваме {subject}. Прецени дали историята ти звучи правдоподобно.',
+  'I’ve spent enough time with {subject} to give them the benefit of the doubt.':
+    'Прекарах достатъчно време с {subject}, за да не прибързвам с подозренията.',
+  'I had doubts about {subject} before today. I’m still weighing what I heard at the Table.':
+    'Имах съмнения за {subject} и преди днес. Още обмислям чутото на Кръглата маса.',
+  'I’d rather watch {subject} a little longer before I put that into words.':
+    'Предпочитам да наблюдавам {subject} още малко, преди да кажа какво мисля.',
+  'I’m watching who changes their version now that {subject} is safe. The applause itself tells me very little.':
+    'Гледам кой си променя версията сега, когато {subject} е в безопасност. Самите аплодисменти не ми говорят много.',
+  'I’m still making up my mind about {subject}. A few looks across the room won’t settle it.':
+    'Още си изграждам мнение за {subject}. Няколко погледа през залата не са достатъчни.',
+  'I’m still sore about how that vote went. Give me until breakfast.':
+    'Още не ми е минало от начина, по който се разви вотът. Дай ми време до закуска.',
+  'I wrote {subject}. I want to hear where everyone else stood before I carry that vote into tomorrow.':
+    'Записах {subject}. Искам да чуя какво мислят другите, преди да повторя този вот утре.',
+  'That tie showed how differently we saw things. I’ll ask around before I pick a side again.':
+    'Равенството показа колко различно виждаме нещата. Ще поразпитам, преди пак да взема страна.',
+  'I want to compare what we heard at the Table with what people are saying in the hall.':
+    'Искам да сравня чутото на Кръглата маса с приказките в коридора.',
+  'We can start fresh. If something bothers me next time, I’ll tell you first.':
+    'Можем да започнем начисто. Следващия път, ако нещо ме притесни, първо на теб ще кажа.',
+  'I heard you. Give me some time before we pick this up again.':
+    'Чух те. Дай ми малко време, преди да продължим този разговор.',
+  'Fair point. I’ll hear {subject} out before I decide where I stand.':
+    'Имаш право. Ще изслушам {subject}, преди да реша какво мисля.',
+  'I hear you. There’s still something I’d like to ask {subject}.':
+    'Разбирам те. Все още има нещо, за което искам да попитам {subject}.',
+  'That gives me a reason to watch {subject} more closely.':
+    'Това ми дава повод да наблюдавам {subject} по-внимателно.',
+  'That’s a lot to put on {subject}. I’m less sure where I stand with you now.':
+    'Това е сериозно обвинение срещу {subject}. Вече не знам какво да мисля за теб.',
+  'I’d need something I could check before I took that about {subject} to the Table.':
+    'Ще ми трябва нещо проверимо, преди да повдигна това за {subject} на Кръглата маса.',
+  'I have a Night Shield. I’d like to keep that between us.':
+    'Имам Нощен щит. Искам това да си остане между нас.',
+  'I don’t have a Night Shield to spare.': 'Нямам Нощен щит за даване.',
+  'I need to keep my shield plans private until after the Table.':
+    'Предпочитам плановете ми за щита да останат тайна до след Кръглата маса.',
   'I want to hear what the others are saying about last night before we decide how to act at breakfast.':
     'Искам да чуя какво говорят другите за снощи, преди да решим как да се държим на закуска.',
   'Let’s compare what we heard during the challenge. Did anyone get close to our names?':

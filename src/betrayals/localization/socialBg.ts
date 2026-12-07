@@ -1,4 +1,61 @@
 export const betrayalsSocialBg: Readonly<Record<string, string>> = {
+  'You finished the conversation.': 'Приключихте разговора.',
+  '{name} went over their ballot for {target} with you.':
+    '{name} обсъди с теб гласа си за {target}.',
+  '{name} heard you out and asked to start fresh before the next vote.':
+    '{name} те изслуша и предложи да започнете начисто преди следващия вот.',
+  'If you picked up a Night Shield, would you trust me with it tonight?':
+    'Ако си взел Нощен щит, би ли ми го поверил тази вечер?',
+  'If you came away with a shield and can spare it, I could use it tonight.':
+    'Ако имаш щит и можеш да го дадеш, ще ми е от полза тази вечер.',
+  'If you won a Night Shield, would you consider passing it to me?':
+    'Ако си спечелил Нощен щит, би ли помислил дали да ми го дадеш?',
+  'I saw you take a Night Shield when the others were leaving. I’ll keep it to myself. If you still have it, would you pass it to me?':
+    'Видях как взе Нощен щит, когато другите си тръгваха. Ще си мълча. Ако още е у теб, би ли ми го дал?',
+  'I caught a glimpse when you picked up your shield. Your secret is safe with me. Any chance you could spare it?':
+    'Забелязах, когато взе щита. Тайната ти е в сигурни ръце. Има ли шанс да ми го дадеш?',
+  'I was close enough to see you collect a shield. I haven’t told anyone. Would you let me hold it tonight?':
+    'Бях достатъчно близо, за да видя как вземаш щит. На никого не съм казал. Ще ми го повериш ли за тази вечер?',
+  'I saw the shield go into your hand. I’ll let you decide who else knows. Could I borrow it for tonight?':
+    'Видях как щитът попадна в ръцете ти. Ти решаваш кой друг да научи. Може ли да ми го заемеш за тази вечер?',
+  'I saw your name on the Safety results. If you still have the shield, would you give it to me?':
+    'Видях името ти в резултатите от изпитанието за защита. Ако щитът още е у теб, ще ми го дадеш ли?',
+  'We all saw you win a Night Shield. If you’re willing to part with it, I could use it tonight.':
+    'Всички видяхме как спечели Нощен щит. Ако искаш да се разделиш с него, ще ми е от полза тази вечер.',
+  'If you have a Night Shield to spare, I could offer it to someone who might back us at the Table.':
+    'Ако имаш Нощен щит за даване, мога да го предложа на някого, който може да ни подкрепи на Кръглата маса.',
+  'I saw you pick up your shield. I’ll keep that between us. If you can spare it, I could use it to win someone over before the vote.':
+    'Видях как взе щита си. Това си остава между нас. Ако можеш да го дадеш, ще го използвам, за да привлека някого на наша страна преди вота.',
+  'I was there when you took the shield. I’ll keep quiet. Could you pass it to me so I can offer someone a reason to back us?':
+    'Бях там, когато взе щита. Ще си мълча. Може ли да ми го дадеш, за да предложа на някого причина да ни подкрепи?',
+  'Everyone saw you win. If you still have the shield, could you pass it to me? I could use it to win someone over before the vote.':
+    'Всички видяха, че спечели. Ако щитът още е у теб, би ли ми го дал? Мога да го използвам, за да привлека някого на наша страна преди вота.',
+  'Ask about their special role': 'Попитай за специалната роля',
+  'Ask once, in private. Their word is the only evidence.':
+    'Попитай насаме само веднъж. Разполагаш само с думата на госта.',
+  '{person} says, “Loyal. You can hold me to that.”':
+    '{person} казва: „На страната на лоялните съм. Запомни ми думата.“',
+  '{person} lowers their voice. “Some things stay with me.”':
+    '{person} снишава глас. „Някои неща пазя за себе си.“',
+  '{person} whispers, “Between us? I’m the {role}.” (Unverified claim)':
+    '{person} прошепва: „Между нас? Ролята ми е {role}.“ (Непотвърдено твърдение)',
+  'In Social, you can privately ask each guest once about their role. They may bluff or keep quiet.':
+    'В социалния панел можеш веднъж да попиташ всеки гост насаме за ролята му. Гостът може да блъфира или да замълчи.',
+  "{name}'s Conclave alliance": 'Съюзът на {name} от Конклава',
+  'Conclave alliance actions': 'Действия на съюза от Конклава',
+  'Conclave planning': 'Планове на Конклава',
+  'Plan a banishment': 'Планирай прогонване',
+  'Plan a banishment, coordinate public cover, or compare night options in private.':
+    'Планирайте прогонване, уговорете се как да се защитите пред останалите или обсъдете целите за нощта насаме.',
+  'Invite guests to form an alliance. Known teammates will accept.':
+    'Покани гости да сформирате съюз. Познатите ти съучастници ще приемат.',
+  'Invite a teammate': 'Покани съучастник',
+  'Invite teammate': 'Изпрати поканата',
+  'Invite a known teammate into this private alliance.': 'Покани познат съучастник в тайния съюз.',
+  '{person} will look for a reason to vote for {subject} that stands on its own.':
+    '{person} ще потърси убедителна причина да гласува срещу {subject}, без да издаде уговорката ви.',
+  '{person} thinks targeting {subject} together would draw too much attention.':
+    '{person} смята, че ако заедно се насочите срещу {subject}, ще привлечете твърде много внимание.',
   Decline: 'Откажи',
   'Acknowledgment required': 'Изисква потвърждение',
   'Checking in': 'Разговор насаме',

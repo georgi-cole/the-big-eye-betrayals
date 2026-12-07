@@ -1,3 +1,4 @@
+import { banishmentOpinion } from './banishmentOpinion.ts'
 import {
   BETRAYER_SOCIAL_MOVES,
   eligibleBanishmentTargets,
@@ -299,7 +300,12 @@ export function hasSocialStrain(entries: readonly SocialEntry[], actorId: string
   return false
 }
 
-function responseToMove(run: Run, move: SocialMove, revising: boolean): SocialReaction | undefined {
+function responseToMove(
+  run: Run,
+  move: SocialMove,
+  revising: boolean,
+  offeredTopic: boolean
+): SocialReaction | undefined {
   const { actorId, kind, recipientId, suspectId } = move
   if (
     !['ask-about', 'share-suspicion', 'defend-guest', 'mend-fences', 'debrief', 'ask-end'].includes(
@@ -313,7 +319,7 @@ function responseToMove(run: Run, move: SocialMove, revising: boolean): SocialRe
   const votes = suspectId ? (previousVote?.tally[suspectId] ?? 0) : 0
   switch (kind) {
     case 'ask-about':
-      if (trust < 0.12) return 'held-back'
+      if (!offeredTopic && trust < 0.12) return 'held-back'
       if (subjectTrust >= 0.24) return 'trusts'
       return votes >= 2 ? 'wary' : 'uncertain'
     case 'share-suspicion':
@@ -344,7 +350,7 @@ function responseToMove(run: Run, move: SocialMove, revising: boolean): SocialRe
       return history || trust > 0 || openToRepair ? 'repaired' : 'held-back'
     }
     case 'debrief':
-      if (trust < 0.12) return 'held-back'
+      if (!offeredTopic && trust < 0.12) return 'held-back'
       return previousVote?.tiedByDraw ? 'wary' : 'landed'
     case 'ask-end':
       if (trust < 0.24) return 'held-back'
@@ -356,7 +362,7 @@ export function applySocialMove(
   run: Run,
   token: CommandToken,
   move: SocialMove,
-  replying = false
+  replying: boolean | 'offered-topic' = false
 ): Run {
   if (
     (!replying && introvertDay(run, move.actorId)) ||
@@ -443,6 +449,10 @@ export function applySocialMove(
   if (choosesSocialSubject(kind) || kind === 'question') {
     entry.suspectId = suspectId
   }
+  if (kind === 'question' && actorId === run.humanId) {
+    const opinion = banishmentOpinion(run, recipientId, eligibleBanishmentTargets(run, actorId))
+    if (opinion?.suspectId === suspectId) entry.voteOpinion = opinion?.voteOpinion
+  }
   if (kind === 'debrief' && run.lastTable?.blind === false) {
     entry.suspectId = run.lastTable.revealedBallots?.find(
       ({ voterId }) => voterId === recipientId
@@ -507,7 +517,7 @@ export function applySocialMove(
   }
   const reaction = isNightShieldMove(kind)
     ? reactionToShieldClaim(run, entry)
-    : responseToMove(run, move, revising)
+    : responseToMove(run, move, revising, replying === 'offered-topic')
   if (reaction) entry.reaction = reaction
 
   const next = {

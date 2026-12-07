@@ -215,6 +215,43 @@
     serif;
 }
 
+.round-table-room__typing {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  margin: 4px 0 4px 65px;
+}
+
+.round-table-room__typing span {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--room-gold);
+  animation: round-table-room-typing 1.35s ease-in-out infinite;
+}
+
+.round-table-room__typing span:nth-child(2) {
+  animation-delay: 150ms;
+}
+
+.round-table-room__typing span:nth-child(3) {
+  animation-delay: 300ms;
+}
+
+@keyframes round-table-room-typing {
+  0%,
+  60%,
+  100% {
+    opacity: 0.38;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+
 .round-table-room__case h3 {
   margin: 4px 0 10px;
   color: #f9e4cc;

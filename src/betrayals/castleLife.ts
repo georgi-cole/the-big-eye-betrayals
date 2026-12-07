@@ -42,7 +42,8 @@ import {
   socialWalletFor,
   type SocialResources,
 } from './socialResources.ts'
-import { chooseTarget, resolutionPerspective } from './strategy.ts'
+import { allianceOpinionCopy } from './allianceConsultation.ts'
+import { banishmentOpinion } from './banishmentOpinion.ts'
 import type { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 
 const momentPhase = {
@@ -230,6 +231,30 @@ function requestedInvestigation(
   if (choice === 'ask') return { kind: 'ask', guestId: subjectId, speakerId: contactId, incidentId }
 }
 
+// If they raised the subject themselves, they can give an impression or discuss a
+// public vote even when they would decline the same question out of the blue.
+function offeredTopic(moment: CastleMoment, choice: CastleChoice) {
+  const { context, opening } = CASTLE_SCENES[moment.scene]
+  return (
+    (choice === 'ask-about' && opening.includes('{subject}')) ||
+    (choice === 'debrief' && ['after-vote', 'tie', 'vote', 'rift'].includes(context))
+  )
+}
+
+function castleSocialEntry(run: Run, moment: CastleMoment, choice: CastleChoice) {
+  return run.social.find(
+    ({ kind, day, actorId, recipientId, suspectId }) =>
+      day === moment.day &&
+      actorId === run.humanId &&
+      recipientId === moment.contactId &&
+      kind === choice &&
+      (choice === 'question' ||
+        choice === 'debrief' ||
+        suspectId === undefined ||
+        suspectId === moment.subjectId)
+  )
+}
+
 function recalledReply(
   run: Run,
   moment: CastleMoment,
@@ -265,16 +290,12 @@ function recalledReply(
     choice !== 'share-suspicion'
   )
     return
-  const prior = run.social.find(
-    ({ kind, day, actorId, recipientId, suspectId }) =>
-      day === run.day &&
-      actorId === run.humanId &&
-      recipientId === moment.contactId &&
-      kind === choice &&
-      (choice === 'question' || choice === 'debrief' || suspectId === moment.subjectId)
-  )
+  const prior = castleSocialEntry(run, moment, choice)
   if (!prior) return
-  const guarded = ['held-back', 'backfired', 'unmoved'].includes(prior.reaction ?? '')
+  const guarded =
+    (prior.reaction === 'held-back' && !offeredTopic(moment, choice)) ||
+    prior.reaction === 'backfired' ||
+    prior.reaction === 'unmoved'
   return { choice, result: guarded ? 'guarded' : 'shared' }
 }
 
@@ -363,17 +384,14 @@ export function playCastleChoice(run: Run, token: CommandToken, choice: CastleCh
     next = applyInvestigationAction(run, token, action, { offeredAccount: action.kind === 'ask' })
   } else if (choice !== 'ask' && choice !== 'observe') {
     const { contactId } = moment
-    const subject =
+    const opinion =
       choice === 'question'
-        ? (chooseTarget(
-            resolutionPerspective(
-              run,
-              contactId,
-              eligibleBanishmentTargets(run, contactId).filter((id) => id !== run.humanId)
-            ),
-            'case'
-          ) ?? moment.subjectId)
-        : moment.subjectId
+        ? banishmentOpinion(
+            run,
+            contactId,
+            eligibleBanishmentTargets(run, contactId).filter((id) => id !== run.humanId)
+          )
+        : undefined
     next = applySocialMove(
       run,
       token,
@@ -381,10 +399,17 @@ export function playCastleChoice(run: Run, token: CommandToken, choice: CastleCh
         actorId: run.humanId,
         recipientId: contactId,
         kind: choice,
-        suspectId: subject,
+        suspectId: opinion?.suspectId ?? moment.subjectId,
       },
-      true
+      offeredTopic(moment, choice) ? 'offered-topic' : true
     )
+    const entry = next !== run ? next.social.at(-1) : undefined
+    if (opinion && entry?.kind === 'question') {
+      next = {
+        ...next,
+        social: [...next.social.slice(0, -1), { ...entry, voteOpinion: opinion.voteOpinion }],
+      }
+    }
   }
   if (next === run) return run
   const reports = investigationFor(next).reports
@@ -466,21 +491,116 @@ export function closeCastleMoment(run: Run): Run {
 
 type CastleMomentTranslate = ReturnType<typeof useBetrayalsLanguage>['t']
 
-function copyFor(run: Run, moment: CastleMoment, copy: string, t?: CastleMomentTranslate) {
+function copyFor(
+  run: Run,
+  moment: CastleMoment,
+  copy: string,
+  t?: CastleMomentTranslate,
+  previousId?: string
+) {
   const room = investigationFor(run).incidents.find(({ id }) => id === moment.incidentId)?.fact.room
   const guest = guestName(run.seats, moment.contactId)
   const subject = moment.subjectId
     ? guestName(run.seats, moment.subjectId)
     : (t?.('another guest') ?? 'another guest')
   const place = room ?? 'hall'
-  const values = { guest, subject, room: t?.(place) ?? place }
+  const previous = previousId ? guestName(run.seats, previousId) : subject
+  const values = { guest, subject, previous, room: t?.(place) ?? place }
   return (
     t?.(copy, values) ??
     copy.replace(
-      /\{(guest|subject|room)\}/g,
+      /\{(guest|subject|previous|room)\}/g,
       (match, token: keyof typeof values) => values[token] ?? match
     )
   )
+}
+
+function castleReply(
+  run: Run,
+  moment: CastleMoment,
+  t?: CastleMomentTranslate
+): string | undefined {
+  const response = moment.response
+  if (!response?.choice || response.reportId) return
+  const choice = response.choice
+  const entry = castleSocialEntry(run, moment, choice)
+  const { period } = CASTLE_SCENES[moment.scene]
+  const subjectId = entry?.suspectId ?? moment.subjectId
+  const line = (copy: string) => copyFor(run, { ...moment, subjectId }, copy, t)
+  const reaction = entry?.reaction
+  if (choice === 'rapport') {
+    switch (period) {
+      case 'breakfast':
+        return line('Sit with me again tomorrow. It’s easier to face that room with someone.')
+      case 'lunch':
+        return line('I’m glad you stopped. It’s easier to talk when nobody is keeping score.')
+      case 'afternoon':
+        return line('Come find me later. I’d rather talk like this than shout across the hall.')
+      case 'supper':
+        return line('Thanks for sitting with me. I can think more clearly before the bell now.')
+      case 'cocktail':
+        return line('I needed that after the vote. Save me a seat at breakfast?')
+    }
+  }
+  if (choice === 'question' && entry?.suspectId) {
+    const opinion = allianceOpinionCopy(entry)
+    return opinion
+      ? copyFor(run, { ...moment, subjectId }, opinion, t, entry.voteOpinion?.previousId)
+      : line('For me, {subject} is worth a closer look. See if their account makes sense to you.')
+  }
+  if (choice === 'ask-about') {
+    if (reaction === 'trusts')
+      return line('I’ve spent enough time with {subject} to give them the benefit of the doubt.')
+    if (reaction === 'wary')
+      return line(
+        'I had doubts about {subject} before today. I’m still weighing what I heard at the Table.'
+      )
+    if (response.result === 'guarded')
+      return line('I’d rather watch {subject} a little longer before I put that into words.')
+    if (subjectId === run.immunityId && period === 'lunch')
+      return line(
+        'I’m watching who changes their version now that {subject} is safe. The applause itself tells me very little.'
+      )
+    return line(
+      'I’m still making up my mind about {subject}. A few looks across the room won’t settle it.'
+    )
+  }
+  if (choice === 'debrief') {
+    if (response.result === 'guarded')
+      return line('I’m still sore about how that vote went. Give me until breakfast.')
+    if (entry?.suspectId)
+      return line(
+        'I wrote {subject}. I want to hear where everyone else stood before I carry that vote into tomorrow.'
+      )
+    if (reaction === 'wary')
+      return line(
+        'That tie showed how differently we saw things. I’ll ask around before I pick a side again.'
+      )
+    return line(
+      'I want to compare what we heard at the Table with what people are saying in the hall.'
+    )
+  }
+  if (choice === 'mend-fences')
+    return reaction === 'repaired'
+      ? line('We can start fresh. If something bothers me next time, I’ll tell you first.')
+      : line('I heard you. Give me some time before we pick this up again.')
+  if (choice === 'defend-guest')
+    return reaction === 'landed'
+      ? line('Fair point. I’ll hear {subject} out before I decide where I stand.')
+      : line('I hear you. There’s still something I’d like to ask {subject}.')
+  if (choice === 'share-suspicion') {
+    if (reaction === 'landed')
+      return line('That gives me a reason to watch {subject} more closely.')
+    if (reaction === 'backfired')
+      return line('That’s a lot to put on {subject}. I’m less sure where I stand with you now.')
+    return line('I’d need something I could check before I took that about {subject} to the Table.')
+  }
+  if (choice === 'ask-shield') {
+    if (entry?.shieldReply === 'has')
+      return line('I have a Night Shield. I’d like to keep that between us.')
+    if (entry?.shieldReply === 'none') return line('I don’t have a Night Shield to spare.')
+    return line('I need to keep my shield plans private until after the Table.')
+  }
 }
 
 export function castleGlance(run: Run, t?: CastleMomentTranslate) {
@@ -532,6 +652,7 @@ export function castleSocialMoment(run: Run, t?: CastleMomentTranslate) {
     t
   )
   const privatePreface = 'We can speak freely about the Conclave here.'
+  const reply = castleReply(run, moment, t)
   return {
     id: `${moment.day}:castle:${moment.scene}`,
     required: scene.context === 'meeting' && run.dayFlow?.breakfast?.guestId !== moment.contactId,
@@ -575,6 +696,7 @@ export function castleSocialMoment(run: Run, t?: CastleMomentTranslate) {
           ]
         }),
     response: response?.result,
+    ...(reply && { reply }),
     reportGuestId: report?.guestId,
     reportText: report?.claim
       ? describeClaim(

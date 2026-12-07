@@ -16,6 +16,7 @@ vi.mock('../services/presentation/usePresentationReducedMotion', () => ({
 
 function renderHome(seasonState?: 'active', reducedMotion = false) {
   const onPlaySeason = vi.fn()
+  const prepareNewSeason = vi.fn(() => onPlaySeason)
   const onReturnToSeason = vi.fn()
   const utilities = { preferences: { reducedMotion } } as BetrayalsUtilities
   const { container } = render(
@@ -25,11 +26,11 @@ function renderHome(seasonState?: 'active', reducedMotion = false) {
       onNameChange={vi.fn()}
       onReplayTutorial={vi.fn()}
       seasonState={seasonState}
-      onPlaySeason={onPlaySeason}
+      prepareNewSeason={prepareNewSeason}
       onReturnToSeason={onReturnToSeason}
     />
   )
-  return { container, onPlaySeason, onReturnToSeason }
+  return { container, prepareNewSeason, onPlaySeason, onReturnToSeason }
 }
 
 describe('Christmas at the observatory', () => {
@@ -67,6 +68,7 @@ describe('Christmas at the observatory', () => {
     expect(home.container.querySelector('.betrayals-christmas-hat')).toBeInTheDocument()
     fireEvent.click(button)
     fireEvent.submit(button.closest('form')!)
+    expect(home.prepareNewSeason).toHaveBeenCalledTimes(state === undefined ? 1 : 0)
     expect(candle).toHaveAttribute('data-extinguishing')
     expect(button).toBeDisabled()
     act(() => vi.advanceTimersByTime(christmasCandleExitMs - 1))

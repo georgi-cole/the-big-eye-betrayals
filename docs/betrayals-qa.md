@@ -17,7 +17,9 @@ Use a separate hostname from production. QA uses local test data and ignores the
 
 ## Internal TestFlight
 
-**Build Betrayals QA for TestFlight** runs on pushes to `main` and can be started manually on a `release/testflight-*` branch. It validates the selected source, syncs the isolated QA bundle to Capacitor, and uses Xcode to archive, sign, and upload an Internal Only build. The QA build disables the native ad bridge and uses simulated purchases.
+**Build Betrayals for TestFlight or App Store** runs on pushes to `main` and can be started manually in `internal-qa` mode on a `release/testflight-*` branch. It archives, signs, and uploads a TestFlight Internal Only build. This build uses sandbox StoreKit checkout and native Google test ads. The internal build and the App Store build use the same ad placements, castle announcement, and full-screen SDK presentation.
+
+An `app-store` upload can also be distributed through TestFlight. That binary uses the App Store ad configuration, including live consent and inventory when enabled. Use the internal build to exercise the ad experience with Google's test creatives. Compare the build number in TestFlight with the Actions run ID and attempt to identify the distribution.
 
 Configure the signing and upload inputs in the Betrayals repository's Actions secrets. The Apple Distribution identity and App Store Connect API key may be reused if their access covers this app. Supply an App Store distribution provisioning profile specifically for `com.georgicole.thebigeye.betrayals`.
 

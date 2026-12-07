@@ -69,10 +69,14 @@ function Commitments({
   const { alliances, commitments, watches, witnesses, accounts } = view
   return (
     <ul className="pulse-commitments">
-      {alliances.map(({ id, name, memberIds, defaultFounder }) => (
+      {alliances.map(({ id, name, memberIds, defaultFounder, conclave }) => (
         <li key={id}>
           <strong>
-            {defaultFounder ? t("{name}'s alliance", { name: defaultFounder }) : name}
+            {defaultFounder
+              ? t(conclave ? "{name}'s Conclave alliance" : "{name}'s alliance", {
+                  name: defaultFounder,
+                })
+              : name}
           </strong>
           <span>
             {memberIds

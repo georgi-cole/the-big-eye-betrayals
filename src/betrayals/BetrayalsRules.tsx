@@ -3,6 +3,7 @@ import { CASTLE_ROLE_CATALOG, ROLE_IMPACT_MIN_CAST, type CastleRoleId } from './
 import { FINALE_CAST_SIZE, FINAL_SURVIVOR_COUNT, MIN_BETRAYERS } from './seasonPhases'
 import { ULTIMATUM_MIN_CAST } from './recruitment'
 import { BETRAYALS_RESOURCE_HELP } from './socialResourcePresentation'
+import { CONCLAVE_VOTE_PLANS_PER_DAY } from './dayMeetings'
 import { INBOX_RECHARGE_ENERGY, SOCIAL_RECHARGE_ENERGY } from './socialResources'
 import { BETRAYALS_SOCIAL_RECHARGE_DAILY_LIMIT } from '../services/ads/adDailyUsage'
 import { castleRoleDescription } from './localization/castleRoleText'
@@ -118,6 +119,11 @@ function HandbookSpecials() {
             'Most guests with a Loyal Castle Role can tell a guest privately using Reveal role in Social. That guest may tell others. The Diva’s role stays secret.'
           )}
         </p>
+        <p>
+          {t(
+            'In Social, you can privately ask each guest once about their role. They may bluff or keep quiet.'
+          )}
+        </p>
       </section>
       <section className="betrayals-rules__section">
         <h4>{t('Reality Mode and My Pulse')}</h4>
@@ -151,6 +157,17 @@ function HandbookSpecials() {
         </p>
         <p>
           {t(
+            'Known Conclave teammates accept your alliance invitations. An alliance with only known teammates can privately plan a banishment, coordinate public cover or compare targets for the night. When other guests join a regular alliance, the usual discussion and management actions apply.'
+          )}
+        </p>
+        <p>
+          {t(
+            'You can share a warning, coordinate cover and compare night options once each per day. Banishment and votes against a teammate share {count} plans per day. Each new plan needs a different target and replaces the last one. If your latest target becomes ineligible, you can make one extra plan before the Round Table.',
+            { count: CONCLAVE_VOTE_PLANS_PER_DAY }
+          )}
+        </p>
+        <p>
+          {t(
             'Everyone hears the Round Table discussion. Arrange witnesses, consult allies and trade Night Shields before the Table opens. You can call a prepared witness during the public discussion.'
           )}
         </p>
@@ -164,7 +181,7 @@ function HandbookSpecials() {
         </p>
         <p>
           {t(
-            'When Shield Trial winners are hidden, you can watch an ad on the results screen to see privately who earned them. If you skip, any unrevealed winners stay hidden. Guests can pass shields to someone else afterward.'
+            'When Shield Trial results are private, you can watch an ad on the results screen to see who earned the shields. Even with private results, an ally who sees you collect a shield may ask you for it. Guests can pass shields to someone else afterward.'
           )}
         </p>
         <p>{t('A guest who gives you a Night Shield will not ask you for one that evening.')}</p>

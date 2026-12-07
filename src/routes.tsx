@@ -61,7 +61,7 @@ const BetrayalsRecruitmentPlaytest =
     ? lazy(() => import('./betrayals/BetrayalsRecruitmentPlaytest'))
     : null
 const BetrayalsFollowupPlaytest =
-  import.meta.env.DEV && import.meta.env.MODE === 'betrayals-qa'
+  import.meta.env.MODE === 'betrayals-qa' && import.meta.env.VITE_NATIVE_BUILD !== 'true'
     ? lazy(() => import('./betrayals/playtest/BetrayalsFollowupPlaytest'))
     : null
 const BetrayalsRetest =

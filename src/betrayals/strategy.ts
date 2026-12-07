@@ -9,6 +9,7 @@ import { castleRoleFor } from './castleRoles.ts'
 import { getSocialView, hasAlliance, relationship } from './perception.ts'
 import { hashId, viewFor } from './run.ts'
 import type { Ballot, Phase, Role, Run, SocialEntry, TableArgument } from './run.ts'
+import { conclaveMeetingHistory, isConclaveVoteAgenda } from './dayMeetings.ts'
 import { tableRevengeWeight } from './tableConsequences.ts'
 
 type Perspective = {
@@ -19,6 +20,7 @@ type Perspective = {
   phase?: Phase
   seed: number
   ownConversations: readonly SocialEntry[]
+  conclaveVoteMeetingId?: string
   publicTally: Readonly<Record<string, number>>
   revealedBallots?: readonly Ballot[]
   campaigns?: readonly TableArgument[]
@@ -91,6 +93,10 @@ export function resolutionPerspective(
     seed: run.publicSeed,
     eligibleIds,
     ownConversations: getSocialView(run, actorId),
+    conclaveVoteMeetingId:
+      view.role === 'betrayer'
+        ? conclaveMeetingHistory(run.social, run.humanId, run.day).latestVotePlan?.[0]
+        : undefined,
     publicTally: run.lastTable?.tally ?? {},
     revealedBallots: run.lastTable?.revealedBallots,
     campaigns: run.lastTable?.campaigns,
@@ -124,7 +130,13 @@ export function resolutionPerspective(
   }
 }
 
-function privateSignals({ actorId, day, ownConversations, spokenReports }: Perspective) {
+function privateSignals({
+  actorId,
+  day,
+  ownConversations,
+  spokenReports,
+  conclaveVoteMeetingId,
+}: Perspective) {
   const activePacts = new Map<string, SocialEntry>()
   const caseFor = new Map<string, number>()
   const caseAgainst = new Map<string, number>()
@@ -158,7 +170,9 @@ function privateSignals({ actorId, day, ownConversations, spokenReports }: Persp
       caseFor.set(suspectId, Math.max(caseFor.get(suspectId) ?? 0, 0.26))
     if (
       (kind === 'plan-diversion' ||
-        (kind === 'secret-meeting' && entry.meeting?.agenda === 'cut-loose')) &&
+        (kind === 'secret-meeting' &&
+          entry.meeting?.id === conclaveVoteMeetingId &&
+          isConclaveVoteAgenda(entry.meeting?.agenda))) &&
       entry.day === day &&
       entry.accepted
     )

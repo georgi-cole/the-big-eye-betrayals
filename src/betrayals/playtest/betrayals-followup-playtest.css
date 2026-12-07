@@ -120,6 +120,10 @@
   background: linear-gradient(155deg, #332521f5, #1a171cf7 75%);
 }
 
+.followup-playtest__case--wide {
+  grid-column: 1 / -1;
+}
+
 .followup-playtest--phone {
   display: grid;
   justify-items: center;

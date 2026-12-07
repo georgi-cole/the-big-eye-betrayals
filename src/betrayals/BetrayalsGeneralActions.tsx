@@ -10,7 +10,13 @@ import {
   MEMBER_ALLIANCE_CHANGES,
 } from './allianceActionCards'
 import { allianceConsultationDescription, allianceVoteWindow } from './allianceConsultation'
-import { SECRET_MEETING_AGENDAS, type SecretMeetingAgenda } from './dayMeetings'
+import {
+  conclaveMeetingHistory,
+  conclaveVotePlanOpen,
+  isConclaveVoteAgenda,
+  SECRET_MEETING_AGENDAS,
+  type SecretMeetingAgenda,
+} from './dayMeetings'
 import {
   activeCastleAlliances,
   canManageCastleAlliance,
@@ -53,11 +59,39 @@ type Props = {
   onAllianceChange?: (id: string, change: CastleAllianceChange, value?: string) => void
 }
 
-const secretAgendaLabels: Record<SecretMeetingAgenda, string> = {
-  warn: 'Share a warning',
-  cover: 'Coordinate cover',
-  night: 'Compare night options',
-  'cut-loose': 'Sound out support against a teammate',
+function secretMeetingCard(agenda: SecretMeetingAgenda, t: (source: string) => string) {
+  switch (agenda) {
+    case 'banish':
+      return {
+        title: t('Plan a banishment'),
+        description: t('Pick a guest and sound out your teammates before the Round Table.'),
+        icon: '🗳️',
+      }
+    case 'warn':
+      return {
+        title: t('Share a warning'),
+        description: t('Privately warn teammates who are drawing suspicion.'),
+        icon: '👁️',
+      }
+    case 'cover':
+      return {
+        title: t('Coordinate cover'),
+        description: t('Ask teammates whether they can give you cover in public.'),
+        icon: '🛡️',
+      }
+    case 'night':
+      return {
+        title: t('Compare night options'),
+        description: t('Hear who your teammates are considering for tonight.'),
+        icon: '🌙',
+      }
+    case 'cut-loose':
+      return {
+        title: t('Sound out support against a teammate'),
+        description: t('Ask the other teammates about voting against a Betrayer you know.'),
+        icon: '🕯️',
+      }
+  }
 }
 
 export function BetrayalsGeneralActions({
@@ -78,11 +112,12 @@ export function BetrayalsGeneralActions({
   onAllianceChange,
 }: Props) {
   const { t } = useBetrayalsLanguage()
-  const [selected, setSelected] = useState<GeneralSocialMove | CastleAllianceChange>()
+  const [selected, setSelected] = useState<
+    GeneralSocialMove | CastleAllianceChange | SecretMeetingAgenda
+  >()
   const [invited, setInvited] = useState<string[]>([])
   const [consultedId, setConsultedId] = useState<string>()
   const [guestId, setGuestId] = useState<string>()
-  const [secretAgenda, setSecretAgenda] = useState<SecretMeetingAgenda>()
   const [name, setName] = useState('')
   const [filter, setFilter] = useState('all')
   const section = useRef<HTMLElement>(null)
@@ -90,12 +125,16 @@ export function BetrayalsGeneralActions({
 
   const invitedGuests = contacts.filter(({ id }) => invited.includes(id))
   const multiselect = selected === 'group-chat' || selected === 'found-alliance'
+  const minimum =
+    selected === 'found-alliance' &&
+    betrayerContactIds.length > 0 &&
+    invitedGuests.every(({ id }) => betrayerContactIds.includes(id))
+      ? 1
+      : MIN_CHAT_GUESTS
   const maximum = selected === 'found-alliance' ? ALLIANCE_LIMITS.groupMembers - 1 : MAX_CHAT_GUESTS
   const choosingConsultation = selected === 'consult-alliance'
   const choosingPitch = selected === 'sway-alliance'
-  const choosingSecret = selected === 'secret-meeting'
   const choosingAlliance = choosingConsultation || choosingPitch
-  const selectedMove = selected && isGeneralSocialMove(selected) ? selected : undefined
   const changes =
     alliance && onAllianceChange
       ? (member ? MEMBER_ALLIANCE_CHANGES : GROUP_ALLIANCE_CHANGES).filter((change) =>
@@ -118,13 +157,6 @@ export function BetrayalsGeneralActions({
       id === (alliance?.id ?? consultedId ?? (groups.length === 1 ? groups[0]?.id : undefined))
   )
   const choosingCouncil = choosingAlliance && !alliance && groups.length > 1
-  const showPicker =
-    multiselect ||
-    choosingCouncil ||
-    choosingPitch ||
-    choosingSecret ||
-    selectedChange === 'invite' ||
-    choosingName
   const councilId = council?.id
   const subjects = council
     ? contacts.filter(
@@ -132,16 +164,60 @@ export function BetrayalsGeneralActions({
           !council.memberIds.includes(id) && (!voteTargetIds || voteTargetIds.includes(id))
       )
     : []
-  const secretTargets = contacts.filter(
-    ({ id }) => betrayerContactIds.includes(id) && (!voteTargetIds || voteTargetIds.includes(id))
+  const secretMembers = betrayerContactIds.filter(
+    (id) => !alliance || alliance.memberIds.includes(id)
   )
   const canCutLoose =
-    allianceVoteWindow(phase) && betrayerContactIds.length > 1 && secretTargets.length > 0
-  const choosingSecretTarget = choosingSecret && secretAgenda === 'cut-loose'
+    allianceVoteWindow(phase) &&
+    secretMembers.length > 1 &&
+    secretMembers.some((id) => !voteTargetIds || voteTargetIds.includes(id))
+  const canPlanBanishment =
+    alliance?.conclave &&
+    allianceVoteWindow(phase) &&
+    contacts.some(
+      ({ id }) => !betrayerContactIds.includes(id) && (!voteTargetIds || voteTargetIds.includes(id))
+    )
+  const availableAgendas =
+    onMove &&
+    !member &&
+    secretMembers.length &&
+    (alliance ? alliance.conclave : filter === 'all' || filter === 'strategic')
+      ? SECRET_MEETING_AGENDAS.filter((agenda) => {
+          if (agenda === 'banish') return canPlanBanishment
+          return agenda !== 'cut-loose' || canCutLoose
+        })
+      : []
+  const secretAgenda = availableAgendas.find((agenda) => agenda === selected)
+  const selectedMove = secretAgenda
+    ? 'secret-meeting'
+    : selected && isGeneralSocialMove(selected)
+      ? selected
+      : undefined
+  const conclaveHistory = conclaveMeetingHistory(notes, actorId, day)
+  const plannedTargets = new Set(conclaveHistory.votePlans.values())
+  const eligibleVoteTargets = voteTargetIds ?? activeIds
+  function newSecretVoteTargets(agenda: SecretMeetingAgenda) {
+    return contacts.filter(
+      ({ id }) =>
+        (agenda === 'banish' ? !betrayerContactIds.includes(id) : secretMembers.includes(id)) &&
+        eligibleVoteTargets.includes(id) &&
+        !plannedTargets.has(id)
+    )
+  }
+  const choosingSecretTarget = isConclaveVoteAgenda(secretAgenda)
+  const secretTargets = choosingSecretTarget ? newSecretVoteTargets(secretAgenda) : undefined
+  const showPicker =
+    multiselect ||
+    choosingCouncil ||
+    choosingPitch ||
+    choosingSecretTarget ||
+    selectedChange === 'invite' ||
+    choosingName
   const invitees = alliance
     ? contacts.filter(
         ({ id }) =>
           !alliance.memberIds.includes(id) &&
+          (!alliance.conclave || betrayerContactIds.includes(id)) &&
           !notes.some(
             (note) =>
               note.day === day &&
@@ -180,9 +256,15 @@ export function BetrayalsGeneralActions({
   const costFor = (kind: GeneralSocialMove) =>
     socialMoveCost(kind, realityMode, Math.max(MIN_CHAT_GUESTS, invitedGuests.length))
   function unavailable(kind: GeneralSocialMove) {
-    if (notes.some((note) => note.day === day && note.actorId === actorId && note.kind === kind))
+    if (
+      kind !== 'secret-meeting' &&
+      notes.some((note) => note.day === day && note.actorId === actorId && note.kind === kind)
+    )
       return 'Already used today.'
-    if ((kind === 'group-chat' || kind === 'found-alliance') && contacts.length < MIN_CHAT_GUESTS)
+    if (
+      contacts.length < MIN_CHAT_GUESTS &&
+      (kind === 'group-chat' || (kind === 'found-alliance' && !betrayerContactIds.length))
+    )
       return 'You need at least two guests.'
     if (
       kind === 'found-alliance' &&
@@ -198,16 +280,24 @@ export function BetrayalsGeneralActions({
       return t('Requires {amount} Energy.', { amount: costFor(kind).energy })
   }
 
+  function secretUnavailable(agenda: SecretMeetingAgenda) {
+    if (isConclaveVoteAgenda(agenda)) {
+      if (!conclaveVotePlanOpen(conclaveHistory, eligibleVoteTargets))
+        return t('Today’s vote plan is settled.')
+      if (!newSecretVoteTargets(agenda).length) return t('No new targets available.')
+    } else if (conclaveHistory.usedAgendas.has(agenda)) return t('Already used today.')
+    return unavailable('secret-meeting')
+  }
+
   const readyMove =
     onMove &&
     selectedMove &&
     canUseBetrayalsAction(selectedMove, hasRealityMode) &&
-    !unavailable(selectedMove) &&
-    (!multiselect || invitedGuests.length >= MIN_CHAT_GUESTS) &&
+    !(secretAgenda ? secretUnavailable(secretAgenda) : unavailable(selectedMove)) &&
+    (!multiselect || invitedGuests.length >= minimum) &&
     (!choosingAlliance || !!council) &&
     (!choosingPitch || subjects.some(({ id }) => id === guestId)) &&
-    (!choosingSecret ||
-      (secretAgenda && (!choosingSecretTarget || secretTargets.some(({ id }) => id === guestId))))
+    (!choosingSecretTarget || secretTargets?.some(({ id }) => id === guestId))
   const readyChange =
     alliance &&
     selectedChange &&
@@ -216,12 +306,11 @@ export function BetrayalsGeneralActions({
       : !choosingName ||
         (name.trim().length >= 2 && name.trim() !== groupName && name.trim() !== alliance.name))
 
-  function chooseAction(next?: GeneralSocialMove | CastleAllianceChange) {
+  function chooseAction(next?: GeneralSocialMove | CastleAllianceChange | SecretMeetingAgenda) {
     setSelected(next === selected ? undefined : next)
     setInvited([])
     setConsultedId(undefined)
     setGuestId(undefined)
-    setSecretAgenda(undefined)
     setName(next === 'rename' ? groupName : '')
   }
 
@@ -244,8 +333,12 @@ export function BetrayalsGeneralActions({
       if (choosingConsultation) onMove?.(selectedMove, [], { allianceId: councilId })
       else if (choosingPitch)
         onMove?.(selectedMove, [], { allianceId: councilId, subjectId: guestId })
-      else if (choosingSecret)
-        onMove?.(selectedMove, [], { agenda: secretAgenda, subjectId: guestId })
+      else if (secretAgenda)
+        onMove?.(selectedMove, [], {
+          agenda: secretAgenda,
+          subjectId: guestId,
+          ...(alliance?.conclave ? { allianceId: alliance.id } : {}),
+        })
       else onMove?.(selectedMove, multiselect ? invitedGuests.map(({ id }) => id) : [])
     } else if (readyChange && alliance && selectedChange) {
       const value = choosingName ? name.trim() : selectedChange === 'invite' ? guestId : member?.id
@@ -257,23 +350,33 @@ export function BetrayalsGeneralActions({
   const actions = onMove
     ? generalActionCards.filter((action) => {
         if (action.id === 'sway-alliance' && !allianceVoteWindow(phase)) return false
-        if (action.id === 'secret-meeting' && !betrayerContactIds.length) return false
+        if (action.id === 'secret-meeting') return false
         return alliance
-          ? !member && (action.id === 'consult-alliance' || action.id === 'sway-alliance')
+          ? !member &&
+              !alliance.conclave &&
+              (action.id === 'consult-alliance' || action.id === 'sway-alliance')
           : filter === 'all' || filter === action.category
       })
     : []
   const memberName =
     member?.name ?? contacts.find(({ id }) => id === alliance?.coLeaderId)?.name ?? ''
-  const headingLabel = t(alliance ? 'Alliance actions' : 'Around the castle')
+  const headingLabel = t(
+    alliance?.conclave
+      ? 'Conclave alliance actions'
+      : alliance
+        ? 'Alliance actions'
+        : 'Around the castle'
+  )
   const executeLabel = t(
     changeCard
-      ? changeCard.execute
+      ? alliance?.conclave && selectedChange === 'invite'
+        ? 'Invite teammate'
+        : changeCard.execute
       : choosingConsultation
         ? 'Consult'
         : choosingPitch
           ? 'Make the case'
-          : choosingSecret
+          : secretAgenda
             ? 'Meet in secret'
             : 'Execute'
   )
@@ -341,8 +444,8 @@ export function BetrayalsGeneralActions({
                   : 'Alliance invitees'
                 : choosingAlliance
                   ? 'Alliance consultation'
-                  : choosingSecret
-                    ? 'Secret meeting agenda'
+                  : choosingSecretTarget
+                    ? 'Secret meeting target'
                     : choosingName
                       ? 'Alliance name'
                       : 'Invite a guest'
@@ -375,28 +478,6 @@ export function BetrayalsGeneralActions({
                 </div>
               </div>
             )}
-            {choosingSecret && (
-              <div className="betrayals-alliance-choice">
-                <span className="betrayals-action-picker__label">
-                  {t('What do you want to discuss?')}
-                </span>
-                <div className="sp2-consult-alliance-picker__chips">
-                  {SECRET_MEETING_AGENDAS.filter(
-                    (agenda) => agenda !== 'cut-loose' || canCutLoose
-                  ).map((agenda) => (
-                    <BetrayalsAllianceChip
-                      key={agenda}
-                      name={t(secretAgendaLabels[agenda])}
-                      selected={secretAgenda === agenda}
-                      onClick={() => {
-                        setSecretAgenda(agenda)
-                        setGuestId(undefined)
-                      }}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
             {guestChoices && (
               <div className="betrayals-alliance-choice" role="group" aria-label={guestLabel}>
                 <span
@@ -405,7 +486,7 @@ export function BetrayalsGeneralActions({
                 >
                   {multiselect
                     ? t('Choose {minimum}-{maximum} guests · {count} selected', {
-                        minimum: MIN_CHAT_GUESTS,
+                        minimum,
                         maximum,
                         count: invitedGuests.length,
                       })
@@ -461,7 +542,9 @@ export function BetrayalsGeneralActions({
                   description: t(
                     action.id === 'consult-alliance'
                       ? allianceConsultationDescription(phase)
-                      : action.description
+                      : action.id === 'found-alliance' && betrayerContactIds.length
+                        ? 'Invite guests to form an alliance. Known teammates will accept.'
+                        : action.description
                   ),
                   baseCost: cost.energy,
                 }}
@@ -476,6 +559,33 @@ export function BetrayalsGeneralActions({
               />
             )
           })}
+          {availableAgendas.map((agenda) => {
+            const reason = secretUnavailable(agenda)
+            const cost = costFor('secret-meeting')
+            const card = secretMeetingCard(agenda, t)
+            const replanning = isConclaveVoteAgenda(agenda) && conclaveHistory.latestVotePlan
+            return (
+              <ActionCard
+                key={agenda}
+                action={{
+                  ...card,
+                  title: replanning && agenda === 'banish' ? t('Replan banishment') : card.title,
+                  description: replanning
+                    ? t('Choose a different target to replace today’s plan.')
+                    : card.description,
+                  id: 'secret-meeting:' + agenda,
+                  category: 'strategic',
+                  baseCost: cost.energy,
+                }}
+                costs={cost}
+                resourceIcons={BETRAYALS_RESOURCE_ICONS}
+                selected={secretAgenda === agenda}
+                disabled={Boolean(reason)}
+                disabledMessage={reason && t(reason)}
+                onClick={() => chooseAction(agenda)}
+              />
+            )
+          })}
           {changes.map((change) => {
             const card = allianceActionCards[change]
             const params = { alliance: groupName, name: memberName }
@@ -485,8 +595,14 @@ export function BetrayalsGeneralActions({
                 action={{
                   id: 'alliance:' + change,
                   category: 'alliance',
-                  title: t(card.title, params),
-                  description: t(card.description, params),
+                  title:
+                    alliance?.conclave && change === 'invite'
+                      ? t('Invite a teammate')
+                      : t(card.title, params),
+                  description:
+                    alliance?.conclave && change === 'invite'
+                      ? t('Invite a known teammate into this private alliance.')
+                      : t(card.description, params),
                   icon: card.icon,
                   baseCost: 0,
                 }}

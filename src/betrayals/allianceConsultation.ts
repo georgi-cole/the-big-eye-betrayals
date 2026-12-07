@@ -3,6 +3,13 @@ import { publicNightShieldWinners } from './run.ts'
 import type { Phase, Run, SocialEntry, SocialReaction } from './run.ts'
 import { meetingDayRoll } from './dayMeetings.ts'
 import { getCastlePersonality } from './characterPersonality.ts'
+import {
+  banishmentOpinion,
+  opinionChangeCopy,
+  opinionVoice,
+  type OpinionTranslator,
+  type VoteOpinion,
+} from './banishmentOpinion.ts'
 
 const phaseTopics = {
   dawn: 'breakfast',
@@ -149,7 +156,7 @@ export function allianceTalkingPoint(
   run: Run,
   allyId: string,
   candidates: readonly string[]
-): Pick<SocialEntry, 'consultation' | 'reaction' | 'suspectId'> {
+): Pick<SocialEntry, 'consultation' | 'reaction' | 'suspectId' | 'voteOpinion'> {
   const view = getSocialView(run, allyId)
   const topic = phaseTopic(run.phase)
   const trust = relationship(run.social, allyId, run.humanId)
@@ -159,31 +166,25 @@ export function allianceTalkingPoint(
   )
     return { consultation: topic, reaction: 'held-back' }
 
-  const planning = topic === 'banishment' || topic === 'breakfast' || topic === 'cocktails'
+  if (topic === 'banishment' || topic === 'breakfast' || topic === 'cocktails') {
+    const opinion = banishmentOpinion(run, allyId, candidates)
+    return opinion
+      ? { ...allianceConsultationRead(run, allyId, opinion.suspectId), ...opinion }
+      : { consultation: topic, reaction: 'uncertain' }
+  }
+
   const personality = getCastlePersonality(allyId)
   const points = candidates
     .map((id) => {
-      const currentRead = relationship(run.social, allyId, id)
-      const firsthand = view.some(
-        ({ actorId, recipientId, suspectId, kind, day, reaction }) =>
-          suspectId === id &&
-          day >= run.day - 1 &&
-          kind === 'share-suspicion' &&
-          (actorId === allyId || (recipientId === allyId && reaction === 'landed'))
-      )
-      const votes = run.lastTable?.blind === false ? (run.lastTable.tally[id] ?? 0) : 0
-      const value = planning
-        ? Number(firsthand) * (0.48 + personality.strategicCalculation * 0.13) +
-          Math.min(votes, 4) * (0.08 + personality.assertiveness * 0.05) -
-          currentRead.bond * (0.34 + personality.loyalty * 0.17)
-        : (currentRead.bond + currentRead.reliability) * (0.84 + personality.warmth * 0.32)
+      const currentRead = relationship(view, allyId, id)
+      const value =
+        (currentRead.bond + currentRead.reliability) * (0.84 + personality.warmth * 0.32)
       return { id, value: value + meetingDayRoll(run, allyId, id) * 0.12 }
     })
     .sort((a, b) => b.value - a.value)
 
   const strongest = points[0]
-  if (!strongest || strongest.value < (planning ? 0.32 : 0.25))
-    return { consultation: topic, reaction: 'uncertain' }
+  if (!strongest || strongest.value < 0.25) return { consultation: topic, reaction: 'uncertain' }
   return {
     ...allianceConsultationRead(run, allyId, strongest.id),
     suspectId: strongest.id,
@@ -214,4 +215,111 @@ export function alliancePitchReply(
     : subject.bond > speaker.bond + 0.25 && roll > score + 0.25
       ? 'backfired'
       : 'unmoved'
+}
+
+/** Keep each guest's own read and let a close second choice become a point of agreement. */
+export function findAllianceCompromise(run: Run, replies: SocialEntry[]) {
+  const agreement = new Map<string, number>()
+  for (const { suspectId, voteOpinion } of replies) {
+    if (suspectId && voteOpinion) agreement.set(suspectId, (agreement.get(suspectId) ?? 0) + 1)
+  }
+  const offered = [...agreement].sort((a, b) => b[1] - a[1])[0]?.[0]
+  if (!offered) return
+  for (const reply of replies) {
+    const { recipientId, suspectId, voteOpinion } = reply
+    if (!voteOpinion || !suspectId || suspectId === offered) continue
+    const groupTarget = relationship(run.social, recipientId, offered)
+    const ownTarget = relationship(run.social, recipientId, suspectId)
+    const traits = getCastlePersonality(recipientId)
+    const support = agreement.get(offered) ?? 0
+    const canJoin =
+      groupTarget.bond + groupTarget.reliability - ownTarget.bond < 0.24 &&
+      meetingDayRoll(run, recipientId, 'compromise:' + offered) <
+        0.35 + traits.loyalty * 0.3 + support * 0.1 - traits.assertiveness * 0.28
+    if (canJoin) reply.voteOpinion = { ...voteOpinion, compromiseId: offered }
+    else if (groupTarget.bond - ownTarget.bond >= 0.4)
+      reply.voteOpinion = { ...voteOpinion, opposedId: offered }
+  }
+}
+
+type OpinionLine = (t: OpinionTranslator) => string
+type OpinionLinesByTone = Record<VoteOpinion['tone'], OpinionLine>
+
+const opinionLines: Record<VoteOpinion['reason'], OpinionLinesByTone> = {
+  ballot: {
+    direct: (t) => t('I wrote {subject} down. Let’s finish that conversation at the Round Table.'),
+    careful: (t) =>
+      t('My ballot was for {subject}. I’d like to hear what the rest of you made of their answer.'),
+    personal: (t) => t('Even after sleeping on my vote, I still have questions for {subject}.'),
+  },
+  account: {
+    direct: (t) =>
+      t(
+        'Something I heard about {subject} doesn’t sit right. I want to ask them about it at the Table.'
+      ),
+    careful: (t) =>
+      t('I’d compare stories with {subject}. There’s one account I haven’t been able to square.'),
+    personal: (t) =>
+      t(
+        'I keep coming back to what I heard about {subject}. Can we give them a chance to answer it?'
+      ),
+  },
+  distance: {
+    direct: (t) => t('I don’t feel I can rely on {subject}. That’s where I’d start.'),
+    careful: (t) =>
+      t(
+        'Things with {subject} haven’t felt settled for me. I’d like to hear where they stand first.'
+      ),
+    personal: (t) =>
+      t(
+        'I’ve had trouble trusting {subject} lately. I’d feel better if we heard from them together.'
+      ),
+  },
+  questions: {
+    direct: (t) =>
+      t(
+        'I’d start with {subject}. If I still have doubts after they answer, I’d put their name down.'
+      ),
+    careful: (t) =>
+      t('I’m leaning toward {subject}. Before we settle on a vote, let’s see how they answer.'),
+    personal: (t) =>
+      t(
+        'My instinct keeps pulling me toward {subject}. I want to hear what the rest of you are seeing.'
+      ),
+  },
+}
+
+const otherQuestions: OpinionLinesByTone = {
+  direct: (t) => t('Let’s put a question to {subject} and see what they do with it.'),
+  careful: (t) =>
+    t('The name I keep writing and crossing out is {subject}. I want one more answer.'),
+  personal: (t) =>
+    t(
+      'I can’t quite shake my feeling about {subject}. Can someone here talk me through their read?'
+    ),
+}
+
+export function allianceOpinionCopy(
+  entry: SocialEntry,
+  t: OpinionTranslator = (template) => template
+): string | undefined {
+  const opinion = entry.voteOpinion
+  if (!opinion) return
+  const variant = opinionVoice(entry)
+  return (
+    opinionChangeCopy(opinion.change, variant, t) ??
+    (opinion.reason === 'questions' && variant % 2
+      ? otherQuestions[opinion.tone](t)
+      : opinionLines[opinion.reason][opinion.tone](t))
+  )
+}
+
+export function allianceCompromiseCopy(entry: SocialEntry, t: OpinionTranslator) {
+  if (entry.voteOpinion?.opposedId)
+    return t('I’d need a much stronger case to write down {compromise}.')
+  return t(
+    entry.voteOpinion?.tone === 'direct'
+      ? 'If the group is going with {compromise}, I can back that.'
+      : 'I could also get behind {compromise} if we think that’s the better vote for the group.'
+  )
 }

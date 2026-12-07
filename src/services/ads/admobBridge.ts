@@ -2,6 +2,7 @@ import { Capacitor, type PluginListenerHandle } from '@capacitor/core'
 import {
   AdMob,
   AdmobConsentStatus,
+  type AdOptions,
   InterstitialAdPluginEvents,
   MaxAdContentRating,
   RewardAdPluginEvents,
@@ -18,6 +19,23 @@ let busy = false
 let initializedFor: boolean | undefined
 let consentReadyFor: boolean | undefined
 let privacyGeneration = 0
+const interstitialLoadTimeoutMs = 10_000
+const interstitialShowTimeoutMs = 5_000
+
+async function loadInterstitial(options: AdOptions) {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error('The interstitial did not finish loading.')),
+      interstitialLoadTimeoutMs
+    )
+  })
+  try {
+    await Promise.race([AdMob.prepareInterstitial(options), deadline])
+  } finally {
+    clearTimeout(timer)
+  }
+}
 
 async function authorize(config: AdMobConfig, contextual = false): Promise<boolean> {
   const generation = privacyGeneration
@@ -64,7 +82,8 @@ async function present(
   config: AdMobConfig,
   rewarded: boolean,
   placement: string,
-  isAllowed: () => boolean
+  isAllowed: () => boolean,
+  beforeShow?: () => Promise<boolean>
 ): Promise<boolean> {
   const contextual = usesContextualAdTreatment()
   const adId = contextual
@@ -78,6 +97,7 @@ async function present(
   busy = true
   const generation = privacyGeneration
   const listeners: PluginListenerHandle[] = []
+  let showTimer: ReturnType<typeof setTimeout> | undefined
   let earned = false
   let stage = 'privacy'
   try {
@@ -93,6 +113,7 @@ async function present(
       npa: true,
     }
     if (rewarded) await AdMob.prepareRewardVideoAd(options)
+    else if (beforeShow) await loadInterstitial(options)
     else await AdMob.prepareInterstitial(options)
     const canPresent = () =>
       usesContextualAdTreatment() === contextual && generation === privacyGeneration && isAllowed()
@@ -121,7 +142,8 @@ async function present(
         // Missing or unavailable paid callbacks must not prevent ads from opening.
       }
     }
-    const failedToShow = () => {
+    const failedToShow = (error: unknown) => {
+      console.warn(`[ads] ${placement} presentation unavailable`, error)
       setAdRequestFailure('The ad could not open. Please try again.')
       finish(false)
     }
@@ -143,6 +165,18 @@ async function present(
       )
       listeners.push(await AdMob.addListener(InterstitialAdPluginEvents.FailedToShow, failedToShow))
       if (!canPresent()) return false
+      if (beforeShow) {
+        listeners.push(
+          await AdMob.addListener(InterstitialAdPluginEvents.Showed, () => clearTimeout(showTimer))
+        )
+        if (!(await beforeShow()) || !canPresent()) return false
+        // A missing native presenter can leave both the promise and events pending.
+        // Stop this timer as soon as the SDK confirms a full-screen ad opened.
+        showTimer = setTimeout(
+          () => failedToShow(new Error('The interstitial did not open.')),
+          interstitialShowTimeoutMs
+        )
+      }
       void AdMob.showInterstitial({ adId: options.adId }).catch(failedToShow)
     }
     const completed = await closed
@@ -158,6 +192,7 @@ async function present(
     console.warn(`[ads] ${placement} ${stage} unavailable`, error)
     return false
   } finally {
+    clearTimeout(showTimer)
     await Promise.allSettled(listeners.map((listener) => listener.remove()))
     busy = false
   }
@@ -176,12 +211,13 @@ export function installAdMobBridge(isPlacementAllowed?: (placement: AdPlacement)
   window.GameAds = {
     managesAdLifecycle: true,
     supportsContextualInterstitials: Boolean(config.contextualInterstitialId),
-    showInterstitial: (placement) =>
+    showInterstitial: (placement, beforeShow) =>
       present(
         config,
         false,
         placement,
-        () => isPlacementAllowed?.(placement as AdPlacement) ?? true
+        () => isPlacementAllowed?.(placement as AdPlacement) ?? true,
+        beforeShow
       ),
     showRewarded: (placement) =>
       present(

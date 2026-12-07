@@ -17,7 +17,6 @@ export type SeasonOpeningFilmProps = {
   cast: IntroPortrait[]
   seasonNumber: number
   cut: 'haunting' | 'short'
-  volume: number
   onComplete: () => void
   onFailure: () => void
 }
@@ -26,7 +25,6 @@ export default function BetrayalsSeasonOpeningFilm({
   cast,
   seasonNumber,
   cut,
-  volume,
   onComplete,
   onFailure,
 }: SeasonOpeningFilmProps) {
@@ -74,10 +72,8 @@ export default function BetrayalsSeasonOpeningFilm({
       autoPlay
       acknowledgeRemotionLicense
       errorFallback={() => null}
-      initiallyMuted={volume === 0}
-      initialVolume={volume}
       moveToBeginningWhenEnded={false}
-      numberOfSharedAudioTags={1}
+      numberOfSharedAudioTags={0}
       style={{ width: '100%', height: '100%' }}
     />
   )

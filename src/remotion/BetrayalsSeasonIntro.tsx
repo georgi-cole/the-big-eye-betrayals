@@ -10,6 +10,7 @@ import {
   useVideoConfig,
 } from 'remotion'
 import {
+  SEASON_INTRO_SCORE_FILES,
   SEASON_INTRO_SHORT_TOUR,
   SEASON_INTRO_TOUR,
   SEASON_INTRO_WIDTH,
@@ -33,11 +34,6 @@ import './betrayals-season-intro.css'
 const portraitsPerRoom = 5
 
 const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const
-const scores: Record<SeasonIntroCut, string> = {
-  'castle-tour': 'opening-score.mp3',
-  haunting: 'haunting-score.mp3',
-  short: 'short-score.mp3',
-}
 const rain = Array.from({ length: 27 }, (_, index) => ({
   x: random(`rain-x-${index}`) * 1130,
   y: random(`rain-y-${index}`) * 2240,
@@ -309,20 +305,22 @@ export function BetrayalsSeasonIntro({
   const scoreFade = cut === 'short' ? 24 : 36
   return (
     <AbsoluteFill className="betrayals-intro-film" data-cut={cut}>
-      <Html5Audio
-        src={assetBase + scores[cut]}
-        volume={(frame) =>
-          Math.min(
-            interpolate(frame, [0, cut === 'short' ? 12 : 18], [0, 0.88], clamp),
-            interpolate(
-              frame,
-              [durationInFrames - scoreFade, durationInFrames - 1],
-              [0.88, 0],
-              clamp
+      {!livePlayback && (
+        <Html5Audio
+          src={assetBase + SEASON_INTRO_SCORE_FILES[cut]}
+          volume={(frame) =>
+            Math.min(
+              interpolate(frame, [0, cut === 'short' ? 12 : 18], [0, 0.88], clamp),
+              interpolate(
+                frame,
+                [durationInFrames - scoreFade, durationInFrames - 1],
+                [0.88, 0],
+                clamp
+              )
             )
-          )
-        }
-      />
+          }
+        />
+      )}
       {tour.map((shot) => (
         <Sequence
           key={shot.plate}

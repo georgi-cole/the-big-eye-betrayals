@@ -4,6 +4,7 @@ import type { Ref } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BetrayalsSeasonIntroProps } from '../remotion/betrayalsSeasonIntroTiming'
 import BetrayalsSeasonOpening from './BetrayalsSeasonOpening'
+import { prepareSeasonOpeningAudio } from './seasonOpeningAudio'
 import {
   COMPACT_CASTLE_MS,
   COMPACT_GUESTS_PER_GROUP,
@@ -32,11 +33,7 @@ vi.mock('@remotion/player', async () => {
     }) => {
       useImperativeHandle(ref, () => film, [])
       film.render(inputProps, durationInFrames)
-      return (
-        <div data-testid="opening-film">
-          <audio data-testid="opening-score" />
-        </div>
-      )
+      return <div data-testid="opening-film" />
     },
   }
 })
@@ -163,7 +160,7 @@ describe('Betrayals season opening', () => {
     act(() => vi.advanceTimersByTime(COMPACT_OPENING_MS - COMPACT_WELCOME_MS))
     expect(onComplete).toHaveBeenCalledOnce()
     unmount()
-    expect(HTMLMediaElement.prototype.pause).toHaveBeenCalledOnce()
+    expect(HTMLMediaElement.prototype.pause).toHaveBeenCalled()
   })
 
   it('switches to the compact opening on playback failure and completes once', async () => {
@@ -193,7 +190,54 @@ describe('Betrayals season opening', () => {
     expect(onComplete).toHaveBeenCalledOnce()
   })
 
-  it('recovers when the shared audio tag reports a soundtrack failure', async () => {
+  it.each([
+    { seasonNumber: 1, cut: 'haunting' },
+    { seasonNumber: 9, cut: 'short' },
+  ])('reuses the gesture-authorized player for the $cut score', async ({ seasonNumber, cut }) => {
+    const play = vi.mocked(HTMLMediaElement.prototype.play)
+    const preparedAudio = prepareSeasonOpeningAudio(seasonNumber, false)
+    expect(play.mock.contexts).toEqual([preparedAudio.element])
+    expect(preparedAudio.element.getAttribute('src')).toContain(cut + '-score.mp3')
+
+    const onComplete = vi.fn()
+    render(
+      <BetrayalsSeasonOpening
+        cast={cast}
+        seasonNumber={seasonNumber}
+        reducedMotion={false}
+        volume={0.75}
+        preparedAudio={preparedAudio}
+        onComplete={onComplete}
+      />
+    )
+    await screen.findByTestId('opening-film')
+    expect(play.mock.contexts).toEqual([preparedAudio.element, preparedAudio.element])
+    expect(preparedAudio.element.volume).toBeCloseTo(0.66)
+    expect(screen.getByRole('main').querySelectorAll('audio')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Skip season intro' }))
+    expect(HTMLMediaElement.prototype.pause).toHaveBeenCalled()
+    expect(onComplete).toHaveBeenCalledOnce()
+  })
+
+  it('offers a music button when a browser blocks autoplay', async () => {
+    const play = vi.mocked(HTMLMediaElement.prototype.play)
+    play.mockRejectedValueOnce(new DOMException('Gesture required', 'NotAllowedError'))
+    render(
+      <BetrayalsSeasonOpening
+        cast={cast}
+        seasonNumber={5}
+        reducedMotion={false}
+        volume={0.75}
+        onComplete={vi.fn()}
+      />
+    )
+    const resume = await screen.findByRole('button', { name: 'Play intro music' })
+    await act(async () => fireEvent.click(resume))
+    expect(play).toHaveBeenCalledTimes(2)
+    expect(screen.queryByRole('button', { name: 'Play intro music' })).toBeNull()
+  })
+
+  it('starts the compact score when the film soundtrack fails', async () => {
     render(
       <BetrayalsSeasonOpening
         cast={cast}
@@ -203,7 +247,11 @@ describe('Betrayals season opening', () => {
         onComplete={vi.fn()}
       />
     )
-    fireEvent.error(await screen.findByTestId('opening-score'))
+    await screen.findByTestId('opening-film')
+    const audio = screen.getByRole('main').querySelector('audio')!
+    expect(audio.getAttribute('src')).toContain('haunting-score.mp3')
+    fireEvent.error(audio)
+    expect(audio.getAttribute('src')).not.toContain('haunting-score.mp3')
     expect(screen.getByRole('main', { name: 'Season intro' })).toHaveAttribute(
       'data-cut',
       'compact'

@@ -5,6 +5,7 @@ const repo = new URL('../', import.meta.url)
 const reviewFile = new URL('src/betrayals/rules-review.json', repo)
 const rulesSources = [
   'src/betrayals/BetrayalsRules.tsx',
+  'src/betrayals/BetrayalsGeneralActions.tsx',
   'src/betrayals/BetrayalsRecruitmentOffer.tsx',
   'src/betrayals/BetrayalsCastleRole.tsx',
   'src/betrayals/BetrayalsHome.tsx',
@@ -15,6 +16,7 @@ const rulesSources = [
   'src/betrayals/FinaleFilmOverlays.tsx',
   'src/betrayals/allianceConsultation.ts',
   'src/betrayals/allianceRecords.ts',
+  'src/betrayals/banishmentOpinion.ts',
   'src/betrayals/castleLife.ts',
   'src/betrayals/castleLifeBank.ts',
   'src/betrayals/castleBadges.ts',

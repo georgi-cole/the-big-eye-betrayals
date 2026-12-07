@@ -38,6 +38,11 @@ type Props = {
   onSway: (choice: TableSway | null) => void
 }
 
+function tableReadingDelay(line: string | undefined) {
+  const words = line?.trim().split(/\s+/u).length ?? 0
+  return Math.min(7800, Math.max(2200, 600 + words * 235))
+}
+
 function Portrait({ guest }: { guest?: Seat }) {
   return guest?.portrait ? (
     <img src={guest.portrait} alt="" decoding="async" />
@@ -84,9 +89,15 @@ export function RoundTableDiscussion({
   const prefersReducedMotion = usePresentationReducedMotion()
   const motionReduced = reducedMotion || prefersReducedMotion
   const [heardOnOpen] = useState(() => (run.tableArguments ? speeches.length : 0))
+  const [batchStart, setBatchStart] = useState(heardOnOpen)
+  const firstLineDelay = 550
   const preview = usePacedReveal(speeches.length - heardOnOpen, {
-    firstDelay: 250,
-    stepDelay: 1120,
+    firstDelay: firstLineDelay,
+    stepDelay: (index) =>
+      heardOnOpen + index + 1 === batchStart
+        ? firstLineDelay
+        : tableReadingDelay(speeches[heardOnOpen + index]?.argument),
+    paused: !open || caseOpen,
     immediate: motionReduced,
   })
   const visible = heardOnOpen + preview.visible
@@ -176,6 +187,7 @@ export function RoundTableDiscussion({
     if (choice && (!canInteract || tableChoiceUsed(run, choice))) return
     setCaseOpen(false)
     catchUp()
+    if (choice) setBatchStart(speeches.length)
     onSway(choice)
   }
 
@@ -294,7 +306,15 @@ export function RoundTableDiscussion({
                 </article>
               ))}
             {!complete && (
-              <p className="round-table-room__waiting">{t('A guest takes the floor…')}</p>
+              <div
+                className="round-table-room__typing"
+                role="status"
+                aria-label={t('A guest takes the floor…')}
+              >
+                <span aria-hidden="true" />
+                <span aria-hidden="true" />
+                <span aria-hidden="true" />
+              </div>
             )}
             {complete && !speeches.length && (
               <p className="round-table-room__waiting">{t('The room is silent.')}</p>
@@ -448,6 +468,7 @@ export function RoundTableDiscussion({
                   type="button"
                   onClick={() => {
                     catchUp()
+                    setBatchStart(speeches.length)
                     onListen()
                   }}
                 >

@@ -1,11 +1,11 @@
 import { getSocialPersonality } from '../social/socialPersonalityBank.ts'
 import { mulberry32 } from '../store/rng.ts'
 import { CASTLE_ROLE_CATALOG, castleRoleFor, introvertDay } from './castleRoles.ts'
-import { hasAlliance, rapport } from './perception.ts'
+import { hasAlliance, rapport, relationship } from './perception.ts'
 import { hashId, isCurrentCommand } from './run.ts'
 import type { CommandToken, Run, SocialEntry } from './run.ts'
 
-export function revealableCastleRole(run: Run) {
+function roleConversationOpen(run: Run) {
   if (
     !run.options.castleRoles ||
     introvertDay(run, run.humanId) ||
@@ -16,10 +16,14 @@ export function revealableCastleRole(run: Run) {
     run.presentation?.length ||
     run.tableCount ||
     run.runoffIds ||
-    run.private.betrayers.includes(run.humanId) ||
     !run.seats.some(({ id, exit }) => id === run.humanId && !exit)
   )
-    return
+    return false
+  return true
+}
+
+export function revealableCastleRole(run: Run) {
+  if (!roleConversationOpen(run) || run.private.betrayers.includes(run.humanId)) return
   const card = castleRoleFor(run, run.humanId)
   if (
     card &&
@@ -104,4 +108,59 @@ export function revealCastleRole(
     }
   }
   return { ...run, revision: run.revision + 1, social: entries }
+}
+
+export function canAskSpecialRole(run: Run, guestId: string, dramaMode: boolean) {
+  return (
+    dramaMode &&
+    roleConversationOpen(run) &&
+    guestId !== run.humanId &&
+    run.seats.some(({ id, exit }) => id === guestId && !exit) &&
+    !run.social.some((entry) => entry.kind === 'ask-special-role' && entry.recipientId === guestId)
+  )
+}
+
+export function askSpecialRole(
+  run: Run,
+  token: CommandToken,
+  guestId: string,
+  dramaMode: boolean
+): Run {
+  if (!isCurrentCommand(run, token) || !canAskSpecialRole(run, guestId, dramaMode)) return run
+  const { bond, reliability } = relationship(run.social, guestId, run.humanId)
+  const traits = getSocialPersonality(guestId)
+  const roll = mulberry32(run.publicSeed ^ hashId(guestId + ':role-question'))
+  const card = castleRoleFor(run, guestId)
+  let roleClaim: SocialEntry['roleClaim']
+  if (
+    !run.private.betrayers.includes(guestId) &&
+    card &&
+    card.status !== 'retired' &&
+    card.roleId !== 'diva' &&
+    CASTLE_ROLE_CATALOG[card.roleId].faction === 'loyal' &&
+    bond >= 0.58 &&
+    reliability >= 0.16 &&
+    roll() < 0.2 + traits.loyalty * 0.3
+  ) {
+    roleClaim = card.roleId
+  } else if (roll() < 0.08 + traits.deceptionComfort * 0.35) {
+    const options = (['doctor', 'medium', 'mayor'] as const).filter((role) => role !== card?.roleId)
+    roleClaim = options[Math.floor(roll() * options.length)]
+  } else {
+    roleClaim = roll() < traits.warmth ? 'loyal' : 'withheld'
+  }
+  return {
+    ...run,
+    revision: run.revision + 1,
+    social: [
+      ...run.social,
+      {
+        day: run.day,
+        actorId: run.humanId,
+        recipientId: guestId,
+        kind: 'ask-special-role',
+        roleClaim,
+      },
+    ],
+  }
 }
