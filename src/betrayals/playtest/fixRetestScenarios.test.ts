@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { getIncomingInteractions } from '../incoming'
 import { applyRoleCoordinationMove, roleFollowUpFor } from '../roleCoordination'
+import { castleRoleFor, CASTLE_ROLE_PLAYTEST } from '../castleRoles'
+import { dayCastleRole, resolveDayCastleRole } from '../castleRoleEvents'
+import { getConclaveView, revealDawn } from '../night'
 import { challengeGame } from '../challengeRotation'
 import { commandToken } from '../run'
 import { mulberry32 } from '../../store/rng'
@@ -57,11 +60,12 @@ describe('targeted fix previews', () => {
     expect(pledged.private.castleRoles).toEqual(medium.private.castleRoles)
   })
 
-  it('opens every Castle Role scenario on a playable card or a real Inbox request', () => {
-    expect(new Set(rolePlaytestIds.map((id) => rolePlaytestCases[id].action))).toEqual(
+  it('opens every role strategy as a playable Social card or Inbox request', () => {
+    const actionIds = rolePlaytestIds.filter((id) => rolePlaytestCases[id].action !== undefined)
+    expect(new Set(actionIds.map((id) => rolePlaytestCases[id].action))).toEqual(
       new Set(ROLE_STRATEGY_IDS)
     )
-    for (const id of rolePlaytestIds) {
+    for (const id of actionIds) {
       const { action } = rolePlaytestCases[id]
       const { run: preview, setup } = prepareRolePlaytest(run, id)
       if (setup.panel === 'inbox') {
@@ -77,6 +81,36 @@ describe('targeted fix previews', () => {
         )
       }
     }
+  })
+
+  it('covers every Castle Role and opens private powers through their game commands', () => {
+    expect(new Set(rolePlaytestIds.map((id) => rolePlaytestCases[id].role))).toEqual(
+      new Set(CASTLE_ROLE_PLAYTEST)
+    )
+
+    const secret = prepareRolePlaytest(run, 'secret-betrayer').run
+    const shortlist = getConclaveView(secret, secret.humanId)
+    expect(shortlist?.sealed).toBe(true)
+    expect(shortlist?.targetIds.length).toBeGreaterThan(0)
+
+    const cursed = prepareRolePlaytest(run, 'cursed').run
+    const dawn = revealDawn(cursed, commandToken(cursed))
+    expect(dawn.phase).toBe('dawn')
+    expect(dawn.private.betrayers).toContain(cursed.humanId)
+
+    const diva = prepareRolePlaytest(run, 'diva').run
+    expect(dayCastleRole(diva, diva.humanId)?.targets).toContain('remy')
+    const answer = resolveDayCastleRole(diva, commandToken(diva), 'diva', 'remy')
+    expect(castleRoleFor(answer, diva.humanId)?.used).toMatchObject({
+      roleId: 'diva',
+      fact: 'shield',
+      targetId: 'remy',
+    })
+
+    const change = prepareRolePlaytest(run, 'change-of-heart').run
+    expect(dayCastleRole(change, change.humanId)?.roleId).toBe('change-of-heart')
+    const turned = resolveDayCastleRole(change, commandToken(change), 'change-of-heart')
+    expect(turned.private.betrayers).toContain(change.humanId)
   })
 
   it('prepares an Illusionist request from the exposed ally', () => {
