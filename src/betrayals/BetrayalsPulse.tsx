@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { castleAllianceTitle } from './allianceRecords'
 import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import HubmateChoiceChip from '../components/SocialPanelV2/HubmateChoiceChip'
 import GameBackButton from '../components/ui/GameBackButton/GameBackButton'
@@ -74,13 +75,7 @@ function Commitments({
     <ul className="pulse-commitments">
       {alliances.map(({ id, name, memberIds, defaultFounder, conclave }) => (
         <li key={id}>
-          <strong>
-            {defaultFounder
-              ? t(conclave ? "{name}'s Conclave alliance" : "{name}'s alliance", {
-                  name: defaultFounder,
-                })
-              : name}
-          </strong>
+          <strong>{castleAllianceTitle({ name, conclave }, defaultFounder, t)}</strong>
           <span>
             {memberIds
               .map((member) =>

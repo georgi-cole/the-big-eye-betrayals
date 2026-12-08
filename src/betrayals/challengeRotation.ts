@@ -1,7 +1,4 @@
-import {
-  BETRAYALS_MAJORITY_MINORITY_GAP_PERCENT,
-  BETRAYALS_MAJORITY_ROUND_LIMIT,
-} from '../features/majorityRules/majorityRulesRules'
+import { BETRAYALS_MAJORITY_MINORITY_GAP_PERCENT } from '../features/majorityRules/majorityRulesRules'
 import { simulateMinigameAiScore } from '../ai/competition'
 import { simulateColorMatchAiRoundScore } from '../components/ColorMatchComp/colorMatchUtils'
 import { competitionAttemptSeed } from '../components/MinigameHost/competitionAttemptSeed'
@@ -86,11 +83,17 @@ const rotation = [
     'Submit your mix before time runs out. A timeout scores zero for that round.',
     'You can use up to two hints. Each hint takes 5% off your final average score.',
   ]),
-  sharedGame('majorityRules', 'simultaneous', 6, [
-    'You get three hints, with one use per hint.',
-    `Only answers with votes count. A single last-place group goes out if it gets over ${BETRAYALS_MAJORITY_MINORITY_GAP_PERCENT}% fewer votes than the leading answer.`,
-    `At two survivors or after ${BETRAYALS_MAJORITY_ROUND_LIMIT} rounds, the survivor with the most majority picks wins. A draw breaks ties.`,
-  ]),
+  sharedGame(
+    'majorityRules',
+    'simultaneous',
+    6,
+    [
+      'You get three hints, with one use per hint.',
+      `Only answers with votes count. A single last-place group goes out if it gets over ${BETRAYALS_MAJORITY_MINORITY_GAP_PERCENT}% fewer votes than the leading answer.`,
+      'When two players remain, a final dice duel decides the winner.',
+    ],
+    { minPlayers: 2 }
+  ),
   sharedGame('cardClash', 'parallel', 3900, [
     'Race on your own memory board across four rounds, from 8 to 20 tiles.',
     'Choose one of the three tools on offer before each round.',
@@ -112,7 +115,20 @@ const rotation = [
   sharedGame('logicLocks', 'parallel', 1000),
   sharedGame('tiltLabyrinth', 'parallel', 120_000, undefined, { lowerScoreWins: true }),
   sharedGame('threeDigitsQuiz', 'simultaneous', 5000),
-  sharedGame('capitalization', 'parallel', 900, undefined, { publicResults: true }),
+  sharedGame(
+    'capitalization',
+    'parallel',
+    900,
+    [
+      'The globe spins to reveal which of the three continents you will play.',
+      'Answer the capital city for three countries on that continent.',
+      'You have unlimited attempts, but faster first-try answers score much higher.',
+      'You may skip any country for zero points.',
+      'Everyone stays in the challenge through Question 9.',
+      'Your scores carry across all three continents. The highest final score wins.',
+    ],
+    { publicResults: true }
+  ),
   sharedGame('dontGoOver', 'simultaneous', 'placement'),
   sharedGame('crystal_path_shattered', 'parallel', 'placement'),
   sharedGame('trapAuction', 'simultaneous', 'placement'),
@@ -238,6 +254,7 @@ export function challengePlayers(
             playerId: contestantId,
             participantIndex: index,
             profile: competitionProfile,
+            quickTapMultiTouch: game.key === 'quickTap',
             timeLimitMs: game.lowerScoreWins ? 120_000 : game.timeLimitMs,
           })
     return {

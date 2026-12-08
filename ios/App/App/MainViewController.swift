@@ -9,6 +9,7 @@ class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(GameDisplayPlugin())
         bridge?.registerPluginInstance(CinematicPackPlugin())
         bridge?.registerPluginInstance(BetrayalsOutroPlugin())
+        bridge?.registerPluginInstance(BetrayalsSharePlugin())
     }
 
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
@@ -61,6 +62,44 @@ class MainViewController: CAPBridgeViewController {
                 window.dispatchEvent(new Event('resize'));
             })();
             """, completionHandler: nil)
+    }
+}
+
+@objc(BetrayalsSharePlugin)
+public class BetrayalsSharePlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "BetrayalsSharePlugin"
+    public let jsName = "BetrayalsShare"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "open", returnType: CAPPluginReturnPromise)
+    ]
+
+    @objc func open(_ call: CAPPluginCall) {
+        guard let link = call.getString("url"), let url = URL(string: link), url.scheme == "https",
+              let text = call.getString("text") else {
+            call.reject("Missing share content.")
+            return
+        }
+        DispatchQueue.main.async {
+            guard let presenter = self.bridge?.viewController,
+                  let view = presenter.viewIfLoaded, view.window != nil,
+                  presenter.presentedViewController == nil else {
+                call.reject("Share sheet unavailable.")
+                return
+            }
+            let sheet = UIActivityViewController(activityItems: [text, url], applicationActivities: nil)
+            sheet.popoverPresentationController?.sourceView = view
+            sheet.popoverPresentationController?.sourceRect = CGRect(
+                x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1
+            )
+            sheet.completionWithItemsHandler = { _, completed, _, error in
+                if let error {
+                    call.reject(error.localizedDescription)
+                } else {
+                    call.resolve(["opened": completed])
+                }
+            }
+            presenter.present(sheet, animated: true)
+        }
     }
 }
 

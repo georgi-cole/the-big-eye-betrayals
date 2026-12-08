@@ -59,6 +59,18 @@ export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
     'В режим „Риалити“ избери гост в „Общуване“, за да го наблюдаваш, да разпиташ за него или да поставиш наблюдател. В „Моят пулс“ са събрани сведенията, уговорките и гласовете ти.',
   'By Day 2, you will have a first impression of each guest. What you see, who you talk to and what guests say at the Round Table can change it.':
     'До Ден 2 ще имаш първо впечатление за всеки гост. То може да се промени от наблюденията ти, разговорите с гостите и казаното на Кръглата маса.',
+  'To found an alliance, invite at least two guests. The group forms with the guests who agree. Each invite costs Energy and you can found a second group.':
+    'За да основеш съюз, покани поне двама гости. Групата се създава с гостите, които приемат. Всяка покана струва Енергия и можеш да създадеш втори съюз.',
+  'Consult Alliance lets members share who they are considering for the next Round Table. You can consult once per Social phase.':
+    '„Посъветвай се със съюза“ показва кого обмислят членовете за следващата Кръгла маса. Можеш да се посъветваш веднъж във всяка фаза с общуване.',
+  'Living Loyals can buy a Night Shield after the Round Table reveals its banishment, until the Conclave resolves. At least six players must remain in the castle.':
+    'Живите Лоялни могат да купят Нощен щит след обявяването на прогонения на Кръглата маса и преди решението на Конклава. В замъка трябва да са останали поне шестима играчи.',
+  'Majority Rules continues until one guest survives. If two guests remain, a final dice duel decides the winner.':
+    '„Мнозинството решава“ продължава, докато остане един гост. Ако останат двама, победителят се решава в дуел със зарове.',
+  'In Capitalization, all guests answer nine questions. The highest total score wins.':
+    'В „Столици“ всички гости отговарят на девет въпроса. Печели този с най-много точки общо.',
+  'Solo Rush immunity protects through the early cuts. The highest bank in the final round wins.':
+    'Имунитетът в соло рунда предпазва при ранните отпадания. Печели гостът с най-голяма банка във финалния рунд.',
   'Alliances and discussion': 'Съюзи и обсъждане',
   'Choose an alliance in Social, then tap a member to see their available actions. The leader can rename or dissolve the group and offer leadership roles. Officers can remove members. Regular members can suggest a removal, and anyone other than the leader can suggest a name.':
     'Избери съюз в меню „Общуване“ и докосни негов член, за да видиш възможните действия. Водачът може да преименува или разпусне съюза и да предлага ръководни роли. Водачът и заместникът му могат да отстраняват членове. Редовните членове могат да предлагат отстраняване, а всеки освен водача може да предложи име.',
@@ -68,8 +80,8 @@ export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
     'Всички чуват обсъждането на Кръглата маса. Уговори свидетелите, посъветвай се със съюзниците си и размени Нощни щитове преди началото. По време на публичното обсъждане можеш да повикаш предварително уговорен свидетел.',
   'Pressure Plank lasts up to 150 seconds. If guests survive equally long, compare remaining stability, then time in the green zone. If those also match, draw lots.':
     '„Дъска под напрежение“ продължава до 150 секунди. При равно време решава оставащата стабилност, а после времето в зелената зона. При пълно равенство се тегли жребий.',
-  'An invitation needs the group’s approval and the guest’s consent. The leader breaks tied admission votes. Consult Alliance lets each member share a private view of the current phase.':
-    'За покана са нужни одобрението на съюза и съгласието на госта. При равенство решава лидерът. При консултация всеки съюзник може да сподели насаме мнението си за текущия етап.',
+  'Inviting a guest into an existing alliance needs the group’s approval and the guest’s consent. The leader breaks tied admission votes.':
+    'За да поканиш гост в съществуващ съюз, трябва да получиш съгласието на групата и на госта. При равенство решава водачът.',
   ...Object.fromEntries([
     [
       'You can share a warning, coordinate cover and compare night options once each per day. Banishment and votes against a teammate share {count} plans per day. Each new plan needs a different target and replaces the last one. If your latest target becomes ineligible, you can make one extra plan before the Round Table.',
@@ -451,6 +463,6 @@ export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
     'Финалната сцена се зарежда, когато влезеш в гората. Без интернет можеш да проследиш гласуванията, прогонванията и обявяването на победителите на телевизора в замъка.',
   'The final result names every Betrayer. The final roster marks each guest’s allegiance.':
     'Финалният резултат разкрива имената на всички Предатели. В списъка с гости е отбелязана страната на всеки участник.',
-  'Select The End after the winner reveal to play the credits and Kolequant Games promo. You can revisit the result from the Intro Hub and replay the credits.':
-    'След обявяването на победителите избери „Край“, за да видиш финалните надписи и рекламния клип на Kolequant Games. От началния екран можеш да прегледаш резултата отново и да пуснеш надписите.',
+  'Review the prize split and revealed Betrayers after the winner announcement. Select The End to play the credits and the Kolequant Games promo, then return to Home.':
+    'След обявяването на победителите виж как е поделена наградата и кои са Предателите. Избери „Край“, за да видиш надписите и клипа на Kolequant Games и да се върнеш в началото.',
 }

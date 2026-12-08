@@ -12,6 +12,7 @@ import { cinematicLookId, seatedCutout } from './cinematicCast'
 import { RoundTableShot } from './RoundTableShot'
 import { SleepMask } from './SleepMask'
 import { BanishmentExitFilm } from './BanishmentExitFilm'
+import type { Run } from './run'
 import { BetrayalsFinale, finaleBackdrop } from './BetrayalsFinale'
 import { betrayalsRoleRevealCue } from './betrayalsSoundtrack'
 import { betrayalRevealCut, betrayalRevealCuts } from './betrayalRevealDirection'
@@ -88,6 +89,8 @@ export type CinematicSceneData = {
   winners?: readonly CinematicCastMember[]
   revealedBetrayers?: readonly Pick<CinematicCastMember, 'id' | 'name'>[]
   verdict?: 'loyal' | 'betrayer'
+  finaleResult?: Run['result']
+  loyalSweep?: boolean
   recruitment?: {
     kind: RecruitmentKind
     recruiter?: CinematicCastMember
@@ -673,6 +676,7 @@ export function CinematicScene({
 }) {
   const { t } = useBetrayalsLanguage()
   const dialog = useRef<HTMLDialogElement>(null)
+  const frame = useRef<HTMLDivElement>(null)
   const lastCue = useRef('')
   const finished = useRef(false)
   const departureWalkStarted = useRef(false)
@@ -767,6 +771,9 @@ export function CinematicScene({
   const revealRole =
     reveal && stageBeat === 1 && (!betrayal || betrayalPhase === 'verdict') ? scene.role : undefined
   const exitIdent = departure && stageBeat === 3
+  const showCaption = !departure || reveal
+  const showContinue = !finale && complete && !exitIdent && !timedScene && !recruitmentChoice
+  const showSkip = !finale && !exitIdent && (!complete || (timedScene && !motionReduced))
   const roleCue = betrayalsRoleRevealCue(
     scene.role === 'Loyal' ? 'loyal' : scene.role === 'Betrayer' ? 'betrayer' : null
   )
@@ -859,7 +866,7 @@ export function CinematicScene({
   function skipScene() {
     if (offer) {
       if (!complete) goToBeat(beats.length - 1)
-    } else if (finale || (conclaveSeal && !complete)) goToBeat(beats.length - 1)
+    } else if (conclaveSeal && !complete) goToBeat(beats.length - 1)
     else finish('skipped')
   }
 
@@ -943,6 +950,7 @@ export function CinematicScene({
     if (!element) return
     element.showModal?.()
     if (!element.open) element.setAttribute('open', '')
+    frame.current?.focus({ preventScroll: true })
     return () => {
       element.close?.()
       element.removeAttribute('open')
@@ -1044,7 +1052,8 @@ export function CinematicScene({
     <dialog
       ref={dialog}
       className="betrayals-cine"
-      aria-labelledby={titleId}
+      aria-labelledby={showCaption ? titleId : undefined}
+      aria-label={showCaption ? undefined : t('The Big Eye')}
       data-scene={scene.kind}
       data-recruitment-kind={scene.recruitment?.kind}
       data-recruitment-choice={recruitmentChoice || undefined}
@@ -1071,15 +1080,17 @@ export function CinematicScene({
       data-betrayal-hood={betrayalPhase === 'hood' || undefined}
       onCancel={(event) => {
         event.preventDefault()
-        skipScene()
+        if (showSkip) skipScene()
       }}
     >
-      <div className="betrayals-cine__frame">
+      <div ref={frame} className="betrayals-cine__frame" tabIndex={-1}>
         {finale ? (
           <BetrayalsFinale
             title={title}
             titleId={titleId}
             verdict={scene.verdict}
+            result={scene.finaleResult}
+            loyalSweep={scene.loyalSweep}
             winners={scene.winners}
             revealedBetrayers={scene.revealedBetrayers}
             revealed={complete}
@@ -1186,17 +1197,19 @@ export function CinematicScene({
         {!finale && (
           <>
             <div className="betrayals-cine__edge" aria-hidden="true" />
-            <div className="betrayals-cine__caption" aria-live="polite" aria-atomic="true">
-              <div key={title + ':' + (caption || '')} className="betrayals-cine__caption-beat">
-                <h2 id={titleId} hidden={!title}>
-                  {title || t('The Conclave')}
-                </h2>
-                {betrayalPhase === 'verdict' && (
-                  <strong className="betrayals-cine__betrayer-verdict">{t('Betrayer')}</strong>
-                )}
-                {caption && <p>{caption}</p>}
+            {showCaption && (
+              <div className="betrayals-cine__caption" aria-live="polite" aria-atomic="true">
+                <div key={title + ':' + (caption || '')} className="betrayals-cine__caption-beat">
+                  <h2 id={titleId} hidden={!title}>
+                    {title || t('The Conclave')}
+                  </h2>
+                  {betrayalPhase === 'verdict' && (
+                    <strong className="betrayals-cine__betrayer-verdict">{t('Betrayer')}</strong>
+                  )}
+                  {caption && <p>{caption}</p>}
+                </div>
               </div>
-            </div>
+            )}
             <div className="betrayals-cine__controls">
               {recruitmentChoice && offer ? (
                 <>
@@ -1216,9 +1229,7 @@ export function CinematicScene({
                   </button>
                 </>
               ) : (
-                complete &&
-                !exitIdent &&
-                !timedScene && (
+                showContinue && (
                   <button
                     type="button"
                     className="betrayals-ceremony-action--primary"
@@ -1254,7 +1265,7 @@ export function CinematicScene({
           <CinematicPortraitVerdict subject={subject} stamp="murdered" />
         </div>
       )}
-      {(!complete || exitIdent || ((deathLetter || timedScene) && !motionReduced)) && (
+      {showSkip && (
         <BetrayalsCinematicSkipButton
           ariaLabel={t(offer ? 'Skip to decision' : 'Skip cinematic')}
           label={t('Skip')}

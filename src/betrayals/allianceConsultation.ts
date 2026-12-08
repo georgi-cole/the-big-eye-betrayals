@@ -1,5 +1,4 @@
 import { getSocialView, hasPersonalAlliance, relationship } from './perception.ts'
-import { publicNightShieldWinners } from './run.ts'
 import type { Phase, Run, SocialEntry, SocialReaction } from './run.ts'
 import { meetingDayRoll } from './dayMeetings.ts'
 import { getCastlePersonality } from './characterPersonality.ts'
@@ -11,27 +10,10 @@ import {
   type VoteOpinion,
 } from './banishmentOpinion.ts'
 
-const phaseTopics = {
-  dawn: 'breakfast',
-  immunity: 'immunity-challenge',
-  'after-immunity': 'banishment',
-  social: 'banishment',
-  safety: 'safety-challenge',
-  'shield-deals': 'shield-deals',
-  cocktail: 'cocktails',
-} as const
-
-type PhaseTopic = (typeof phaseTopics)[keyof typeof phaseTopics]
 type Read = 'wary' | 'trusts' | 'uncertain'
 
-const descriptions: Record<PhaseTopic, string> = {
-  breakfast: 'Compare what the group heard at breakfast.',
-  'immunity-challenge': 'Hear how the group wants to approach Immunity.',
-  banishment: 'Privately compare the cases the group is considering.',
-  'safety-challenge': 'Talk through how the group wants to approach the Night Shield trial.',
-  'shield-deals': 'Compare possible Night Shield deals.',
-  cocktails: 'Discuss what the open vote changed for the group.',
-}
+export const allianceConsultationDescription =
+  'Compare who the alliance is considering for the next Round Table.'
 
 const replyByTopic = {
   breakfast: {
@@ -69,20 +51,18 @@ const replyByTopic = {
     '{person} points out that {subject} has Full Immunity through the vote and Night.',
   'public-night-award':
     '{person} saw {subject} win a Night Shield. A private handoff could change who holds it.',
-} satisfies Record<PhaseTopic, Record<Read, string>> & Record<string, string | Record<Read, string>>
+} satisfies Record<string, string | Record<Read, string>>
 
 export type AllianceConsultationTopic = keyof typeof replyByTopic
+type PhaseTopic = Exclude<AllianceConsultationTopic, 'full-immunity' | 'public-night-award'>
 
 export function isAllianceConsultationTopic(value: unknown): value is AllianceConsultationTopic {
   return typeof value === 'string' && Object.hasOwn(replyByTopic, value)
 }
 
-function phaseTopic(phase: Phase): PhaseTopic {
-  return phaseTopics[phase as keyof typeof phaseTopics] ?? 'banishment'
-}
-
-export function allianceConsultationDescription(phase: Phase): string {
-  return descriptions[phaseTopic(phase)]
+function allyWithholdsRead(run: Run, allyId: string) {
+  const { bond, reliability } = relationship(run.social, allyId, run.humanId)
+  return !hasPersonalAlliance(run.social, run.humanId, allyId) && bond + reliability < 0.18
 }
 
 export function allianceConsultationRead(
@@ -90,19 +70,8 @@ export function allianceConsultationRead(
   allyId: string,
   subjectId: string
 ): Pick<SocialEntry, 'consultation' | 'reaction'> {
-  const topic = phaseTopic(run.phase)
-  const actorId = run.humanId
-  const { bond: trust, reliability: trustHistory } = relationship(run.social, allyId, actorId)
-  if (!hasPersonalAlliance(run.social, actorId, allyId) && trust + trustHistory < 0.18)
-    return { consultation: topic, reaction: 'held-back' }
-
-  if (
-    (topic === 'banishment' || topic === 'safety-challenge' || topic === 'shield-deals') &&
-    subjectId === run.immunityId
-  )
-    return { consultation: 'full-immunity' }
-  if (topic === 'shield-deals' && publicNightShieldWinners(run).includes(subjectId))
-    return { consultation: 'public-night-award' }
+  if (allyWithholdsRead(run, allyId)) return { consultation: 'banishment', reaction: 'held-back' }
+  if (subjectId === run.immunityId) return { consultation: 'full-immunity' }
 
   const { bond, reliability } = relationship(run.social, allyId, subjectId)
   const publicVotes = run.lastTable?.blind === false ? (run.lastTable.tally[subjectId] ?? 0) : 0
@@ -113,10 +82,9 @@ export function allianceConsultationRead(
       note.day >= run.day - 1 &&
       (note.actorId === allyId || note.reaction === 'landed')
   )
-  const evidenceMatters = topic === 'banishment' || topic === 'breakfast' || topic === 'cocktails'
-  const wary = reliability < 0 || (evidenceMatters && (groundedSuspicion || publicVotes >= 2))
+  const wary = reliability < 0 || groundedSuspicion || publicVotes >= 2
   const reaction = wary ? 'wary' : bond >= 0.24 ? 'trusts' : 'uncertain'
-  return { consultation: topic, reaction }
+  return { consultation: 'banishment', reaction }
 }
 
 export function allianceVoteWindow(phase: Phase) {
@@ -157,38 +125,11 @@ export function allianceTalkingPoint(
   allyId: string,
   candidates: readonly string[]
 ): Pick<SocialEntry, 'consultation' | 'reaction' | 'suspectId' | 'voteOpinion'> {
-  const view = getSocialView(run, allyId)
-  const topic = phaseTopic(run.phase)
-  const trust = relationship(run.social, allyId, run.humanId)
-  if (
-    !hasPersonalAlliance(run.social, run.humanId, allyId) &&
-    trust.bond + trust.reliability < 0.18
-  )
-    return { consultation: topic, reaction: 'held-back' }
-
-  if (topic === 'banishment' || topic === 'breakfast' || topic === 'cocktails') {
-    const opinion = banishmentOpinion(run, allyId, candidates)
-    return opinion
-      ? { ...allianceConsultationRead(run, allyId, opinion.suspectId), ...opinion }
-      : { consultation: topic, reaction: 'uncertain' }
-  }
-
-  const personality = getCastlePersonality(allyId)
-  const points = candidates
-    .map((id) => {
-      const currentRead = relationship(view, allyId, id)
-      const value =
-        (currentRead.bond + currentRead.reliability) * (0.84 + personality.warmth * 0.32)
-      return { id, value: value + meetingDayRoll(run, allyId, id) * 0.12 }
-    })
-    .sort((a, b) => b.value - a.value)
-
-  const strongest = points[0]
-  if (!strongest || strongest.value < 0.25) return { consultation: topic, reaction: 'uncertain' }
-  return {
-    ...allianceConsultationRead(run, allyId, strongest.id),
-    suspectId: strongest.id,
-  }
+  if (allyWithholdsRead(run, allyId)) return { consultation: 'banishment', reaction: 'held-back' }
+  const opinion = banishmentOpinion(run, allyId, candidates)
+  return opinion
+    ? { ...allianceConsultationRead(run, allyId, opinion.suspectId), ...opinion }
+    : { consultation: 'banishment', reaction: 'uncertain' }
 }
 
 export function alliancePitchReply(

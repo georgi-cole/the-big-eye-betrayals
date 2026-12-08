@@ -1,8 +1,10 @@
 import { useState, type CSSProperties } from 'react'
 import type { CinematicCastMember } from './CinematicScene'
 import { BETRAYALS_REWARD_AMOUNTS } from './economy'
+import { finaleEnding, finaleExplanation, finalePayout } from './finaleResults'
 import { FINALE_CAST_SIZE } from './seasonPhases'
 import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
+import type { Run } from './run'
 import './BetrayalsFinale.css'
 
 export const finaleBackdrop = import.meta.env.BASE_URL + 'assets/betrayals/finale-gallery.jpg'
@@ -13,10 +15,12 @@ function WinnerPortrait({
   winner,
   index,
   showReward,
+  payout,
 }: {
   winner: CinematicCastMember
   index: number
   showReward: boolean
+  payout?: string
 }) {
   const [missingPortrait, setMissingPortrait] = useState(false)
   return (
@@ -37,6 +41,7 @@ function WinnerPortrait({
         </div>
       </div>
       <span className="betrayals-finale__name">{winner.name}</span>
+      {payout && <span className="betrayals-finale__reward">{payout}</span>}
       {showReward && <span className="betrayals-finale__reward">+{victoryBonus} Eyeros</span>}
     </li>
   )
@@ -46,6 +51,8 @@ export function BetrayalsFinale({
   title,
   titleId,
   verdict,
+  result,
+  loyalSweep = false,
   winners = [],
   revealedBetrayers = [],
   revealed,
@@ -55,13 +62,15 @@ export function BetrayalsFinale({
   title: string
   titleId: string
   verdict?: 'loyal' | 'betrayer'
+  result?: Run['result']
+  loyalSweep?: boolean
   winners?: readonly CinematicCastMember[]
   revealedBetrayers?: readonly Pick<CinematicCastMember, 'id' | 'name'>[]
   revealed: boolean
   reducedMotion: boolean
   onEnd: () => void
 }) {
-  const { t } = useBetrayalsLanguage()
+  const { language, t } = useBetrayalsLanguage()
   const [page, setPage] = useState(0)
   const pageCount = Math.max(1, Math.ceil(winners.length / FINALE_CAST_SIZE))
   const largePageCount = winners.length % pageCount
@@ -111,7 +120,8 @@ export function BetrayalsFinale({
                   key={winner.id}
                   winner={winner}
                   index={index}
-                  showReward={verdict === 'loyal'}
+                  showReward={verdict === 'loyal' && !loyalSweep}
+                  payout={result && finalePayout(result.payouts[winner.id], language)}
                 />
               ))}
             </ul>
@@ -134,6 +144,12 @@ export function BetrayalsFinale({
             )}
           </div>
           <div className="betrayals-finale__reveal-slot">
+            {result && (
+              <div className="betrayals-finale__explanation">
+                <p>{t(finaleEnding[result.reason])}</p>
+                <p>{t(finaleExplanation(result.winningRole, loyalSweep, result.reason))}</p>
+              </div>
+            )}
             {revealedBetrayers.length > 0 && (
               <div className="betrayals-finale__reveal">
                 <p>{t('Betrayers revealed')}</p>

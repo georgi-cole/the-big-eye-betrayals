@@ -112,7 +112,15 @@ export const betrayalsBg: Readonly<Record<string, string>> = {
   'What they shared': 'Какво сподели',
   'Talk privately': 'Поговорете насаме',
   '{guest} remembers that you made time to listen.':
+    '{guest} помни, че отдели време за този разговор.',
+  '{guest} remembers that you made time to listen to her.':
+    '{guest} помни, че отдели време да я изслушаш.',
+  '{guest} remembers that you made time to listen to him.':
     '{guest} помни, че отдели време да го изслушаш.',
+  'I’ve given you one of my Night Shields. It’s yours for tonight.':
+    'Дадох ти един от моите Нощни щитове. Твой е за тази нощ.',
+  'I know I said I had no Night Shield earlier. Here. Take this one.':
+    'Знам, че по-рано казах, че нямам Нощен щит. Ето, вземи този.',
   ...numberGuessQuestionsBg,
   ...numberTriviaQuestionsBg,
   ...betrayalsSeasonBg,
@@ -324,8 +332,8 @@ export const betrayalsBg: Readonly<Record<string, string>> = {
   Finish: 'Място',
   'Raw score': 'Точки',
   'Round bank': 'Банка',
-  "Finish order follows survival and immunity in Solo Rush. Round bank shows points banked in each guest's last round.":
-    'Класирането в Соло рунда отчита оцеляването и имунитета. Банката показва точките от последния рунд на всеки гост.',
+  "The highest final-round bank wins. Other places follow elimination order. Banks are shown for each guest's last round.":
+    'Печели най-голямата банка във финалния кръг. Останалите места следват реда на отпадане. За всеки гост е показана банката от последния му кръг.',
   'Finish order follows the challenge outcome. The raw score is shown separately.':
     'Местата се определят от крайния резултат на изпитанието. Точките от играта са показани отделно.',
   'Choose another account.': 'Избери още един разказ.',

@@ -27,6 +27,7 @@ export interface BetrayalsShieldOffer {
   reason?: string
   price: number
   active: boolean
+  pending?: boolean
 }
 
 export interface BetrayalsStoreProps {
@@ -459,13 +460,14 @@ export default function BetrayalsStore({
                 <p>
                   {t('Protect yourself from murder for one night. Banishment votes still count.')}
                 </p>
-                <small>
-                  {t('Available with 6 or more guests alive, before tonight’s Conclave resolves.')}
+                <small role="status">
+                  {t(
+                    shield?.reason ??
+                      (shield?.available
+                        ? 'Available until tonight’s Conclave resolves.'
+                        : 'Start a season to buy a Night Shield.')
+                  )}
                 </small>
-                {shield?.reason && <small>{t(shield.reason)}</small>}
-                {!shield && (
-                  <small>{t('Available during an eligible season, after banishment.')}</small>
-                )}
               </div>
               <button
                 type="button"
@@ -477,11 +479,11 @@ export default function BetrayalsStore({
               >
                 {shield?.active
                   ? t('Protected tonight')
-                  : buyingShield
+                  : buyingShield || shield?.pending
                     ? t('Saving shield…')
-                    : shield
+                    : shield?.available
                       ? t('{balance} Eyeros', { balance: formatEyeoleans(shield.price) })
-                      : t('Play a season')}
+                      : t('Unavailable')}
               </button>
             </article>
             {looksLink()}

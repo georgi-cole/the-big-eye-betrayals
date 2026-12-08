@@ -490,7 +490,12 @@ function shieldInteractions(run: Run): IncomingInteraction[] {
     .filter(({ id, exit }) => !exit && id !== run.humanId)
     .map((seat) => ({ seat, initiative: random() + rapport(earlier, seat.id, run.humanId) * 0.55 }))
     .sort((a, b) => b.initiative - a.initiative)[0]?.seat
-  if (!contact || (!response && gaveNightShieldToday(run.social, run.humanId, contact.id, run.day)))
+  if (
+    !contact ||
+    (!response &&
+      (gaveNightShieldToday(run.social, contact.id, run.humanId, run.day) ||
+        gaveNightShieldToday(run.social, run.humanId, contact.id, run.day)))
+  )
     return messages
   const question = publicNightShieldWinners(run).includes(run.humanId)
     ? 'visible-night-shield-question'

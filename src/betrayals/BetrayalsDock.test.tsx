@@ -30,6 +30,13 @@ it('opens Home and exposes the Inbox with its request count', () => {
   rerender(<BetrayalsDock play={{ label: 'Lock vote', actionText: 'Vote', onClick: advance }} />)
   expect(within(dock.getByRole('button', { name: 'Lock vote' })).getByText('Vote')).toBeVisible()
 
+  rerender(<BetrayalsDock play={{ label: 'Skip ability', actionText: 'Skip', onClick: advance }} />)
+  const skip = dock.getByRole('button', { name: 'Skip ability' })
+  expect(skip).toHaveClass('betrayals-skip-button')
+  expect(skip).toHaveTextContent(/^$/)
+  fireEvent.click(skip)
+  expect(advance).toHaveBeenCalledTimes(2)
+
   rerender(<BetrayalsDock social={{ onClick: vi.fn() }} incoming={{ onClick: openIncoming }} />)
   const social = dock.getByRole('button', { name: 'Social' })
   const inbox = dock.getByRole('button', { name: 'Inbox' })

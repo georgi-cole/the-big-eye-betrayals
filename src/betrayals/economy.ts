@@ -211,10 +211,14 @@ function eligibleNight(run: Run) {
   )
 }
 
+function paidNightShieldWindow(run: Run) {
+  return run.phase === 'cocktail' || run.phase === 'night'
+}
+
 export function hasPaidNightShield(run: Run, actorId: string | null): boolean {
   return Boolean(
     actorId === run.humanId &&
-    (run.phase === 'night' || run.phase === 'night-resolved') &&
+    (paidNightShieldWindow(run) || run.phase === 'night-resolved') &&
     eligibleNight(run) &&
     run.economy?.paidNightShields.some(({ day, status }) => day === run.day && status === 'active')
   )
@@ -243,8 +247,11 @@ export function paidNightShieldOffer(run: Run | null, balance: number): PaidNigh
     active: Boolean(run && hasPaidNightShield(run, run.humanId)),
     pending: Boolean(run && pendingPaidNightShieldPurchase(run)),
   }
-  if (!run || run.result || !humanAlive(run)) {
-    return { ...offer, reason: 'Available to living players during the night.' }
+  if (!run || run.result) {
+    return { ...offer, reason: 'Start a season to buy a Night Shield.' }
+  }
+  if (!humanAlive(run)) {
+    return { ...offer, reason: 'Only living players can buy a Night Shield.' }
   }
   if (run.private.betrayers.includes(run.humanId)) {
     return { ...offer, reason: 'Betrayers cannot be murdered by the Conclave.' }
@@ -255,15 +262,20 @@ export function paidNightShieldOffer(run: Run | null, balance: number): PaidNigh
       reason: `Night Shields are available while at least ${PAID_NIGHT_SHIELD_MIN_CAST} players remain.`,
     }
   }
-  if (
-    run.phase !== 'night' ||
-    run.private.recruitment?.pending ||
-    run.private.humanRecruitmentOffered
-  ) {
-    return { ...offer, reason: 'Available after banishment, before tonight’s Conclave resolves.' }
-  }
   if (offer.pending) return { ...offer, reason: 'Finishing your Night Shield purchase.' }
   if (offer.active) return { ...offer, reason: 'Your purchased Night Shield is active tonight.' }
+  if (run.phase === 'night-resolved') {
+    return { ...offer, reason: 'Tonight’s Conclave has already resolved.' }
+  }
+  if (!paidNightShieldWindow(run)) {
+    return { ...offer, reason: 'Come back after today’s Round Table ends.' }
+  }
+  if (run.private.recruitment?.pending || run.private.humanRecruitmentOffered) {
+    return { ...offer, reason: 'Answer the recruitment offer first.' }
+  }
+  if (run.presentation?.length || run.pendingAdBreak || run.private.departurePower) {
+    return { ...offer, reason: 'Finish the current scene to buy a Night Shield.' }
+  }
   if (run.immunityId === run.humanId || run.private.nightShieldIds.includes(run.humanId)) {
     return { ...offer, reason: 'You already have protection from tonight’s murder.' }
   }
@@ -307,7 +319,7 @@ export function confirmPaidNightShieldPurchase(run: Run, transactionId: string):
   if (
     !pending ||
     pending.transactionId !== transactionId ||
-    run.phase !== 'night' ||
+    !paidNightShieldWindow(run) ||
     !eligibleNight(run)
   ) {
     return run

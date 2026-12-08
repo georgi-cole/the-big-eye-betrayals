@@ -1047,6 +1047,7 @@ export default function ChainOfGreed(
         const reachedFinalStep =
           turn.kind === 'final' &&
           previous.gameMode === 'solo' &&
+          previous.roundNumber < SOLO_RUSH_ROUND_COUNT &&
           turn.resolution.wasCorrect === true &&
           turn.resolution.updatedChain.step >= CHAIN_LADDER.length
         const nextSoloImmunityIds = reachedFinalStep
@@ -1421,7 +1422,8 @@ export default function ChainOfGreed(
       )
       nextScores = { ...nextScores, [aiPlayer.id]: simulated.score }
       nextChains = { ...nextChains, [aiPlayer.id]: simulated.chain }
-      if (simulated.immunityEarned) nextImmuneIds.add(aiPlayer.id)
+      if (state.roundNumber < SOLO_RUSH_ROUND_COUNT && simulated.immunityEarned)
+        nextImmuneIds.add(aiPlayer.id)
       nextPlayers = nextPlayers.map((player) =>
         player.id === aiPlayer.id
           ? {
@@ -2539,12 +2541,12 @@ export default function ChainOfGreed(
                       </li>
                       <li>
                         {localize(
-                          'Reach the last step with a correct guess to earn immunity. In the final, immune players share the win.'
+                          'A correct guess on the last step grants immunity from elimination in the opening rounds. The highest final round bank wins.'
                         ) + ' '}
                       </li>
                       <li>
                         {localize(
-                          'Tied banks: fewer correct guesses ranks lower, then more misses. A full tie sends everyone tied out.'
+                          'Tied banks rank by correct guesses, then fewer misses. A draw breaks exact ties at the cut.'
                         ) + ' '}
                       </li>
                     </ul>
@@ -3494,7 +3496,7 @@ export default function ChainOfGreed(
               <li>
                 {state.gameMode === 'solo'
                   ? localize(
-                      'Reach the last step with a correct guess to earn immunity. Round 2 starts with at least three guests when the cast is large enough, and round 3 is the final.'
+                      'A correct guess on the last step grants immunity from elimination in the opening rounds. The highest final round bank wins.'
                     )
                   : localize(
                       'The shared chain draws from a public shoe containing two copies of numbers 1–100. Every reveal changes the exact Higher / Equal / Lower odds shown on your turn; review earlier calls to read what remains.'
@@ -3921,7 +3923,7 @@ export default function ChainOfGreed(
                 <p className="chain-of-greed__solo-ranking-rules">
                   {state.eliminatedThisStep.length === 0 && `${localize('No one is out.')} `}
                   {localize(
-                    'Reaching the last step grants immunity for the rest of Solo Rush. Tied banks rank by correct guesses, then fewer misses. A draw breaks exact ties at the cut.'
+                    'Last-step immunity protects against elimination. Tied banks rank by correct guesses, then fewer misses. A draw breaks exact ties at the cut.'
                   )}
                 </p>
               </div>
@@ -4102,17 +4104,11 @@ export default function ChainOfGreed(
             <p>
               {state.gameMode === 'solo'
                 ? soloWinners.length > 1
-                  ? state.soloImmunityIds.length > 0
-                    ? localize(
-                        'You all reached the final step and earned immunity. The LOH is shared.'
-                      )
-                    : localize(
-                        'The leading finalists tied on bank, correct guesses and misses. They share the win.'
-                      )
+                  ? localize(
+                      'The leading finalists tied on bank, correct guesses and misses. They share the win.'
+                    )
                   : soloWinners.length === 1
-                    ? state.soloImmunityIds.includes(soloWinners[0].id)
-                      ? localize('Final-step immunity secured the win.')
-                      : localize('The highest Round Bank in the final round wins.')
+                    ? localize('The highest Round Bank in the final round wins.')
                     : localize(
                         'Everyone tied at the lowest Round Bank, mistakes, and correct calls, so the match ends in a tie.'
                       )

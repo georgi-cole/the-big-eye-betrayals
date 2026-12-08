@@ -765,6 +765,7 @@ export interface SimulateMinigameAiScoreArgs {
   gameKey: string
   seed: number
   playerId?: string
+  quickTapMultiTouch?: boolean
   participantIndex?: number
   profile?: CompetitionSkillProfile
   seasonState?: CompetitionSeasonState
@@ -812,6 +813,7 @@ export function simulateMinigameAiScore({
   gameKey,
   seed,
   playerId,
+  quickTapMultiTouch,
   participantIndex,
   profile,
   seasonState,
@@ -871,6 +873,7 @@ export function simulateMinigameAiScore({
         participantIndex,
         profile,
         timeLimitSeconds: timeLimit,
+        multiTouch: quickTapMultiTouch,
       }),
       gameKey,
       seed,

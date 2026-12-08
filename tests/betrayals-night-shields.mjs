@@ -394,6 +394,17 @@ test('Inbox questions are stable and replies, gifts and dismissal survive a relo
   }
 })
 
+test('an unanswered shield question disappears when the same guest gives the player a shield', () => {
+  const deals = table([winner, ally])
+  const prompt = getIncomingInteractions(deals).find(({ kind }) => kind === 'shield-question')
+  const giver = prompt.speaker.id
+  const ready = { ...deals, private: { ...deals.private, nightShieldIds: [giver] } }
+  const afterGift = speak(ready, giver, human, 'shield-gift')
+  const incoming = getIncomingInteractions(reload(afterGift))
+  assert.ok(incoming.some(({ kind, speaker }) => kind === 'shield-gift' && speaker.id === giver))
+  assert.ok(!incoming.some(({ id }) => id === prompt.id))
+})
+
 test('public Full Immunity suppresses a new question about the player’s Night Shield', () => {
   const run = table([winner, ally])
   const gifted = speak(run, winner, human, 'shield-gift')

@@ -20,11 +20,13 @@ import {
 import {
   activeCastleAlliances,
   canManageCastleAlliance,
+  castleAllianceTitle,
   defaultAllianceFounder,
   type CastleAllianceChange,
 } from './allianceRecords'
 import {
   consultableAlliances,
+  generalSocialMoveLimit,
   isGeneralSocialMove,
   MAX_CHAT_GUESTS,
   MIN_CHAT_GUESTS,
@@ -146,8 +148,7 @@ export function BetrayalsGeneralActions({
   const choosingName = selectedChange === 'rename' || selectedChange === 'suggest-rename'
 
   function allianceTitle(group: CastleAlliance) {
-    const founder = defaultAllianceFounder(group, notes)
-    return founder ? t("{name}'s alliance", { name: founder }) : group.name
+    return castleAllianceTitle(group, defaultAllianceFounder(group, notes), t)
   }
   const groupName = alliance ? allianceTitle(alliance) : ''
   const activeIds = [actorId, ...contacts.map(({ id }) => id)]
@@ -254,13 +255,14 @@ export function BetrayalsGeneralActions({
   }, [choosingAlliance, alliance, councilId, filter])
 
   const costFor = (kind: GeneralSocialMove) =>
-    socialMoveCost(kind, realityMode, Math.max(MIN_CHAT_GUESTS, invitedGuests.length))
-  function unavailable(kind: GeneralSocialMove) {
-    if (
-      kind !== 'secret-meeting' &&
-      notes.some((note) => note.day === day && note.actorId === actorId && note.kind === kind)
+    socialMoveCost(
+      kind,
+      realityMode,
+      selected === kind ? Math.max(minimum, invitedGuests.length) : MIN_CHAT_GUESTS
     )
-      return 'Already used today.'
+  function unavailable(kind: GeneralSocialMove) {
+    const limit = generalSocialMoveLimit(notes, actorId, day, phase, kind)
+    if (limit) return limit
     if (
       contacts.length < MIN_CHAT_GUESTS &&
       (kind === 'group-chat' || (kind === 'found-alliance' && !betrayerContactIds.length))
@@ -541,9 +543,9 @@ export function BetrayalsGeneralActions({
                   title: t(action.title),
                   description: t(
                     action.id === 'consult-alliance'
-                      ? allianceConsultationDescription(phase)
+                      ? allianceConsultationDescription
                       : action.id === 'found-alliance' && betrayerContactIds.length
-                        ? 'Invite guests to form an alliance. Known teammates will accept.'
+                        ? 'Guests who accept form the alliance. Known teammates accept. One Energy per invite (minimum two).'
                         : action.description
                   ),
                   baseCost: cost.energy,

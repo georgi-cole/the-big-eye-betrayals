@@ -393,6 +393,8 @@ export function cinematicFor(
               .map(({ id, name }) => ({ id, name }))
           : [],
         verdict: result?.winningRole === 'none' ? undefined : result?.winningRole,
+        finaleResult: result,
+        loyalSweep: Boolean(run.loyalSweep),
       }
     }
     case 'interlude':

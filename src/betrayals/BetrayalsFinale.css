@@ -287,7 +287,26 @@
 }
 
 .betrayals-finale__reveal-slot {
+  display: grid;
+  gap: 0.45rem;
   min-width: 0;
+}
+
+.betrayals-finale__explanation {
+  display: grid;
+  justify-items: center;
+  gap: 0.28rem;
+  color: #f1dfc8;
+  font:
+    clamp(0.73rem, 3.25cqw, 1rem) / 1.24 system-ui,
+    sans-serif;
+  text-shadow: 0 2px 0.6rem #090705;
+}
+
+.betrayals-finale__explanation p {
+  max-width: 38ch;
+  margin: 0;
+  text-wrap: pretty;
 }
 
 .betrayals-finale__reveal {

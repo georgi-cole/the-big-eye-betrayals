@@ -12,9 +12,16 @@ import { ULTIMATUM_MIN_CAST } from '../recruitment'
 import { BETRAYALS_AD_BREAK_LEAD_MS } from '../useBetrayalsAdBreak'
 import { challengeRetests, retestRun, type RetestScenario } from './retestScenarios'
 import { fixCaseNote, fixRetestChecks, type FixRetestId } from './fixRetestScenarios'
+import {
+  dec9RetestChecks,
+  dec9RetestDetails,
+  isDec9Retest,
+  type Dec9RetestId,
+} from './dec9RetestChecks'
 import './betrayals-followup-playtest.css'
 
 const FixCase = lazy(() => import('./BetrayalsFixRetest'))
+const Dec9Case = lazy(() => import('./Dec9RetestCase'))
 const RolePlaytest = lazy(() => import('./BetrayalsRolePlaytest'))
 const fixCaseTitles = new Map<string, string>(
   fixRetestChecks.flatMap<readonly [FixRetestId, string]>(({ cases }) => cases)
@@ -39,7 +46,7 @@ const checks: readonly {
   {
     title: 'Finale videos',
     steps:
-      'Choose The End on the winner reveal. Let the credits finish, then watch the promo and check that the game returns to the hub. Try Skip on a fresh run.',
+      'Choose The End on the winner reveal. Let the credits finish, then watch the promo and check that the game returns to the hub. Replay on a fresh run.',
     cases: [['finale', 'Play the finale']],
   },
   {
@@ -144,19 +151,37 @@ function RetestCases() {
       </Suspense>
     )
 
-  if (isFix(scenario) && take) {
+  const currentDec9 = isDec9Retest(scenario)
+  if ((currentDec9 || isFix(scenario)) && take) {
+    const scenarioLanguage = search.get('language') === 'bg' ? 'bg' : 'en'
     if (search.get('preview') === '1') {
       return (
         <Suspense fallback={<p role="status">Loading preview…</p>}>
-          <FixCase key={scenario + ':' + take} scenario={scenario} take={take} />
+          {currentDec9 ? (
+            <Dec9Case key={scenario + ':' + take} scenario={scenario} take={take} />
+          ) : (
+            <FixCase key={scenario + ':' + take} scenario={scenario} take={take} />
+          )}
         </Suspense>
       )
     }
-    const child = new URLSearchParams({ scenario, take, language, preview: '1' })
+    const child = new URLSearchParams({ scenario, take, language: scenarioLanguage, preview: '1' })
     const compactPhone = search.get('phone') === 'compact'
     const lab = scenario === 'capitalization-ai'
-    const label = fixCaseTitles.get(scenario)
-    const note = fixCaseNote(scenario, take)
+    const details = dec9RetestDetails(scenario)
+    const label = details?.label ?? fixCaseTitles.get(scenario)
+    const note = currentDec9 ? details?.steps : fixCaseNote(scenario, take)
+
+    function setCaseOption(key: string, value: string) {
+      setSearch(
+        (current) => {
+          const next = new URLSearchParams(current)
+          next.set(key, value)
+          return next
+        },
+        { replace: true }
+      )
+    }
     return (
       <main className="followup-playtest followup-playtest--fix">
         <header className="followup-playtest__fix-toolbar">
@@ -164,30 +189,38 @@ function RetestCases() {
             <button type="button" onClick={() => setSearch({}, { replace: true })}>
               All test cases
             </button>
-            <button
-              type="button"
-              onClick={() =>
-                setSearch(
-                  (current) => {
-                    const next = new URLSearchParams(current)
-                    next.set('take', crypto.randomUUID())
-                    return next
-                  },
-                  { replace: true }
-                )
-              }
-            >
+            <button type="button" onClick={() => setCaseOption('take', crypto.randomUUID())}>
               Restart case
             </button>
+            {currentDec9 && (
+              <>
+                <select
+                  aria-label="Game language"
+                  value={scenarioLanguage}
+                  onChange={(event) => setCaseOption('language', event.target.value)}
+                >
+                  <option value="en">English</option>
+                  <option value="bg">Български</option>
+                </select>
+                <select
+                  aria-label="Phone size"
+                  value={compactPhone ? 'compact' : 'standard'}
+                  onChange={(event) => setCaseOption('phone', event.target.value)}
+                >
+                  <option value="standard">390 × 844</option>
+                  <option value="compact">320 × 568</option>
+                </select>
+              </>
+            )}
           </div>
           <h1>{label}</h1>
           {note && <p>{note}</p>}
         </header>
         <iframe
-          key={take}
+          key={take + ':' + scenarioLanguage}
           title={label}
           src={'#/qa/retest?' + child.toString()}
-          allow="autoplay"
+          allow="autoplay; web-share; clipboard-write"
           width={lab ? 960 : compactPhone ? 320 : 390}
           height={lab ? 740 : compactPhone ? 568 : 844}
         />
@@ -224,8 +257,12 @@ function RetestCases() {
     )
   }
 
-  function launch(next: RetestScenario | FixRetestId) {
-    const params = new URLSearchParams({ scenario: next, take: crypto.randomUUID(), language })
+  function launch(next: RetestScenario | FixRetestId | Dec9RetestId) {
+    const params = new URLSearchParams({
+      scenario: next,
+      take: crypto.randomUUID(),
+      language: dec9RetestDetails(next)?.language ?? language,
+    })
     if (compact) params.set('phone', 'compact')
     setSearch(params)
   }
@@ -272,7 +309,8 @@ function RetestCases() {
         </header>
         {(
           [
-            ['Latest fixes', fixRetestChecks],
+            ['December 9 feedback', dec9RetestChecks],
+            ['Previous fixes', fixRetestChecks],
             ['Earlier playtests', checks],
           ] as const
         ).map(([section, items]) => (

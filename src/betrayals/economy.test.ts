@@ -20,6 +20,7 @@ import { restoreRun, saveRun } from './persistence'
 import { commandToken, eligibleBanishmentTargets, startRun, viewFor, type Run } from './run'
 import { recordSeasonCheckpoints, rewindSeason } from './seasonRewards'
 import { settleRun } from './settlement'
+import { advanceDayAftermath } from './dayAftermath'
 
 function start(): Run {
   const run = startRun(
@@ -241,6 +242,53 @@ describe('Betrayals earned Eyeros receipts', () => {
 })
 
 describe('purchased Night Shields', () => {
+  it('opens the funded purchase at After the Vote and carries it into the night', () => {
+    const run: Run = { ...night(), phase: 'cocktail' }
+    const balance = 55_350
+    const pending = preparePaidNightShieldPurchase(run, commandToken(run), balance)
+    expect(paidNightShieldOffer(run, balance).available).toBe(true)
+    expect(paidNightShieldOffer(pending, balance)).toMatchObject({
+      available: false,
+      pending: true,
+    })
+    expect(advanceDayAftermath(pending, commandToken(pending))).toBe(pending)
+    const purchased = confirmPaidNightShieldPurchase(
+      reload(pending),
+      paidNightShieldTransactionId(run)
+    )
+    expect(paidNightShieldOffer(purchased, balance)).toMatchObject({
+      available: false,
+      active: true,
+    })
+    const afterDark = advanceDayAftermath(purchased, commandToken(purchased))
+    expect(afterDark.phase).toBe('night')
+    expect(hasPaidNightShield(afterDark, run.humanId)).toBe(true)
+    const resolved = resolveNight(afterDark, commandToken(afterDark), ballots(afterDark))
+    expect(resolved.private.pendingNight).toMatchObject({ targetId: run.humanId, blocked: true })
+  })
+
+  it('shows the specific reason a funded player cannot buy a shield yet', () => {
+    const run = night()
+    const balance = 55_350
+    expect(paidNightShieldOffer({ ...run, phase: 'round-table' }, balance)).toMatchObject({
+      available: false,
+      reason: 'Come back after today’s Round Table ends.',
+    })
+    expect(paidNightShieldOffer({ ...run, phase: 'night-resolved' }, balance)).toMatchObject({
+      available: false,
+      reason: 'Tonight’s Conclave has already resolved.',
+    })
+    expect(
+      paidNightShieldOffer(
+        { ...run, private: { ...run.private, humanRecruitmentOffered: true } },
+        balance
+      )
+    ).toMatchObject({
+      available: false,
+      reason: 'Answer the recruitment offer first.',
+    })
+  })
+
   it('uses the inclusive six-player boundary after banishment, not before it', () => {
     expect(paidNightShieldOffer(night(6), 3_000).available).toBe(true)
     expect(paidNightShieldOffer(night(5), 3_000).available).toBe(false)

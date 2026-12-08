@@ -1,12 +1,14 @@
 import { expect, it } from 'vitest'
+import { simulateMinigameAiScore } from '../ai/competition'
 import majorityRules, {
   advanceIntro,
   advanceReveal,
   initMajorityRules,
   lockRound,
+  rollFinalDuel,
 } from '../features/majorityRules/majorityRulesSlice'
 import { BETRAYALS_AI_POOL } from './cast'
-import { challengeGame, challengePlayers, scoreField } from './challengeRotation'
+import { challengeGame, challengePlayers, challengeSeed, scoreField } from './challengeRotation'
 import { resolveChallenge, safetyResultsFor } from './challenges'
 import { restoreRun, saveRun } from './persistence'
 import { commandToken, startRun, viewFor, type Run } from './run'
@@ -303,30 +305,22 @@ it('uses real contestants and publishes named standings for a public Safety fall
   )
 })
 
-it('settles Betrayals Majority Rules by ballots even with two players', () => {
+it('opens Majority Rules with the original dice duel for two players in both editions', () => {
   const config = {
     participantIds: ['a', 'b'],
     competitionType: 'LOH' as const,
     seed: 28,
-    humanPlayerId: null,
+    humanPlayerId: 'a',
   }
-  const standard = majorityRules(undefined, initMajorityRules(config))
-  expect(majorityRules(standard, advanceIntro()).phase).toMatch(/^final_duel_/)
-
-  let parallel = majorityRules(
-    undefined,
-    initMajorityRules({ ...config, simultaneousFinish: true })
-  )
-  parallel = majorityRules(parallel, advanceIntro())
-  expect(parallel.phase).toBe('question')
-  parallel = majorityRules(parallel, lockRound())
-  parallel = majorityRules(parallel, advanceReveal())
-  expect(parallel.phase).toBe('winner')
-  expect(parallel.activeIds[0]).toBe(parallel.winnerId)
-  expect(parallel.finalDuel).toBeNull()
+  for (const betrayalsRules of [false, true]) {
+    const game = majorityRules(undefined, initMajorityRules({ ...config, betrayalsRules }))
+    const opening = majorityRules(game, advanceIntro())
+    expect(opening.phase).toBe('final_duel_pick')
+    expect(opening.finalDuel?.finalists).toEqual(config.participantIds)
+  }
 })
 
-it('ends Betrayals Majority Rules by the eighth ballot even across repeated ties', () => {
+it('keeps resolving Majority Rules ballots after eight rounds and settles the finale by dice', () => {
   const participantIds = ['a', 'b', 'c']
   let game = majorityRules(
     undefined,
@@ -335,7 +329,7 @@ it('ends Betrayals Majority Rules by the eighth ballot even across repeated ties
       competitionType: 'LOH',
       seed: 28,
       humanPlayerId: null,
-      simultaneousFinish: true,
+      betrayalsRules: true,
     })
   )
   game = majorityRules(game, advanceIntro())
@@ -356,11 +350,64 @@ it('ends Betrayals Majority Rules by the eighth ballot even across repeated ties
     )
   }
 
+  expect(game.phase).toBe('question')
+  expect(game.roundNumber).toBe(9)
+  expect(game.winnerId).toBeNull()
+  expect(game.activeIds).toEqual(participantIds)
+
+  game = majorityRules(game, lockRound())
+  const { result, revoteNumber } = game.revealState!
+  game = majorityRules(
+    {
+      ...game,
+      revealState: {
+        revoteNumber,
+        result: { ...result, kind: 'elimination', eliminatedIds: ['a'] },
+      },
+    },
+    advanceReveal()
+  )
+  expect(game.phase).toBe('final_duel_roll')
+  expect(game.finalDuel?.finalists).toEqual(['b', 'c'])
+  expect(game.winnerId).toBeNull()
+
+  for (let roll = 0; roll < 40 && game.phase === 'final_duel_roll'; roll++) {
+    game = majorityRules(game, rollFinalDuel())
+  }
   expect(game.phase).toBe('winner')
-  expect(game.roundNumber).toBe(8)
-  expect(game.activeIds[0]).toBe(game.winnerId)
-  expect(game.activeIds).toHaveLength(participantIds.length)
-  expect(game.finalDuel).toBeNull()
+  expect(game.winnerId).toBe(game.finalDuel?.lastRoll?.winnerId)
+})
+
+it('gives some standard Quick Tap rivals a multi-finger pace while keeping a mixed field', () => {
+  const run = field(25, 'safety')
+  const game = challengeGame(run, 'quickTap')!
+  const players = challengePlayers(run, game)
+  const { gained, singleTap } = players.reduce(
+    (counts, player, index) => {
+      if (player.isHuman) return counts
+      const oneFinger = simulateMinigameAiScore({
+        gameKey: game.key,
+        seed: challengeSeed(run),
+        playerId: player.contestantId,
+        participantIndex: index,
+        profile: player.competitionProfile,
+        timeLimitMs: game.timeLimitMs,
+      })
+      expect(player.precomputedScore).toBeGreaterThanOrEqual(oneFinger)
+      if (player.precomputedScore > oneFinger) counts.gained += 1
+      else counts.singleTap += 1
+      return counts
+    },
+    { gained: 0, singleTap: 0 }
+  )
+  expect(gained).toBeGreaterThan(0)
+  expect(singleTap).toBeGreaterThan(0)
+  const scores = scoreField(run, game, { score: 427 })
+  for (const player of players) {
+    expect(scores.find((entry) => entry.contestantId === player.contestantId)?.score).toBe(
+      player.isHuman ? 427 : player.precomputedScore
+    )
+  }
 })
 
 it('honors a reported last place when a game omits the middle placements', () => {

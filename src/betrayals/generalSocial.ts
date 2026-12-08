@@ -8,7 +8,7 @@ import {
   type DayMeeting,
   type SecretMeetingAgenda,
 } from './dayMeetings.ts'
-import type { CastleAlliance, CommandToken, Run, SocialEntry } from './run.ts'
+import type { CastleAlliance, CommandToken, Phase, Run, SocialEntry } from './run.ts'
 import { mulberry32, seededPick } from '../store/rng.ts'
 import { ALLIANCE_LIMITS } from '../social/reality/allianceIdentity.ts'
 import {
@@ -69,6 +69,24 @@ export function generalSocialOpen(
   )
 }
 
+export function generalSocialMoveLimit(
+  entries: readonly SocialEntry[],
+  actorId: string,
+  day: number,
+  phase: Phase,
+  kind: GeneralSocialMove
+): 'Already used today.' | 'Already used this phase.' | undefined {
+  if (kind === 'secret-meeting' || kind === 'found-alliance') return
+  const used = entries.some(
+    (entry) =>
+      entry.day === day &&
+      entry.actorId === actorId &&
+      entry.kind === kind &&
+      (kind !== 'consult-alliance' || entry.meeting?.phase === phase)
+  )
+  if (used) return kind === 'consult-alliance' ? 'Already used this phase.' : 'Already used today.'
+}
+
 export function consultableAlliances(
   entries: readonly SocialEntry[],
   actorId: string,
@@ -125,18 +143,22 @@ function foundAlliance(run: Run, guestIds: readonly string[]): SocialEntry | und
     run.social,
     new Set(run.seats.filter(({ exit }) => !exit).map(({ id }) => id))
   )
+  if (overAllianceLimit(groups, actorId)) return
+  const declinedIds = guestIds.filter((id) => !inviteAccepted(run, groups, memberIds, id))
+  const acceptedGuests = guestIds.filter((id) => !declinedIds.includes(id))
+  const accepted = acceptedGuests.length > 0
+  const joined = accepted ? [actorId, ...acceptedGuests] : memberIds
   if (
-    overAllianceLimit(groups, actorId) ||
+    accepted &&
     groups.some(
       (group) =>
-        group.memberIds.length === memberIds.length &&
-        memberIds.every((id) => group.memberIds.includes(id))
+        group.memberIds.length === joined.length &&
+        joined.every((id) => group.memberIds.includes(id))
     )
   )
     return
-  const declinedIds = guestIds.filter((id) => !inviteAccepted(run, groups, memberIds, id))
   const name = run.seats.find(({ id }) => id === actorId)?.name ?? 'Castle'
-  const conclave = guestIds.every((id) => isKnownConclaveTeammate(run, id))
+  const conclave = accepted && acceptedGuests.every((id) => isKnownConclaveTeammate(run, id))
   return {
     day: run.day,
     actorId,
@@ -146,10 +168,10 @@ function foundAlliance(run: Run, guestIds: readonly string[]): SocialEntry | und
       id: `castle-alliance:${run.revision}`,
       name: `${name}'s alliance`,
       leaderId: actorId,
-      memberIds,
+      memberIds: joined,
       ...(conclave ? { conclave: true } : {}),
     },
-    accepted: declinedIds.length === 0,
+    accepted,
     declinedIds,
   }
 }
@@ -283,13 +305,7 @@ export function applyGeneralSocialMove(
     return run
   const actorId = run.humanId
   const active = new Set(run.seats.filter(({ exit }) => !exit).map(({ id }) => id))
-  if (
-    !active.has(actorId) ||
-    (kind !== 'secret-meeting' &&
-      run.social.some(
-        (entry) => entry.day === run.day && entry.actorId === actorId && entry.kind === kind
-      ))
-  )
+  if (!active.has(actorId) || generalSocialMoveLimit(run.social, actorId, run.day, run.phase, kind))
     return run
   if (kind === 'group-chat' || kind === 'found-alliance') {
     const minimum =
@@ -327,22 +343,26 @@ export function applyGeneralSocialMove(
       (candidate) => candidate.id === details.allianceId
     )
     const subjectId = details.subjectId
-    if (!group || (subjectId && (!active.has(subjectId) || group.memberIds.includes(subjectId))))
-      return run
+    if (!group) return run
+    const candidates = eligibleBanishmentTargets(run, actorId).filter(
+      (id) => !group.memberIds.includes(id)
+    )
+    const askingAboutImmunity =
+      kind === 'consult-alliance' &&
+      subjectId !== undefined &&
+      subjectId === run.immunityId &&
+      active.has(subjectId) &&
+      !group.memberIds.includes(subjectId)
     if (
-      kind === 'sway-alliance' &&
-      (!allianceVoteWindow(run.phase) ||
-        !subjectId ||
-        !eligibleBanishmentTargets(run, actorId).includes(subjectId))
+      (subjectId && !candidates.includes(subjectId) && !askingAboutImmunity) ||
+      (kind === 'sway-alliance' && (!allianceVoteWindow(run.phase) || !subjectId))
     )
       return run
     const meeting: DayMeeting = {
       id: `meeting:${run.revision}`,
       participantIds: group.memberIds.slice(),
+      ...(kind === 'consult-alliance' ? { phase: run.phase } : {}),
     }
-    const candidates = eligibleBanishmentTargets(run, actorId).filter(
-      (id) => !group.memberIds.includes(id)
-    )
     const leadership = group.leaderId === actorId ? 0.08 : group.coLeaderId === actorId ? 0.04 : 0
     entries = group.memberIds
       .filter((id) => id !== actorId)

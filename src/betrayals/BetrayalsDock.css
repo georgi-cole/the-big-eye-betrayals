@@ -225,11 +225,9 @@
 }
 
 .betrayals-dock__play.betrayals-skip-button {
-  --betrayals-skip-padding: 0.15rem 0.2rem;
-}
-
-.betrayals-skip-button .betrayals-dock__play-label {
-  font: inherit;
+  height: 44px;
+  min-height: 44px;
+  --betrayals-skip-padding: 0 1px;
 }
 
 .betrayals-dock .betrayals-dock__side[aria-expanded='true'] .betrayals-dock__icon-frame svg,

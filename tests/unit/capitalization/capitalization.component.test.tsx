@@ -131,60 +131,65 @@ describe('Capitalization component', () => {
     expect(screen.getByText('Globe spin')).toBeInTheDocument();
   });
 
-  it('keeps every Back 2 the Game contestant active through all nine questions', () => {
-    const onFinish = vi.fn();
-    const battleBackParticipants = participants.slice(0, 3);
+  it.each(['battleBack', 'challenge'] as const)(
+    'keeps every %s contestant active through all nine questions',
+    (context) => {
+      const onFinish = vi.fn()
+      const challengeParticipants =
+        context === 'battleBack' ? participants.slice(0, 3) : participants
 
-    render(
-      <Capitalization
-        seed={44}
-        participants={battleBackParticipants}
-        onFinish={onFinish}
-        context="battleBack"
-      />,
-    );
+      render(
+        <Capitalization
+          seed={44}
+          participants={challengeParticipants}
+          onFinish={onFinish}
+          context={context}
+        />
+      )
 
-    expect(
-      screen.getByText(/every return candidate plays all nine questions/i),
-    ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Start Back 2 the Game' }));
-
-    for (let question = 1; question <= 9; question += 1) {
-      act(() => {
-        vi.advanceTimersByTime(2700);
-      });
-
-      expect(screen.getByLabelText('Capital city answer')).not.toBeDisabled();
-      fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
-
-      if (question === 3 || question === 6) {
+      if (context === 'battleBack') {
         expect(
-          screen.getByText(/all contestants remain in play/i),
-        ).toBeInTheDocument();
-        expect(screen.getAllByText(/^In play/)).toHaveLength(3);
-        expect(screen.queryByText(/Out Q\d+/)).not.toBeInTheDocument();
-        expect(screen.queryByText(/^Eliminated$/)).not.toBeInTheDocument();
+          screen.getByText(/every return candidate plays all nine questions/i)
+        ).toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: 'Start Back 2 the Game' }))
       }
 
-      if (question < 9) {
-        fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+      for (let question = 1; question <= 9; question += 1) {
+        act(() => {
+          vi.advanceTimersByTime(2700)
+        })
+
+        expect(screen.getByLabelText('Capital city answer')).not.toBeDisabled()
+        fireEvent.click(screen.getByRole('button', { name: 'Skip' }))
+
+        if (question === 3 || question === 6) {
+          expect(screen.getByText(/all contestants remain in play/i)).toBeInTheDocument()
+          expect(screen.getAllByText(/^In play/)).toHaveLength(challengeParticipants.length)
+          expect(screen.queryByText(/Out Q\d+/)).not.toBeInTheDocument()
+          expect(screen.queryByText(/^Eliminated$/)).not.toBeInTheDocument()
+        }
+
+        if (question < 9) {
+          fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+        }
       }
+
+      expect(screen.queryByText('Crown LOH')).not.toBeInTheDocument()
+      const summary =
+        context === 'battleBack' ? /won the right to return to the game/i : /wins the challenge/i
+      expect(screen.getByText(summary)).toBeInTheDocument()
+      expect(screen.getAllByText(/\/9 correct/)).toHaveLength(challengeParticipants.length)
+
+      fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+
+      expect(onFinish).toHaveBeenCalledTimes(1)
+      const { rawResults, authoritativeWinnerId, authoritativeRankedIds } =
+        onFinish.mock.calls[0][2]
+      if (context === 'challenge') {
+        expect(authoritativeRankedIds).toEqual(expect.arrayContaining(challengeParticipants.map(({ id }) => id)))
+      }
+      expect(Object.keys(rawResults)).toHaveLength(challengeParticipants.length)
+      expect(rawResults[authoritativeWinnerId]).toBe(Math.max(...Object.values<number>(rawResults)))
     }
-
-    expect(screen.queryByText('Crown LOH')).not.toBeInTheDocument();
-    expect(screen.getByText(/won the right to return to the game/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/\/9 correct/)).toHaveLength(3);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-
-    expect(onFinish).toHaveBeenCalledTimes(1);
-    expect(onFinish.mock.calls[0][2]).toMatchObject({
-      authoritativeWinnerId: expect.any(String),
-      rawResults: expect.objectContaining({
-        human: expect.any(Number),
-        'ai-1': expect.any(Number),
-        'ai-2': expect.any(Number),
-      }),
-    });
-  });
-});
+  )
+})

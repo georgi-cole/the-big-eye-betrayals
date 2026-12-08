@@ -247,6 +247,29 @@ describe('Betrayals Store journeys', () => {
     expect(openLooks).toHaveBeenCalledOnce()
   })
 
+  it('shows why a funded wallet cannot buy a Night Shield before the vote', () => {
+    const buyShield = vi.fn()
+    render(
+      <BetrayalsStore
+        profileId="profile-a"
+        initialSection="items"
+        balance={55_350}
+        shield={{
+          available: false,
+          price: 3_000,
+          active: false,
+          reason: 'Come back after today’s Round Table ends.',
+        }}
+        onBuyShield={buyShield}
+      />
+    )
+    expect(screen.getByText('Come back after today’s Round Table ends.')).toBeVisible()
+    const unavailable = screen.getByRole('button', { name: 'Unavailable' })
+    expect(unavailable).toBeDisabled()
+    fireEvent.click(unavailable)
+    expect(buyShield).not.toHaveBeenCalled()
+  })
+
   it('retains owned states and disables repeat permanent purchases', () => {
     Object.assign(commerce, {
       vip: true,

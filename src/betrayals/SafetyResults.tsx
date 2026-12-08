@@ -94,7 +94,7 @@ export function SafetyResults({
         {chainOfGreed ? (
           <p>
             {t(
-              "Finish order follows survival and immunity in Solo Rush. Round bank shows points banked in each guest's last round."
+              "The highest final-round bank wins. Other places follow elimination order. Banks are shown for each guest's last round."
             )}
           </p>
         ) : finishOrderDiffers ? (
