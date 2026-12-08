@@ -1,5 +1,7 @@
 import type { VaultCrackerEnginePhase, VaultCrackerRuntimeState } from './types';
 
+export const VAULT_OPEN_ANIMATION_MS = 1_500;
+
 export function isInteractivePhase(phase: VaultCrackerEnginePhase): boolean {
   return phase === 'idle' || phase === 'active' || phase === 'failAnimating';
 }

@@ -1,3 +1,4 @@
+import { memo, useEffect } from 'react'
 import {
   AbsoluteFill,
   Easing,
@@ -9,6 +10,7 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from 'remotion'
+import { preloadImages } from '../utils/preloadImages'
 import {
   SEASON_INTRO_SCORE_FILES,
   SEASON_INTRO_SHORT_TOUR,
@@ -59,8 +61,7 @@ function Atmosphere({ outside }: { outside: boolean }) {
                 key={index}
                 className="betrayals-intro-rain"
                 style={{
-                  left: drop.x - y * 0.065,
-                  top: y,
+                  transform: `translate(${drop.x - y * 0.065}px, ${y}px) rotate(8deg)`,
                   height: drop.height,
                   opacity: drop.opacity,
                 }}
@@ -72,8 +73,7 @@ function Atmosphere({ outside }: { outside: boolean }) {
               key={index}
               className="betrayals-intro-dust"
               style={{
-                left: mote.x + Math.sin(frame * 0.033 + index) * 16,
-                top: mote.y - frame * (0.28 + (index % 3) * 0.16),
+                transform: `translate(${mote.x + Math.sin(frame * 0.033 + index) * 16}px, ${mote.y - frame * (0.28 + (index % 3) * 0.16)}px)`,
                 opacity: mote.opacity * (0.65 + Math.sin(frame * 0.05 + index) * 0.35),
               }}
             />
@@ -193,6 +193,9 @@ function Shot({
             roomPortraits[room].map((slot, index) => {
               const guest = roomCast[index]
               const cue = shadowCues.find((entry) => entry.slot === index)
+              const age = cue
+                ? (frame - portraitFractureFrame(shot, cue, short)) * (short ? 1.7 : 1)
+                : -1
               return (
                 guest && (
                   <Portrait
@@ -206,11 +209,9 @@ function Shot({
                         : undefined
                     }
                     fracture={cue}
-                    fractureAge={
-                      cue
-                        ? (frame - portraitFractureFrame(shot, cue, short)) * (short ? 1.7 : 1)
-                        : -1
-                    }
+                    // Reuse the artwork before the strike and once the glass and frame have settled.
+                    fractureAge={livePlayback ? Math.max(-5, Math.min(age, 48)) : age}
+                    livePlayback={livePlayback}
                   />
                 )
               )
@@ -237,13 +238,14 @@ function Shot({
   )
 }
 
-function Portrait({
+const Portrait = memo(function Portrait({
   assetBase,
   guest,
   slot: [left, top, width],
   captionOpacity,
   fracture,
   fractureAge,
+  livePlayback,
 }: {
   assetBase: string
   guest: IntroPortrait
@@ -251,6 +253,7 @@ function Portrait({
   captionOpacity?: number
   fracture?: PortraitFractureCue
   fractureAge: number
+  livePlayback: boolean
 }) {
   return (
     <figure className="betrayals-intro-portrait" style={{ left, top, width }}>
@@ -259,6 +262,7 @@ function Portrait({
         cue={fracture}
         age={fractureAge}
         portrait={guest.portrait}
+        livePlayback={livePlayback}
       />
       <figcaption
         className={captionOpacity === undefined ? undefined : 'betrayals-intro-engraving'}
@@ -271,7 +275,7 @@ function Portrait({
       </figcaption>
     </figure>
   )
-}
+})
 
 function Title({ seasonNumber, short }: { seasonNumber: number; short: boolean }) {
   const frame = useCurrentFrame()
@@ -303,6 +307,17 @@ export function BetrayalsSeasonIntro({
   const { durationInFrames } = useVideoConfig()
   const tour = cut === 'short' ? SEASON_INTRO_SHORT_TOUR : SEASON_INTRO_TOUR
   const scoreFade = cut === 'short' ? 24 : 36
+
+  useEffect(() => {
+    if (!livePlayback || cut === 'castle-tour') return
+    // Load the small shared overlays before the first portrait is struck.
+    const glass = new Set(roomHauntings.flatMap(({ cues }) => cues.map((cue) => cue.glass)))
+    preloadImages(
+      Array.from(glass, (pattern) => assetBase + `glass-${pattern}.webp`),
+      'low'
+    )
+  }, [assetBase, cut, livePlayback])
+
   return (
     <AbsoluteFill className="betrayals-intro-film" data-cut={cut}>
       {!livePlayback && (

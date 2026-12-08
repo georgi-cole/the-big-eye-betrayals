@@ -517,6 +517,24 @@ describe('recordHintUsed reducer', () => {
     const after = store.getState().glassBridge.progress;
     expect(after).toEqual(before);
   });
+
+  it('keeps the existing penalty when a saved player has one hint left', () => {
+    const saved = startGame(['user', 'ai-1']).getState().glassBridge;
+    const previous = {
+      ...saved,
+      progress: {
+        ...saved.progress,
+        user: { ...saved.progress.user, hintsUsed: undefined, hintPenaltyMs: 60_000 },
+      },
+    };
+
+    const hint = recordHintUsed({ playerId: 'user' });
+    const updated = glassBridgeReducer(previous, hint);
+
+    expect(updated.progress.user.hintsUsed).toBe(3);
+    expect(updated.progress.user.hintPenaltyMs).toBe(70_000);
+    expect(glassBridgeReducer(updated, hint)).toBe(updated);
+  });
 });
 
 describe('The Crystal Path state — complete game', () => {

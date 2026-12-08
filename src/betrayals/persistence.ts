@@ -31,6 +31,8 @@ import {
   eligibleCastleRole,
 } from './castleRoles.ts'
 import type { CastleRoleId } from './castleRoles.ts'
+import { isRoleStrategyId, roleStrategyRole } from './roleStrategyRules.ts'
+import { validRoleAdvice } from './roleJudgment.ts'
 import { initializeSocialWallets } from './socialResources.ts'
 import { validSeasonCheckpoint, type SeasonRewards } from './seasonRewards.ts'
 import { CASTLE_PERIODS, CASTLE_SCENES } from './castleLifeBank.ts'
@@ -291,17 +293,31 @@ function validTablePressure(entries: unknown[], ids: Set<string>, day: number) {
   return true
 }
 
-function validIncomingResponses(value: unknown, day: number): boolean {
+function validIncomingResponses(value: unknown, day: number, ids: Set<string>): boolean {
   if (value === undefined) return true
   const responses = asObject(value)
   return Boolean(
     responses &&
     Object.entries(responses).every(([id, answer]) => {
+      const roleRequest = /^([1-9]\d*):castle-role-request:([^:]+):([a-z0-9-]+)$/.exec(id)
+      if (roleRequest)
+        return (
+          Number(roleRequest[1]) <= day &&
+          ids.has(roleRequest[2]) &&
+          isRoleStrategyId(roleRequest[3]) &&
+          INCOMING_ANSWERS.some((valid) => answer === valid)
+        )
       const match =
         /^([1-9]\d*):(social:[12]|after-immunity:[12]|round-table:1|shield-(?:question|request)|shield-note:[1-9]\d*|(?:table-aftermath|quiet-castle):[1-9]\d*)$/.exec(
           id
         )
-      return match && Number(match[1]) <= day && INCOMING_ANSWERS.some((valid) => answer === valid)
+      return (
+        match &&
+        Number(match[1]) <= day &&
+        (INCOMING_ANSWERS.some((valid) => answer === valid) ||
+          (answer === 'countered' &&
+            (match[2].startsWith('social:') || match[2].startsWith('after-immunity:'))))
+      )
     })
   )
 }
@@ -328,6 +344,17 @@ function validBetrayerConfrontations(value: unknown, known: unknown, humanId: st
   })
 }
 
+function validMediumReturnAdvice(entry: Record<string, unknown>, ids: Set<string>) {
+  if (entry.roleStrategyReturnReason === undefined) return true
+  const reason = asObject(entry.roleStrategyReturnReason)
+  if (entry.roleStrategyId !== 'medium-consult' || !reason) return false
+  if (reason.kind === 'wait')
+    return entry.suspectId === undefined && entry.roleStrategyReply === 'consider'
+  if (typeof entry.suspectId !== 'string' || entry.suspectId === entry.recipientId) return false
+  if (reason.kind === 'record') return typeof reason.caseId === 'string' && ids.has(reason.caseId)
+  return reason.kind === 'ally' || reason.kind === 'trust' || reason.kind === 'only'
+}
+
 function validRoleDisclosures(
   entries: unknown[],
   ids: Set<string>,
@@ -341,8 +368,132 @@ function validRoleDisclosures(
   const direct = new Map<string, number>()
   const informed = new Set<string>()
   const relayed = new Set<string>()
+  const doctorClaims = new Map<string, number>()
+  const strategies = new Set<string>()
   for (const value of entries) {
     const entry = asObject(value)
+    if (
+      entry?.kind === 'ask-special-role' &&
+      entry.actorId === humanId &&
+      entry.roleClaim === 'doctor' &&
+      typeof entry.recipientId === 'string' &&
+      onOrBefore(entry.day, day)
+    ) {
+      doctorClaims.set(entry.recipientId, entry.day)
+    }
+    if (
+      entry?.kind === 'request-doctor-ward' ||
+      entry?.kind === 'share-extrasense-reading' ||
+      entry?.kind === 'answer-extrasense-question'
+    ) {
+      const { actorId, recipientId, suspectId, roleReadingNight, roleReadingHasRole } = entry
+      if (
+        !onOrBefore(entry.day, day) ||
+        actorId !== humanId ||
+        typeof recipientId !== 'string' ||
+        recipientId === humanId ||
+        typeof suspectId !== 'string' ||
+        !ids.has(recipientId) ||
+        !ids.has(suspectId) ||
+        entry.alliance !== undefined ||
+        entry.meeting !== undefined
+      )
+        return false
+      if (entry.kind === 'request-doctor-ward') {
+        const claimed = doctorClaims.get(recipientId)
+        if (
+          claimed === undefined ||
+          claimed > entry.day ||
+          (entry.roleStrategyJudgment !== undefined &&
+            !validRoleAdvice(entry.roleStrategyJudgment, ids))
+        )
+          return false
+        continue
+      }
+      const revealed = direct.get(recipientId)
+      if (card?.roleId !== 'extrasense' || revealed === undefined || revealed > entry.day)
+        return false
+      if (
+        entry.kind === 'answer-extrasense-question' &&
+        roleReadingNight === undefined &&
+        roleReadingHasRole === undefined &&
+        (entry.roleQuestionReply === 'unchecked' ||
+          entry.roleQuestionReply === 'pass' ||
+          entry.roleQuestionReply === 'consider')
+      )
+        continue
+      const readings = Array.isArray(card.extrasenseReadings)
+        ? card.extrasenseReadings
+        : [card.used]
+      if (
+        !onOrBefore(roleReadingNight, entry.day) ||
+        typeof roleReadingHasRole !== 'boolean' ||
+        !readings.some((raw) => {
+          const reading = asObject(raw)
+          return (
+            reading?.day === roleReadingNight &&
+            reading.targetId === suspectId &&
+            reading.hasRole === roleReadingHasRole
+          )
+        })
+      )
+        return false
+      continue
+    }
+    if (entry?.kind === 'castle-role-strategy') {
+      const {
+        actorId,
+        recipientId,
+        suspectId,
+        roleStrategyId,
+        roleStrategyReply,
+        roleStrategyFulfilledDay,
+        roleStrategySurveyBetrayer,
+      } = entry
+      if (
+        !onOrBefore(entry.day, day) ||
+        actorId !== humanId ||
+        typeof recipientId !== 'string' ||
+        recipientId === humanId ||
+        !ids.has(recipientId) ||
+        (suspectId !== undefined && (typeof suspectId !== 'string' || !ids.has(suspectId))) ||
+        !isRoleStrategyId(roleStrategyId) ||
+        card?.roleId !== roleStrategyRole(roleStrategyId) ||
+        !validMediumReturnAdvice(entry, ids) ||
+        (entry.roleStrategyJudgment !== undefined &&
+          (roleStrategyId === 'medium-consult' ||
+            !validRoleAdvice(entry.roleStrategyJudgment, ids))) ||
+        entry.alliance !== undefined ||
+        entry.meeting !== undefined ||
+        (roleStrategyFulfilledDay !== undefined &&
+          (roleStrategyReply !== 'promise' ||
+            !onOrBefore(roleStrategyFulfilledDay, day) ||
+            roleStrategyFulfilledDay < entry.day))
+      )
+        return false
+      if (roleStrategyId === 'columbus-share') {
+        const survey = asObject(card.used)
+        if (
+          roleStrategyReply !== undefined ||
+          typeof roleStrategySurveyBetrayer !== 'boolean' ||
+          survey?.roleId !== 'columbus' ||
+          !onOrBefore(survey.day, entry.day) ||
+          survey.hasBetrayer !== roleStrategySurveyBetrayer
+        )
+          return false
+      } else if (
+        roleStrategySurveyBetrayer !== undefined ||
+        (roleStrategyReply !== 'consider' &&
+          roleStrategyReply !== 'promise' &&
+          roleStrategyReply !== 'decline')
+      ) {
+        return false
+      }
+      const key = JSON.stringify([entry.day, recipientId, roleStrategyId])
+      if (strategies.has(key)) return false
+      strategies.add(key)
+      continue
+    }
     if (entry?.kind !== 'reveal-castle-role' && entry?.kind !== 'castle-role-rumor') continue
     const { actorId, recipientId, disclosedRole } = entry
     if (
@@ -1077,7 +1228,8 @@ function validCastleRoles(
     if (card.status !== 'ready' && card.status !== 'used' && card.status !== 'retired') return false
 
     const startingBetrayer = CASTLE_ROLE_CATALOG[card.roleId].faction === 'betrayer'
-    const usedDay = asObject(card.used)?.day
+    const used = asObject(card.used)
+    const usedDay = used?.day
     if (
       (card.status === 'retired' && startingBetrayer) ||
       betrayers.has(card.guestId) !== (startingBetrayer || card.status === 'retired') ||
@@ -1113,6 +1265,32 @@ function validCastleRoles(
           card.passedDay === usedDay))
     ) {
       return false
+    }
+    if (card.extrasenseReadings !== undefined) {
+      const { extrasenseReadings } = card
+      if (
+        card.roleId !== 'extrasense' ||
+        !used ||
+        !Array.isArray(extrasenseReadings) ||
+        !extrasenseReadings.length ||
+        extrasenseReadings.length > day
+      )
+        return false
+      let beforeDay = day + 1
+      for (const [index, raw] of extrasenseReadings.entries()) {
+        const reading = asObject(raw)
+        if (
+          !reading ||
+          !validCastleRoleDay(reading.day, beforeDay - 1) ||
+          !validCastleRoleUse(reading, 'extrasense', card.guestId, seats, day) ||
+          (index === 0 &&
+            (reading.day !== usedDay ||
+              reading.targetId !== used.targetId ||
+              reading.hasRole !== used.hasRole))
+        )
+          return false
+        beforeDay = reading.day
+      }
     }
     roles.push(card.roleId)
     guests.add(card.guestId)
@@ -1485,7 +1663,7 @@ function isRun(value: unknown): value is Run {
       (Array.isArray(item.challengeHistory) &&
         item.challengeHistory.every((key) => typeof key === 'string'))) &&
     validEngagement(item.engagement, ids, item.day) &&
-    validIncomingResponses(item.incomingResponses, item.day) &&
+    validIncomingResponses(item.incomingResponses, item.day, ids) &&
     (item.activity === undefined ||
       (Array.isArray(item.activity) &&
         item.activity.every((value) => {

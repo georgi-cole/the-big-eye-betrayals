@@ -434,6 +434,8 @@ export default function HouseOfDarknessComp({
     [playComplete, resolvedIds, revealAfterTransition]
   )
 
+  const roundAiDifficulty =
+    gameMode === 'endless' && aiDifficulty === 'competitive' ? 'endless' : aiDifficulty
   const simulateAiRound = useCallback(
     (
       player: ContestantState,
@@ -454,7 +456,7 @@ export default function HouseOfDarknessComp({
         baseAbility: aiProfiles[player.id]?.sessionAbility ?? 55,
         round: simulatedRound,
         health: player.health,
-        difficulty: aiDifficulty,
+        difficulty: roundAiDifficulty,
       })
       const choice = chooseHouseOfDarknessAiCharm({
         playerId: player.id,
@@ -486,7 +488,7 @@ export default function HouseOfDarknessComp({
         tournamentSeed: sessionSeed,
         sessionAbility: aiAbility,
         charm,
-        difficulty: aiDifficulty,
+        difficulty: roundAiDifficulty,
         recentMistakes:
           player.completedRounds > 0 ? player.totalMistakes / player.completedRounds : undefined,
       })
@@ -556,7 +558,7 @@ export default function HouseOfDarknessComp({
         },
       }
     },
-    [aiDifficulty, aiProfiles, alliances, relationships, sessionSeed]
+    [aiProfiles, alliances, relationships, roundAiDifficulty, sessionSeed]
   )
 
   const simulateAfterHumanDeath = useCallback(

@@ -81,6 +81,18 @@ import type { SocialResources } from './socialResources'
 import '../components/SocialPanelV2/SocialPanelV2.css'
 import '../components/SocialPanelV2/RecentActivity.css'
 import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
+import {
+  isRoleFollowUpAction,
+  roleFollowUpCards,
+  roleReadingChoices,
+  roleReplyChoices,
+} from './roleFollowUpCards'
+import type { RoleActionId } from './roleFollowUpCards'
+import type { RoleCoordinationMove, roleFollowUpFor } from './roleCoordination'
+import { roleAdviceCopy } from './roleJudgmentCopy'
+import type { RoleStrategyId } from './roleStrategyRules'
+import { mediumReturnOpinionCopy } from './mediumReturnOpinion'
+import { roleStrategyTitle } from './roleStrategyRules'
 import './betrayals-social.css'
 
 function roleQuestionAction(t: (key: string) => string) {
@@ -296,7 +308,7 @@ const filters = [
   { id: 'intel', label: 'Intel' },
 ] as const
 type Filter = (typeof filters)[number]['id']
-type MoveId = SocialEntry['kind'] | InvestigationMove
+type MoveId = SocialEntry['kind'] | InvestigationMove | RoleActionId
 const seasonEndedHint = 'The season has ended. You can still browse your relationships.'
 const shieldActions: readonly SocialEntry['kind'][] = [
   'promise-shield',
@@ -369,6 +381,8 @@ type Props = {
   nightShieldCount?: number
   publicNightShieldWinnerIds?: readonly string[]
   roleQuestionGuests?: readonly string[]
+  roleFollowUp?: (guestId: string) => ReturnType<typeof roleFollowUpFor>
+  onRoleFollowUp?: (guestId: string, move: RoleCoordinationMove) => void
   moveKinds?: readonly SocialEntry['kind'][]
   betrayerContactIds?: readonly string[]
   voteTargetIds?: readonly string[]
@@ -414,6 +428,20 @@ function exchangeText(
   const outgoing = entry.actorId === actorId
   const person = label(outgoing ? entry.recipientId : entry.actorId)
   const subject = label(entry.suspectId)
+  function advisorReply(id: RoleStrategyId) {
+    const advice = entry.roleStrategyJudgment
+    if (!advice) return
+    const reply = roleAdviceCopy(id, advice, entry.recipientId)
+      .map((line) =>
+        t(line, {
+          subject: advice.subjectId ? label(advice.subjectId) : '',
+          previous: advice.previousId ? label(advice.previousId) : '',
+          alternative: advice.alternativeId ? label(advice.alternativeId) : '',
+        })
+      )
+      .join(' ')
+    return t('{person} says, "{reply}"', { person, reply })
+  }
   switch (entry.kind) {
     case 'table-pressure':
       return t(
@@ -455,6 +483,77 @@ function exchangeText(
         person,
         role: t(CASTLE_ROLE_CATALOG[claim].title),
       })
+    }
+    case 'share-extrasense-reading':
+    case 'answer-extrasense-question':
+      if (entry.roleReadingNight)
+        return t('You shared your Night {day} reading on {subject} with {person}. {result}.', {
+          day: entry.roleReadingNight,
+          subject,
+          person,
+          result: t(entry.roleReadingHasRole ? 'Has a Castle Role' : 'No Castle Role detected'),
+        })
+      if (entry.roleQuestionReply === 'unchecked')
+        return t("You told {person} you haven't checked {subject}.", { person, subject })
+      if (entry.roleQuestionReply === 'consider')
+        return t('You told {person} you would consider checking {subject}.', { person, subject })
+      return t('You kept your reading private with {person}.', { person })
+    case 'request-doctor-ward':
+      return (
+        advisorReply('doctor-ward') ??
+        t('You asked {contact} to protect {guest} tonight.', {
+          contact: person,
+          guest: subject,
+        })
+      )
+    case 'castle-role-strategy': {
+      const lines: string[] = []
+      const advice = entry.roleStrategyJudgment
+      if (entry.roleStrategySurveyBetrayer !== undefined)
+        lines.push(
+          t(
+            entry.roleStrategySurveyBetrayer
+              ? 'You told {person} that your survey found at least one Betrayer.'
+              : 'You told {person} that your survey found no Betrayers.',
+            { person }
+          )
+        )
+      const reply = entry.roleStrategyId && advisorReply(entry.roleStrategyId)
+      if (reply) lines.push(reply)
+      const reason = entry.roleStrategyReturnReason
+      if (reason)
+        lines.push(
+          t('{person} says, "{reply}"', {
+            person,
+            reply: t(mediumReturnOpinionCopy(reason), {
+              subject,
+              target: reason.kind === 'record' ? label(reason.caseId) : '',
+            }),
+          })
+        )
+      if (entry.roleStrategyReply === 'promise') {
+        lines.push(
+          entry.suspectId && entry.suspectId !== entry.recipientId
+            ? t('Pledge to {person} about {subject}.', { person, subject })
+            : t('Pledge made to {person}.', { person })
+        )
+      } else if (
+        entry.roleStrategyReply === 'decline' &&
+        !(entry.roleStrategyId === 'introvert-arrange' && advice?.reaction === 'hold')
+      ) {
+        lines.push(t('You declined the plan suggested by {person}.', { person }))
+      } else if (!reason && !advice && entry.roleStrategySurveyBetrayer === undefined) {
+        lines.push(
+          entry.roleStrategyId === 'introvert-arrange' && entry.suspectId === undefined
+            ? t('You asked {person} to check in through the Inbox.', { person })
+            : entry.suspectId && entry.suspectId !== entry.recipientId
+              ? t('You and {person} discussed {subject}.', { person, subject })
+              : t('Discussed with {person}.', { person })
+        )
+      }
+      if (entry.roleStrategyFulfilledDay !== undefined)
+        lines.push(t('Pledge kept on Day {day}.', { day: entry.roleStrategyFulfilledDay }))
+      return lines.join(' ')
     }
     case 'reveal-castle-role': {
       const role = entry.disclosedRole ? t(CASTLE_ROLE_CATALOG[entry.disclosedRole].title) : ''
@@ -793,6 +892,7 @@ function CastleWire({
       latest.kind,
       latest.suspectId,
       latest.accepted,
+      latest.roleStrategyFulfilledDay,
     ].join(':')
   const repliesByMeeting = new Map<string, SocialEntry[]>()
   for (const note of notes) {
@@ -853,6 +953,15 @@ function CastleWire({
               )
               const allianceAction =
                 entry.allianceChange && allianceActionCards[entry.allianceChange]
+              const roleAction =
+                entry.kind === 'castle-role-strategy' && entry.roleStrategyId
+                  ? roleStrategyTitle(entry.roleStrategyId)
+                  : entry.kind === 'request-doctor-ward'
+                    ? 'Ask for protection'
+                    : entry.kind === 'share-extrasense-reading' ||
+                        entry.kind === 'answer-extrasense-question'
+                      ? 'Extrasense readings'
+                      : undefined
               const group =
                 !showHistory && entry.kind === 'group-chat' && entry.actorId === actorId
                   ? notes
@@ -878,15 +987,17 @@ function CastleWire({
                     }
                     aria-hidden="true"
                   >
-                    {action?.icon ?? allianceAction?.icon}
+                    {action?.icon ?? allianceAction?.icon ?? (roleAction && '✧')}
                   </span>
                   <span className="ra-entry__body">
                     <span className="ra-entry__action-tag">
                       {action
                         ? t(action.title)
-                        : entry.kind === 'table-pressure'
-                          ? t('Round Table')
-                          : allianceAction && t(allianceAction.execute)}
+                        : roleAction
+                          ? t(roleAction)
+                          : entry.kind === 'table-pressure'
+                            ? t('Round Table')
+                            : allianceAction && t(allianceAction.execute)}
                     </span>
                     <span className="ra-entry__narrative">
                       {meetingReplies?.length
@@ -954,6 +1065,8 @@ export function BetrayalsSocialPanel({
   nightShieldCount = 0,
   publicNightShieldWinnerIds = [],
   roleQuestionGuests = [],
+  roleFollowUp,
+  onRoleFollowUp,
   moveKinds = socialMoveKinds({ phase }),
   betrayerContactIds = [],
   voteTargetIds,
@@ -984,6 +1097,7 @@ export function BetrayalsSocialPanel({
   const [selectedAction, setSelectedAction] = useState<MoveId | undefined>(initialAction)
   const [investigationInput, setInvestigationInput] = useState<InvestigationInput>({})
   const [target, setTarget] = useState<string>()
+  const [pickedRoleOption, setPickedRoleOption] = useState<string>()
   const [offerCondition, setOfferCondition] = useState(false)
   const [filter, setFilter] = useState<Filter>('all')
   const contacts: Player[] = prospects
@@ -995,6 +1109,7 @@ export function BetrayalsSocialPanel({
       status: 'active',
     }))
   const peer = contacts.find(({ id }) => id === contactId)
+  const peerFollowUp = peer && hasDramaMode && onRoleFollowUp && roleFollowUp?.(peer.id)
   const eligible = contacts.filter(({ id }) => id !== peer?.id)
   const profile = peer && investigation?.profile(peer.id)
   const donor = dayContext?.donors.find(({ id }) => id === peer?.id)
@@ -1074,14 +1189,17 @@ export function BetrayalsSocialPanel({
         )
         .map((id) => ({ id, ...investigationMoves[id], category: 'strategic' as const }))
     : []
-  const phaseActions = [...ordinaryActions, ...intelActions]
+  const roleCards = peer && peerFollowUp ? roleFollowUpCards(peerFollowUp, peer.name, label, t) : []
+  const phaseActions = [...roleCards, ...ordinaryActions, ...intelActions]
   const inFilter = (action: (typeof phaseActions)[number], category: Filter) =>
     category === 'all' ||
     (isInvestigationMove(action.id)
       ? category === 'intel'
-      : isNightShieldMove(action.id) || shieldActions.includes(action.id)
-        ? category === 'shields'
-        : action.category === category)
+      : isRoleFollowUpAction(action.id)
+        ? category === 'strategic'
+        : isNightShieldMove(action.id) || shieldActions.includes(action.id)
+          ? category === 'shields'
+          : action.category === category)
   const phaseFilters = filters.filter(({ id }) =>
     id === 'all' ? phaseActions.length > 1 : phaseActions.some((action) => inFilter(action, id))
   )
@@ -1097,6 +1215,7 @@ export function BetrayalsSocialPanel({
     setSelectedAction(id)
     setInvestigationInput({})
     setTarget(undefined)
+    setPickedRoleOption(undefined)
     setOfferCondition(false)
   }
 
@@ -1191,8 +1310,11 @@ export function BetrayalsSocialPanel({
 
   const intelMove =
     selectedAction && isInvestigationMove(selectedAction) ? selectedAction : undefined
+  const roleCard = roleCards.find(({ id }) => id === selectedAction)
   const socialMove =
-    selectedAction && !isInvestigationMove(selectedAction) ? selectedAction : undefined
+    selectedAction && !isInvestigationMove(selectedAction) && !isRoleFollowUpAction(selectedAction)
+      ? selectedAction
+      : undefined
   const accountChoices =
     intelMove && profile ? accountsForMove(intelMove, profile.accounts, day) : []
   const selectedAccount =
@@ -1204,16 +1326,70 @@ export function BetrayalsSocialPanel({
     investigationCommand(intelMove, peer.id, investigationInput, selectedAccount)
   const intelReason = intelCommand && investigation?.reason(intelCommand)
   const targetKind = socialMove && choosesSocialSubject(socialMove) ? socialMove : undefined
-  const availableTargets = targetKind ? subjectsFor(targetKind) : []
-  const targetPrompt = t(
-    targetKind === 'vote-plan'
-      ? 'Vote target'
-      : targetKind === 'shield-tip'
-        ? 'Whose shield to discuss'
-        : targetKind === 'broker-shield'
-          ? 'Shield recipient'
-          : 'Guest to discuss'
+  const strategy = roleCard?.strategy
+  const strategyTargetIds = strategy?.targetIds
+  const sharingReading = roleCard?.id === 'share-extrasense-reading'
+  const requestingWard = roleCard?.id === 'request-doctor-ward'
+  const readingGuestIds = new Set(
+    peerFollowUp ? peerFollowUp.readings.map(({ targetId }) => targetId) : []
   )
+  const roleTargets =
+    requestingWard && peerFollowUp
+      ? peerFollowUp.wardTargets
+      : sharingReading
+        ? cast.filter(({ id }) => readingGuestIds.has(id))
+        : cast.filter(({ id }) => strategyTargetIds?.includes(id))
+  const availableTargets: Player[] = targetKind
+    ? subjectsFor(targetKind)
+    : roleTargets.map(({ id, name, portrait }) => ({
+        id,
+        name: id === actorId ? t('You') : name,
+        avatar: portrait ?? '',
+        status: 'active',
+      }))
+  const suggestedTarget = strategyTargetIds ? strategy?.suggestedId : undefined
+  const pickedTarget =
+    target ??
+    (availableTargets.some(({ id }) => id === suggestedTarget) ? suggestedTarget : undefined)
+  const targetPrompt = t(
+    strategy?.targetPrompt ??
+      (requestingWard
+        ? 'Protection target'
+        : targetKind === 'vote-plan'
+          ? 'Vote target'
+          : targetKind === 'shield-tip'
+            ? 'Whose shield to discuss'
+            : targetKind === 'broker-shield'
+              ? 'Shield recipient'
+              : 'Guest to discuss')
+  )
+  const surveySummary =
+    strategy?.surveyBetrayer !== undefined
+      ? t(
+          strategy.surveyBetrayer
+            ? 'Your survey found at least one Betrayer in the group.'
+            : 'Your survey found no Betrayers in the group.'
+        )
+      : undefined
+  const roleOptions =
+    sharingReading && peerFollowUp
+      ? roleReadingChoices(peerFollowUp.readings, target)
+      : roleCard?.id === 'answer-extrasense-question' && peerFollowUp && peerFollowUp.question
+        ? roleReplyChoices(peerFollowUp.question)
+        : []
+  const roleOption =
+    roleOptions.find(({ label }) => label === pickedRoleOption) ??
+    (sharingReading ? roleOptions[0] : undefined)
+  const roleMove: RoleCoordinationMove | undefined =
+    strategy && (!strategyTargetIds || availableTargets.some(({ id }) => id === pickedTarget))
+      ? {
+          kind: 'role-strategy',
+          id: strategy.id,
+          ...(pickedTarget !== undefined ? { targetId: pickedTarget } : {}),
+        }
+      : requestingWard && target && availableTargets.some(({ id }) => id === target)
+        ? { kind: 'request-ward', targetId: target }
+        : roleOption?.move
 
   useEffect(() => {
     if (!canAct || !selectedAction) return
@@ -1227,17 +1403,23 @@ export function BetrayalsSocialPanel({
       ? Boolean(hasRealityMode && intelCommand && !intelReason)
       : Boolean(
           peer &&
-          socialMove &&
-          canUseBetrayalsAction(socialMove, hasRealityMode, hasDramaMode) &&
-          contactMoves.includes(socialMove) &&
-          !unavailable(socialMove) &&
-          (!targetKind || availableTargets.some(({ id }) => id === target))
+          (roleMove ||
+            (socialMove &&
+              canUseBetrayalsAction(socialMove, hasRealityMode, hasDramaMode) &&
+              contactMoves.includes(socialMove) &&
+              !unavailable(socialMove) &&
+              (!targetKind || availableTargets.some(({ id }) => id === target))))
         ))
 
   function execute() {
     if (!canExecute || !peer) return
     if (intelCommand && investigation) {
       investigation.act(intelCommand)
+      chooseAction()
+      return
+    }
+    if (roleMove && onRoleFollowUp) {
+      onRoleFollowUp(peer.id, roleMove)
       chooseAction()
       return
     }
@@ -1642,7 +1824,16 @@ export function BetrayalsSocialPanel({
                     ))}
                   </div>
                 )}
-                {targetKind && (
+                {surveySummary && (
+                  <div
+                    ref={actionOptions}
+                    className="sp2-consult-alliance-picker betrayals-action-picker"
+                    tabIndex={-1}
+                  >
+                    <span className="betrayals-action-picker__label">{surveySummary}</span>
+                  </div>
+                )}
+                {(targetKind || sharingReading || requestingWard || strategyTargetIds) && (
                   <div
                     ref={actionOptions}
                     className="sp2-consult-alliance-picker betrayals-action-picker"
@@ -1656,12 +1847,42 @@ export function BetrayalsSocialPanel({
                         <HubmateChoiceChip
                           key={player.id}
                           player={player}
-                          selected={player.id === target}
+                          selected={player.id === pickedTarget}
                           onClick={() => {
                             setTarget(player.id)
+                            setPickedRoleOption(undefined)
                             setOfferCondition(false)
                           }}
                         />
+                      ))}
+                    </div>
+                    {sharingReading && roleOptions.length === 1 && roleOption && (
+                      <span className="betrayals-action-picker__label">{t(roleOption.label)}</span>
+                    )}
+                  </div>
+                )}
+                {roleOptions.length > 1 && (
+                  <div
+                    ref={sharingReading ? undefined : actionOptions}
+                    className="sp2-consult-alliance-picker betrayals-action-picker"
+                    role="group"
+                    aria-label={t(sharingReading ? 'Reading to share' : 'Reply')}
+                    tabIndex={-1}
+                  >
+                    <span className="betrayals-action-picker__label">
+                      {t(sharingReading ? 'Reading to share' : 'Reply')}
+                    </span>
+                    <div className="sp2-consult-alliance-picker__chips">
+                      {roleOptions.map(({ label }) => (
+                        <button
+                          key={label}
+                          type="button"
+                          className="hubmate-choice-chip"
+                          aria-pressed={label === roleOption?.label}
+                          onClick={() => setPickedRoleOption(label)}
+                        >
+                          {t(label)}
+                        </button>
                       ))}
                     </div>
                   </div>
@@ -1722,7 +1943,7 @@ export function BetrayalsSocialPanel({
                     const id = action.id
                     const intel = isInvestigationMove(id)
                     const cost =
-                      id === 'review'
+                      id === 'review' || isRoleFollowUpAction(id)
                         ? { energy: 0, influence: 0, info: 0 }
                         : intel
                           ? investigationCost
@@ -1735,7 +1956,9 @@ export function BetrayalsSocialPanel({
                             ? t('Requires {amount} Energy.', { amount: investigationCost.energy })
                             : undefined
                         : undefined
-                      : unavailable(id)
+                      : isRoleFollowUpAction(id)
+                        ? undefined
+                        : unavailable(id)
                     return (
                       <ActionCard
                         key={id}
@@ -1753,6 +1976,7 @@ export function BetrayalsSocialPanel({
                           (intel ||
                             (id !== 'ask-special-role' &&
                               id !== 'reveal-castle-role' &&
+                              !isRoleFollowUpAction(id) &&
                               isPremiumBetrayalsAction(id)))
                         }
                         onPremiumLockedClick={() => onUpgrade?.('realityMode')}

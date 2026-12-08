@@ -3,10 +3,15 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import BatteryLow from '../../../src/components/VaultVerdict/VaultVerdict'
 import {
+  VAULT_VERDICT_ROUND_SCHEDULE,
   createInitialContestant,
   getRevealEffectProfile,
   getSpecialRevealLabel,
 } from '../../../src/components/VaultVerdict/vaultVerdictLogic'
+import {
+  CompetitionResultContext,
+  HostResultsContext,
+} from '../../../src/minigames/competitionResultContext'
 
 const participants = [
   { id: 'human', name: 'You', isHuman: true, precomputedScore: 90, previousPR: null },
@@ -103,6 +108,38 @@ describe('Battery Low UI', () => {
 
     act(() => vi.advanceTimersByTime(1))
     expect(screen.getByRole('dialog', { name: 'Bank Offer' })).toBeInTheDocument()
+  })
+
+  it('reveals the Reserve Battery before a hosted result is recorded', () => {
+    vi.useFakeTimers()
+    const saveCheckpoint = vi.fn(async () => true)
+    render(
+      <CompetitionResultContext.Provider value={saveCheckpoint}>
+        <HostResultsContext.Provider value>
+          <BatteryLow seed={1226} participants={labParticipants} />
+        </HostResultsContext.Provider>
+      </CompetitionResultContext.Provider>
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Battery 24' }))
+    let batteryNumber = 1
+    for (const picks of VAULT_VERDICT_ROUND_SCHEDULE) {
+      for (let pick = 0; pick < picks; pick++) {
+        fireEvent.click(screen.getByRole('button', { name: `Battery ${batteryNumber++}` }))
+      }
+      act(() => vi.advanceTimersByTime(4_000))
+      fireEvent.click(screen.getByRole('button', { name: 'Keep playing' }))
+    }
+
+    expect(screen.getByRole('button', { name: 'Reveal results' })).toBeDisabled()
+    expect(saveCheckpoint).not.toHaveBeenCalled()
+
+    act(() => vi.advanceTimersByTime(1_600))
+    expect(screen.getByRole('button', { name: 'Reveal results' })).toBeEnabled()
+    expect(saveCheckpoint).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reveal results' }))
+    expect(saveCheckpoint).toHaveBeenCalledOnce()
   })
 
   it('keeps a named monitor reveal visible until the next battery is opened', () => {

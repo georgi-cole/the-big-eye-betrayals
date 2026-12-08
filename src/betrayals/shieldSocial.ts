@@ -1,5 +1,7 @@
 import { getSocialPersonality } from '../social/socialPersonalityBank.ts'
 import { waitingShieldWitnesses } from './investigationRecords.ts'
+import { eligibleCastleRole } from './castleRoles.ts'
+import { darkAngelShieldRecipients } from './castleRoleDecisions.ts'
 import {
   firsthandShieldReports,
   nightExposure,
@@ -39,7 +41,11 @@ function giftTarget(
       ? 0
       : nightExposure(run, actorId)
   const spare = run.private.nightShieldIds.filter((id) => id === actorId).length > 1
-  const best = candidateIds
+  const options =
+    !spare && eligibleCastleRole(run, actorId, 'dark-angel')
+      ? darkAngelShieldRecipients(run, actorId, candidateIds)
+      : candidateIds
+  const best = options
     .filter(
       (id) =>
         id !== actorId &&

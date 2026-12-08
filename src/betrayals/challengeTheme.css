@@ -44,7 +44,7 @@
 #root
   .betrayals-layout--challenge[data-minigame-theme='betrayals']
   .betrayals-challenge-game
-  .hoc-complete-continue {
+  .hoc-complete-continue:not([data-skip-button]) {
   background: linear-gradient(180deg, #f2c293, #b28356);
   border-color: #e4b98e;
   color: #1a110d;

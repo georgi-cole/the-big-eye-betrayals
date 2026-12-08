@@ -8,7 +8,8 @@ import {
   type RefObject,
 } from 'react'
 import { BetrayalsBroadcast } from './BetrayalsBroadcast'
-import CinematicSkipButton from '../components/CinematicSkipButton/CinematicSkipButton'
+import { CinematicPortraitVerdict } from './CinematicScene'
+import BetrayalsCinematicSkipButton from './BetrayalsCinematicSkipButton'
 import GameButton from '../components/GameButton/GameButton'
 import GameBackButton from '../components/ui/GameBackButton/GameBackButton'
 import { DarkForestExile, FOREST_EXILE_MS } from './DarkForestExile'
@@ -148,18 +149,26 @@ export function ForestExile({
 
   return (
     <FinaleWindow label={t('{name} leaves the forest', { name: guest.name })} phase="exile">
-      <DarkForestExile guest={guest} images={images} />
       {walkFinished ? (
-        <div className="finale-window__caption finale-window__caption--departure">
-          <ForestCaption>
-            <h2>{t('{name} is banished', { name: guest.name })}</h2>
-            <p>{t('Their role stays sealed until the final reveal.')}</p>
-          </ForestCaption>
-          <button type="button" className="betrayals-ceremony-action--primary" onClick={onContinue}>
-            {t('Continue')}
-          </button>
+        <div className="finale-window__departure">
+          <CinematicPortraitVerdict subject={guest} stamp="banished" showName={false} />
+          <div className="finale-window__caption finale-window__caption--departure">
+            <ForestCaption>
+              <h2>{t('{name} is banished', { name: guest.name })}</h2>
+              <p>{t('Their role stays sealed until the final reveal.')}</p>
+            </ForestCaption>
+            <button
+              type="button"
+              className="betrayals-ceremony-action--primary"
+              onClick={onContinue}
+            >
+              {t('Continue')}
+            </button>
+          </div>
         </div>
-      ) : null}
+      ) : (
+        <DarkForestExile guest={guest} images={images} />
+      )}
     </FinaleWindow>
   )
 }
@@ -550,7 +559,11 @@ export function ForestVictory({
           endButton={endButton}
         />
       ) : (
-        <CinematicSkipButton ariaLabel={t('Skip to results')} label={t('Skip')} onClick={skip} />
+        <BetrayalsCinematicSkipButton
+          ariaLabel={t('Skip to results')}
+          label={t('Skip')}
+          onClick={skip}
+        />
       )}
     </FinaleWindow>
   )

@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { Img, interpolate, random } from 'remotion'
 import {
   portraitAspectRatio,
@@ -217,20 +218,27 @@ function PortraitFracture({
   cue,
   age,
   portrait,
+  livePlayback,
 }: {
   assetBase: string
   cue: PortraitFractureCue
   age: number
   portrait?: string
+  livePlayback: boolean
 }) {
   const [x, y] = contact[cue.glass]
   const direction = cue.mirrored ? -1 : 1
   const tear = cue.kind === 'shatter' ? tears[cue.glass] : undefined
-  const reveal = interpolate(age, [0, 2, tear?.at ?? 7], [8, 68, 148], clamp)
+  const reveal = livePlayback
+    ? undefined
+    : interpolate(age, [0, 2, tear?.at ?? 7], [8, 68, 148], clamp)
   const reflection = interpolate(age, [0, 1.5, 7, 26], [0, 1, 0.98, 0.81], clamp)
   const scatterAt = tear?.at ?? 2
   const scatter = age >= scatterAt && age <= scatterAt + 33
   const origin = `${cue.mirrored ? 100 - x : x}% ${y}%`
+  const Image = livePlayback ? 'img' : Img
+  const fragments = livePlayback ? tear?.chips.slice(0, 2) : tear?.chips
+  const fleckCount = livePlayback ? (tear ? 5 : 3) : tear ? debris.length : 6
 
   return (
     <div className="betrayals-fracture" aria-hidden="true">
@@ -238,17 +246,22 @@ function PortraitFracture({
         className="betrayals-fracture-glass"
         style={{
           opacity: reflection,
-          maskImage: `radial-gradient(circle at ${origin}, black ${reveal * 0.77}%, transparent ${reveal}%)`,
+          maskImage:
+            reveal === undefined
+              ? undefined
+              : `radial-gradient(circle at ${origin}, black ${reveal * 0.77}%, transparent ${reveal}%)`,
         }}
       >
-        <Img
+        <Image
           src={assetBase + `glass-${cue.glass}.webp`}
           alt=""
+          decoding={livePlayback ? 'async' : undefined}
           style={{ transform: cue.mirrored ? 'scaleX(-1)' : undefined }}
         />
       </div>
       {scatter &&
-        tear?.chips.map(({ points, travel: [dx, lift, spin], delay }) => {
+        tear &&
+        fragments?.map(({ points, travel: [dx, lift, spin], delay }) => {
           const elapsed = Math.max(0, age - tear.at - delay)
           const flight = interpolate(elapsed, [0, 27], [0, 1], clamp)
           const drop = lift * flight + 98 * flight * flight
@@ -269,43 +282,43 @@ function PortraitFracture({
           )
         })}
       {scatter &&
-        debris
-          .slice(0, tear ? debris.length : 6)
-          .map(({ angle, distance, delay, size, twist }, index) => {
-            const flight = interpolate(age - scatterAt, [delay, 26 + delay], [0, 1], clamp)
-            const shine = interpolate(flight, [0, 0.08, 0.3, 1], [0, 0.78, 0.48, 0], clamp)
-            const range = distance * (tear ? 1 : 0.44)
-            const dx = direction * Math.cos(angle) * range * flight
-            const dy = Math.sin(angle) * range * flight * 0.8 + 160 * flight * flight
-            return (
-              <i
-                key={index}
-                className="betrayals-fracture-fleck"
-                style={{
-                  top: `${y}%`,
-                  left: `${cue.mirrored ? 100 - x : x}%`,
-                  width: size,
-                  height: size * 2.1,
-                  opacity: shine,
-                  transform: `translate(${dx}px, ${dy}px) rotate(${twist * flight}deg)`,
-                }}
-              />
-            )
-          })}
+        debris.slice(0, fleckCount).map(({ angle, distance, delay, size, twist }, index) => {
+          const flight = interpolate(age - scatterAt, [delay, 26 + delay], [0, 1], clamp)
+          const shine = interpolate(flight, [0, 0.08, 0.3, 1], [0, 0.78, 0.48, 0], clamp)
+          const range = distance * (tear ? 1 : 0.44)
+          const dx = direction * Math.cos(angle) * range * flight
+          const dy = Math.sin(angle) * range * flight * 0.8 + 160 * flight * flight
+          return (
+            <i
+              key={index}
+              className="betrayals-fracture-fleck"
+              style={{
+                top: `${y}%`,
+                left: `${cue.mirrored ? 100 - x : x}%`,
+                width: size,
+                height: size * 2.1,
+                opacity: shine,
+                transform: `translate(${dx}px, ${dy}px) rotate(${twist * flight}deg)`,
+              }}
+            />
+          )
+        })}
     </div>
   )
 }
 
-export function BetrayalsPortraitArtwork({
+export const BetrayalsPortraitArtwork = memo(function BetrayalsPortraitArtwork({
   assetBase,
   cue,
   age,
   portrait,
+  livePlayback,
 }: {
   assetBase: string
   cue?: PortraitFractureCue
   age: number
   portrait?: string
+  livePlayback: boolean
 }) {
   const tear = cue?.kind === 'shatter' ? tears[cue.glass] : undefined
   const shattered = Boolean(tear && age >= tear.at)
@@ -327,6 +340,8 @@ export function BetrayalsPortraitArtwork({
   const frameX = slide * swing + (0.5 - side) * impulse * 8
   const frameY = drop * swing + (0.5 - height) * impulse * 5
   const contactShade = cue ? interpolate(age, [-5, 0, 9], [0, 0.58, 0], clamp) : 0
+  const Image = livePlayback ? 'img' : Img
+  const decoding = livePlayback ? 'async' : undefined
 
   return (
     <div
@@ -340,13 +355,19 @@ export function BetrayalsPortraitArtwork({
             : undefined,
       }}
     >
-      <Img className="betrayals-intro-frame-art" src={assetBase + 'frame.webp'} alt="" />
+      <Image
+        className="betrayals-intro-frame-art"
+        src={assetBase + 'frame.webp'}
+        alt=""
+        decoding={decoding}
+      />
       <div className="betrayals-intro-canvas" data-shattered={shattered || undefined}>
         {portrait && (
-          <Img
+          <Image
             className="betrayals-intro-face"
             src={portrait}
             alt=""
+            decoding={decoding}
             style={{ clipPath: canvasMask }}
           />
         )}
@@ -360,7 +381,15 @@ export function BetrayalsPortraitArtwork({
           }}
         />
       )}
-      {cue && <PortraitFracture assetBase={assetBase} cue={cue} age={age} portrait={portrait} />}
+      {cue && (!livePlayback || age > 0) && (
+        <PortraitFracture
+          assetBase={assetBase}
+          cue={cue}
+          age={age}
+          portrait={portrait}
+          livePlayback={livePlayback}
+        />
+      )}
     </div>
   )
-}
+})

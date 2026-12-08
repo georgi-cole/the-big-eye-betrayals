@@ -142,7 +142,11 @@ export function settleHandoffs(state: Abyss, preference: Preference, target?: st
 export function spinPlayoff(state: Abyss): Abyss {
   if (state.phase !== 'playoff') return state
   const next = { ...state, playoffScores: zeroScores(state.playoff) }
-  for (const id of next.playoff) next.playoffScores[id] = abyssSpin(next, id, 0).score
+  let humanLanding: Abyss['landed']
+  for (const id of next.playoff) {
+    next.playoffScores[id] = abyssSpin(next, id, 0).score
+    if (id === state.human) humanLanding = next.landed
+  }
   const lowest = Math.min(...Object.values(next.playoffScores))
   const tied = next.playoff.filter((id) => next.playoffScores[id] === lowest)
   return {
@@ -150,12 +154,13 @@ export function spinPlayoff(state: Abyss): Abyss {
     phase: 'verdict',
     playoff: tied.length > 1 ? tied : [],
     out: tied.length === 1 ? tied[0] : undefined,
+    landed: humanLanding,
   }
 }
 
 export function advanceVerdict(state: Abyss): Abyss {
   if (state.phase !== 'verdict') return state
-  if (!state.out) return { ...state, phase: 'playoff' }
+  if (!state.out) return { ...state, phase: 'playoff', landed: undefined }
   const active = state.active.filter((id) => id !== state.out)
   return {
     ...state,

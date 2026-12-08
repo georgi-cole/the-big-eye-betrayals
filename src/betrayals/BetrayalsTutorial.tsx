@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import useSpotlightTarget, { findSpotlightTarget } from '../onboarding/useSpotlightTarget'
 import { betrayalsTutorialLessons, type BetrayalsTutorialLesson } from './betrayalsTutorialLessons'
 import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
+import './betrayalsSkipButton.css'
 import './betrayalsTutorial.css'
 
 function clamp(value: number, min: number, max: number) {
@@ -74,7 +75,7 @@ export function BetrayalsTutorial({
           <p>{t(body)}</p>
         </div>
         <div className="betrayals-tutorial__actions">
-          <button type="button" className="betrayals-tutorial__skip" onClick={onSkip}>
+          <button type="button" className="betrayals-skip-button" onClick={onSkip}>
             {t('Skip tutorial')}
           </button>
           <button type="button" className="betrayals-tutorial__dismiss" onClick={onDismiss}>

@@ -202,7 +202,7 @@ export function NumberTriviaResults({
       </div>
       <div className="number-trivia__results-actions">
         {reveal !== 'verdict' && (
-          <button type="button" onClick={() => setReveal('verdict')}>
+          <button type="button" data-skip-button onClick={() => setReveal('verdict')}>
             {localize('Skip reveal') + ' '}
           </button>
         )}

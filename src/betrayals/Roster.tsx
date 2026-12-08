@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { CastSigil } from './CastSigil'
 import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import { SleepMask } from './SleepMask'
@@ -20,7 +21,11 @@ type Props = {
   mourning?: boolean
   onSelect: (id: string) => void
   onOpenProfile?: (id: string) => void
+  onHoldProfile?: (id: string) => void
 }
+
+const profileHoldMs = 450
+const profileHoldTolerance = 10
 
 export function Roster({
   view,
@@ -35,8 +40,19 @@ export function Roster({
   mourning,
   onSelect,
   onOpenProfile,
+  onHoldProfile,
 }: Props) {
   const { t } = useBetrayalsLanguage()
+  const hold = useRef<{ pointerId: number; x: number; y: number; timer: number } | undefined>(
+    undefined
+  )
+  const heldSeat = useRef<string | undefined>(undefined)
+  function clearHold() {
+    if (hold.current) window.clearTimeout(hold.current.timer)
+    hold.current = undefined
+  }
+  useEffect(() => clearHold, [])
+
   return (
     <ul className="betrayals-roster" aria-label={t('Contestant roster')}>
       {view.seats.map((seat) => {
@@ -56,6 +72,7 @@ export function Roster({
               : 'Won a Night Shield')
         const selectable = !selectableIds || selectableIds.includes(seat.id)
         const openProfile = !selectableIds && seat.id !== humanId ? onOpenProfile : undefined
+        const holdProfile = seat.id !== humanId ? onHoldProfile : undefined
         const tied = runoffIds?.includes(seat.id)
         const highlightedInRunoff = tied && (!selectableIds?.length || selectable)
         const confirmedRole = seat.exit?.revealedRole ?? seat.finaleRole
@@ -88,12 +105,48 @@ export function Roster({
               }
               aria-disabled={!selectable || undefined}
               data-seat-id={seat.id}
+              data-hold-profile={Boolean(holdProfile) || undefined}
               data-you={seat.id === humanId || undefined}
               data-exit={cause}
               data-role={confirmedRole}
               data-asleep={asleep || undefined}
               data-runoff={runoffIds?.length ? (highlightedInRunoff ? 'tied' : 'other') : undefined}
-              onClick={selectable ? () => (openProfile ?? onSelect)(seat.id) : undefined}
+              onPointerDown={(event) => {
+                if (!holdProfile || event.button > 0 || hold.current) return
+                heldSeat.current = undefined
+                hold.current = {
+                  pointerId: event.pointerId,
+                  x: event.clientX,
+                  y: event.clientY,
+                  timer: window.setTimeout(() => {
+                    heldSeat.current = seat.id
+                    hold.current = undefined
+                    holdProfile(seat.id)
+                  }, profileHoldMs),
+                }
+              }}
+              onPointerMove={(event) => {
+                const press = hold.current
+                if (
+                  press &&
+                  press.pointerId === event.pointerId &&
+                  Math.hypot(event.clientX - press.x, event.clientY - press.y) >
+                    profileHoldTolerance
+                ) {
+                  clearHold()
+                }
+              }}
+              onPointerUp={clearHold}
+              onPointerLeave={clearHold}
+              onPointerCancel={clearHold}
+              onContextMenu={holdProfile ? (event) => event.preventDefault() : undefined}
+              onClick={(event) => {
+                if (heldSeat.current === seat.id && event.detail > 0) {
+                  heldSeat.current = undefined
+                  return
+                }
+                if (selectable) (openProfile ?? onSelect)(seat.id)
+              }}
             >
               <span className="betrayals-roster__portrait" aria-hidden="true">
                 {seat.portrait ? (

@@ -7,6 +7,7 @@ import {
   castleRoleTrios,
   compatibleCastleRoleTrio,
   eligibleCastleRole,
+  extrasenseReadingsFor,
   mayorUsesRemaining,
   passCastleRole,
   retireCastleRole,
@@ -15,6 +16,12 @@ import {
 import { restoreRun, saveRun } from '../src/betrayals/persistence.ts'
 import { getSocialView } from '../src/betrayals/perception.ts'
 import { askSpecialRole, revealCastleRole } from '../src/betrayals/roleDisclosure.ts'
+import {
+  applyRoleCoordinationMove,
+  doctorRequestPriority,
+  privateRoleIntel,
+  roleFollowUpFor,
+} from '../src/betrayals/roleCoordination.ts'
 import { commandToken, knownTeammateIds, startRun } from '../src/betrayals/run.ts'
 import {
   buildTableBallots,
@@ -245,6 +252,119 @@ test('Extrasense can check once per night across saves and skip later nights', (
   const fourthNight = spendCastleRole({ ...reloaded.run, day: 4 }, 'human', choice)
   assert.deepEqual(castleRoleFor(fourthNight, 'human').used, { ...choice, day: 4, hasRole: true })
   assert.equal(roundTrip(fourthNight).status, 'ready')
+})
+
+test('Extrasense can recheck a recruit, keeps both readings, and shares privately', () => {
+  const night = { ...start({ previewCastleRole: 'extrasense' }), phase: 'night' }
+  const { guestId: targetId } = night.private.castleRoles.find(
+    ({ guestId, roleId }) => guestId !== 'human' && CASTLE_ROLE_CATALOG[roleId].faction === 'loyal'
+  )
+  const [partner, stranger] = night.seats.filter(({ id }) => id !== 'human' && id !== targetId)
+  const choice = { roleId: 'extrasense', targetId }
+  const first = spendCastleRole(night, 'human', choice)
+  const firstCard = castleRoleFor(first, 'human')
+  assert.deepEqual(extrasenseReadingsFor({ ...firstCard, extrasenseReadings: undefined }), [
+    { ...choice, day: 1, hasRole: true },
+  ])
+  const retired = retireCastleRole(first, targetId)
+  const recruited = {
+    ...retired,
+    day: 2,
+    private: { ...retired.private, betrayers: [...retired.private.betrayers, targetId] },
+  }
+  const second = spendCastleRole(recruited, 'human', choice)
+  const social = { ...second, phase: 'social' }
+  assert.equal(roleFollowUpFor(social, partner.id, true), undefined)
+  const disclosed = revealCastleRole(social, commandToken(social), partner.id, true)
+  const intel = privateRoleIntel(disclosed)
+  assert.deepEqual(intel.readings, [
+    { ...choice, day: 2, hasRole: false },
+    { ...choice, day: 1, hasRole: true },
+  ])
+  const proposed = {
+    ...disclosed,
+    social: [
+      ...disclosed.social,
+      {
+        kind: 'vote-plan',
+        day: 2,
+        actorId: partner.id,
+        recipientId: 'human',
+        suspectId: targetId,
+      },
+    ],
+  }
+  assert.equal(roleFollowUpFor(proposed, partner.id, true).question.latest.hasRole, false)
+  const shared = applyRoleCoordinationMove(
+    proposed,
+    commandToken(proposed),
+    partner.id,
+    { kind: 'answer-reading', answer: 'share' },
+    true
+  )
+  const entry = shared.social.at(-1)
+  assert.equal(entry.kind, 'answer-extrasense-question')
+  assert.equal(entry.roleReadingNight, 2)
+  assert.equal(entry.roleReadingHasRole, false)
+  assert.deepEqual(getSocialView(shared, partner.id).at(-1), entry)
+  assert.ok(!getSocialView(shared, stranger.id).some(({ kind }) => kind === entry.kind))
+  assert.deepEqual(roleFollowUpFor(shared, partner.id, true).readings, [intel.readings[1]])
+  const restored = roundTrip(shared)
+  assert.equal(restored.status, 'ready')
+  assert.deepEqual(privateRoleIntel(restored.run), intel)
+})
+
+test('an unverified Doctor claim offers protection requests without confirming a ward', () => {
+  const season = { ...start(), phase: 'social' }
+  const [doctor, target] = season.seats.filter(({ id }) => id !== 'human')
+  const day = season.day
+  const run = {
+    ...season,
+    social: [
+      {
+        kind: 'ask-special-role',
+        day,
+        actorId: 'human',
+        recipientId: doctor.id,
+        roleClaim: 'doctor',
+      },
+    ],
+  }
+  const followUp = roleFollowUpFor(run, doctor.id, true)
+  assert.ok(followUp.wardTargets.some(({ id }) => id === 'human'))
+  assert.ok(followUp.wardTargets.some(({ id }) => id === target.id))
+  assert.equal(roleFollowUpFor(run, target.id, true), undefined)
+  const request = applyRoleCoordinationMove(
+    run,
+    commandToken(run),
+    doctor.id,
+    { kind: 'request-ward', targetId: target.id },
+    true
+  )
+  assert.deepEqual(request.private, run.private)
+  assert.equal(roleFollowUpFor(request, doctor.id, true).requestedWardFor, target.id)
+  assert.deepEqual(roleFollowUpFor(request, doctor.id, true).wardTargets, [])
+  assert.deepEqual(privateRoleIntel(request).claims, [{ day, guestId: doctor.id, claim: 'doctor' }])
+  const bonded = {
+    ...request,
+    social: [
+      ...request.social,
+      { kind: 'alliance', day, actorId: 'human', recipientId: doctor.id, accepted: true },
+      ...Array.from({ length: 5 }, () => ({
+        kind: 'rapport',
+        day,
+        actorId: 'human',
+        recipientId: doctor.id,
+        accepted: true,
+        effect: 'landed',
+      })),
+    ],
+  }
+  assert.ok(
+    doctorRequestPriority(bonded, doctor.id, target.id) >
+      doctorRequestPriority(request, doctor.id, target.id)
+  )
+  assert.equal(doctorRequestPriority(bonded, doctor.id, 'human'), 0)
 })
 
 test('high-impact roles close below eight and information closes at the Final Five', () => {

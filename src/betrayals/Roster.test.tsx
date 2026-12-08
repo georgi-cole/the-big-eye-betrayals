@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import houseguestGridStyles from '../components/HouseguestGrid/HouseguestGrid.module.css'
+import { BetrayalsCastProfile } from './BetrayalsCastProfile'
 import { BETRAYALS_AI_POOL } from './cast'
 import { rememberHumanConclave } from './night'
 import { restoreRun, saveRun } from './persistence'
@@ -32,6 +33,86 @@ describe('Betrayals roster', () => {
     fireEvent.click(avatar)
     expect(props.onSelect).toHaveBeenCalledWith(guest.id)
     expect(onOpenProfile).toHaveBeenCalledTimes(1)
+  })
+
+  it('opens a held profile during target selection without also choosing the guest', () => {
+    vi.useFakeTimers()
+    try {
+      const run = startRun(
+        { id: 'human', name: 'Georgi' },
+        BETRAYALS_AI_POOL,
+        { realityMode: 'off' },
+        { id: 'profile-hold', roleSeed: 81, publicSeed: 45 }
+      )
+      const [human, guest] = run.seats
+      const onSelect = vi.fn()
+      const onHoldProfile = vi.fn()
+      render(
+        <Roster
+          view={viewFor(run, human.id)}
+          humanId={human.id}
+          onSelect={onSelect}
+          onHoldProfile={onHoldProfile}
+          selectableIds={[guest.id]}
+        />
+      )
+      const avatar = screen.getByRole('button', { name: guest.name })
+      fireEvent.pointerDown(avatar, { button: 0, pointerId: 1 })
+      fireEvent.pointerCancel(avatar, { pointerId: 1 })
+      act(() => vi.advanceTimersByTime(450))
+      expect(onHoldProfile).not.toHaveBeenCalled()
+
+      fireEvent.pointerDown(avatar, { button: 0, pointerId: 2 })
+      act(() => vi.advanceTimersByTime(450))
+      fireEvent.pointerUp(avatar, { pointerId: 2 })
+      fireEvent.click(avatar, { detail: 1 })
+      expect(onHoldProfile).toHaveBeenCalledExactlyOnceWith(guest.id)
+      expect(onSelect).not.toHaveBeenCalled()
+
+      fireEvent.pointerDown(avatar, { button: 0, pointerId: 3 })
+      fireEvent.pointerUp(avatar, { pointerId: 3 })
+      fireEvent.click(avatar, { detail: 1 })
+      expect(onSelect).toHaveBeenCalledExactlyOnceWith(guest.id)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('ignores a long-press click that lands on the profile as it opens', () => {
+    const run = startRun(
+      { id: 'human', name: 'Georgi' },
+      BETRAYALS_AI_POOL,
+      { realityMode: 'off' },
+      { id: 'profile-opening-click', roleSeed: 81, publicSeed: 45 }
+    )
+    const guest = run.seats[1]
+    const onClose = vi.fn()
+    const onDiscuss = vi.fn()
+    render(<BetrayalsCastProfile guest={guest} onClose={onClose} onDiscuss={onDiscuss} />)
+    const profile = screen.getByText('Finn Lund').closest('dialog')!
+    const discuss = within(profile).getByText('Talk privately')
+
+    fireEvent.click(profile, { detail: 1 })
+    fireEvent.click(discuss, { detail: 1 })
+    expect(onClose).not.toHaveBeenCalled()
+    expect(onDiscuss).not.toHaveBeenCalled()
+
+    fireEvent.pointerDown(profile)
+    fireEvent.click(profile, { detail: 1 })
+    expect(onClose).toHaveBeenCalledOnce()
+    fireEvent.pointerDown(discuss)
+    fireEvent.click(discuss, { detail: 1 })
+    expect(onDiscuss).toHaveBeenCalledOnce()
+  })
+
+  it('shows the canonical full name, age, location and occupation in the short profile', () => {
+    const guest = BETRAYALS_AI_POOL.find(({ id }) => id === 'rune')!
+    render(<BetrayalsCastProfile guest={guest} onClose={vi.fn()} bio="Rune writes short poems." />)
+    const profile = screen.getByText('Rune Solberg').closest('dialog')!
+    expect(within(profile).getByText('Oslo, Norway')).toBeInTheDocument()
+    expect(within(profile).getByText('32')).toBeInTheDocument()
+    expect(within(profile).getByText('Digital Poet')).toBeInTheDocument()
+    expect(within(profile).getByText('Rune writes short poems.')).toBeInTheDocument()
   })
 
   it('only badges the Betrayers the player has met at the Conclave', () => {

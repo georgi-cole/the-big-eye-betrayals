@@ -688,14 +688,10 @@ export default function TimingBar({
   }, [challengeParticipantId, effectiveHumanId, finalResults, roundResult])
 
   const readFinalCheckpoint = useCallback(() => {
-    if (
-      gamePhase !== 'final_results' &&
-      !(gamePhase === 'round_results' && roundResult?.isFinalRound)
-    )
-      return null
+    if (gamePhase !== 'final_results') return null
     const completion = buildFinalCompletion()
     return { rawValue: completion.rawValue, partial: false, completion }
-  }, [buildFinalCompletion, gamePhase, roundResult?.isFinalRound])
+  }, [buildFinalCompletion, gamePhase])
   useCompetitionResultCheckpoint(readFinalCheckpoint)
 
   /** Done — dispatch outcome or call onFinish. */
@@ -1188,6 +1184,7 @@ export default function TimingBar({
                   </button>
                   <button
                     className="tbg__btn tbg__btn--skip"
+                    data-skip-button
                     type="button"
                     onClick={handleSkipToFinal}
                   >

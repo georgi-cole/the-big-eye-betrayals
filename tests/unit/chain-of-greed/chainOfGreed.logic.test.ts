@@ -185,7 +185,7 @@ describe('chainOfGreedLogic', () => {
       'fewest-correct',
       'fewer-misses',
     ])
-    expect(ranking.eliminatedIds).toEqual(['fewer-misses'])
+    expect(ranking.eliminatedIds).toEqual(['fewer-misses', 'fewest-correct'])
   })
 
   it('eliminates the inactive player when an equal-bank rival has more correct calls', () => {
@@ -195,33 +195,46 @@ describe('chainOfGreedLogic', () => {
       { ...buildPlayer('active-rival'), finalWrongGuesses: 6, finalCorrectGuesses: 5 },
     ]
 
-    const ranking = rankSoloRushPlayers({ leader: 300, human: 0, 'active-rival': 0 }, players)
+    const ranking = rankSoloRushPlayers({ leader: 300, human: 0, 'active-rival': 0 }, players, 2)
 
     expect(ranking.ordered.map((player) => player.id)).toEqual(['leader', 'active-rival', 'human'])
     expect(ranking.eliminatedIds).toEqual(['human'])
   })
 
-  it('cuts Solo Rush to the top two after Round 3', () => {
-    const players = [
-      buildPlayer('leader'),
-      buildPlayer('finalist'),
-      buildPlayer('third'),
-      buildPlayer('last'),
-    ]
-
-    const ranking = rankSoloRushPlayers(
-      { leader: 900, finalist: 700, third: 300, last: 100 },
-      players,
+  it.each([
+    [2, 0, 0],
+    [3, 0, 1],
+    [4, 1, 1],
+    [5, 2, 1],
+    [6, 3, 1],
+    [7, 3, 2],
+    [14, 3, 3],
+  ])('cuts correctly across three rounds with %i guests', (count, firstCut, secondCut) => {
+    const players = Array.from({ length: count }, (_, index) => buildPlayer(String(index)))
+    const scores = Object.fromEntries(players.map(({ id }, index) => [id, index * 100]))
+    const first = rankSoloRushPlayers(scores, players, 1)
+    const second = rankSoloRushPlayers(
+      scores,
+      players.filter(({ id }) => !first.eliminatedIds.includes(id)),
+      2
+    )
+    const third = rankSoloRushPlayers(
+      scores,
+      second.ordered.filter(({ id }) => !second.eliminatedIds.includes(id)),
       3
     )
 
-    expect(ranking.ordered.slice(0, 2).map((player) => player.id)).toEqual(['leader', 'finalist'])
-    expect(ranking.eliminatedIds).toEqual(['third', 'last'])
+    expect(first.eliminatedIds).toEqual(players.slice(0, firstCut).map(({ id }) => id))
+    expect(second.eliminatedIds).toEqual(
+      players.slice(firstCut, firstCut + secondCut).map(({ id }) => id)
+    )
+    expect(third.eliminatedIds).toEqual([])
+    expect(third.winnerIds).toEqual([String(count - 1)])
   })
 
   it('keeps immune players safe and eliminates the lowest unprotected bank', () => {
     const players = [buildPlayer('leader'), buildPlayer('immune'), buildPlayer('unprotected')]
-    const ranking = rankSoloRushPlayers({ leader: 300, immune: 0, unprotected: 0 }, players, 1, [
+    const ranking = rankSoloRushPlayers({ leader: 300, immune: 0, unprotected: 0 }, players, 2, [
       'immune',
     ])
     expect(ranking.eliminatedIds).toEqual(['unprotected'])
@@ -237,7 +250,7 @@ describe('chainOfGreedLogic', () => {
     expect(ranking.eliminatedIds).toEqual([])
   })
 
-  it('keeps immune players in Round 3 and fills remaining finalist places by rank', () => {
+  it('keeps immune players after Round 2 and fills remaining finalist places by rank', () => {
     const players = [
       buildPlayer('leader'),
       buildPlayer('immune'),
@@ -247,10 +260,10 @@ describe('chainOfGreedLogic', () => {
     const ranking = rankSoloRushPlayers(
       { leader: 900, immune: 100, third: 300, last: 50 },
       players,
-      3,
+      2,
       ['immune']
     )
-    expect(ranking.eliminatedIds).toEqual(['third', 'last'])
+    expect(ranking.eliminatedIds).toEqual(['last', 'third'])
   })
 
   it('makes every immune finalist a co-winner in the final round', () => {
@@ -258,10 +271,11 @@ describe('chainOfGreedLogic', () => {
     const ranking = rankSoloRushPlayers(
       { 'immune-one': 100, 'immune-two': 0, other: 500 },
       players,
-      4,
+      3,
       ['immune-one', 'immune-two']
     )
-    expect(ranking.eliminatedIds).toEqual(['other'])
+    expect(ranking.eliminatedIds).toEqual([])
+    expect(ranking.winnerIds).toEqual(['immune-one', 'immune-two'])
   })
 
   it('eliminates everyone fully tied at the lowest Solo Rush rank', () => {
@@ -269,15 +283,30 @@ describe('chainOfGreedLogic', () => {
       buildPlayer('leader'),
       { ...buildPlayer('tied-one'), finalWrongGuesses: 2, finalCorrectGuesses: 1 },
       { ...buildPlayer('tied-two'), finalWrongGuesses: 2, finalCorrectGuesses: 1 },
-      { ...buildPlayer('higher-bank'), finalWrongGuesses: 8, finalCorrectGuesses: 0 },
+      buildPlayer('higher-bank'),
+      buildPlayer('middle-bank'),
     ]
 
     const ranking = rankSoloRushPlayers(
-      { leader: 300, 'tied-one': 50, 'tied-two': 50, 'higher-bank': 100 },
+      { leader: 300, 'tied-one': 50, 'tied-two': 50, 'higher-bank': 100, 'middle-bank': 150 },
       players
     )
 
-    expect(ranking.eliminatedIds).toEqual(['tied-one', 'tied-two'])
+    expect(ranking.eliminatedIds).toHaveLength(2)
+    expect(ranking.eliminationGroups).toEqual([expect.arrayContaining(['tied-one', 'tied-two'])])
+  })
+
+  it('breaks exact cut ties by a seeded draw and shares exact final ties', () => {
+    const players = Array.from({ length: 4 }, (_, index) => buildPlayer(String(index)))
+    const scores = Object.fromEntries(players.map(({ id }) => [id, 0]))
+    const ranking = rankSoloRushPlayers(scores, players, 1, [], 42)
+    expect(ranking.eliminatedIds).toHaveLength(1)
+    expect(rankSoloRushPlayers(scores, [...players].reverse(), 1, [], 42).eliminatedIds).toEqual(
+      ranking.eliminatedIds
+    )
+    expect(rankSoloRushPlayers(scores, players, 3).winnerIds).toEqual(
+      expect.arrayContaining(['0', '1', '2', '3'])
+    )
   })
 
   it('uses the requested elimination schedule', () => {

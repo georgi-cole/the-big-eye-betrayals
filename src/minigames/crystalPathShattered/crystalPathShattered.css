@@ -824,6 +824,8 @@
 
 .cps-tile {
   appearance: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   position: relative;
   border: 1px solid rgba(100, 200, 255, 0.24);
   border-radius: 0.35rem;
@@ -975,7 +977,7 @@
   width: 50%;
   height: 100%;
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
-  animation: cps-tile-safe-shimmer 0.5s ease forwards;
+  animation: cps-tile-safe-shimmer 0.24s ease forwards;
   pointer-events: none;
   border-radius: 0;
   opacity: 1;
@@ -1022,7 +1024,7 @@
     inset 0 0 24px rgba(255, 70, 70, 0.16),
     0 0 22px rgba(255, 80, 80, 0.2),
     0 0 42px rgba(255, 40, 60, 0.15);
-  animation: cps-tile-wrong-shake 0.46s ease-in-out;
+  animation: cps-tile-wrong-shake 0.34s ease-in-out;
 }
 
 .cps-tile.is-wrong::after {
@@ -1050,7 +1052,7 @@
       transparent 25% 100%
     ),
     radial-gradient(circle at 50% 50%, rgba(255, 70, 70, 0.3), transparent 60%);
-  animation: cps-tile-crack 0.4s ease forwards;
+  animation: cps-tile-crack 0.34s ease forwards;
   opacity: 1;
 }
 

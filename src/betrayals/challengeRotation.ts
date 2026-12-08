@@ -4,6 +4,7 @@ import {
 } from '../features/majorityRules/majorityRulesRules'
 import { simulateMinigameAiScore } from '../ai/competition'
 import { simulateColorMatchAiRoundScore } from '../components/ColorMatchComp/colorMatchUtils'
+import { competitionAttemptSeed } from '../components/MinigameHost/competitionAttemptSeed'
 import {
   PRESSURE_PLANK_ROUND_SECONDS,
   rankPressurePlankResults,
@@ -26,11 +27,13 @@ import { CAST_SIZE, type Run } from './run'
 import { FINALE_CAST_SIZE } from './seasonPhases'
 
 const TURN_BASED_CAST_LIMIT = 8
+export const HOLD_WALL_FIRST_DAY = 4
 
 export type ChallengeGame = GameRegistryEntry & {
   play: 'solo' | 'parallel' | 'simultaneous' | 'turn-based'
   publicResults: boolean
   potTarget: number | 'placement'
+  firstDay?: number
   maxCastSize?: number
   lowerScoreWins?: boolean
   potOffset?: number
@@ -44,7 +47,13 @@ function sharedGame(
   overrides?: Partial<
     Pick<
       ChallengeGame,
-      'maxCastSize' | 'lowerScoreWins' | 'potOffset' | 'minPlayers' | 'maxPlayers' | 'publicResults'
+      | 'firstDay'
+      | 'maxCastSize'
+      | 'lowerScoreWins'
+      | 'potOffset'
+      | 'minPlayers'
+      | 'maxPlayers'
+      | 'publicResults'
     >
   >
 ): ChallengeGame {
@@ -95,7 +104,9 @@ const rotation = [
   sharedGame('quickTapSeasons', 'solo', 360),
   sharedGame('timingBar', 'parallel', 100),
   sharedGame('estimationGame', 'solo', 100),
-  sharedGame('holdWall', 'simultaneous', 'placement'),
+  sharedGame('holdWall', 'simultaneous', 'placement', undefined, {
+    firstDay: HOLD_WALL_FIRST_DAY,
+  }),
   sharedGame('famousFigures', 'simultaneous', 600),
   sharedGame('pressurePlank', 'parallel', PRESSURE_PLANK_ROUND_SECONDS),
   sharedGame('logicLocks', 'parallel', 1000),
@@ -112,7 +123,7 @@ const rotation = [
     [
       'Solo Rush gives each contestant a private chain and one minute to build a bank.',
       'Call higher, equal, or lower. Risk your whole bank before a guess to double it on a hit or lose it on a miss.',
-      'Survive the cut after each round. The final round ranks the survivors by their banks and immunity.',
+      'The lowest three unprotected banks can be cut in each of the first two rounds. At least two guests play the third and final round.',
     ],
     { maxPlayers: 16 }
   ),
@@ -139,6 +150,7 @@ export function eligibleChallengeGames(run: Run): ChallengeGame[] {
   return rotation.filter(
     (game) =>
       supportsPlayerCount(game, fieldSize) &&
+      run.day >= (game.firstDay ?? 1) &&
       castSize <= (game.maxCastSize ?? Infinity) &&
       (game.play !== 'turn-based' || (castSize <= TURN_BASED_CAST_LIMIT && fieldSize >= 2))
   )
@@ -155,7 +167,7 @@ export function challengeGame(run: Run, overrideKey?: string): ChallengeGame | u
   const history = run.challengeHistory ?? []
   if (run.day === 1 && castSize === CAST_SIZE) {
     const opening =
-      run.phase === 'immunity' ? 'holdWall' : run.phase === 'safety' ? 'quickTap' : undefined
+      run.phase === 'immunity' ? 'majorityRules' : run.phase === 'safety' ? 'quickTap' : undefined
     const game = eligible.find(({ key }) => key === opening && !history.includes(key))
     if (game) return game
   }
@@ -192,13 +204,15 @@ export function challengeSeed(run: Run): number {
 export function challengePlayers(
   run: Run,
   game: ChallengeGame,
-  anonymousName = (alias: number) => `Guest ${alias}`
+  anonymousName = (alias: number) => `Guest ${alias}`,
+  attempt = 0
 ) {
   const field = challengeContestantIds(run)
-  const seed = challengeSeed(run)
+  const baseSeed = challengeSeed(run)
+  const seed = competitionAttemptSeed(baseSeed, attempt)
   const seats = new Map(run.seats.map((seat) => [seat.id, seat]))
   const blind = run.phase === 'safety' && !game.publicResults
-  const order = blind ? seededPickN(mulberry32(seed), field, field.length) : field
+  const order = blind ? seededPickN(mulberry32(baseSeed), field, field.length) : field
   return order.map((contestantId, index) => {
     const seat = seats.get(contestantId)!
     const isHuman = contestantId === run.humanId
@@ -244,8 +258,9 @@ export function scoreField(
   game: ChallengeGame,
   human?: { score: number; tieBreak?: number; completion?: ReactMinigameCompletion }
 ): RankedScore[] {
-  const players = challengePlayers(run, game)
   const completion = human?.completion
+  const attempt = completion?.betrayalsChallengeAttempt ?? 0
+  const players = challengePlayers(run, game, undefined, attempt)
   const potTarget = betrayalsChallengePotTarget(game, completion)
   if (!human && (isSocialChallengeGameKey(game.key) || game.key === 'riskWheelAbyss')) {
     const ids = players.filter(({ isHuman }) => !isHuman).map(({ id }) => id)
@@ -279,7 +294,7 @@ export function scoreField(
               completion?.rawResults?.[id] ?? (isHuman ? (human?.score ?? 0) : precomputedScore),
             ])
           ),
-          challengeSeed(run),
+          competitionAttemptSeed(challengeSeed(run), attempt),
           { reportedOrder: completion?.authoritativeRankedIds }
         )
       : undefined

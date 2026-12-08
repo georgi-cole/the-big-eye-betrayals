@@ -6,7 +6,11 @@ import { CASTLE_SCENES } from '../src/betrayals/castleLifeBank.ts'
 import { advanceDayAftermath, openShieldDeals } from '../src/betrayals/dayAftermath.ts'
 import { openDayFlow } from '../src/betrayals/dayFlow.ts'
 import { advanceDayBeat } from '../src/betrayals/daySocial.ts'
-import { getIncomingInteractions, respondToIncomingInteraction } from '../src/betrayals/incoming.ts'
+import {
+  getIncomingInteractions,
+  resolveIncomingVoteCounter,
+  respondToIncomingInteraction,
+} from '../src/betrayals/incoming.ts'
 import { applyInvestigationAction } from '../src/betrayals/investigation.ts'
 import { compareReportAccounts } from '../src/betrayals/investigationEvidence.ts'
 import {
@@ -556,6 +560,31 @@ test('Inbox offers can reaffirm a pact but cannot bypass its daily change limit'
   const heard = respondToIncomingInteraction(revised, commandToken(revised), offer.id, 'listen')
   assert.equal(heard.incomingResponses[offer.id], 'listen')
   assert.equal(latestPact(heard.social, 'me', peer, heard.day)?.suspectId, alternate)
+})
+
+test('a submitted Social counter resolves only the opened Inbox vote offer', () => {
+  const lunch = getToVotePlans(seed())
+  const run = {
+    ...lunch,
+    socialWallets: recordSocialWallet(lunch, 'me', { energy: 10, influence: 100, info: 200 }),
+  }
+  const offer = getIncomingInteractions(run).find(({ kind }) => kind === 'vote-plan')
+  const peer = offer.speaker.id
+  const alternate = eligibleBanishmentTargets(run, 'me').find(
+    (id) => ![peer, offer.target.id].includes(id)
+  )
+  const original = move(run, 'vote-plan', peer, { suspectId: offer.target.id })
+  assert.equal(resolveIncomingVoteCounter(run, original, offer.id), original)
+  assert.equal(resolveIncomingVoteCounter(run, run, offer.id), run)
+  const counter = move(run, 'vote-plan', peer, { suspectId: alternate })
+  assert.equal(resolveIncomingVoteCounter(run, counter, 'wrong-id'), counter)
+  const resolved = restore(resolveIncomingVoteCounter(run, counter, offer.id))
+  assert.equal(resolved.incomingResponses[offer.id], 'countered')
+  assert.equal(
+    getIncomingInteractions(resolved).find(({ id }) => id === offer.id).response,
+    'countered'
+  )
+  assert.deepEqual(resolved.social, counter.social)
 })
 
 test('an invalidated vote pact and a direct shield request pause the corresponding phase', () => {

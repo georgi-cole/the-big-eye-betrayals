@@ -1,4 +1,48 @@
 export const betrayalsSocialBg: Readonly<Record<string, string>> = {
+  'You told {person} that your survey found at least one Betrayer.':
+    'Каза на {person}, че проверката ти е открила поне един Предател.',
+  'You told {person} that your survey found no Betrayers.':
+    'Каза на {person}, че проверката ти не е открила Предатели.',
+  'Your survey found at least one Betrayer in the group.':
+    'Проверката ти откри поне един Предател в групата.',
+  'Your survey found no Betrayers in the group.': 'Проверката ти не откри Предатели в групата.',
+  'You made this pledge to {person}.': 'Даде това обещание на {person}.',
+  'You declined the plan suggested by {person}.': 'Отказа предложението на {person}.',
+  'You discussed this plan with {person}.': 'Обсъди този план с {person}.',
+  'The plan concerns {guest}.': 'Планът се отнася до {guest}.',
+  'Pledge kept on Day {day}.': 'Обещанието е изпълнено на ден {day}.',
+  'For {guest}': 'За {guest}',
+  'You countered this vote plan in Social.': 'Предложи друг план за гласуване в разговорите.',
+  'Answer Extrasense question': 'Отговори за проверката',
+  'Share Extrasense reading': 'Сподели проверка на Ясновидеца',
+  'Choose a guest you checked and tell this contact what you found.':
+    'Избери гост от проверките си и сподели какво показа проверката.',
+  'Reading to share': 'Коя проверка да споделиш',
+  Reply: 'Отговор',
+  '{contact} suggests checking {guest} next Night.':
+    '{contact} предлага да провериш {guest} следващата нощ.',
+  '{contact} asks whether you have checked {guest}.':
+    '{contact} пита дали вече си проверил(а) {guest}.',
+  'Has a Castle Role': 'Има специална роля',
+  'No Castle Role detected': 'Няма следа от специална роля',
+  "I haven't checked": 'Още не съм проверил(а)',
+  'Keep it in mind': 'Ще го имам предвид',
+  'Extrasense readings': 'Проверки на Ясновидеца',
+  '{contact} claimed to be the Doctor. They decide whom to protect.':
+    '{contact} твърди, че е Лекаря. Решението кого да защити е негово.',
+  'Protection target': 'Кого да защити',
+  'Ask for protection': 'Поискай защита',
+  'You asked {contact} to protect {guest} tonight.': 'Помоли {contact} да защити {guest} тази нощ.',
+  'You shared your Night {day} reading on {subject} with {person}. {result}.':
+    'Сподели с {person} проверката си на {subject} от нощ {day}. {result}.',
+  "You told {person} you haven't checked {subject}.":
+    'Каза на {person}, че още не си проверил(а) {subject}.',
+  'You told {person} you would consider checking {subject}.':
+    'Каза на {person}, че ще обмислиш дали да провериш {subject}.',
+  'You kept your reading private with {person}.': 'Запази проверката си в тайна от {person}.',
+  'Private Castle Role records': 'Лични записки за специалните роли',
+  'Day {day} · {guest} claimed {role}. (Unverified)':
+    'Ден {day} · Според {guest} ролята е {role}. (Непотвърдено)',
   'You finished the conversation.': 'Приключихте разговора.',
   '{name} went over their ballot for {target} with you.':
     '{name} обсъди с теб гласа си за {target}.',

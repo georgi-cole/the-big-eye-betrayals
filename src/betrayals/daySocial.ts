@@ -12,6 +12,8 @@ import { closeCastleMoment } from './castleLife.ts'
 import { hasRequiredIncoming, settleOptionalContacts } from './incoming.ts'
 import { settleUnansweredVoteOffers } from './votePlans.ts'
 import { prepareDayCastleRoles } from './castleRoleEvents.ts'
+import { createCastleJudgment } from './castleJudgment.ts'
+import { introvertDay } from './castleRoles.ts'
 
 export function advanceDayBeat(run: Run): Run {
   if (run.presentation?.length || run.private.departurePower || hasRequiredIncoming(run)) return run
@@ -54,7 +56,17 @@ export function advanceDayBeat(run: Run): Run {
         return { id, bond, reliability, compatibility, score }
       })
     contacts.sort((a, b) => b.score - a.score)
-    const contact = contacts[0]
+    const quietTomorrow = introvertDay({ ...active, day: active.day + 1 }, actor.id)
+    const confidant =
+      quietTomorrow &&
+      createCastleJudgment(active, actor.id)
+        .rank(
+          'introvert',
+          contacts.map(({ id }) => id)
+        )
+        .find(({ close, unreliable }) => close && !unreliable)
+    const contact =
+      (confidant ? contacts.find(({ id }) => id === confidant.id) : undefined) ?? contacts[0]
     if (!contact) continue
     const recipientId = contact.id
     const targets = eligibleBanishmentTargets(active, actor.id).filter((id) => id !== recipientId)
@@ -83,6 +95,7 @@ export function advanceDayBeat(run: Run): Run {
     if (hasSocialStrain(conversations, actor.id, recipientId) && roll < personality.forgiveness) {
       offer('mend-fences', 0.42 + personality.forgiveness * 0.45)
     }
+    if (confidant && suspectId) offer('vote-plan', 0.88, suspectId)
     if (defends && roll < personality.loyalty)
       offer('defend-guest', 0.35 + personality.loyalty * 0.4, proposed)
     if (contact.bond > 0.15 && roll < 0.2 + personality.strategicCalculation * 0.35) {

@@ -9,6 +9,10 @@ import majorityRulesReducer, {
 } from '../../../src/features/majorityRules/majorityRulesSlice'
 import { MAJORITY_RULES_QUESTIONS } from '../../../src/features/majorityRules/helpers'
 import MajorityRulesComp from '../../../src/components/MajorityRulesComp/MajorityRulesComp'
+import {
+  CompetitionResultContext,
+  HostResultsContext,
+} from '../../../src/minigames/competitionResultContext'
 
 function buildPlayer(id: string, name: string, isUser = false) {
   return { id, name, avatar: '', status: 'active', isUser }
@@ -550,8 +554,10 @@ describe('MajorityRulesComp', () => {
     vi.useRealTimers()
   })
 
-  it('keeps the winner screen manual even after the spectator auto-advance timeout', async () => {
+  it('keeps the hosted winner screen manual after the spectator auto-advance timeout', async () => {
     vi.useFakeTimers()
+    const saveCheckpoint = vi.fn(async () => true)
+    const onComplete = vi.fn()
     const store = makeStore(undefined, {
       phase: 'winner',
       competitionType: 'LOH',
@@ -583,17 +589,16 @@ describe('MajorityRulesComp', () => {
 
     render(
       <Provider store={store}>
-        <MajorityRulesComp
-          participantIds={['user', 'finn', 'mimi', 'rae']}
-          participants={[
-            { id: 'user', name: 'PLAYER_1', isHuman: true, precomputedScore: 0, previousPR: null },
-            { id: 'finn', name: 'PLAYER_2', isHuman: false, precomputedScore: 0, previousPR: null },
-            { id: 'mimi', name: 'PLAYER_3', isHuman: false, precomputedScore: 0, previousPR: null },
-            { id: 'rae', name: 'PLAYER_4', isHuman: false, precomputedScore: 0, previousPR: null },
-          ]}
-          prizeType="LOH"
-          seed={42}
-        />
+        <CompetitionResultContext.Provider value={saveCheckpoint}>
+          <HostResultsContext.Provider value>
+            <MajorityRulesComp
+              participantIds={['user', 'finn', 'mimi', 'rae']}
+              prizeType="LOH"
+              seed={42}
+              onComplete={onComplete}
+            />
+          </HostResultsContext.Provider>
+        </CompetitionResultContext.Provider>
       </Provider>
     )
 
@@ -604,7 +609,12 @@ describe('MajorityRulesComp', () => {
       vi.advanceTimersByTime(3000)
     })
     expect(store.getState().majorityRules.phase).toBe('winner')
-    expect(screen.getByRole('button', { name: 'Finish' })).toBeInTheDocument()
+    expect(saveCheckpoint).not.toHaveBeenCalled()
+    expect(onComplete).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Finish' }))
+    expect(onComplete).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ authoritativeWinnerId: 'finn', lastPlaceType: 'survival' })
+    )
     vi.useRealTimers()
   })
 })

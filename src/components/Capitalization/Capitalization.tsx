@@ -20,6 +20,7 @@ import {
   CAPITALIZATION_TOTAL_CONTINENTS,
   CAPITALIZATION_TOTAL_QUESTIONS,
   applyCapitalizationPerformance,
+  buildCapitalizationHintOptions,
   buildCapitalizationQuestionSet,
   buildCapitalizationRawResults,
   createCapitalizationAiRng,
@@ -264,6 +265,7 @@ export default function Capitalization({
       const performanceByParticipantId: Record<string, CapitalizationRoundPerformance> =
         activeIds.has(humanId) ? { [humanId]: humanPerformance } : {}
 
+      const choices = buildCapitalizationHintOptions(currentQuestion, runSeed)
       resolvedParticipants.forEach((participant) => {
         if (participant.isHuman || !activeIds.has(participant.id)) return
         performanceByParticipantId[participant.id] = simulateCapitalizationAiPerformance(
@@ -271,6 +273,7 @@ export default function Capitalization({
             aiCapability,
             participant,
             question: currentQuestion,
+            hintOptions: choices,
           },
           createCapitalizationAiRng({
             seed: runSeed,
@@ -381,27 +384,11 @@ export default function Capitalization({
 
   const requestHint = useCallback(() => {
     if (!currentQuestion || phase !== 'question' || hintUsed) return
-    const distractors = Array.from(
-      new Set(
-        questionSet.questions
-          .map((question) => question.capital)
-          .filter((capital) => capital !== currentQuestion.capital)
-      )
-    )
-    const start = (runSeed + currentQuestion.questionNumber) % Math.max(1, distractors.length)
-    const picked = [
-      distractors[start],
-      distractors[(start + 3) % Math.max(1, distractors.length)],
-    ].filter((value): value is string => Boolean(value))
-    const options = Array.from(new Set([currentQuestion.capital, ...picked])).slice(0, 3)
-    const correctPosition = (runSeed ^ currentQuestion.questionNumber) % options.length
-    const correct = options.shift()
-    if (correct) options.splice(correctPosition, 0, correct)
-    setHintOptions(options)
+    setHintOptions(buildCapitalizationHintOptions(currentQuestion, runSeed))
     setHintUsed(true)
     setAutoAdvanceReview(false)
     setFeedback('Hint used — choose once. A wrong choice scores 0 and ends the question.')
-  }, [currentQuestion, hintUsed, phase, questionSet.questions, runSeed])
+  }, [currentQuestion, hintUsed, phase, runSeed])
 
   const skipQuestion = useCallback(() => {
     if (!currentQuestion || phase !== 'question') return
@@ -655,7 +642,12 @@ export default function Capitalization({
                         <button type="submit" disabled={inputDisabled}>
                           {t('common.submit')}
                         </button>
-                        <button type="button" disabled={inputDisabled} onClick={skipQuestion}>
+                        <button
+                          type="button"
+                          data-skip-button
+                          disabled={inputDisabled}
+                          onClick={skipQuestion}
+                        >
                           {t('common.skip')}
                         </button>
                         <button

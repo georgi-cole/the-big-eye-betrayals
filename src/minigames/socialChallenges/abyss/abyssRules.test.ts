@@ -31,7 +31,7 @@ it('ranks a negative playoff spin below VOID', () => {
     return first.type === 'bankrupt' && (second.value ?? 0) < 0
   })!
   const state: Abyss = {
-    ...startAbyss(['a', 'b', 'c'], seed),
+    ...startAbyss(['a', 'b', 'c'], seed, 'a'),
     phase: 'playoff',
     playoff: ['a', 'b'],
   }
@@ -39,6 +39,7 @@ it('ranks a negative playoff spin below VOID', () => {
   expect(result.playoffScores.a).toBe(0)
   expect(result.playoffScores.b).toBeLessThan(0)
   expect(result.out).toBe('b')
+  expect(result.landed).toEqual({ player: 'a', sector: pickSectorIndex(seed, 0), score: 0 })
 })
 
 it.each([5, 8, 16])('settles a %i-player field with unique, seeded placements', (count) => {

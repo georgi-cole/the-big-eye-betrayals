@@ -2,8 +2,9 @@ import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } f
 import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import type { CSSProperties } from 'react'
 import { appearanceFromAssetUrl } from '../appearance/catalog'
+import { ANTIQUE_PORTRAIT_FRAME_URL } from '../appearance/portraitFraming'
 import FullSizeCutoutImage from '../components/FullSizeCutoutImage/FullSizeCutoutImage'
-import CinematicSkipButton from '../components/CinematicSkipButton/CinematicSkipButton'
+import BetrayalsCinematicSkipButton from './BetrayalsCinematicSkipButton'
 import walkManifest from '../cinematic/ceremonies/walk-manifest.json'
 import { usePresentationReducedMotion } from '../services/presentation/usePresentationReducedMotion'
 import { preloadImage } from '../utils/preload'
@@ -513,17 +514,40 @@ function HotelCamera({
   )
 }
 
-function PortraitVerdict({ subject, stamp }: { subject: CinematicCastMember; stamp: boolean }) {
+export function CinematicPortraitVerdict({
+  subject,
+  stamp,
+  showName = true,
+}: {
+  subject: CinematicCastMember
+  stamp?: 'murdered' | 'banished'
+  showName?: boolean
+}) {
   const { language, t } = useBetrayalsLanguage()
   return (
-    <div className="betrayals-cine__verdict" data-stamp={stamp || undefined}>
+    <div className="betrayals-cine__verdict" data-stamp={stamp}>
       <div className="betrayals-cine__verdict-photo" aria-hidden="true">
         <Portrait member={subject} />
       </div>
-      <div className="betrayals-cine__verdict-copy">
-        <strong>{subject.name}</strong>
-      </div>
-      {stamp &&
+      {stamp === 'banished' && (
+        <img
+          className="betrayals-cine__verdict-frame"
+          src={ANTIQUE_PORTRAIT_FRAME_URL}
+          alt=""
+          draggable={false}
+        />
+      )}
+      {showName && (
+        <div className="betrayals-cine__verdict-copy">
+          <strong>{subject.name}</strong>
+        </div>
+      )}
+      {stamp === 'banished' && (
+        <span className="betrayals-cine__verdict-stamp betrayals-cine__verdict-stamp--text">
+          {t('Banished')}
+        </span>
+      )}
+      {stamp === 'murdered' &&
         (language === 'bg' ? (
           <span className="betrayals-cine__verdict-stamp betrayals-cine__verdict-stamp--text">
             Убийство
@@ -586,7 +610,9 @@ function Stage({
         </div>
       )
     case 'death-letter':
-      return beat === 5 && subject && <PortraitVerdict subject={subject} stamp />
+      return (
+        beat === 5 && subject && <CinematicPortraitVerdict subject={subject} stamp="murdered" />
+      )
     case 'round-table':
       return (
         <RoundTableShot
@@ -607,7 +633,11 @@ function Stage({
         />
       ) : null
     case 'elimination':
-      return subject && <PortraitVerdict subject={subject} stamp={beat > 0} />
+      return (
+        subject && (
+          <CinematicPortraitVerdict subject={subject} stamp={beat > 0 ? 'murdered' : undefined} />
+        )
+      )
     case 'finale':
     case 'recruitment-offer':
     case 'recruitment-answer':
@@ -1221,11 +1251,11 @@ export function CinematicScene({
             } as CSSProperties
           }
         >
-          <PortraitVerdict subject={subject} stamp />
+          <CinematicPortraitVerdict subject={subject} stamp="murdered" />
         </div>
       )}
       {(!complete || exitIdent || ((deathLetter || timedScene) && !motionReduced)) && (
-        <CinematicSkipButton
+        <BetrayalsCinematicSkipButton
           ariaLabel={t(offer ? 'Skip to decision' : 'Skip cinematic')}
           label={t('Skip')}
           onClick={skipScene}
@@ -1294,7 +1324,11 @@ export function BriefRosterExit({
         })}
         {scene.role ? ' · ' + t(scene.role) : ''}
       </strong>
-      <CinematicSkipButton ariaLabel={t('Skip elimination')} label={t('Skip')} onClick={finish} />
+      <BetrayalsCinematicSkipButton
+        ariaLabel={t('Skip elimination')}
+        label={t('Skip')}
+        onClick={finish}
+      />
     </dialog>
   )
 }

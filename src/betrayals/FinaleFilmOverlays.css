@@ -350,9 +350,22 @@
   text-shadow: 0 2px 0.6rem #080306;
 }
 
+.finale-window__departure {
+  position: absolute;
+  inset: max(1rem, var(--app-safe-area-top, 0px)) 8%
+    max(1.2rem, calc(env(safe-area-inset-bottom, 0px) + 0.5rem));
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  place-items: center stretch;
+}
+
+.finale-window__departure .betrayals-cine__verdict {
+  justify-self: center;
+  max-height: 88%;
+}
+
 .finale-window__caption--departure {
-  inset-inline: 8%;
-  bottom: max(1.2rem, calc(env(safe-area-inset-bottom, 0px) + 0.5rem));
+  position: static;
   animation: ritual-caption 0.44s ease both;
 }
 
@@ -659,6 +672,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .finale-window__departure :is(.betrayals-cine__verdict, .betrayals-cine__verdict-stamp),
+  .finale-window__departure .betrayals-cine__verdict[data-stamp] .betrayals-cine__verdict-photo,
+  .finale-window__caption--departure,
   .finale-window__title h2,
   .finale-window__featured,
   .finale-window__identity,

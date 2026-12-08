@@ -2,6 +2,8 @@ import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import { configureStore } from '@reduxjs/toolkit'
 import { lazy, useContext, useRef, useState } from 'react'
 import { Provider } from 'react-redux'
+import { competitionAttemptSeed } from '../components/MinigameHost/competitionAttemptSeed'
+import { MinigameReadyCountdown } from '../components/MinigameHost/MinigameReadyCountdown'
 import { rankTiltLabyrinthResults } from '../components/TiltLabyrinthComp/tiltLabyrinthCollision'
 import cwgo from '../features/cwgo/cwgoCompetitionSlice'
 import famousFigures from '../features/famousFigures/famousFiguresSlice'
@@ -15,10 +17,22 @@ import type { CompetitionResult, ReactMinigameCompletion } from '../minigames/co
 import { CompetitionResultContext, HostResultsContext } from '../minigames/competitionResultContext'
 import reactComponents from '../minigames/reactComponents'
 import { isSocialChallengeGameKey } from '../minigames/socialChallenges/shared'
+import {
+  flushDurablePersistence,
+  removeDurableItem,
+  setDurableItem,
+} from '../store/durablePersistence'
+import { BetrayalsRewardActions } from './BetrayalsRewardActions'
 import { challengeRelationships } from './challengeRelationships'
 import { BetrayalsChallengeAccessContext } from './challengeAccessContext'
 import { betrayalsChallengeExperience } from './challengeExperience'
 import { type ChallengeGame, challengePlayers, challengeSeed } from './challengeRotation'
+import {
+  canReverseChallenge,
+  challengeRewindKey,
+  readChallengeRewind,
+  type ChallengeRewind,
+} from './challengeRewind'
 import type { Run } from './run'
 
 const QuickTap = lazy(() => import('../components/QuickTapRace/QuickTapRace'))
@@ -45,6 +59,7 @@ type Props = {
   run: Run
   game: ChallengeGame
   premiumGames?: boolean
+  previewRewardedAd?: boolean
   onFinish: (
     score?: number,
     tieBreak?: number,
@@ -52,19 +67,107 @@ type Props = {
   ) => Promise<boolean>
 }
 
-export default function BetrayalsChallengeGame({
+export default function BetrayalsChallengeGame(props: Props) {
+  const { run, game, onFinish } = props
+  const { t } = useBetrayalsLanguage()
+  const storageKey = challengeRewindKey(run, game)
+  const [rewind, setRewind] = useState(() => readChallengeRewind(storageKey))
+  const [replayStartedHere, setReplayStartedHere] = useState(false)
+  const interrupted = rewind?.status === 'playing' && !replayStartedHere
+  const attempt = replayStartedHere ? 1 : 0
+  const activeAttempt = useRef<number | null>(rewind ? null : 0)
+
+  async function saveResult(
+    score?: number,
+    tieBreak?: number,
+    completion?: ReactMinigameCompletion
+  ) {
+    const saved = await onFinish(score, tieBreak, completion)
+    if (saved && rewind) removeDurableItem(storageKey)
+    return saved
+  }
+
+  const finish: Props['onFinish'] = (score, tieBreak, completion) => {
+    if (activeAttempt.current !== attempt) return Promise.resolve(false)
+    if (attempt === 0 && score !== undefined) {
+      const result = { score, tieBreak, completion }
+      if (canReverseChallenge(run, game, result)) {
+        activeAttempt.current = null
+        const checkpoint: ChallengeRewind = { status: 'offered', result }
+        setDurableItem(storageKey, JSON.stringify(checkpoint))
+        setRewind(checkpoint)
+        return Promise.resolve(true)
+      }
+    }
+    const receipt: ReactMinigameCompletion | undefined =
+      attempt === 1 ? { ...completion, betrayalsChallengeAttempt: attempt } : completion
+    return saveResult(score, tieBreak, receipt)
+  }
+
+  if (rewind && (rewind.status === 'offered' || interrupted)) {
+    const { score, tieBreak, completion } = rewind.result
+    return (
+      <BetrayalsRewardActions
+        rewindTarget="challenge"
+        previewRewardedAd={props.previewRewardedAd}
+        interrupted={interrupted}
+        onClaim={async () => {
+          const checkpoint: ChallengeRewind = { ...rewind, status: 'ready' }
+          if (!setDurableItem(storageKey, JSON.stringify(checkpoint))) return false
+          if (!(await flushDurablePersistence())) {
+            setDurableItem(storageKey, JSON.stringify(rewind))
+            return false
+          }
+          setRewind(checkpoint)
+          return true
+        }}
+        onLeave={async () =>
+          (await saveResult(score, tieBreak, completion))
+            ? undefined
+            : 'Could not save your challenge result. Please try again.'
+        }
+      />
+    )
+  }
+
+  if (rewind?.status === 'ready') {
+    return (
+      <div className="betrayals-challenge-ready">
+        <MinigameReadyCountdown
+          title={t(game.title)}
+          onComplete={async () => {
+            const checkpoint: ChallengeRewind = { ...rewind, status: 'playing' }
+            if (
+              setDurableItem(storageKey, JSON.stringify(checkpoint)) &&
+              (await flushDurablePersistence())
+            ) {
+              activeAttempt.current = 1
+              setReplayStartedHere(true)
+            }
+            setRewind(checkpoint)
+          }}
+        />
+      </div>
+    )
+  }
+
+  return <ChallengeAttempt {...props} key={attempt} attempt={attempt} onFinish={finish} />
+}
+
+function ChallengeAttempt({
   run,
   game,
   premiumGames = false,
+  attempt,
   onFinish,
-}: Props) {
+}: Props & { attempt: number }) {
   const { t, castName } = useBetrayalsLanguage()
   const committedAccess = useContext(BetrayalsChallengeAccessContext)
   const [experience] = useState(() =>
     betrayalsChallengeExperience(game, committedAccess ?? premiumGames)
   )
   const [participants] = useState(() =>
-    challengePlayers(run, game, (alias) => t('Guest {alias}', { alias })).map((player) => {
+    challengePlayers(run, game, (alias) => t('Guest {alias}', { alias }), attempt).map((player) => {
       if (game.reactComponentKey === 'GatesOfTheEye') return player
       const name = castName(player.id, player.name)
       return name === player.name ? player : { ...player, name, rankingName: player.name }
@@ -98,7 +201,7 @@ export default function BetrayalsChallengeGame({
       },
     })
   })
-  const [seed] = useState(() => challengeSeed(run))
+  const [seed] = useState(() => competitionAttemptSeed(challengeSeed(run), attempt))
   const field = { participantIds, participants, seed }
   const usesSocialChoices = isSocialChallengeGameKey(game.key) || game.key === 'riskWheelAbyss'
   const prizeType: 'LOH' | 'POS' = run.phase === 'safety' ? 'POS' : 'LOH'
@@ -213,7 +316,13 @@ export default function BetrayalsChallengeGame({
       break
     case 'CodeBreaker':
       minigame = (
-        <VaultCracker {...field} prizeType={prizeType} reportStandings onFinish={onFinish} />
+        <VaultCracker
+          {...field}
+          prizeType={prizeType}
+          reportStandings
+          aiDifficulty="castle"
+          onFinish={onFinish}
+        />
       )
       break
     case 'TiltLabyrinth':

@@ -1126,7 +1126,12 @@ export default function ColorMatchComp({
             </button>
           )}
           {competitionMode && phase === 'feedback' && !humanStillActive && !competitionOver && (
-            <button className="cm__btn cm__btn--secondary" onClick={skipToResults} type="button">
+            <button
+              className="cm__btn cm__btn--secondary"
+              data-skip-button
+              onClick={skipToResults}
+              type="button"
+            >
               {t('Skip to Results')}
             </button>
           )}

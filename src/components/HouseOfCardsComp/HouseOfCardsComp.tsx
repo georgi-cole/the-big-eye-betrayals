@@ -1488,6 +1488,7 @@ export default function HouseOfCardsComp({
             <button
               type="button"
               className="hoc-complete-continue hoc-complete-continue--secondary"
+              data-skip-button
               onClick={skipToResults}
             >
               {bt('Skip to results')}

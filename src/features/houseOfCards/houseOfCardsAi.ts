@@ -136,11 +136,12 @@ export function simulateHouseOfCardsAiRound(params: {
   peekReveals?: number
   recentMistakes?: number
   isBehind?: boolean
-  memoryRules?: 'deck-of-darkness'
+  memoryRules?: 'deck-of-darkness' | 'deck-of-darkness-endless'
   memoryReliability?: number
 }): HouseOfCardsRoundPerformance {
   const { playerId, round, pairCount, tournamentSeed, sessionAbility } = params
-  const isDarkness = params.memoryRules === 'deck-of-darkness'
+  const isEndless = params.memoryRules === 'deck-of-darkness-endless'
+  const isDarkness = params.memoryRules !== undefined
   const selectedTool = params.tool
   let tool: HouseOfCardsRoundToolId
   if (isDarkness) {
@@ -166,15 +167,15 @@ export function simulateHouseOfCardsAiRound(params: {
   const ability01 = ability / 100
   const reliability = params.memoryReliability ?? 1
   const memoryStoreChance = isDarkness
-    ? clamp((0.34 + ability01 * 0.48) * reliability, 0.42, 0.82)
+    ? clamp((0.34 + ability01 * 0.48) * reliability, 0.42, isEndless ? 0.94 : 0.82)
     : 0.76 + ability01 * 0.23
   const recallChance = isDarkness
-    ? clamp((0.22 + ability01 * 0.46) * reliability, 0.28, 0.72)
+    ? clamp((0.22 + ability01 * 0.46) * reliability, 0.28, isEndless ? 0.88 : 0.72)
     : 0.72 + ability01 * 0.25
   const memoryAccessChance = isDarkness
-    ? clamp((0.48 + ability01 * 0.34) * reliability, 0.54, 0.84)
+    ? clamp((0.48 + ability01 * 0.34) * reliability, 0.54, isEndless ? 0.96 : 0.84)
     : 1
-  const misrememberChance = isDarkness ? 0.075 : 0.055 - ability01 * 0.025
+  const misrememberChance = isDarkness ? (isEndless ? 0.03 : 0.075) : 0.055 - ability01 * 0.025
   const seen = new Set<number>()
   const keptOpen = new Set<number>()
   const remembered = new Map<number, string>()
@@ -256,7 +257,8 @@ export function simulateHouseOfCardsAiRound(params: {
       secondIndex = pair[1]
     } else {
       const unremembered = available.filter((card) => !recalled.has(card.index))
-      const firstPool = unremembered.length > 0 ? unremembered : available
+      const explorationPool = isEndless && unseen.length > 0 ? unseen : unremembered
+      const firstPool = explorationPool.length > 0 ? explorationPool : available
       firstIndex = firstPool[Math.floor(outcomeRng() * firstPool.length)]!.index
       const firstCard = cards[firstIndex]!
       const rememberedMate = rememberedIndexes.find(
@@ -264,11 +266,21 @@ export function simulateHouseOfCardsAiRound(params: {
       )
       if (
         rememberedMate !== undefined &&
-        (!isDarkness || keptOpen.has(rememberedMate) || outcomeRng() < recallChance * 0.74)
+        (!isDarkness ||
+          keptOpen.has(rememberedMate) ||
+          outcomeRng() < recallChance * (isEndless ? 0.98 : 0.74))
       )
         secondIndex = rememberedMate
       else {
         let secondPool = available.filter((card) => card.index !== firstIndex)
+        if (isEndless) {
+          // Avoid pairs the AI remembers as mismatches. Fall back to the full
+          // pool when every remembered option appears wrong.
+          const plausible = secondPool.filter(
+            (card) => !recalled.has(card.index) || recalled.get(card.index) === firstCard.symbol
+          )
+          if (plausible.length > 0) secondPool = plausible
+        }
         // Check a plausible second card before committing. The decision to
         // spend a reveal uses only the first flip and recalled information.
         const peekCandidates = secondPool.filter(

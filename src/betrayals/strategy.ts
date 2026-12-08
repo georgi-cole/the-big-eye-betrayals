@@ -6,6 +6,7 @@ import { incidentPressure } from './intel.ts'
 import { investigationPressure } from './investigationEvidence.ts'
 import { nightShieldReads } from './nightShields.ts'
 import { castleRoleFor } from './castleRoles.ts'
+import { createCastleJudgment, type CastleJudgment } from './castleJudgment.ts'
 import { getSocialView, hasAlliance, relationship } from './perception.ts'
 import { hashId, viewFor } from './run.ts'
 import type { Ballot, Phase, Role, Run, SocialEntry, TableArgument } from './run.ts'
@@ -35,6 +36,7 @@ type Perspective = {
   }
   shieldReads?: ReturnType<typeof nightShieldReads>
   spokenReports?: ReadonlySet<string>
+  socialJudgment?: () => CastleJudgment
   provisionalTarget?: string
   nightWitnesses?: readonly { speakerId: string; targetId: string }[]
   revealedBetrayer?: string
@@ -50,12 +52,14 @@ export function resolutionPerspective(
   eligibleIds: readonly string[]
 ): Perspective {
   const view = viewFor(run, actorId)
+  const publicTable = run.lastTable?.blind === false ? run.lastTable : undefined
   const morningExit = run.lastDawn?.day === run.day && run.lastDawn.eliminatedId
   const evidence = new Map(incidentPressure(run, actorId))
   for (const [id, weight] of investigationPressure(run, actorId)) {
     evidence.set(id, (evidence.get(id) ?? 0) + weight)
   }
   const reading = castleRoleFor(run, actorId)?.used
+  const ownConversations = getSocialView(run, actorId)
   if (reading?.roleId === 'columbus') {
     const fade = Math.max(0, 1 - (run.day - reading.day - 1) * 0.18)
     // A positive result implicates the group collectively. A clear group is stronger evidence.
@@ -70,6 +74,20 @@ export function resolutionPerspective(
         entry.day === reading.day
     )
     if (claimed) evidence.set(reading.targetId, (evidence.get(reading.targetId) ?? 0) + 0.08)
+  }
+  if (reading?.roleId === 'diva' && reading.day === run.day && reading.fact === 'ballot') {
+    const opposed =
+      reading.subjectId === actorId ||
+      ownConversations.some(
+        (entry) =>
+          entry.kind === 'vote-plan' &&
+          entry.accepted &&
+          entry.day >= run.day - 2 &&
+          entry.suspectId !== reading.subjectId &&
+          ((entry.actorId === actorId && entry.recipientId === reading.targetId) ||
+            (entry.actorId === reading.targetId && entry.recipientId === actorId))
+      )
+    if (opposed) evidence.set(reading.targetId, (evidence.get(reading.targetId) ?? 0) + 0.15)
   }
   const will = run.private.castleRoles?.find(({ used }) => used?.roleId === 'last-will')?.used
   if (will?.roleId === 'last-will') {
@@ -92,16 +110,28 @@ export function resolutionPerspective(
     phase: run.phase,
     seed: run.publicSeed,
     eligibleIds,
-    ownConversations: getSocialView(run, actorId),
+    ownConversations,
+    socialJudgment:
+      run.options.castleRoles &&
+      ownConversations.some(
+        (entry) =>
+          entry.day >= run.day - 2 &&
+          (entry.kind === 'vote-plan' ||
+            entry.kind === 'table-pressure' ||
+            entry.kind === 'alliance' ||
+            entry.kind === 'found-alliance')
+      )
+        ? () => createCastleJudgment(run, actorId, ownConversations)
+        : undefined,
     conclaveVoteMeetingId:
       view.role === 'betrayer'
         ? conclaveMeetingHistory(run.social, run.humanId, run.day).latestVotePlan?.[0]
         : undefined,
-    publicTally: run.lastTable?.tally ?? {},
-    revealedBallots: run.lastTable?.revealedBallots,
+    publicTally: publicTable?.tally ?? {},
+    revealedBallots: publicTable?.revealedBallots,
     campaigns: run.lastTable?.campaigns,
     dawnClue: morningExit
-      ? run.lastTable?.revealedBallots?.find(({ voterId }) => voterId === morningExit)?.targetId
+      ? publicTable?.revealedBallots?.find(({ voterId }) => voterId === morningExit)?.targetId
       : undefined,
     evidence,
     shieldReads: run.phase === 'night' ? nightShieldReads(run, actorId) : undefined,
@@ -356,7 +386,14 @@ export function rankedTargets(perspective: Perspective, context: TargetContext):
     score: scoreChoice(perspective, id, context, signals),
   }))
   ranked.sort((left, right) => right.score - left.score || left.id.localeCompare(right.id))
-  return ranked.map(({ id }) => id)
+  const ids = ranked.map(({ id }) => id)
+  const best = ranked[0]?.score
+  if (context !== 'table' || !perspective.socialJudgment || best === undefined) return ids
+  // Social loyalties and snap judgments can break a close call. Strong cases keep their lead.
+  const close = ranked.filter(({ score }) => best - score <= 0.17)
+  if (close.length < 2) return ids
+  const vote = perspective.socialJudgment().closeVote(close.map(({ id }) => id))
+  return vote ? [vote, ...ids.filter((id) => id !== vote)] : ids
 }
 
 export function chooseTarget(perspective: Perspective, context: TargetContext): string | undefined {

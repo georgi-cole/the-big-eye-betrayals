@@ -17,6 +17,7 @@ export type SeasonOpeningFilmProps = {
   cast: IntroPortrait[]
   seasonNumber: number
   cut: 'haunting' | 'short'
+  initialFrame?: number
   onComplete: () => void
   onFailure: () => void
 }
@@ -25,6 +26,7 @@ export default function BetrayalsSeasonOpeningFilm({
   cast,
   seasonNumber,
   cut,
+  initialFrame,
   onComplete,
   onFailure,
 }: SeasonOpeningFilmProps) {
@@ -70,6 +72,7 @@ export default function BetrayalsSeasonOpeningFilm({
       fps={SEASON_INTRO_FPS}
       durationInFrames={cut === 'haunting' ? SEASON_INTRO_DURATION : SEASON_INTRO_SHORT_DURATION}
       autoPlay
+      initialFrame={initialFrame}
       acknowledgeRemotionLicense
       errorFallback={() => null}
       moveToBeginningWhenEnded={false}

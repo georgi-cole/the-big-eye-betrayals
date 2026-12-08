@@ -272,6 +272,7 @@ export const betrayalsStrategyChallengesBg: Readonly<Record<string, string>> = {
   'Use hint': 'Използвай подсказка',
   'No hints left': 'Нямаш повече подсказки',
   Mystery: 'Загадка',
+  'Starts when this reveal closes.': 'Ефектът започва, когато прозорецът се затвори.',
   'The effect applies immediately.': 'Ефектът се прилага веднага.',
   '{name} just fell into the void.': '{name} падна в бездната.',
   'A distant fall echoes through the void.': 'Далечно падане отеква в бездната.',
@@ -374,6 +375,16 @@ export const betrayalsStrategyChallengesBg: Readonly<Record<string, string>> = {
   OF: 'НА',
   GREED: 'АЛЧНОСТТА',
   'Solo Rush': 'Соло надпревара',
+  'Up to three guests leave after each of the first two rounds. At least two play the final.':
+    'До трима гости отпадат след всеки от първите два кръга. Поне двама играят на финала.',
+  'Reach the last step with a correct guess to earn immunity. Round 2 starts with at least three guests when the cast is large enough, and round 3 is the final.':
+    'Стигни последното стъпало с верен отговор, за да спечелиш имунитет. При достатъчно участници вторият кръг започва с поне трима гости, а третият е финалът.',
+  'Immunity protects you. Tied banks rank by correct guesses, then fewer misses. A draw breaks exact ties at the cut.':
+    'Имунитетът те предпазва от отпадане. При равни банки решават повече верни отговори, а после по-малко грешки. При пълно равенство на границата за отпадане решава жребий.',
+  'The leading finalists tied on bank, correct guesses and misses. They share the win.':
+    'Водещите финалисти имат равни банки, верни отговори и грешки. Те поделят победата.',
+  'The highest Round Bank in the final round wins.': 'Печели най-голямата банка във финалния кръг.',
+  'Finalist scores': 'Резултати на финалистите',
   'Build. Risk. Survive.': 'Трупай точки и прецени кога да рискуваш.',
   'Build your bank in one minute. Guess higher, equal, or lower.':
     'Имаш минута да натрупаш точки. Познай дали числото е по-високо, равно или по-ниско.',

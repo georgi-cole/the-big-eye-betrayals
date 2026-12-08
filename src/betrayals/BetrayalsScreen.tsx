@@ -89,6 +89,7 @@ import {
   revealableCastleRole,
   revealCastleRole,
 } from './roleDisclosure'
+import { applyRoleCoordinationMove, privateRoleIntel, roleFollowUpFor } from './roleCoordination'
 import { BetrayalsChallengeStage } from './BetrayalsChallengeStage'
 import { BetrayalsConclave, ConclaveDiscussion } from './BetrayalsConclave'
 import { BetrayalsDock, type BetrayalsDockProps } from './BetrayalsDock'
@@ -97,7 +98,7 @@ import { BetrayalsTutorial } from './BetrayalsTutorial'
 import type { BetrayalsTutorialLesson } from './betrayalsTutorialLessons'
 import { useBetrayalsTutorialProgress } from './betrayalsTutorialProgress'
 import { BetrayalsLeaveDialog } from './BetrayalsLeaveDialog'
-import { BetrayalsRewardActions, type SeasonReward } from './BetrayalsRewardActions'
+import { BetrayalsRewardActions } from './BetrayalsRewardActions'
 import { BetrayalsPulse, type PulseLocation } from './BetrayalsPulse'
 import { gameLogFor, recordGameActivity } from './gameLog'
 import { recordSeasonCheckpoints, rewindOffer, rewindSeason } from './seasonRewards'
@@ -123,9 +124,14 @@ import {
   safetyResultsFor,
 } from './challenges'
 import { challengeGame, eligibleChallengeGames, scoreField } from './challengeRotation'
+import { challengeRewindKey, readChallengeRewind } from './challengeRewind'
 import type { ReactMinigameCompletion } from '../minigames/competitionResult'
 import { BriefRosterExit, CinematicScene, type CinematicCompletion } from './CinematicScene'
-import { getIncomingInteractions, respondToIncomingInteraction } from './incoming'
+import {
+  getIncomingInteractions,
+  resolveIncomingVoteCounter,
+  respondToIncomingInteraction,
+} from './incoming'
 import {
   conclaveGuests,
   rememberHumanConclave,
@@ -340,6 +346,7 @@ export default function BetrayalsScreen({
     | {
         guestId?: string
         action?: SocialEntry['kind']
+        counterInteractionId?: string
       }
     | undefined
   >(() => (playtestSetup?.guestId ? { guestId: playtestSetup.guestId } : undefined))
@@ -528,12 +535,16 @@ export default function BetrayalsScreen({
     setIncomingOpen(true)
   }
 
-  function openSocial(guestId?: string, action?: SocialEntry['kind']) {
+  function openSocial(
+    guestId?: string,
+    action?: SocialEntry['kind'],
+    counterInteractionId?: string
+  ) {
     if (run?.phase === 'round-table') return
     utilities.playEffect('ui:navigate', 0.45)
     setIncomingOpen(false)
     setPulse(undefined)
-    setSocialEntry({ guestId, action })
+    setSocialEntry({ guestId, action, counterInteractionId })
     setSocialOpen(true)
   }
 
@@ -858,7 +869,7 @@ export default function BetrayalsScreen({
     },
   }
 
-  async function claimSeasonReward(reward: SeasonReward) {
+  async function claimSeasonRewind() {
     const active = current.current
     if (
       !active ||
@@ -868,18 +879,6 @@ export default function BetrayalsScreen({
       pendingPaidNightShieldPurchase(active)
     )
       return false
-
-    if (reward === 'roles') {
-      if (!active.result || active.phase !== 'settled' || active.seasonRewards?.finaleRevealed) {
-        return false
-      }
-      await commit({
-        ...active,
-        revision: active.revision + 1,
-        seasonRewards: { ...active.seasonRewards, finaleRevealed: true },
-      })
-      return true
-    }
 
     const offer = rewindOffer(active)
     const restored = rewindSeason(active)
@@ -1173,9 +1172,9 @@ export default function BetrayalsScreen({
   const countKey = [run.id, run.day, stage, activeCast.length, run.tableCount?.round].join(':')
   const selectedSeat = view.seats.find(({ id }) => id === selected)
   const isTarget = !!selected && targets.includes(selected)
+  const canInspectCast = !cue && !departure
   const browsingCast =
-    !cue &&
-    !departure &&
+    canInspectCast &&
     !actionArmed &&
     !targets.length &&
     [
@@ -1189,7 +1188,7 @@ export default function BetrayalsScreen({
       'settled',
     ].includes(stage)
   const profileGuest =
-    browsingCast && castProfile?.runId === run.id
+    canInspectCast && castProfile?.runId === run.id
       ? view.seats.find(({ id }) => castProfile.guestId === id)
       : undefined
   const profileCharacter = profileGuest && getCastleCharacter(profileGuest.id)
@@ -1264,8 +1263,6 @@ export default function BetrayalsScreen({
       : availableRewind?.checkpoint.phase === 'final-challenge'
         ? 'final-challenge'
         : availableRewind?.type
-  const showRevealReward =
-    !cue && stage === 'settled' && !!run.result && !run.seasonRewards?.finaleRevealed
   const showSealedBallot = Boolean(
     conclave?.sealed &&
     !cue &&
@@ -1631,6 +1628,7 @@ export default function BetrayalsScreen({
           key={run.id + ':' + run.revision}
           title={stageTitle}
           game={game}
+          recoveringResult={Boolean(readChallengeRewind(challengeRewindKey(run, game)))}
           premiumGames={commerce.premiumGames}
           motion={motion}
           tutorial={tutorialAt('challenge-rules')}
@@ -2821,6 +2819,9 @@ export default function BetrayalsScreen({
               onOpenProfile={
                 browsingCast ? (guestId) => setCastProfile({ runId: run.id, guestId }) : undefined
               }
+              onHoldProfile={
+                canInspectCast ? (guestId) => setCastProfile({ runId: run.id, guestId }) : undefined
+              }
               humanId={run.humanId}
               sleeping={
                 (stage === 'night' && (!conclaveChoice || conclave?.sealed || Boolean(cue))) ||
@@ -2897,6 +2898,8 @@ export default function BetrayalsScreen({
             humanId={run.humanId}
             entries={gameLogFor(run)}
             view={pulseIntel && { ...pulseIntel, guests: pulseIntel.guests.map(presentGuest) }}
+            roleIntel={privateRoleIntel(run)}
+            roleIntelGuests={view.seats}
             initial={pulse}
             onClose={() => setPulse(undefined)}
             onUnlock={() => openUpgrade('myPulse')}
@@ -2929,7 +2932,6 @@ export default function BetrayalsScreen({
             finaleActions ||
             recruitmentOffer ||
             showSpectatorSkip ||
-            showRevealReward ||
             broadcastResult ||
             (votingOnCastleTV && canChooseFire) ? (
               <>
@@ -2983,7 +2985,7 @@ export default function BetrayalsScreen({
                   <div className="betrayals-on-air__actions">
                     <button
                       type="button"
-                      className="betrayals-ceremony-action--compact"
+                      className="betrayals-skip-button"
                       onClick={() => void followFinale()}
                     >
                       {t('Skip to the finale')}
@@ -2994,9 +2996,6 @@ export default function BetrayalsScreen({
                       </p>
                     )}
                   </div>
-                )}
-                {showRevealReward && (
-                  <BetrayalsRewardActions key={run.id} onClaim={claimSeasonReward} />
                 )}
               </>
             ) : undefined
@@ -3055,6 +3054,12 @@ export default function BetrayalsScreen({
             nightShieldCount={view.nightShieldCount}
             publicNightShieldWinnerIds={view.publicNightShieldWinnerIds}
             roleQuestionGuests={roleQuestionGuests}
+            roleFollowUp={(guestId) => roleFollowUpFor(run, guestId, commerce.dramaMode)}
+            onRoleFollowUp={(guestId, move) =>
+              apply((active) =>
+                applyRoleCoordinationMove(active, token, guestId, move, commerce.dramaMode)
+              )
+            }
             moveKinds={moveKinds}
             betrayerContactIds={betrayerContacts}
             voteTargetIds={eligibleBanishmentTargets(run, run.humanId)}
@@ -3115,13 +3120,14 @@ export default function BetrayalsScreen({
                         eligibleBanishmentTargets(active, active.humanId)
                       )?.suspectId
                     : suspectId
-                return applySocialMove(active, token, {
+                const next = applySocialMove(active, token, {
                   actorId: active.humanId,
                   recipientId,
                   kind,
                   suspectId: choice,
                   ...options,
                 })
+                return resolveIncomingVoteCounter(active, next, socialEntry?.counterInteractionId)
               })
             }}
           />
@@ -3143,7 +3149,7 @@ export default function BetrayalsScreen({
             onClose={() => setIncomingOpen(false)}
             onDiscussVote={
               run.dayFlow && (stage === 'after-immunity' || (castleDay && stage === 'social'))
-                ? (id) => openSocial(id, 'vote-plan')
+                ? (id, interactionId) => openSocial(id, 'vote-plan', interactionId)
                 : undefined
             }
             onRespond={(id, answer) => {
@@ -3331,7 +3337,7 @@ export default function BetrayalsScreen({
         <BetrayalsRewardActions
           key={run.id}
           rewindTarget={rewindTarget}
-          onClaim={claimSeasonReward}
+          onClaim={claimSeasonRewind}
           onLeave={() => {
             setName(human?.name ?? '')
             return leaveSeason(stage !== 'settled', true)

@@ -8,6 +8,7 @@ import {
   type CSSProperties,
 } from 'react'
 import type { IntroPortrait } from '../remotion/betrayalsSeasonIntroTiming'
+import BetrayalsCinematicSkipButton from './BetrayalsCinematicSkipButton'
 import BetrayalsCompactCorridor from './BetrayalsCompactCorridor'
 import type { SeasonOpeningFilmProps } from './BetrayalsSeasonOpeningFilm'
 import {
@@ -236,9 +237,11 @@ export default function BetrayalsSeasonOpening({
           {t('Play intro music')}
         </button>
       )}
-      <button type="button" onClick={finish} aria-label="Skip season intro">
-        Skip
-      </button>
+      <BetrayalsCinematicSkipButton
+        ariaLabel="Skip season intro"
+        label={t('Skip')}
+        onClick={finish}
+      />
     </main>
   )
 }

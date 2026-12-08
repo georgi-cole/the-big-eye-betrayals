@@ -1,6 +1,7 @@
 import { capitalizationCapitalsBg } from '../../betrayals/localization/capitalizationNamesBg'
 import { mulberry32 } from '../../store/rng'
 import { cryptoSeed } from '../../features/riskWheel/cryptoSpin'
+import { CAPITAL_RECALL_CHANCE, capitalFamiliarity } from './capitalizationFamiliarity'
 import {
   CAPITALIZATION_CONTINENTS,
   CAPITALIZATION_COUNTRIES_BY_CONTINENT,
@@ -66,6 +67,7 @@ export interface CapitalizationAiPerformanceContext {
   aiCapability?: number
   participant: CapitalizationParticipant
   question: CapitalizationQuestion
+  hintOptions?: readonly string[]
 }
 
 export function resolveCapitalizationRunSeed(
@@ -166,69 +168,126 @@ export function createCapitalizationAiRng(context: CapitalizationAiRngContext): 
   return mulberry32(((context.seed >>> 0) ^ roundSeed ^ participantSeed) >>> 0)
 }
 
-export function simulateCapitalizationAiPerformance(
-  context: CapitalizationAiPerformanceContext,
-  rng: () => number
-): CapitalizationRoundPerformance {
-  const skill = clamp(context.participant.precomputedScore / 100, 0.18, 0.96)
-  const correctChanceByDifficulty: Record<CapitalizationQuestion['difficulty'], number> = {
-    1: 0.999,
-    2: 0.9,
-    3: 0.5,
-    4: 0.3,
-    5: 0.1,
-  }
-  const fallbackHintChanceByDifficulty: Record<CapitalizationQuestion['difficulty'], number> = {
-    1: 0.08,
-    2: 0.35,
-    3: 0.68,
-    4: 0.9,
-    5: 0.97,
-  }
-  const correctChance =
-    1 - (1 - correctChanceByDifficulty[context.question.difficulty]) / (context.aiCapability ?? 1)
-  const recalledAnswer = rng() < correctChance
+const allCountries = Object.values(CAPITALIZATION_COUNTRIES_BY_CONTINENT).flat()
+const countryByCapital = new Map(allCountries.map((country) => [country.capital, country]))
 
-  // Hints are a fallback for a failed recall, not an unrelated random event.
-  // Once shown three options, stronger players are better at recognition, but
-  // the hint is never an automatic correct answer.
-  const hintUsed =
-    !recalledAnswer && rng() < fallbackHintChanceByDifficulty[context.question.difficulty]
-  const hintAnswerChance = clamp(0.48 + skill * 0.32, 0.54, 0.79)
-  const guessedWithHint = hintUsed && rng() < hintAnswerChance
-  const guessed = recalledAnswer || guessedWithHint
-  const speedBias = 1 - skill
-  const hintDecisionTimeMs = hintUsed ? 1200 + rng() * 1800 : 0
-  const baseTimeMs =
-    2400 + rng() * 2800 + speedBias * 6200 + context.question.difficulty * 420 + hintDecisionTimeMs
+const commonWrongAnswers: Readonly<Record<string, readonly string[]>> = {
+  france: ['Marseille', 'Lyon'],
+  brazil: ['Rio de Janeiro', 'São Paulo'],
+  australia: ['Sydney', 'Melbourne'],
+  kenya: ['Mombasa', 'Kampala'],
+  guyana: ['Paramaribo', 'Cayenne'],
+  'country-mz': ['Beira', 'Harare'],
+  canada: ['Toronto', 'Vancouver'],
+  'new-zealand': ['Auckland', 'Christchurch'],
+  tanzania: ['Dar es Salaam', 'Arusha'],
+  nigeria: ['Lagos', 'Kano'],
+}
 
-  if (guessed) {
-    let attempts = 1
-    let extraAttemptChance = clamp(
-      0.28 - skill * 0.18 + context.question.difficulty * 0.07,
-      0.08,
-      0.62
+function regionalAlternatives(question: CapitalizationQuestion) {
+  return CAPITALIZATION_COUNTRIES_BY_CONTINENT[question.continent].filter(
+    ({ capital }) => !isCapitalAnswerAccepted(capital, question)
+  )
+}
+
+export function buildCapitalizationHintOptions(
+  question: CapitalizationQuestion,
+  seed: number
+): string[] {
+  const rng = createCapitalizationAiRng({
+    seed,
+    questionNumber: question.questionNumber,
+    participantId: 'capitalization-hints:' + question.id,
+  })
+  const recall = CAPITAL_RECALL_CHANCE[capitalFamiliarity(question)]
+  const regional = shuffleWithRng(regionalAlternatives(question), rng)
+  const comparable = regional
+    .slice()
+    .sort(
+      (left, right) =>
+        Math.abs(CAPITAL_RECALL_CHANCE[capitalFamiliarity(left)] - recall) -
+        Math.abs(CAPITAL_RECALL_CHANCE[capitalFamiliarity(right)] - recall)
     )
-    while (!hintUsed && attempts < 4 && rng() < extraAttemptChance) {
-      attempts += 1
-      extraAttemptChance *= 0.42
-    }
+  const alternatives = [...comparable.slice(0, 1), ...regional, ...allCountries].filter(
+    ({ capital }) => !isCapitalAnswerAccepted(capital, question)
+  )
+  const capitals = [...new Set(alternatives.map(({ capital }) => capital))].slice(0, 2)
+  return shuffleWithRng([question.capital, ...capitals], rng)
+}
 
+export interface CapitalizationAiPerformance extends CapitalizationRoundPerformance {
+  wrongGuesses: string[]
+  hint?: { ruledOut: string[]; answer: string }
+}
+
+export function simulateCapitalizationAiPerformance(
+  { aiCapability = 1, participant, question, hintOptions }: CapitalizationAiPerformanceContext,
+  rng: () => number
+): CapitalizationAiPerformance {
+  const skill = clamp(participant.precomputedScore / 100, 0.18, 0.96)
+  const ability = clamp((0.76 + 0.44 * skill) * aiCapability, 0.5, 1.5)
+  const recall = CAPITAL_RECALL_CHANCE[capitalFamiliarity(question)]
+  const recallChance = 1 - (1 - recall) ** ability
+  const thinkingMs = 1600 + rng() * 2600 + (1 - skill) * 2600 + (1 - recall) * 3600
+  if (rng() < recallChance) {
+    return { guessed: true, attempts: 1, timeMs: Math.round(thinkingMs), wrongGuesses: [] }
+  }
+
+  const regional = regionalAlternatives(question).map(({ capital }) => capital)
+  const wrongOptions = [
+    ...shuffleWithRng(commonWrongAnswers[question.id] ?? [], rng),
+    ...shuffleWithRng(regional, rng),
+  ]
+  const wrongGuesses: string[] = []
+  const guessBeforeHint = 0.28 + (1 - recall) * 0.46
+  while (wrongGuesses.length < 2 && rng() < guessBeforeHint / (wrongGuesses.length + 1)) {
+    const guess = wrongOptions[wrongGuesses.length]
+    if (!guess) break
+    wrongGuesses.push(guess)
+  }
+  const timeMs = thinkingMs + wrongGuesses.length * (1800 + rng() * 1800)
+  // After a near miss, someone might remember without paying for a hint.
+  if (wrongGuesses.length > 0 && rng() < recallChance * (0.25 + skill * 0.12)) {
     return {
       guessed: true,
-      attempts,
-      timeMs: Math.round(baseTimeMs + (attempts - 1) * (1100 + rng() * 900)),
-      hintUsed,
+      attempts: wrongGuesses.length + 1,
+      timeMs: Math.round(timeMs + 1600),
+      wrongGuesses,
     }
   }
 
-  const attempts = hintUsed ? 1 : 1 + Math.floor(rng() * (context.question.difficulty >= 4 ? 4 : 3))
+  if (rng() >= 0.32 + (1 - recall) * 0.5) {
+    return {
+      guessed: false,
+      attempts: Math.max(1, wrongGuesses.length),
+      skipped: true,
+      timeMs: Math.round(timeMs + 900),
+      wrongGuesses,
+    }
+  }
+
+  const options = hintOptions ?? buildCapitalizationHintOptions(question, 0)
+  const ruledOut = options.filter((option) => {
+    if (wrongGuesses.includes(option)) return true
+    if (isCapitalAnswerAccepted(option, question)) return false
+    const distractor = countryByCapital.get(option)
+    const familiarity = distractor ? CAPITAL_RECALL_CHANCE[capitalFamiliarity(distractor)] : 0
+    return rng() < familiarity * (0.4 + skill * 0.55)
+  })
+  const remaining = options.filter((option) => !ruledOut.includes(option))
+  const recognized = rng() < recall * (0.27 + skill * 0.35)
+  const answer = recognized
+    ? question.capital
+    : (remaining[Math.floor(rng() * remaining.length)] ?? question.capital)
+  const guessed = isCapitalAnswerAccepted(answer, question)
   return {
-    guessed: false,
-    attempts,
-    skipped: !hintUsed && rng() < 0.35,
-    timeMs: Math.round(baseTimeMs + attempts * (1200 + rng() * 1000)),
-    hintUsed,
+    guessed,
+    attempts: wrongGuesses.length + 1,
+    timeMs: Math.round(timeMs + 1500 + rng() * 2400),
+    hintUsed: true,
+    incorrect: !guessed,
+    wrongGuesses,
+    hint: { ruledOut, answer },
   }
 }
 

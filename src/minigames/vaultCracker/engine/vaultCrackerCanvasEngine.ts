@@ -12,7 +12,7 @@ import { renderBackground } from './renderBackground'
 import { renderEffects } from './renderEffects'
 import { renderIndicators } from './renderIndicators'
 import { renderVault } from './renderVault'
-import { isInteractivePhase, setPhase } from './stateMachine'
+import { isInteractivePhase, setPhase, VAULT_OPEN_ANIMATION_MS } from './stateMachine'
 import { minigameCanvasPaint, type MinigameCanvasPaint } from '../../minigameCanvasPaint'
 import type {
   Particle,
@@ -25,7 +25,6 @@ import type {
 } from './types'
 
 const DRAG_STEP_PX = 24
-const SUCCESS_ANIMATION_MS = 1_500
 const FAIL_ANIMATION_MS = 420
 
 function makePointerState(): PointerState {
@@ -320,7 +319,7 @@ export class VaultCrackerCanvasEngine {
       }))
       .filter((particle) => particle.lifeMs > 0)
 
-    if (state.phase === 'successAnimating' && state.phaseElapsedMs >= SUCCESS_ANIMATION_MS) {
+    if (state.phase === 'successAnimating' && state.phaseElapsedMs >= VAULT_OPEN_ANIMATION_MS) {
       setPhase(state, 'completed')
       this.emitProgress(true)
     }
