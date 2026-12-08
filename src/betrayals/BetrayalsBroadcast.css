@@ -247,6 +247,19 @@
   white-space: nowrap;
 }
 
+.betrayals-broadcast__readout[data-role-notice] .betrayals-broadcast__title {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0 0 6px;
+  clip-path: none;
+  color: var(--signal-ink);
+  font:
+    600 1rem/1.25 Georgia,
+    serif;
+  white-space: normal;
+}
+
 .betrayals-broadcast__lamp {
   position: absolute;
   inset: 9px 9px auto auto;

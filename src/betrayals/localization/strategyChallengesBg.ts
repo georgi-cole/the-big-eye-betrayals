@@ -379,6 +379,9 @@ export const betrayalsStrategyChallengesBg: Readonly<Record<string, string>> = {
     'До трима гости отпадат след всеки от първите два кръга. Поне двама играят на финала.',
   'Reach the last step with a correct guess to earn immunity. Round 2 starts with at least three guests when the cast is large enough, and round 3 is the final.':
     'Стигни последното стъпало с верен отговор, за да спечелиш имунитет. При достатъчно участници вторият кръг започва с поне трима гости, а третият е финалът.',
+  'Immune · step {step}': 'Имунитет · стъпка {step}',
+  'Reaching the last step grants immunity for the rest of Solo Rush. Tied banks rank by correct guesses, then fewer misses. A draw breaks exact ties at the cut.':
+    'Последната стъпка носи имунитет до края на Соло рунда. При равна банка водят верните отговори, после по-малкото пропуски. При пълно равенство на границата се тегли жребий.',
   'Immunity protects you. Tied banks rank by correct guesses, then fewer misses. A draw breaks exact ties at the cut.':
     'Имунитетът те предпазва от отпадане. При равни банки решават повече верни отговори, а после по-малко грешки. При пълно равенство на границата за отпадане решава жребий.',
   'The leading finalists tied on bank, correct guesses and misses. They share the win.':

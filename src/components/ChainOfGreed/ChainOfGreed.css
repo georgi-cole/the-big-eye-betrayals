@@ -3681,8 +3681,11 @@
 
 .chain-of-greed__solo-ranking-row strong {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.28rem;
+  gap: 0.12rem 0.28rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: var(--cog-ivory);
 }
 
@@ -3690,6 +3693,11 @@
   color: #ff9f9f;
   font-size: 0.55rem;
   letter-spacing: 0.08em;
+}
+
+.chain-of-greed__solo-ranking-row .chain-of-greed__immune-tag {
+  margin-left: 0;
+  color: #a9dfc2;
 }
 
 .chain-of-greed__solo-ranking-row--out {

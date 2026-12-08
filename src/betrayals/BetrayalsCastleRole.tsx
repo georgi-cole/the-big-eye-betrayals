@@ -44,7 +44,7 @@ const roleGuide: Partial<Record<RoleCard['roleId'], string>> = {
   'change-of-heart':
     'At dawn with thirteen or fewer guests, you can accept the offer through Play. You immediately become a Betrayer and learn your teammates.',
   medium:
-    'At dawn, select one previously murdered guest and press Revive. They rejoin the cast with their existing allegiance.',
+    'At dawn, select a murdered guest or a banished guest publicly revealed as Loyal. They return with the same allegiance. A publicly confirmed Loyal can be recruited only after another Betrayer leaves.',
   'last-will':
     'If you leave before the late-game cutoff, select one living guest and press Reveal. The castle learns their allegiance and any current Castle Role.',
   kamikaze:

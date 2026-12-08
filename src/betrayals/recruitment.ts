@@ -1,3 +1,4 @@
+import { publicLoyalReturn } from './castleRoles.ts'
 import { getSocialPersonality } from '../social/socialPersonalityBank.ts'
 import { mulberry32 } from '../store/rng.ts'
 import { hasPaidNightShield, pendingPaidNightShieldPurchase } from './economy.ts'
@@ -49,7 +50,10 @@ function livingLoyals(run: Run) {
 
 function eligibleLoyals(run: Run) {
   const tried = run.private.recruitment?.invitedIds ?? []
-  return livingLoyals(run).filter((id) => !tried.includes(id))
+  return livingLoyals(run).filter((id) => {
+    const returned = publicLoyalReturn(run, id)
+    return !tried.includes(id) && (!returned || Boolean(returned.laterBetrayerExit))
+  })
 }
 
 export function recruitmentPending(run: Run) {

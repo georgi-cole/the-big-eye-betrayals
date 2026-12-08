@@ -47,7 +47,9 @@ export function BetrayalsTutorial({
   const width = Math.min(320, viewportWidth - horizontalInset * 2)
   const top = clamp(rect.top, 0, viewportHeight)
   const bottom = clamp(rect.bottom, top, viewportHeight)
-  const roomAbove = top - safeTop - gap
+  const inboxHeader = target.closest('dialog')?.querySelector('.inbox-header')
+  const upperEdge = Math.min(top, inboxHeader?.getBoundingClientRect().top ?? top)
+  const roomAbove = upperEdge - safeTop - gap
   const roomBelow = viewportHeight - bottom - safeBottom - gap
   const placeBelow = roomBelow >= 150 || roomBelow > roomAbove
   const left = clamp(
@@ -59,7 +61,7 @@ export function BetrayalsTutorial({
     left,
     width,
     maxHeight: Math.max(72, placeBelow ? roomBelow : roomAbove),
-    ...(placeBelow ? { top: bottom + gap } : { bottom: viewportHeight - top + gap }),
+    ...(placeBelow ? { top: bottom + gap } : { bottom: viewportHeight - upperEdge + gap }),
   }
 
   return createPortal(

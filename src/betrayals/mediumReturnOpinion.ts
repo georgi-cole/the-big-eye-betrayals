@@ -7,7 +7,12 @@ export type MediumReturnReason =
 
 export function mediumRevivalTargets(run: Pick<Run, 'seats' | 'day'>) {
   return run.seats
-    .filter(({ exit }) => exit?.cause === 'night' && exit.day < run.day)
+    .filter(
+      ({ exit }) =>
+        exit &&
+        exit.day < run.day &&
+        (exit.cause === 'night' || (exit.cause === 'banished' && exit.revealedRole === 'loyal'))
+    )
     .map(({ id }) => id)
 }
 

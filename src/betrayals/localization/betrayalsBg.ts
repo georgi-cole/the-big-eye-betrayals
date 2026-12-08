@@ -320,6 +320,14 @@ export const betrayalsBg: Readonly<Record<string, string>> = {
   New: 'Ново',
   'Reality Mode feature': 'Функция на режим „Риалити“',
   'Unlock {feature}': 'Отключи {feature}',
+  'Remove from comparison': 'Премахни от сравнението',
+  Finish: 'Място',
+  'Raw score': 'Точки',
+  'Round bank': 'Банка',
+  "Finish order follows survival and immunity in Solo Rush. Round bank shows points banked in each guest's last round.":
+    'Класирането в Соло рунда отчита оцеляването и имунитета. Банката показва точките от последния рунд на всеки гост.',
+  'Finish order follows the challenge outcome. The raw score is shown separately.':
+    'Местата се определят от крайния резултат на изпитанието. Точките от играта са показани отделно.',
   'Choose another account.': 'Избери още един разказ.',
   '{count} event': '{count} събитие',
   '{count} events': '{count} събития',

@@ -52,6 +52,11 @@ store listings or change configured prices.
 
 ## Review log
 
+- 2026-12-08. Reviewed the Solo Rush rivals and results screen. Rivals take
+  quicker turns and risk their bank less often near the end. Immunity and
+  finish order now have separate labels. Access, prices and rewards follow
+  the existing catalog.
+
 - 2026-12-08. Reviewed private Castle Role planning cards and Inbox requests.
   They follow the role assigned in a Drama Mode season. Social replies and
   plans cost no resources and the role's normal timing and limits still apply.

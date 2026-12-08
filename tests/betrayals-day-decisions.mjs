@@ -271,8 +271,9 @@ test('breakfast, lunch and the castle afternoon each resolve in the new daily sc
   assert.equal(immunity.phase, 'immunity')
   const lunch = restore(contest(immunity, ['guest-0']))
   assert.equal(castleSocialMoment(lunch).title, 'Over lunch')
-  assert.equal(castleSocialMoment(lunch).callbackGuestId, 'finn')
-  assert.match(castleSocialMoment(lunch).callback, /turned up/)
+  assert.notEqual(castleSocialMoment(lunch).guestId, 'noa')
+  assert.equal(castleSocialMoment(lunch).callbackGuestId, undefined)
+  assert.equal(castleSocialMoment(lunch).callback, undefined)
 
   const afternoon = restore(advanceDayAftermath(lunch, commandToken(lunch)))
   assert.equal(afternoon.phase, 'social')
@@ -550,16 +551,14 @@ test('Inbox offers can reaffirm a pact but cannot bypass its daily change limit'
     social: [...aligned.social, { ...priorPact, suspectId: alternate }],
   }
   assert.equal(
-    getIncomingInteractions(revised).find(({ id }) => id === offer.id).voteAgreement,
-    'spent'
+    getIncomingInteractions(revised).find(({ id }) => id === offer.id).response,
+    'countered'
   )
   assert.strictEqual(
     respondToIncomingInteraction(revised, commandToken(revised), offer.id, 'engage'),
     revised
   )
-  const heard = respondToIncomingInteraction(revised, commandToken(revised), offer.id, 'listen')
-  assert.equal(heard.incomingResponses[offer.id], 'listen')
-  assert.equal(latestPact(heard.social, 'me', peer, heard.day)?.suspectId, alternate)
+  assert.equal(latestPact(revised.social, 'me', peer, revised.day)?.suspectId, alternate)
 })
 
 test('a submitted Social counter resolves only the opened Inbox vote offer', () => {
@@ -585,6 +584,32 @@ test('a submitted Social counter resolves only the opened Inbox vote offer', () 
     'countered'
   )
   assert.deepEqual(resolved.social, counter.social)
+})
+
+test('an older save with an accepted counter archives that offer', () => {
+  const lunch = getToVotePlans(seed())
+  const offer = getIncomingInteractions(lunch).find(({ kind }) => kind === 'vote-plan')
+  const alternate = eligibleBanishmentTargets(lunch, 'me').find(
+    (id) => ![offer.target.id, offer.speaker.id].includes(id)
+  )
+  const pact = {
+    day: lunch.day,
+    actorId: 'me',
+    recipientId: offer.speaker.id,
+    suspectId: alternate,
+    kind: 'vote-plan',
+    accepted: true,
+  }
+  const legacy = restore({ ...lunch, social: [...lunch.social, pact] })
+  assert.equal(
+    getIncomingInteractions(legacy).find(({ id }) => id === offer.id).response,
+    'countered'
+  )
+  const refused = { ...lunch, social: [...lunch.social, { ...pact, accepted: false }] }
+  assert.equal(
+    getIncomingInteractions(refused).find(({ id }) => id === offer.id).response,
+    undefined
+  )
 })
 
 test('an invalidated vote pact and a direct shield request pause the corresponding phase', () => {

@@ -37,6 +37,10 @@ export function createSeasonOpeningAudio() {
         : assetBase + SEASON_INTRO_SCORE_FILES[cut]
   }
 
+  function align(position: number) {
+    if (Math.abs(element.currentTime - position) > 0.18) element.currentTime = position
+  }
+
   return {
     element,
     prime: (cut: OpeningCut) => {
@@ -50,12 +54,15 @@ export function createSeasonOpeningAudio() {
         () => undefined
       )
     },
-    play: (cut: OpeningCut, volume: number) => {
+    play: (cut: OpeningCut, volume: number, position: number) => {
       started = true
       select(cut)
-      element.currentTime = 0
+      align(position)
       element.volume = cut === 'compact' ? volume : volume * 0.88
       return Promise.resolve(element.play())
+    },
+    sync: (position: number) => {
+      if (!element.paused && !element.seeking && element.readyState >= 2) align(position)
     },
     pause: () => element.pause(),
   }

@@ -57,9 +57,14 @@ import { preloadImage } from '../utils/preload'
 import { BETRAYALS_SOCIAL_RECHARGE_PLACEMENT } from '../services/ads/adsService'
 import { getAdAvailabilityMessage } from '../services/ads/adAvailability'
 import { useRewardedAd } from '../services/ads/useRewardedAd'
-import { BetrayalsBroadcast } from './BetrayalsBroadcast'
+import { BetrayalsBroadcast, type BroadcastNotice } from './BetrayalsBroadcast'
+import { SoundManager } from '../services/sound/SoundManager'
 import BetrayalsSeasonOpening from './BetrayalsSeasonOpening'
-import { prepareSeasonOpeningAudio, type SeasonOpeningAudio } from './seasonOpeningAudio'
+import {
+  prepareSeasonOpeningAudio,
+  shouldUseCompactSeasonOpening,
+  type SeasonOpeningAudio,
+} from './seasonOpeningAudio'
 import { BetrayalsSeasonOutro } from './BetrayalsSeasonOutro'
 import { prepareBetrayalsCredits } from './betrayalsOutroMedia'
 import {
@@ -381,6 +386,7 @@ export default function BetrayalsScreen({
   const [columbusPick, setColumbusPick] = useState<{ key: string; ids: string[] }>()
   const [playing, setPlaying] = useState(false)
   const [fireOpen, setFireOpen] = useState(false)
+  const [broadcastAttempt, setBroadcastAttempt] = useState(0)
   const [countReady, setCountReady] = useState<string>()
   const [voteActionsTarget, setVoteActionsTarget] = useState<HTMLDivElement | null>(null)
   const [closedDiscussion, setClosedDiscussion] = useState<string>()
@@ -425,10 +431,11 @@ export default function BetrayalsScreen({
 
   const firstCue = run?.presentation?.[0]
   const playingOutro = !homeOpen && (firstCue === 'credits' || firstCue === 'promo')
-  const playingIntro = !homeOpen && run?.phase === 'role-reveal' && run.id === seasonIntro?.id
+  const revealingInitialRole = !homeOpen && run?.phase === 'role-reveal'
+  const playingIntro = revealingInitialRole && run.id === seasonIntro?.id
   const utilities = useBetrayalsUtilities(
     homeOpen ? undefined : run?.phase,
-    playing || playingOutro || playingIntro,
+    playing || playingOutro || revealingInitialRole || firstCue === 'departure',
     run?.options
   )
   const systemReducedMotion = usePresentationReducedMotion()
@@ -447,6 +454,17 @@ export default function BetrayalsScreen({
   const portrait = profiles ? player?.portrait : getBetrayalsPortrait(utilities.preferences.lookId)
   const needsLook = Boolean(profiles && !portrait)
   const showHome = !run || homeOpen || needsLook
+  useEffect(() => {
+    if (!showHome || needsLook || shouldUseCompactSeasonOpening(!playNightFilm)) return
+    // Warm the player and its first shots while the start screen is idle.
+    const timer = window.setTimeout(() => {
+      const base = import.meta.env.BASE_URL + 'assets/betrayals/season-intro/'
+      void import('./BetrayalsSeasonOpeningFilm').catch(() => undefined)
+      void preloadImage(base + 'approach.webp')
+      void preloadImage(base + 'passage.webp')
+    }, 750)
+    return () => window.clearTimeout(timer)
+  }, [showHome, needsLook, playNightFilm])
   useGameMode(!showHome)
   useEffect(() => {
     if (!CastleQaDialog || showHome || playing || playingOutro) return
@@ -504,12 +522,23 @@ export default function BetrayalsScreen({
     return true
   }
 
-  useBetrayalsSoundtrack(
-    playingIntro || playingOutro ? null : soundtrackScene,
+  const silenceSoundtrack = useBetrayalsSoundtrack(
+    revealingInitialRole || playingOutro ? null : soundtrackScene,
     !showHome && firstCue === 'departure' && playNightFilm,
     playingOutro && firstCue === 'credits',
     autoCredits ? advanceBetrayerCredits : undefined
   )
+  const loyalRevealCue = betrayalsRoleRevealCue('loyal')
+  const inRoleReveal = revealingInitialRole || (!showHome && firstCue === 'departure')
+  useEffect(() => {
+    if (inRoleReveal) return () => SoundManager.stop(loyalRevealCue)
+  }, [inRoleReveal, loyalRevealCue, runId])
+
+  function playCeremonyEffect(key: string, volume?: number) {
+    if (key === loyalRevealCue && utilities.preferences.soundOn) silenceSoundtrack()
+    if (key === betrayalsRoleRevealCue('betrayer')) SoundManager.stop(loyalRevealCue)
+    utilities.playEffect(key, volume)
+  }
 
   const playInitialRole = useEffectEvent((season: Run) => {
     const role = castleRoleFor(season, season.humanId) ? null : viewFor(season, season.humanId).role
@@ -883,6 +912,7 @@ export default function BetrayalsScreen({
     const offer = rewindOffer(active)
     const restored = rewindSeason(active)
     if (!offer || !restored) return false
+    setBroadcastAttempt((attempt) => attempt + 1)
     setSelected(undefined)
     setPulse(undefined)
     setClosedDiscussion(undefined)
@@ -2037,13 +2067,11 @@ export default function BetrayalsScreen({
             </p>
           )}
           {!cue && (
-            <button
-              type="button"
-              className="betrayals-inline-action"
+            <GameButton
+              variant="secondary_small"
+              label={t('Replay credits')}
               onClick={() => apply((active) => ({ ...active, presentation: finaleOutro }))}
-            >
-              Replay credits
-            </button>
+            />
           )}
         </div>
       )
@@ -2109,6 +2137,19 @@ export default function BetrayalsScreen({
           ? `You left ${label(order.guestId)} a sealed account.`
           : detail
   }
+  const roleNotices: BroadcastNotice[] = []
+  const noticeScope = run.id + ':' + run.day + ':' + broadcastAttempt
+  function addRoleNotice(id: string, title: string, result: ReactNode) {
+    roleNotices.push({ id: noticeScope + ':' + id, title, message: result })
+  }
+  function showPrivateRoleResult() {
+    if (!castleRole?.used) return
+    addRoleNotice(
+      'private:' + castleRole.used.roleId,
+      CASTLE_ROLE_CATALOG[castleRole.used.roleId].title,
+      <CastleRoleResult role={castleRole} label={label} />
+    )
+  }
   const tableSpell = run.private.castleRoles?.some(
     ({ used }) => used?.roleId === 'bad-witch' && used.day === run.day
   )
@@ -2119,31 +2160,21 @@ export default function BetrayalsScreen({
   }
   if (stage === 'dawn' || stage === 'cocktail' || quietNight || stage === 'night-resolved') {
     const departurePowers = departurePowerBroadcasts(run, label, t)
-    const revival = run.private.castleRoles?.find(
-      ({ used }) => used?.roleId === 'medium' && used.day === run.day
-    )?.used
-    if (revival?.roleId === 'medium') {
-      message = t('{target} returned to the castle.', { target: label(revival.targetId) })
-      detail = (
-        <>
-          <p>
-            {t('At dawn, a Medium used a once-per-season power to bring back a murdered guest.')}
-          </p>
-          {castleRole?.used?.roleId === 'medium' && (
-            <CastleRoleResult role={castleRole} label={label} />
-          )}
-        </>
+    for (const { guestId, text } of departurePowers) {
+      addRoleNotice('departure-power:' + guestId, 'Castle Role', text)
+    }
+  }
+  if (stage === 'dawn') {
+    for (const { used } of run.private.castleRoles ?? []) {
+      if (used?.roleId !== 'medium' || used.day !== run.day) continue
+      addRoleNotice(
+        'medium-return:' + used.targetId,
+        t('{target} returned to the castle.', { target: label(used.targetId) }),
+        t('At dawn, a Medium used a once-per-season power to bring a guest back.')
       )
     }
-    if (departurePowers.length) {
-      detail = (
-        <>
-          {departurePowers.map(({ guestId, text }) => (
-            <p key={guestId}>{text}</p>
-          ))}
-          {typeof detail === 'string' ? t(detail) : detail}
-        </>
-      )
+    if (castleRole?.used?.roleId === 'medium' && castleRole.used.day === run.day) {
+      showPrivateRoleResult()
     }
   }
   if (quietDay && stage === 'social')
@@ -2348,7 +2379,7 @@ export default function BetrayalsScreen({
       <>
         {actionArmed && needsTarget
           ? roleId === 'medium'
-            ? t('Select a murdered guest to bring back.')
+            ? t('Select a guest to bring back.')
             : t('Select a guest to ask for a truthful answer.')
           : actionArmed
             ? t('Press Play to accept. Your former allegiance changes permanently.')
@@ -2388,7 +2419,7 @@ export default function BetrayalsScreen({
   ) {
     detail = 'You played Immunity today, so you must sit out the Shield Trial.'
   } else if (stage === 'social' && castleRole?.used?.roleId === 'diva') {
-    detail = <CastleRoleResult role={castleRole} label={label} />
+    showPrivateRoleResult()
   } else if (mayorChoice) {
     message = CASTLE_ROLE_CATALOG.mayor.title
     detail = (
@@ -2440,12 +2471,7 @@ export default function BetrayalsScreen({
     (castleRole?.used?.roleId === 'good-witch' || castleRole?.used?.roleId === 'illusionist') &&
     castleRole.used.day === run.day
   ) {
-    detail = (
-      <>
-        {typeof detail === 'string' ? t(detail) : detail}
-        <CastleRoleResult role={castleRole} label={label} />
-      </>
-    )
+    showPrivateRoleResult()
   } else if (
     (stage === 'night' || (stage === 'night-resolved' && castleRole?.roleId === 'doctor')) &&
     !recruitmentOffer &&
@@ -2454,12 +2480,7 @@ export default function BetrayalsScreen({
       castleRole.used.roleId === 'extrasense' ||
       castleRole.used.roleId === 'columbus')
   ) {
-    detail = (
-      <>
-        {detail}
-        <CastleRoleResult role={castleRole} label={label} />
-      </>
-    )
+    showPrivateRoleResult()
   } else if (
     castleRole?.used?.roleId === 'mayor' &&
     castleRole.used.day === run.day &&
@@ -2467,11 +2488,10 @@ export default function BetrayalsScreen({
     !counting &&
     !run.runoffIds
   ) {
-    detail = (
-      <>
-        {detail}
-        <p>{t('Your first ballot counts twice.')}</p>
-      </>
+    addRoleNotice(
+      'private:mayor',
+      CASTLE_ROLE_CATALOG.mayor.title,
+      'Your first ballot counts twice.'
     )
   }
   if (finaleDiscussion) {
@@ -2772,6 +2792,16 @@ export default function BetrayalsScreen({
               !cue && (counting || stage === 'cocktail') ? setVoteActionsTarget : undefined
             }
             cueKey={run.id + ':' + run.day + ':' + stage + ':' + beat}
+            notices={
+              !cue &&
+              !discussionVisible &&
+              !showConclaveDialog &&
+              !forestOverlay &&
+              !adBreak.active &&
+              !run.pendingAdBreak
+                ? roleNotices
+                : undefined
+            }
             mode={broadcastMode}
             art={artBase + scene + '.jpg'}
             opener={
@@ -3299,7 +3329,7 @@ export default function BetrayalsScreen({
           key={cinematic.id}
           scene={cinematic}
           onComplete={finishCue}
-          playEffect={utilities.playEffect}
+          playEffect={playCeremonyEffect}
         />
       )}
       {cinematic && !compactExit && (
@@ -3315,12 +3345,15 @@ export default function BetrayalsScreen({
             cue !== 'death-letter' && cue !== 'departure' && (run.presentation?.length ?? 0) > 1
           }
           fadeToGame={(run.presentation?.length ?? 0) <= 1}
-          playEffect={utilities.playEffect}
+          playEffect={playCeremonyEffect}
           onFinaleReveal={setRevealedFinaleId}
           onRecruitmentAnswer={(accept) => {
             void apply((active) => answerRecruitment(active, token, accept), 'recruitment-offer')
           }}
-          onDepartureWalkChange={setDepartureWalkId}
+          onDepartureWalkChange={(id) => {
+            if (id) SoundManager.stop(loyalRevealCue)
+            setDepartureWalkId(id)
+          }}
           onDepartureBetrayalChange={setDepartureBetrayalId}
           getRosterSeat={getRosterSeat}
           onComplete={finishCue}
