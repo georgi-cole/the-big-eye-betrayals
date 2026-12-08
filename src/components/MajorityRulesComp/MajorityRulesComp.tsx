@@ -661,6 +661,8 @@ export default function MajorityRulesComp({
       onComplete({
         authoritativeWinnerId: game.winnerId,
         authoritativeLastPlaceId: game.eliminatedIds[0] ?? null,
+        lastPlaceType: 'survival',
+        rawValue: 1,
         ...(ranked ? { authoritativeRankedIds: ranked, rawResults: game.majorityPicks } : {}),
       })
     } else {
@@ -693,7 +695,8 @@ export default function MajorityRulesComp({
               : {}),
           },
         }
-      : null
+      : null,
+    { waitForEnding: true }
   )
 
   const activeHumanId =
@@ -1873,6 +1876,7 @@ export default function MajorityRulesComp({
               <button
                 type="button"
                 className="majority-rules-secondary"
+                data-skip-button
                 onClick={() => setSpectatorMode('skipping')}
               >
                 {t('Skip to results')}

@@ -33,7 +33,7 @@ type Props = {
   hasMyPulse?: boolean
   readIds?: ReadonlySet<string>
   onRead?: (id: string) => void
-  onDiscussVote?: (speakerId: string) => void
+  onDiscussVote?: (speakerId: string, interactionId: string) => void
   onOpenIntel?: (guestId: string) => void
 }
 
@@ -123,6 +123,12 @@ type ConversationCard = {
 }
 
 const cards: Record<IncomingInteraction['kind'], ConversationCard> = {
+  'castle-role-request': {
+    icon: 'deal_offer',
+    label: 'Castle Role request',
+    priority: 'medium',
+    choices: { engage: "I'll keep it in mind", dismiss: 'Decline request' },
+  },
   'castle-moment': {
     icon: 'check_in',
     label: 'Castle conversation',
@@ -205,10 +211,19 @@ function InboxVipEye({ feature }: { feature: 'Reality Mode' | 'My Pulse' }) {
 }
 
 function outcome(
-  { response, kind, speaker, target, castleMoment, coordinatedVote }: IncomingInteraction,
+  {
+    response,
+    kind,
+    speaker,
+    target,
+    castleMoment,
+    coordinatedVote,
+    roleRequestReply,
+  }: IncomingInteraction,
   t: ReturnType<typeof useBetrayalsLanguage>['t']
 ) {
   const name = speaker.name
+  if (response === 'countered') return t('You countered this vote plan in Social.')
   if (castleMoment?.response) {
     return t(
       {
@@ -220,6 +235,12 @@ function outcome(
         passed: 'You let the moment pass.',
       }[castleMoment.response]
     )
+  }
+  if (kind === 'castle-role-request') {
+    if (response === 'dismiss') return t("You declined {name}'s request.", { name })
+    if (roleRequestReply === 'promise')
+      return t('You made a conditional promise to {name}.', { name })
+    return t('You told {name} you would consider their request.', { name })
   }
   if (kind === 'shield-request')
     return response === 'engage'
@@ -277,7 +298,7 @@ function InboxMessage({
 }) {
   const { t, castName } = useBetrayalsLanguage()
   const cardRef = useRef<HTMLDivElement>(null)
-  const { id, kind, speaker, response, text, shieldFollowUp } = interaction
+  const { id, kind, speaker, response, text, shieldFollowUp, roleRequest, target } = interaction
   const moment = interaction.castleMoment
   const confrontation = interaction.confrontation
   const confrontationReply = confrontation?.reply
@@ -301,6 +322,8 @@ function InboxMessage({
       : moment
         ? ['dismiss']
         : ['engage', 'listen', 'dismiss']
+  const caseGuest = interaction.roleReturnOpinion?.caseGuest
+  const advice = interaction.roleRequestAdvice
   const reportGuest = moment?.reportGuestId
   const callbackGuest = moment?.callbackGuestId
   function intelLink(guestId: string, label: string) {
@@ -396,7 +419,43 @@ function InboxMessage({
         {onOpenIntel && !showFeedback && callbackGuest && intelLink(callbackGuest, 'Open Intel')}
       </div>
       {moment?.callback && <p className="inbox-item__outcome">{t(moment.callback)}</p>}
-      <p className="inbox-item__text">{t(text)}</p>
+      <p className="inbox-item__text">
+        {interaction.roleReturnOpinion
+          ? t(text, {
+              subject: target ? castName(target.id, target.name) : '',
+              target: caseGuest ? castName(caseGuest.id, caseGuest.name) : '',
+            })
+          : roleRequest && target
+            ? t(text, { target: castName(target.id, target.name) })
+            : t(text)}
+      </p>
+      {advice && (
+        <p className="inbox-item__outcome">
+          {advice.lines
+            .map((line) =>
+              t(line, {
+                subject: advice.subject ? castName(advice.subject.id, advice.subject.name) : '',
+                previous: advice.previous ? castName(advice.previous.id, advice.previous.name) : '',
+                alternative: advice.alternative
+                  ? castName(advice.alternative.id, advice.alternative.name)
+                  : '',
+              })
+            )
+            .join(' ')}
+        </p>
+      )}
+      {kind === 'castle-role-request' &&
+        !advice &&
+        !interaction.roleReturnOpinion &&
+        target &&
+        target.id !== speaker.id && (
+          <p className="inbox-item__outcome">
+            {t('They suggest considering {target}.', { target: castName(target.id, target.name) })}
+          </p>
+        )}
+      {!response && roleRequest && !advice && !interaction.roleReturnOpinion && (
+        <p className="inbox-item__outcome">{t(roleRequest.description)}</p>
+      )}
       {!response && interaction.voteAgreement === 'spent' && (
         <p className="inbox-item__outcome">
           {t('You have already reconsidered this with them today.')}
@@ -508,7 +567,11 @@ function InboxMessage({
                     ? 'Keep our plan'
                     : answer === 'listen' && interaction.coordinatedVote
                       ? 'Hear the plan'
-                      : choices[answer]
+                      : roleRequest?.promise && answer === 'engage'
+                        ? 'Make the promise'
+                        : roleRequest?.promise && answer === 'listen'
+                          ? "I'll keep it in mind"
+                          : choices[answer]
               return choice ? (
                 <button
                   key={answer}
@@ -536,7 +599,7 @@ function InboxMessage({
               <button
                 type="button"
                 className="inbox-action inbox-action--neutral"
-                onClick={() => onDiscussVote(speaker.id)}
+                onClick={() => onDiscussVote(speaker.id, id)}
               >
                 {t('Counter in Social')}
               </button>

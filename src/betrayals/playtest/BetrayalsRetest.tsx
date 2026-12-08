@@ -1,9 +1,9 @@
 import { configureStore, type UnknownAction } from '@reduxjs/toolkit'
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Provider, useStore } from 'react-redux'
 import { useSearchParams } from 'react-router'
 import { I18nProvider } from '../../i18n'
-import settingsReducer from '../../store/settingsSlice'
+import settingsReducer, { setLocalization } from '../../store/settingsSlice'
 import type { RootState } from '../../store/store'
 import { BetrayalsAdBreak } from '../BetrayalsAdBreak'
 import BetrayalsScreen from '../BetrayalsScreen'
@@ -11,7 +11,16 @@ import { useBetrayalsLanguage } from '../localization/useBetrayalsLanguage'
 import { ULTIMATUM_MIN_CAST } from '../recruitment'
 import { BETRAYALS_AD_BREAK_LEAD_MS } from '../useBetrayalsAdBreak'
 import { challengeRetests, retestRun, type RetestScenario } from './retestScenarios'
+import { fixCaseNote, fixRetestChecks, type FixRetestId } from './fixRetestScenarios'
 import './betrayals-followup-playtest.css'
+
+const FixCase = lazy(() => import('./BetrayalsFixRetest'))
+const RolePlaytest = lazy(() => import('./BetrayalsRolePlaytest'))
+const fixCaseTitles = new Map<string, string>(
+  fixRetestChecks.flatMap<readonly [FixRetestId, string]>(({ cases }) => cases)
+)
+const isFix = (value: string | null): value is FixRetestId =>
+  value !== null && fixCaseTitles.has(value)
 
 const checks: readonly {
   title: string
@@ -128,6 +137,64 @@ function RetestCases() {
   const scenario = search.get('scenario')
   const take = search.get('take')
 
+  if (search.get('view') === 'roles')
+    return (
+      <Suspense fallback={<p role="status">Loading preview.</p>}>
+        <RolePlaytest />
+      </Suspense>
+    )
+
+  if (isFix(scenario) && take) {
+    if (search.get('preview') === '1') {
+      return (
+        <Suspense fallback={<p role="status">Loading preview…</p>}>
+          <FixCase key={scenario + ':' + take} scenario={scenario} take={take} />
+        </Suspense>
+      )
+    }
+    const child = new URLSearchParams({ scenario, take, language, preview: '1' })
+    const compactPhone = search.get('phone') === 'compact'
+    const lab = scenario === 'capitalization-ai'
+    const label = fixCaseTitles.get(scenario)
+    const note = fixCaseNote(scenario, take)
+    return (
+      <main className="followup-playtest followup-playtest--fix">
+        <header className="followup-playtest__fix-toolbar">
+          <div className="followup-playtest__launches">
+            <button type="button" onClick={() => setSearch({}, { replace: true })}>
+              All test cases
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setSearch(
+                  (current) => {
+                    const next = new URLSearchParams(current)
+                    next.set('take', crypto.randomUUID())
+                    return next
+                  },
+                  { replace: true }
+                )
+              }
+            >
+              Restart case
+            </button>
+          </div>
+          <h1>{label}</h1>
+          {note && <p>{note}</p>}
+        </header>
+        <iframe
+          key={take}
+          title={label}
+          src={'#/qa/retest?' + child.toString()}
+          allow="autoplay"
+          width={lab ? 960 : compactPhone ? 320 : 390}
+          height={lab ? 740 : compactPhone ? 568 : 844}
+        />
+      </main>
+    )
+  }
+
   if (isScenario(scenario) && take) {
     if (search.get('phone') === 'compact') {
       const child = new URLSearchParams({ scenario, take, language })
@@ -157,7 +224,7 @@ function RetestCases() {
     )
   }
 
-  function launch(next: RetestScenario) {
+  function launch(next: RetestScenario | FixRetestId) {
     const params = new URLSearchParams({ scenario: next, take: crypto.randomUUID(), language })
     if (compact) params.set('phone', 'compact')
     setSearch(params)
@@ -172,6 +239,16 @@ function RetestCases() {
             Open any case to start a fresh test season. Use your browser’s Back button to return
             here.
           </p>
+          <div className="followup-playtest__launches">
+            <button
+              type="button"
+              onClick={() =>
+                setSearch({ view: 'roles', language, ...(compact && { phone: 'compact' }) })
+              }
+            >
+              Explore Castle Roles
+            </button>
+          </div>
           <div className="followup-playtest__settings">
             <label>
               Game language
@@ -193,21 +270,31 @@ function RetestCases() {
             </label>
           </div>
         </header>
-        <div className="followup-playtest__cases">
-          {checks.map(({ title, steps, cases }) => (
-            <section key={title} className="followup-playtest__case">
-              <h2>{title}</h2>
-              <p>{steps}</p>
-              <div className="followup-playtest__launches">
-                {cases.map(([id, label]) => (
-                  <button type="button" key={id} onClick={() => launch(id)}>
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </section>
-          ))}
-        </div>
+        {(
+          [
+            ['Latest fixes', fixRetestChecks],
+            ['Earlier playtests', checks],
+          ] as const
+        ).map(([section, items]) => (
+          <section className="followup-playtest__group" key={section}>
+            <h2>{section}</h2>
+            <div className="followup-playtest__cases">
+              {items.map(({ title, steps, cases }) => (
+                <article key={title} className="followup-playtest__case">
+                  <h3>{title}</h3>
+                  <p>{steps}</p>
+                  <div className="followup-playtest__launches">
+                    {cases.map(([id, label]) => (
+                      <button type="button" key={id} onClick={() => launch(id)}>
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+        ))}
       </div>
     </main>
   )
@@ -216,6 +303,8 @@ function RetestCases() {
 export default function BetrayalsRetest() {
   const app = useStore<RootState>()
   const [search] = useSearchParams()
+  const requestedLanguage = search.get('language')
+  const rolePreview = search.get('view') === 'roles' && search.get('preview') === '1'
   const [store] = useState(() => {
     const base = app.getState()
     const initial = {
@@ -224,7 +313,7 @@ export default function BetrayalsRetest() {
         ...base.settings,
         localization: {
           ...base.settings.localization,
-          language: search.get('language') === 'bg' ? 'bg-BG' : 'en-US',
+          language: requestedLanguage === 'bg' ? 'bg-BG' : 'en-US',
         },
       },
     } satisfies RootState
@@ -235,6 +324,10 @@ export default function BetrayalsRetest() {
       },
     })
   })
+  useEffect(() => {
+    if (rolePreview && (requestedLanguage === 'en' || requestedLanguage === 'bg'))
+      store.dispatch(setLocalization({ language: requestedLanguage === 'bg' ? 'bg-BG' : 'en-US' }))
+  }, [store, requestedLanguage, rolePreview])
 
   return (
     <Provider store={store}>

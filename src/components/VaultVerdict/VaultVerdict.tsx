@@ -569,7 +569,7 @@ export default function BatteryLow(props: GenericMinigameProps) {
     })
   }
 
-  const checkpointCompletion = human.finalAmount == null ? null : buildCompletion(contestants)
+  const checkpointCompletion = gameActive || showFinale ? null : buildCompletion(contestants)
   useCompetitionResultCheckpoint(
     checkpointCompletion
       ? {

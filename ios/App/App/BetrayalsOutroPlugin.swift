@@ -104,14 +104,34 @@ private final class OutroVideoView: UIView {
         playerLayer.player = player
         playerLayer.videoGravity = .resizeAspect
 
-        var configuration = UIButton.Configuration.filled()
+        var configuration = UIButton.Configuration.plain()
         configuration.title = NSLocalizedString("Skip", comment: "Skip a season outro video")
-        configuration.image = UIImage(systemName: "xmark")
+        configuration.image = UIImage(
+            systemName: "xmark",
+            withConfiguration: UIImage.SymbolConfiguration(pointSize: 12, weight: .semibold)
+        )
         configuration.imagePlacement = .trailing
-        configuration.imagePadding = 9
-        configuration.cornerStyle = .capsule
-        configuration.baseBackgroundColor = UIColor(white: 0.08, alpha: 0.9)
-        configuration.baseForegroundColor = .white
+        configuration.imagePadding = 8
+        configuration.cornerStyle = .fixed
+        configuration.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 18, bottom: 8, trailing: 18)
+        configuration.baseForegroundColor = UIColor(red: 0.97, green: 0.87, blue: 0.73, alpha: 1)
+        configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
+            var attributes = incoming
+            attributes.font = UIFont(name: "Georgia-Bold", size: 15) ?? UIFont.boldSystemFont(ofSize: 15)
+            return attributes
+        }
+        configuration.background.cornerRadius = 5
+        if let plaqueURL = Bundle.main.url(forResource: "entrance-secondary-plaque",
+                                          withExtension: "png",
+                                          subdirectory: "public/assets/betrayals"),
+           let plaque = UIImage(contentsOfFile: plaqueURL.path) {
+            configuration.background.image = plaque
+            configuration.background.imageContentMode = .scaleToFill
+        } else {
+            configuration.background.backgroundColor = UIColor(red: 0.13, green: 0.08, blue: 0.06, alpha: 1)
+            configuration.background.strokeColor = UIColor(red: 0.65, green: 0.47, blue: 0.29, alpha: 1)
+            configuration.background.strokeWidth = 1
+        }
         let button = UIButton(configuration: configuration, primaryAction: UIAction { _ in skip() })
         button.translatesAutoresizingMaskIntoConstraints = false
         addSubview(button)

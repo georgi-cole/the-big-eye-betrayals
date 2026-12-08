@@ -1,6 +1,8 @@
 import type { MinigameCanvasPaint } from '../../minigameCanvasPaint';
 import type { DialSlotLayout, VaultCrackerLayout, VaultCrackerRuntimeState } from './types';
 import { clamp } from '../utils/math';
+import { easeInOutSine } from '../utils/easing';
+import { VAULT_OPEN_ANIMATION_MS } from './stateMachine';
 
 function fillRoundedRect(
   ctx: CanvasRenderingContext2D,
@@ -78,9 +80,38 @@ export function renderVault(
   paint: MinigameCanvasPaint,
 ): void {
   const rotation = state.successPulse * 0.28 + Math.sin(state.idleMotion * 0.0012) * 0.015;
+  const radius = layout.vaultRadius;
 
   ctx.save();
   ctx.translate(layout.vaultCenterX, layout.vaultCenterY);
+  if (state.phase === 'successAnimating' || state.phase === 'completed') {
+    const unlatchMs = 220;
+    const swing = state.phase === 'completed'
+      ? 1
+      : easeInOutSine(clamp(
+        (state.phaseElapsedMs - unlatchMs) / (VAULT_OPEN_ANIMATION_MS - unlatchMs),
+        0,
+        1,
+      ));
+
+    const interior = ctx.createRadialGradient(radius * 0.26, 0, 0, 0, 0, radius);
+    interior.addColorStop(0, paint('#fff1bd'));
+    interior.addColorStop(0.26, paint('#dfb467'));
+    interior.addColorStop(0.67, paint('#644419'));
+    interior.addColorStop(1, paint('#181016'));
+    ctx.fillStyle = interior;
+    ctx.strokeStyle = paint('#b58d50');
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius - 1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Keep the left hinge fixed as the door swings toward the viewer.
+    const swingWidth = swing * 0.87;
+    ctx.translate(-radius * swingWidth, 0);
+    ctx.scale(1 - swingWidth, 1);
+  }
   ctx.rotate(rotation);
 
   const outerGradient = ctx.createRadialGradient(0, -layout.vaultRadius * 0.22, layout.vaultRadius * 0.1, 0, 0, layout.vaultRadius);

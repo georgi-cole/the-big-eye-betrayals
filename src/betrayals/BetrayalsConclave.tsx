@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import CinematicSkipButton from '../components/CinematicSkipButton/CinematicSkipButton'
+import BetrayalsCinematicSkipButton from './BetrayalsCinematicSkipButton'
 import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import GameBackButton from '../components/ui/GameBackButton/GameBackButton'
 import type { CinematicCastMember } from './CinematicScene'
@@ -221,7 +221,7 @@ export function ConclaveDiscussion({
           </h1>
         )}
         {(opening || sealedVerdict || (line && !verdict)) && (
-          <CinematicSkipButton
+          <BetrayalsCinematicSkipButton
             ariaLabel={t(opening || sealedVerdict ? 'Skip cinematic' : 'Skip to ballot')}
             label={t('Skip')}
             onClick={skip}

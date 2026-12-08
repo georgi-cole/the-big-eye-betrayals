@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import { CASTLE_ROLE_CATALOG, ROLE_IMPACT_MIN_CAST, type CastleRoleId } from './castleRoles'
+import { HOLD_WALL_FIRST_DAY } from './challengeRotation'
 import { FINALE_CAST_SIZE, FINAL_SURVIVOR_COUNT, MIN_BETRAYERS } from './seasonPhases'
 import { ULTIMATUM_MIN_CAST } from './recruitment'
 import { BETRAYALS_RESOURCE_HELP } from './socialResourcePresentation'
@@ -124,6 +125,31 @@ function HandbookSpecials() {
             'In Social, you can privately ask each guest once about their role. They may bluff or keep quiet.'
           )}
         </p>
+        <p>
+          {t(
+            'After you share an active role, look for private planning cards in Social and requests in the Inbox. You can compare targets, keep a suggestion in mind or make a promise. Promises leave the choice with you when your power becomes available.'
+          )}
+        </p>
+        <p>
+          {t(
+            'A guest may back a friend, question a claim, or change their mind after a public vote. Read their answer in Castle Wire or the Inbox before deciding whether to rely on them.'
+          )}
+        </p>
+        <p>
+          {t(
+            'The Medium can ask a guest whom to bring back or offer to revive an ally if they are murdered. An ally in danger can ask the Illusionist to redirect the letter. The castle chooses the new target, and shields still apply.'
+          )}
+        </p>
+        <p>
+          {t(
+            'When you reveal that you are the Extrasense, that guest can ask about a reading or suggest whom to check next. Share a reading privately in Social and find your dated readings in My Pulse under Intel. A reading tells you whether a Castle Role was present that night. You can check the same guest again.'
+          )}
+        </p>
+        <p>
+          {t(
+            'If a guest claims to be the Doctor, ask them in Social to protect you or another guest. They decide whom to protect. Intel records what the guest claimed.'
+          )}
+        </p>
       </section>
       <section className="betrayals-rules__section">
         <h4>{t('Reality Mode and My Pulse')}</h4>
@@ -208,6 +234,11 @@ function HandbookSpecials() {
           {t(BETRAYALS_RESOURCE_HELP.energy)}
         </p>
         <p>
+          {t(
+            'When a guest proposes a vote in the Inbox, use Counter in Social to make a different proposal. Sending your counter answers the original offer.'
+          )}
+        </p>
+        <p>
           {t(BETRAYALS_RESOURCE_HELP.influence)}{' '}
           {t(
             'Winning a challenge also earns Influence. Spend it on moves like Defend a player and on certain replies.'
@@ -233,6 +264,11 @@ function HandbookSpecials() {
         <p>
           {t(
             'If the game offers Rewind after elimination, watch an ad to try again from the last checkpoint. When the start of the day is available, you can try the challenges again. You can also leave the castle or open advertising privacy settings.'
+          )}
+        </p>
+        <p>
+          {t(
+            'If you finish last in a completed Immunity or Safety Challenge and Reverse Time is offered, watch an ad to replay the challenge once with a fresh setup. Choose Keep this result to continue with your original score.'
           )}
         </p>
         <p>
@@ -345,6 +381,12 @@ function HandbookChapter({ chapter }: { chapter: (typeof chapters)[number]['key'
             'The Immunity Challenge can protect you from banishment and the Conclave. The Safety Challenge offers Night Shields. Your performances help build the shared pot.'
           )}
         </p>
+        <p>
+          {t(
+            'Day 1 opens with Majority Rules for Immunity and Quick Tap Race for Safety. Hold the Wall can appear from Day {day} onward.',
+            { day: HOLD_WALL_FIRST_DAY }
+          )}
+        </p>
       </section>
       <section className="betrayals-rules__feature">
         <h4>{t('Reply required')}</h4>
@@ -389,6 +431,11 @@ function HandbookChapter({ chapter }: { chapter: (typeof chapters)[number]['key'
         <p>
           {t(
             'The cinematic finale loads when you enter the forest. You can follow the votes, banishments and winner reveal on the castle TV while offline.'
+          )}
+        </p>
+        <p>
+          {t(
+            'The final result names every Betrayer. The final roster marks each guest’s allegiance.'
           )}
         </p>
         <p>

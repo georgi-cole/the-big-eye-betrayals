@@ -570,7 +570,12 @@ export default function LastLight(props: GenericMinigameProps) {
     humanId && phase !== 'intro' && phase !== 'end' && (!humanCanVote || (die && !humanCanRoll))
   const justEliminated = phase === 'consequence' && humanId && ballot?.eliminated.includes(humanId)
   const skipButton = eligibleToSkip && !fastForward && (
-    <button type="button" className="last-light__skip" onClick={() => setFastForward(true)}>
+    <button
+      type="button"
+      className="last-light__skip"
+      data-skip-button
+      onClick={() => setFastForward(true)}
+    >
       {t(copy.skip)}
     </button>
   )

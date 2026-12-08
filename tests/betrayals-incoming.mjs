@@ -31,6 +31,120 @@ function season(phase = 'social', realityMode = 'off') {
   }
 }
 
+test('only an informed ally at risk requests an Illusionist redirect in the Inbox', () => {
+  const ordinary = season()
+  const [ally, otherAlly, nextVictim] = cast
+  const run = {
+    ...ordinary,
+    day: 3,
+    options: { ...ordinary.options, castleRoles: true },
+    lastTable: {
+      banishedId: cast[10].id,
+      blind: false,
+      tally: {},
+      tiedByDraw: false,
+      campaigns: [ally, otherAlly].map(({ id: speakerId }) => ({
+        speakerId,
+        targetId: nextVictim.id,
+        tone: 'careful',
+        basis: 'impression',
+      })),
+    },
+    private: {
+      ...ordinary.private,
+      betrayers: [cast[3].id, cast[4].id, cast[10].id],
+      nightShieldIds: [],
+      castleRoles: [
+        { guestId: human.id, roleId: 'illusionist', status: 'ready' },
+        { guestId: cast[5].id, roleId: 'doctor', status: 'ready' },
+        { guestId: cast[6].id, roleId: 'mayor', status: 'ready' },
+      ],
+    },
+    social: [ally, otherAlly].map(({ id: actorId }) => ({
+      day: 2,
+      actorId,
+      recipientId: human.id,
+      kind: 'alliance',
+      accepted: true,
+    })),
+  }
+  const roleRequests = (current) =>
+    getIncomingInteractions(current).filter(({ kind }) => kind === 'castle-role-request')
+  assert.deepEqual(roleRequests(run), [])
+
+  const disclosure = ({ id: recipientId }) => ({
+    day: 2,
+    actorId: human.id,
+    recipientId,
+    kind: 'reveal-castle-role',
+    disclosedRole: 'illusionist',
+  })
+  const informed = { ...run, social: [...run.social, disclosure(ally), disclosure(otherAlly)] }
+  const shielded = {
+    ...informed,
+    private: { ...informed.private, nightShieldIds: [ally.id, otherAlly.id] },
+  }
+  assert.deepEqual(roleRequests(shielded), [])
+  assert.deepEqual(roleRequests({ ...informed, phase: 'round-table' }), [])
+  assert.equal(roleRequests(informed).length, 1)
+  const [request] = roleRequests(informed)
+  assert.equal(request.speaker.id, ally.id)
+  assert.equal(request.required, undefined)
+  assert.equal(request.id, `3:castle-role-request:${ally.id}:illusionist-redirect`)
+  assert.match(request.text, /redirect/)
+  assert.equal(
+    respondToIncomingInteraction(informed, commandToken(run), request.id, 'agree'),
+    informed
+  )
+
+  const promised = respondToIncomingInteraction(
+    informed,
+    commandToken(informed),
+    request.id,
+    'engage'
+  )
+  assert.equal(promised.revision, informed.revision + 1)
+  assert.deepEqual(promised.private, informed.private)
+  assert.deepEqual(promised.social.at(-1), {
+    day: 3,
+    actorId: human.id,
+    recipientId: ally.id,
+    kind: 'castle-role-strategy',
+    roleStrategyId: 'illusionist-redirect',
+    roleStrategyJudgment: {
+      reaction: 'question',
+      reason: 'exposed',
+      subjectId: ally.id,
+      voice: 'careful',
+    },
+    roleStrategyReply: 'promise',
+    suspectId: ally.id,
+  })
+  assert.equal(
+    respondToIncomingInteraction(promised, commandToken(promised), request.id, 'dismiss'),
+    promised
+  )
+  const history = roleRequests(promised)
+  assert.equal(history.length, 1)
+  assert.equal(history[0].response, 'engage')
+  assert.equal(history[0].text, request.text)
+  assert.equal(history[0].roleRequestReply, 'promise')
+
+  const storage = {
+    results: new Map(),
+    setItem(key, value) {
+      this.results.set(key, value)
+    },
+    getItem(key) {
+      return this.results.get(key) ?? null
+    },
+  }
+  saveRun(storage, 'profile', promised)
+  const restored = restoreRun(storage, 'profile')
+  assert.equal(restored.status, 'ready')
+  assert.deepEqual(roleRequests(restored.run), history)
+})
+
 test('an accepted confidence updates private rapport without using a move or allowing duplicate replies', () => {
   const run = season()
   const [encounter] = getIncomingInteractions(run)

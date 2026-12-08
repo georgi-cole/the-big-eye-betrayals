@@ -998,7 +998,11 @@ export default function RiskWheelComp({
                   ? t('Continue to tie-break as spectator')
                   : t('Continue as spectator')}
               </button>
-              <button className="rw-btn rw-btn--secondary rw-btn--lg" onClick={handleSkipToResults}>
+              <button
+                className="rw-btn rw-btn--secondary rw-btn--lg"
+                data-skip-button
+                onClick={handleSkipToResults}
+              >
                 {t('Skip to results')}
               </button>
             </>

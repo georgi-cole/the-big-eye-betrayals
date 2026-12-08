@@ -403,10 +403,11 @@ describe('GlassBridgeComp', () => {
     expect(hintMsg).not.toBeNull()
     observedHints.push(Number(hintMsg!.textContent!.match(/(\d+)%/)?.[1] ?? '0'))
 
-    // Hint penalty should be recorded in Redux state (30 000 ms).
+    // Three 10-second penalties should be recorded in Redux state.
     const state = store.getState()
     const userProgress = state.glassBridge.progress['user']
-    expect(userProgress?.hintPenaltyMs).toBe(HINT_PENALTY_MS * 3)
+    expect(userProgress?.hintPenaltyMs).toBe(30_000)
+    expect(userProgress?.hintsUsed).toBe(3)
     expect(observedHints).toEqual(expectedHints)
 
     const exhaustedBtn = screen.getByRole('button', { name: exhaustedHelpPattern })

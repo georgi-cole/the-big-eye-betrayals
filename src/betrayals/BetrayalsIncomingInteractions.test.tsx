@@ -70,6 +70,42 @@ describe('Betrayals incoming inbox', () => {
     expect(inbox.getByText('1 to answer')).toBeVisible()
   })
 
+  it('lets a role request record a conditional promise or leave it open to consideration', () => {
+    const interaction: IncomingInteraction = {
+      id: '4:castle-role-request:sable:illusionist-redirect',
+      kind: 'castle-role-request',
+      speaker: offer.speaker,
+      text: 'Would you consider using your redirect tonight?',
+      roleRequest: {
+        id: 'illusionist-redirect',
+        title: 'Discuss redirecting the letter',
+        description: 'The castle chooses a different recipient.',
+        message: 'Would you consider using your redirect tonight?',
+        promise: true,
+      },
+    }
+    const props = { onRespond: vi.fn(), onClose: vi.fn() }
+    const { rerender } = render(
+      <BetrayalsIncomingInteractions interactions={[interaction]} {...props} />
+    )
+    expect(screen.getByText('Castle Role request')).toBeVisible()
+    expect(screen.queryByText('Reply required')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: "I'll keep it in mind" }))
+    expect(props.onRespond).toHaveBeenLastCalledWith(interaction.id, 'listen')
+    fireEvent.click(screen.getByRole('button', { name: 'Decline request' }))
+    expect(props.onRespond).toHaveBeenLastCalledWith(interaction.id, 'dismiss')
+    fireEvent.click(screen.getByRole('button', { name: 'Make the promise' }))
+    expect(props.onRespond).toHaveBeenLastCalledWith(interaction.id, 'engage')
+    rerender(
+      <BetrayalsIncomingInteractions
+        interactions={[{ ...interaction, response: 'engage', roleRequestReply: 'promise' }]}
+        {...props}
+      />
+    )
+    expect(screen.getByText('You made a conditional promise to Sable.')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Make the promise' })).toBeNull()
+  })
+
   it('places earlier replies in expandable history and exposes the original back control', () => {
     const onClose = vi.fn()
     const onRespond = vi.fn()

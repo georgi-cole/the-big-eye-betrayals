@@ -879,6 +879,7 @@ export default function BoxedOut({ seed = 0, participants, participantIds, onFin
       {!humanAlive && !ended && game.phase !== 'reveal' && (
         <button
           className="boxed-out__secondary"
+          data-skip-button
           type="button"
           onClick={() => setGame((current) => (current ? autoFinishBoxedOut(current) : current))}
         >

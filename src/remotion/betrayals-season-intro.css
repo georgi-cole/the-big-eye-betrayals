@@ -73,6 +73,7 @@
 .betrayals-intro-rain,
 .betrayals-intro-dust {
   position: absolute;
+  inset: 0 auto auto 0;
   display: block;
   pointer-events: none;
 }
@@ -80,7 +81,6 @@
 .betrayals-intro-rain {
   width: 2px;
   background: linear-gradient(transparent, #c3dce9b8);
-  transform: rotate(8deg);
 }
 
 .betrayals-intro-dust {

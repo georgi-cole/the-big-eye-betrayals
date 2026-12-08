@@ -1,3 +1,5 @@
+import { additionalCapitalizationCountries } from './capitalizationWorldCountries'
+
 export type CapitalizationContinent =
   | 'Africa'
   | 'Asia'
@@ -164,6 +166,26 @@ export const CAPITALIZATION_COUNTRIES_BY_CONTINENT: Record<
     country('tuvalu', 'Tuvalu', '🇹🇻', 'Funafuti', -7.1, 177.7, 5),
   ],
 };
+
+for (const [
+  continent,
+  code,
+  name,
+  ,
+  capital,
+  ,
+  latitude,
+  longitude,
+  difficulty,
+  aliases,
+] of additionalCapitalizationCountries) {
+  const flag = String.fromCodePoint(...[...code].map((letter) => letter.charCodeAt(0) + 127397))
+  CAPITALIZATION_COUNTRIES_BY_CONTINENT[continent].push(
+    country('country-' + code.toLowerCase(), name, flag, capital, latitude, longitude, difficulty, [
+      ...aliases,
+    ])
+  )
+}
 
 export const CAPITALIZATION_LAND_SHAPES: CapitalizationLandShape[] = [
   {

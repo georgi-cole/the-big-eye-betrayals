@@ -1,4 +1,9 @@
+import { additionalCapitalizationCountries } from '../../components/Capitalization/capitalizationWorldCountries'
+
 export const capitalizationCountriesBg: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(
+    additionalCapitalizationCountries.map(([, , name, nameBg]) => [name, nameBg])
+  ),
   Egypt: 'Египет',
   Kenya: 'Кения',
   Morocco: 'Мароко',
@@ -67,6 +72,9 @@ export const capitalizationCountriesBg: Readonly<Record<string, string>> = {
 }
 
 export const capitalizationCapitalsBg: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(
+    additionalCapitalizationCountries.map(([, , , , capital, capitalBg]) => [capital, capitalBg])
+  ),
   Cairo: 'Кайро',
   Nairobi: 'Найроби',
   Rabat: 'Рабат',

@@ -12,6 +12,9 @@ import { InvestigationButton } from './BetrayalsInvestigationOptions'
 import type { InvestigationControls } from './socialInvestigation'
 import { isVoteClaim, witnessReply } from './investigationRecords'
 import type { pulseView } from './pulseView'
+import { CASTLE_ROLE_CATALOG } from './castleRoles'
+import type { privateRoleIntel } from './roleCoordination'
+import type { Contestant } from './run'
 import './betrayals-pulse.css'
 
 const tabs = ['Today', 'Intel', 'Commitments'] as const
@@ -160,6 +163,8 @@ export function BetrayalsPulse({
   humanId,
   entries,
   view,
+  roleIntel,
+  roleIntelGuests,
   initial,
   onClose,
   onUnlock,
@@ -170,6 +175,8 @@ export function BetrayalsPulse({
   humanId: string
   entries: readonly GameLogEntry[]
   view?: View
+  roleIntel?: ReturnType<typeof privateRoleIntel>
+  roleIntelGuests?: readonly Contestant[]
   initial: PulseLocation
   onClose: () => void
   onUnlock: () => void
@@ -184,7 +191,37 @@ export function BetrayalsPulse({
   const [compareIds, setCompareIds] = useState<string[]>([])
   const activeTab = view ? tab : 'Today'
   const name = (id: string) =>
-    id === humanId ? t('You') : (view?.guests.find((guest) => guest.id === id)?.name ?? t('Guest'))
+    id === humanId
+      ? t('You')
+      : ((view?.guests ?? roleIntelGuests)?.find((guest) => guest.id === id)?.name ?? t('Guest'))
+  const readings = roleIntel?.readings.filter(({ targetId }) => !guestId || guestId === targetId)
+  const claims = roleIntel?.claims.filter(({ guestId: speaker }) => !guestId || guestId === speaker)
+  const roleRecords = Boolean(readings?.length || claims?.length) && (
+    <details className="pulse-ballots" open>
+      <summary>{t('Private Castle Role records')}</summary>
+      <ul>
+        {readings?.map(({ day, targetId, hasRole }) => (
+          <li key={'reading:' + day}>
+            {t(
+              hasRole
+                ? 'Night {day}. {target} held a Castle Role.'
+                : 'Night {day}. {target} held no Castle Role.',
+              { day, target: name(targetId) }
+            )}
+          </li>
+        ))}
+        {claims?.map(({ day, guestId: speaker, claim }) => (
+          <li key={'claim:' + day + ':' + speaker}>
+            {t('Day {day} · {guest} claimed {role}. (Unverified)', {
+              day,
+              guest: name(speaker),
+              role: t(claim === 'loyal' ? 'Loyal' : CASTLE_ROLE_CATALOG[claim].title),
+            })}
+          </li>
+        ))}
+      </ul>
+    </details>
+  )
   const accounts =
     view?.accounts.filter(
       (account) =>
@@ -253,6 +290,7 @@ export function BetrayalsPulse({
       <div className="betrayals-pulse__content" key={activeTab}>
         {activeTab === 'Today' && (
           <>
+            {!view && roleRecords}
             {recent && recent.length > 0 && (
               <section className="pulse-new" aria-label={t('New intel today')}>
                 <header>
@@ -323,6 +361,7 @@ export function BetrayalsPulse({
                 ))}
               </div>
             </div>
+            {!savedOnly && roleRecords}
             {!savedOnly && (
               <BetrayalsIntelConnections
                 connections={view.connections.filter(

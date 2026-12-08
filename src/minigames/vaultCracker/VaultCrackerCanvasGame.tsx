@@ -15,6 +15,7 @@ import {
   getAttemptBand,
   rankScores,
   type GuessResult,
+  type VaultCrackerAiDifficulty,
 } from '../../components/CodeBreakerComp/codeBreakerLogic'
 import { attachVaultCrackerInput } from './engine/input'
 import type { VaultCrackerEngineSnapshot, VaultCrackerWinPayload } from './engine/types'
@@ -33,6 +34,7 @@ interface Props {
   onComplete?: (completion?: ReactMinigameCompletion) => void
   onFinish?: (value: number, tiebreakerMs?: number, completion?: ReactMinigameCompletion) => void
   reportStandings?: boolean
+  aiDifficulty?: VaultCrackerAiDifficulty
   autoStart?: boolean
 }
 
@@ -44,7 +46,7 @@ interface Props {
 const EMPTY_PARTICIPANT_IDS: string[] = []
 const EMPTY_PARTICIPANTS: MinigameParticipant[] = []
 const MEDALS = ['🥇', '🥈', '🥉']
-const RESULT_DELAY_MS = 1_800
+const OPEN_VAULT_HOLD_MS = 300
 
 function formatElapsed(ms: number): string {
   const totalSeconds = Math.max(0, Math.floor(ms / 1000))
@@ -94,6 +96,7 @@ export default function VaultCrackerCanvasGame({
   onComplete,
   onFinish,
   reportStandings = false,
+  aiDifficulty = 'standard',
   autoStart = false,
 }: Props) {
   const bt = useBetrayalsGameplayText()
@@ -107,7 +110,6 @@ export default function VaultCrackerCanvasGame({
   const engineRef = useRef<VaultCrackerCanvasEngine | null>(null)
   const resizeObserverRef = useRef<ResizeObserver | null>(null)
   const lastResizeRef = useRef<{ width: number; height: number; dpr: number } | null>(null)
-  const resolveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const completionRef = useRef(false)
 
   const [phase, setPhase] = useState<GamePhase>('playing')
@@ -129,7 +131,8 @@ export default function VaultCrackerCanvasGame({
       participantIds,
       humanId,
       undefined,
-      aiCapability
+      aiCapability,
+      aiDifficulty
     )
     return {
       aiSolveProfiles: profiles,
@@ -137,21 +140,7 @@ export default function VaultCrackerCanvasGame({
         Object.entries(profiles).map(([id, profile]) => [id, profile.score])
       ),
     }
-  }, [aiCapability, humanId, participantIds, sessionSeed])
-
-  const clearResolveTimeout = useCallback(() => {
-    if (resolveTimeoutRef.current !== null) {
-      clearTimeout(resolveTimeoutRef.current)
-      resolveTimeoutRef.current = null
-    }
-  }, [])
-
-  // Stable ref so the engine's onWin callback always invokes the latest version
-  // of finalizeSolvedRun without requiring the engine to be destroyed/recreated
-  // when dependency-chain re-renders occur (e.g. after applyMinigameWinner).
-  // The no-op default is safe: the ref is updated synchronously in the render
-  // body (below) before the engine useEffect ever runs.
-  const onWinRef = useRef<(payload: VaultCrackerWinPayload) => void>(() => {})
+  }, [aiCapability, aiDifficulty, humanId, participantIds, sessionSeed])
 
   const resolveCompetition = useCallback(
     (score: number) => {
@@ -191,35 +180,21 @@ export default function VaultCrackerCanvasGame({
     [aiScores, dispatch, humanId, isCompetitionMode, participantIds, prizeType]
   )
 
-  const finalizeSolvedRun = useCallback(
-    (payload: VaultCrackerWinPayload) => {
-      setSnapshot(payload)
-      setSecretCode(payload.secretCode)
-      const score = computeSolvedScore(payload.attempts, payload.elapsedMs)
-      setHumanScore(score)
-      resolveCompetition(score)
-      setPhase('solved')
-      clearResolveTimeout()
-      resolveTimeoutRef.current = setTimeout(() => {
-        setPhase('results')
-      }, RESULT_DELAY_MS)
-    },
-    [clearResolveTimeout, resolveCompetition]
-  )
-
-  // Keep the ref up-to-date on every render so the engine always calls the
-  // latest closure without needing to be destroyed and recreated.
-  onWinRef.current = finalizeSolvedRun
+  const finalizeSolvedRun = useCallback((payload: VaultCrackerWinPayload) => {
+    setSnapshot(payload)
+    setSecretCode(payload.secretCode)
+    setHumanScore(computeSolvedScore(payload.attempts, payload.elapsedMs))
+    setPhase('solved')
+  }, [])
 
   const resolveFallback = useCallback(() => {
-    clearResolveTimeout()
     resolveCompetition(0)
     if (onFinish) {
       onFinish(0)
       return
     }
     onComplete?.()
-  }, [clearResolveTimeout, onComplete, onFinish, resolveCompetition])
+  }, [onComplete, onFinish, resolveCompetition])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -235,7 +210,7 @@ export default function VaultCrackerCanvasGame({
         onProgress: (nextSnapshot) => {
           setSnapshot(nextSnapshot)
         },
-        onWin: (payload) => onWinRef.current(payload),
+        onWin: finalizeSolvedRun,
       })
       engineRef.current = engine
       detachInput = attachVaultCrackerInput(canvas, engine)
@@ -276,7 +251,6 @@ export default function VaultCrackerCanvasGame({
       }
 
       return () => {
-        clearResolveTimeout()
         detachInput?.()
         resizeObserverRef.current?.disconnect()
         resizeObserverRef.current = null
@@ -292,14 +266,16 @@ export default function VaultCrackerCanvasGame({
       detachInput?.()
       return undefined
     }
-  }, [autoStart, clearResolveTimeout, isCompetitionMode, sessionSeed])
+  }, [autoStart, finalizeSolvedRun, isCompetitionMode, sessionSeed])
 
-  useEffect(
-    () => () => {
-      clearResolveTimeout()
-    },
-    [clearResolveTimeout]
-  )
+  useEffect(() => {
+    if (phase !== 'solved' || snapshot.phase !== 'completed') return
+    const revealTimer = setTimeout(() => {
+      resolveCompetition(humanScore)
+      setPhase('results')
+    }, OPEN_VAULT_HOLD_MS)
+    return () => clearTimeout(revealTimer)
+  }, [humanScore, phase, resolveCompetition, snapshot.phase])
 
   const attempts = snapshot.attempts
   const elapsedLabel = formatElapsed(snapshot.elapsedMs)
@@ -331,7 +307,7 @@ export default function VaultCrackerCanvasGame({
           : 'Locked'
 
   const leaderboard = useMemo(() => {
-    if (phase !== 'results' && phase !== 'solved') return []
+    if (phase !== 'results') return []
     const allScores: Record<string, number> = { ...aiScores }
     if (humanId) {
       allScores[humanId] = humanScore

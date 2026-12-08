@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react'
-import CinematicSkipButton from '../components/CinematicSkipButton/CinematicSkipButton'
+import BetrayalsCinematicSkipButton from './BetrayalsCinematicSkipButton'
 import { SoundManager } from '../services/sound/SoundManager'
 import { DarkForestFilm } from './DarkForestFilm'
 import { ForestCaption } from './ForestCinema'
@@ -283,7 +283,7 @@ export function DarkForestCeremony(props: CeremonyProps) {
           </div>
         ) : null}
         {votes && !complete && (
-          <CinematicSkipButton
+          <BetrayalsCinematicSkipButton
             ariaLabel={t('Skip to the result')}
             label={t('Skip')}
             onClick={() => setBeat({ shown: total + 1 })}

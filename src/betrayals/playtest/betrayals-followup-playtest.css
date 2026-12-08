@@ -148,3 +148,113 @@
   outline: 1px solid #695541;
   background: #111015;
 }
+
+.followup-playtest--fix {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 0.8rem;
+  padding-inline: 0;
+}
+
+.followup-playtest__fix-toolbar {
+  width: min(100% - 1rem, 42rem);
+  display: grid;
+  gap: 0.5rem;
+}
+
+.followup-playtest__fix-toolbar h1 {
+  font-size: 1.6rem;
+}
+
+.followup-playtest--fix iframe {
+  display: block;
+  max-width: 100%;
+  border: 0;
+  outline: 1px solid #695541;
+  background: #111015;
+}
+
+.capitalization-retest__rivals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0.65rem;
+}
+
+.capitalization-retest [aria-pressed='true'] {
+  outline: 2px solid #fff0d6;
+  outline-offset: 2px;
+}
+
+.followup-playtest__group {
+  display: grid;
+  gap: 0.8rem;
+  margin-bottom: 1.65rem;
+}
+
+.followup-playtest__group > h2 {
+  font-size: 1.7rem;
+}
+
+.followup-playtest__case h3 {
+  margin: 0;
+  font:
+    normal 1.4rem / 1.2 Georgia,
+    serif;
+}
+
+.role-playtest__layout {
+  display: grid;
+  gap: 1.25rem;
+  align-items: start;
+  justify-items: center;
+}
+
+.role-playtest__controls {
+  display: grid;
+  gap: 0.8rem;
+  width: 100%;
+  min-width: 0;
+}
+
+.role-playtest__controls .followup-playtest__settings {
+  align-items: start;
+  justify-content: flex-start;
+}
+
+.role-playtest__situations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.role-playtest__situations button[aria-pressed='true'] {
+  background: #dbb984;
+  color: #261b16;
+}
+
+.role-playtest iframe {
+  display: block;
+  max-width: 100%;
+  border: 0;
+  outline: 1px solid #695541;
+  background: #111015;
+}
+
+@media (min-width: 48rem) {
+  .role-playtest__layout {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+@media (max-width: 26rem) {
+  .role-playtest {
+    padding-inline: 0;
+  }
+
+  .role-playtest__controls,
+  .role-playtest__intro {
+    box-sizing: border-box;
+    padding-inline: 1rem;
+  }
+}

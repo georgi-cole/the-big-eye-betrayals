@@ -57,10 +57,10 @@ it('rotates full-cast group and individual games before repeating', () => {
   expect(challengeGame(run)?.key).toBe(played[0])
 })
 
-it('opens with a public Wall challenge and keeps fresh games in their preferred roles', () => {
+it('opens with public Majority Rules and keeps fresh games in their preferred roles', () => {
   const immunity = field(25)
   const safety = field(25, 'safety')
-  expect(challengeGame(immunity)?.key).toBe('holdWall')
+  expect(challengeGame(immunity)?.key).toBe('majorityRules')
   expect(challengeGame(safety)?.key).toBe('quickTap')
   for (const [run, publicResults] of [
     [immunity, true],
@@ -75,10 +75,32 @@ it('opens with a public Wall challenge and keeps fresh games in their preferred 
   }
 })
 
+it.each(['immunity', 'safety'] as const)(
+  'keeps Hold the Wall out of early %s challenges',
+  (phase) => {
+    const run = field(25, phase)
+    for (const day of [1, 2, 3]) {
+      const early = { ...run, day }
+      const games = availableGames(early)
+      expect(games.has('holdWall')).toBe(false)
+      expect(challengeGame(early, 'holdWall')?.key).not.toBe('holdWall')
+      const exhausted = { ...early, challengeHistory: [...games.keys()] }
+      expect(challengeGame(exhausted)?.key).not.toBe('holdWall')
+    }
+    const dayFour = { ...run, day: 4 }
+    expect(availableGames(dayFour).has('holdWall')).toBe(true)
+    expect(challengeGame(dayFour, 'holdWall')?.key).toBe('holdWall')
+
+    // A completed Wall challenge from an older save still counts as played.
+    const returning = { ...dayFour, challengeHistory: ['holdWall'] }
+    expect(challengeGame(returning)?.key).not.toBe('holdWall')
+  }
+)
+
 it('honors a QA game override only when the live challenge can host it', () => {
   const fullCast = field(25)
   expect(challengeGame(fullCast, 'quickTap')?.key).toBe('quickTap')
-  expect(challengeGame(fullCast, 'gridOfLuck')?.key).toBe('holdWall')
+  expect(challengeGame(fullCast, 'gridOfLuck')?.key).toBe('majorityRules')
   const smallCast = field(6, 'safety')
   expect(challengeGame(smallCast, 'gridOfLuck')?.key).toBe('gridOfLuck')
   const finale = field(5, 'final-challenge')
@@ -104,7 +126,7 @@ it('uses the surviving cast for the turn gate and the actual field for game capa
 })
 
 it('can schedule all 30 games and includes the expanded no-wait pool for a full cast', () => {
-  const large = availableGames(field(25))
+  const large = availableGames({ ...field(25), day: 4 })
   expect([...large.keys()]).toEqual(
     expect.arrayContaining([
       'timingBar',
@@ -124,7 +146,7 @@ it('can schedule all 30 games and includes the expanded no-wait pool for a full 
   )
   expect(large.has('chainOfGreed')).toBe(false)
   const fullRotation = new Set(
-    [25, 16, 8, 7, 6, 5].flatMap((count) => [...availableGames(field(count)).keys()])
+    [25, 16, 8, 7, 6, 5].flatMap((count) => [...availableGames({ ...field(count), day: 4 }).keys()])
   )
   expect(fullRotation.size).toBe(30)
   const chain = availableGames(field(16)).get('chainOfGreed')
@@ -259,7 +281,7 @@ it('preserves Pressure Plank stability order for the shield cut after resuming',
 })
 
 it('uses real contestants and publishes named standings for a public Safety fallback', () => {
-  const run = field(12, 'safety')
+  const run = { ...field(12, 'safety'), day: 4 }
   const games = [...availableGames(run).values()]
   const wallIndex = games.findIndex(({ key }) => key === 'holdWall')
   const fallback = { ...run, challengeHistory: games.slice(0, wallIndex).map(({ key }) => key) }

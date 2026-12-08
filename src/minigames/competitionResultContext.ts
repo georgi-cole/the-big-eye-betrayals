@@ -9,8 +9,10 @@ export const CompetitionResultContext = createContext<
 /** A host can replace the game's final screen before it paints. */
 export const HostResultsContext = createContext(false)
 
+/** Use waitForEnding when the ending's Continue button submits the hosted result. */
 export function useCompetitionResultCheckpoint(
-  result: CompetitionResult | (() => CompetitionResult | null) | null
+  result: CompetitionResult | (() => CompetitionResult | null) | null,
+  { waitForEnding = false }: { waitForEnding?: boolean } = {}
 ): void {
   const checkpoint = useContext(CompetitionResultContext)
   const hostResults = useContext(HostResultsContext)
@@ -21,8 +23,8 @@ export function useCompetitionResultCheckpoint(
   }, [checkpoint, result])
 
   useLayoutEffect(() => {
-    if (hostResults) saveResult()
-  }, [hostResults, saveResult])
+    if (hostResults && !waitForEnding) saveResult()
+  }, [hostResults, saveResult, waitForEnding])
 
   useEffect(() => {
     if (!hostResults) saveResult()

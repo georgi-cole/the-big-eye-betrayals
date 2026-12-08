@@ -9,11 +9,12 @@ import {
   type MinigameStrategicContext,
 } from '../../ai/competition/allianceMinigameStrategy'
 
-export type HouseOfDarknessAiDifficulty = 'standard' | 'competitive'
+export type HouseOfDarknessAiDifficulty = 'standard' | 'competitive' | 'endless'
 
 const MEMORY_TUNING = {
   standard: { baseAbility: 43, fatiguePerRound: 2.6, maxAbility: 56, reliability: 1 },
   competitive: { baseAbility: 48, fatiguePerRound: 2.4, maxAbility: 60, reliability: 1.2 },
+  endless: { baseAbility: 70, fatiguePerRound: 1.1, maxAbility: 82, reliability: 1.55 },
 }
 
 export interface HouseOfDarknessAiAbilityParams {
@@ -37,7 +38,7 @@ export function simulateHouseOfDarknessAiMemory(params: {
   const { charm, difficulty = 'standard', ...simulation } = params
   return simulateHouseOfCardsAiRound({
     ...simulation,
-    memoryRules: 'deck-of-darkness',
+    memoryRules: difficulty === 'endless' ? 'deck-of-darkness-endless' : 'deck-of-darkness',
     memoryReliability: MEMORY_TUNING[difficulty].reliability,
     tool: charm === 'peek' ? 'peek' : 'shield',
   })

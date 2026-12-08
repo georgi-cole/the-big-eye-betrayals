@@ -1,11 +1,12 @@
-import { getSocialPersonality } from '../social/socialPersonalityBank.ts'
+import { getCastlePersonality } from './characterPersonality.ts'
+import { createCastleJudgment } from './castleJudgment.ts'
 import { mulberry32 } from '../store/rng.ts'
 import { CASTLE_ROLE_CATALOG, castleRoleFor, introvertDay } from './castleRoles.ts'
 import { hasAlliance, rapport, relationship } from './perception.ts'
 import { hashId, isCurrentCommand } from './run.ts'
 import type { CommandToken, Run, SocialEntry } from './run.ts'
 
-function roleConversationOpen(run: Run) {
+export function roleConversationOpen(run: Run) {
   if (
     !run.options.castleRoles ||
     introvertDay(run, run.humanId) ||
@@ -63,7 +64,7 @@ export function revealCastleRole(
     disclosedRole: role,
   }
   const entries = [...run.social, disclosure]
-  const traits = getSocialPersonality(recipientId)
+  const traits = getCastlePersonality(recipientId)
   const trust = rapport(run.social, recipientId, run.humanId)
   const allied = hasAlliance(run.social, recipientId, run.humanId)
   const roll = mulberry32(
@@ -127,8 +128,9 @@ export function askSpecialRole(
   dramaMode: boolean
 ): Run {
   if (!isCurrentCommand(run, token) || !canAskSpecialRole(run, guestId, dramaMode)) return run
-  const { bond, reliability } = relationship(run.social, guestId, run.humanId)
-  const traits = getSocialPersonality(guestId)
+  const judgment = createCastleJudgment(run, guestId)
+  const { bond, reliability } = relationship(judgment.entries, guestId, run.humanId)
+  const { traits } = judgment
   const roll = mulberry32(run.publicSeed ^ hashId(guestId + ':role-question'))
   const card = castleRoleFor(run, guestId)
   let roleClaim: SocialEntry['roleClaim']
@@ -143,7 +145,11 @@ export function askSpecialRole(
     roll() < 0.2 + traits.loyalty * 0.3
   ) {
     roleClaim = card.roleId
-  } else if (roll() < 0.08 + traits.deceptionComfort * 0.35) {
+  } else if (
+    roll() <
+    0.08 +
+      traits.deceptionComfort * (judgment.pressure && !judgment.standBy(run.humanId) ? 0.58 : 0.35)
+  ) {
     const options = (['doctor', 'medium', 'mayor'] as const).filter((role) => role !== card?.roleId)
     roleClaim = options[Math.floor(roll() * options.length)]
   } else {

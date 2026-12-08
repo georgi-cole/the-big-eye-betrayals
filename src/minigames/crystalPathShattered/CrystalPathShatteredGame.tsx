@@ -640,16 +640,13 @@ export default function CrystalPathShatteredGame({
       setPlayers((cur) =>
         cur.map((p) => {
           if (p.id !== playerId) return p
-          const now = Date.now()
           const newSp = Math.max(0, p.sp + applied.spDelta)
           const newHints = Math.max(0, p.hints + applied.hintDelta)
-          const newEffects = mergeEffect(p.effects, applied.addedEffect, now)
           const eliminated = newSp <= 0
           return {
             ...p,
             sp: newSp,
             hints: newHints,
-            effects: newEffects,
             eliminated,
             eliminatedRow: eliminated ? p.furthestRow + 1 : p.eliminatedRow,
           }
@@ -672,12 +669,23 @@ export default function CrystalPathShatteredGame({
             : applied.hintDelta !== 0
               ? `${applied.hintDelta > 0 ? 'Gain' : 'Lose'} ${Math.abs(applied.hintDelta)} hint.`
               : applied.addedEffect
-                ? `${applied.label} is active briefly.`
+                ? 'Starts when this reveal closes.'
                 : 'The effect applies immediately.'
         setMysteryModal({ effectLabel: applied.label, detail, positive })
-        queueTimeout(() => setMysteryModal(null), MYSTERY_REVEAL_MS)
       }
       queueTimeout(() => {
+        if (applied.addedEffect) {
+          const now = Date.now()
+          const effect = applyMysteryEffect(kind, now).addedEffect
+          setPlayers((cur) =>
+            cur.map((player) =>
+              player.id === playerId
+                ? { ...player, effects: mergeEffect(player.effects, effect, now) }
+                : player
+            )
+          )
+        }
+        if (targetPlayer?.isHuman) setMysteryModal(null)
         setActiveAnimation(null)
         if (eliminatedByMystery && targetPlayer?.isHuman && isAsyncHumanRun) {
           setPhase('complete')

@@ -15,7 +15,7 @@ import { useBetrayalsLanguage } from '../../betrayals/localization/useBetrayalsL
  * Human flow:
  *   - Pick a number during order selection.
  *   - During your turn: tap the highlighted platform in the active row to step.
- *   - Request Help (up to 3×) to get a probabilistic hint from The Expert (+30s penalty each).
+ *   - Request Help (up to 3×) to get a probabilistic hint from The Expert (+10s penalty each).
  *   - If eliminated: spectator modal offers "Continue Watching" or "Skip to Result".
  *
  * AI flow:
@@ -38,6 +38,7 @@ import {
   fastForwardRemainingPlayers,
   completeGame,
   getGlassBridgeLastPlace,
+  getGlassBridgeHintUses,
   setHumanSpectating,
   resetGlassBridge,
   aiDecideStep,
@@ -310,10 +311,6 @@ function computeHintLeftBreakChance(safeSide: TileSide, sameRowHintCount: number
   const tierIndex = Math.min(MAX_HINTS_PER_RUN - 1, Math.max(0, sameRowHintCount - 1))
   const leftBreakChanceByTier = safeSide === 'right' ? [65, 90, 99] : [35, 10, 1]
   return leftBreakChanceByTier[tierIndex]
-}
-
-function getHintUses(hintPenaltyMs: number | undefined): number {
-  return Math.min(MAX_HINTS_PER_RUN, Math.floor((hintPenaltyMs ?? 0) / HINT_PENALTY_MS))
 }
 
 function getAiDecisionDelayMs(
@@ -1025,7 +1022,7 @@ export default function GlassBridgeComp({
     const rowIdx = gb.currentPlayerRow - 1
     if (rowIdx < 0 || rowIdx >= gb.rows.length) return
     const row = gb.rows[rowIdx]
-    const hintsUsed = getHintUses(progress.hintPenaltyMs)
+    const hintsUsed = getGlassBridgeHintUses(progress)
     const participant = gb.participants.find((p) => p.id === activeId)
     const willUseHint =
       !row.leftBroken &&
@@ -1406,7 +1403,7 @@ export default function GlassBridgeComp({
     if (!humanId || hintAdPending) return
     const humanProgress = gb.progress[humanId]
     if (!humanProgress) return
-    const hintsUsed = getHintUses(humanProgress.hintPenaltyMs)
+    const hintsUsed = getGlassBridgeHintUses(humanProgress ?? undefined)
     if (hintsUsed >= MAX_HINTS_PER_RUN) return
 
     const rowIdx = gb.currentPlayerRow - 1
@@ -1462,7 +1459,7 @@ export default function GlassBridgeComp({
           : 'red'
   const isHumanEliminated = !!humanProgress?.eliminated
   const pendingActorId = pendingStep?.actorId ?? null
-  const hintsUsed = getHintUses(humanProgress?.hintPenaltyMs)
+  const hintsUsed = getGlassBridgeHintUses(humanProgress ?? undefined)
   const hintsRemaining = MAX_HINTS_PER_RUN - hintsUsed
   const canRequestHelp =
     gb.phase === 'playing' &&
@@ -1894,7 +1891,7 @@ export default function GlassBridgeComp({
               const p = gb.progress[pid]
               const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}.`
               const isYou = pid === humanId
-              const hintUses = getHintUses(p?.hintPenaltyMs)
+              const hintUses = getGlassBridgeHintUses(p)
               const hints = t(hintUses === 1 ? '{count} hint' : '{count} hints', {
                 count: hintUses,
               })
@@ -1970,6 +1967,7 @@ export default function GlassBridgeComp({
                 </button>
                 <button
                   className="gb-btn-skip"
+                  data-skip-button
                   onClick={handleSkipToResult}
                   aria-label={t('Skip to result')}
                 >

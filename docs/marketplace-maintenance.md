@@ -52,6 +52,21 @@ store listings or change configured prices.
 
 ## Review log
 
+- 2026-12-08. Reviewed private Castle Role planning cards and Inbox requests.
+  They follow the role assigned in a Drama Mode season. Social replies and
+  plans cost no resources and the role's normal timing and limits still apply.
+
+- 2026-12-08. Removed the rewarded ad for revealing Betrayers in the finale.
+  The finished season shows the roster's allegiances as part of the result.
+
+- 2026-12-08. Reviewed the Betrayals retest page for Solo Rush and Reverse Time.
+  The preview uses shorter rounds and a simulated reward. Live challenge timing,
+  reward eligibility and store offers follow the existing game.
+
+- 2026-12-07. Reviewed Reverse Time and private Castle Role follow-ups. An
+  available rewarded ad offers a single replay after a last-place result in
+  a completed Immunity or Safety Challenge. Existing store offers apply.
+
 - 2026-12-04. Reviewed private Betrayer coordination and confrontation replies.
   The new conversations are available in the base game when the player and the
   other guest know each other from the Conclave. Existing catalog offers apply.

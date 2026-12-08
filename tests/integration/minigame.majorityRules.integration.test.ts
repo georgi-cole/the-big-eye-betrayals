@@ -97,7 +97,7 @@ describe('majorityRules registry entry', () => {
       'You get 3 hints for the whole game, and each hint can only be used once.'
     )
     expect(entry?.instructions).toContain(
-      'If no distinct, small minority is found (including ties), nobody is eliminated and a new question begins.'
+      'Everyone stays if the smallest groups tie, if everyone picks the same answer, or if the smallest group exceeds the limit.'
     )
   })
 })

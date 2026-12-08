@@ -17,6 +17,21 @@ function Experience() {
 }
 
 describe('Betrayals premium challenge briefing', () => {
+  it('opens a saved challenge result directly', () => {
+    render(
+      <BetrayalsChallengeStage
+        title="Immunity"
+        game={getGame('quickTap')!}
+        recoveringResult
+        onForfeit={vi.fn()}
+      >
+        <p>Saved result</p>
+      </BetrayalsChallengeStage>
+    )
+    expect(screen.getByText('Saved result')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Start competition' })).toBeNull()
+  })
+
   it.each(['majorityRules', 'percentagePanic'])(
     'gives the %s rules more room by hiding the metadata chips',
     (key) => {

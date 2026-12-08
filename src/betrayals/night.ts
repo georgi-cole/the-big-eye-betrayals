@@ -1,14 +1,23 @@
 import { mulberry32, seededPick } from '../store/rng.ts'
-import { hashId, isCurrentCommand, knownTeammateIds, viewFor } from './run.ts'
+import { hashId, isCurrentCommand, knownTeammateIds } from './run.ts'
 import type { CommandToken, Run } from './run.ts'
-import { nightExposure, nightShieldReads, shieldRoll } from './nightShields.ts'
+import { nightShieldReads, shieldRoll } from './nightShields.ts'
 import type { ShieldRead } from './nightShields.ts'
 import { getSocialPersonality } from '../social/socialPersonalityBank.ts'
 import { getSocialView, rapport } from './social.ts'
-import { chooseTarget, rankedTargets, resolutionPerspective } from './strategy.ts'
+import { chooseTarget, resolutionPerspective } from './strategy.ts'
 import type { Ballot } from './table.ts'
 import { deliverNightDecision } from './dayFlow.ts'
 import { hasPaidNightShield, pendingPaidNightShieldPurchase } from './economy.ts'
+import { createCastleJudgment } from './castleJudgment.ts'
+import {
+  aiAlphaDouble,
+  aiDoctorTarget,
+  aiExtrasenseTarget,
+  aiSurveyGroup,
+  aiWitchOrRedirect,
+} from './castleRoleDecisions.ts'
+import { fulfillRoleStrategy } from './roleStrategyEffects.ts'
 import {
   recruitmentFor,
   recruitmentPending,
@@ -19,7 +28,6 @@ import { openLoyalSweep } from './settlement.ts'
 import {
   activeDoctorWard,
   castleRoleFor,
-  COLUMBUS_GROUP_SIZE,
   doctorSelfWardUsed,
   eligibleCastleRole,
   isConcealedSecretBetrayer,
@@ -142,24 +150,6 @@ export function resolveNightCastleRole(
   return resolveConclaveBallot(run, token, undefined, prompt.roleId)
 }
 
-function doctorTarget(run: Run, actorId: string, targetIds: string[]) {
-  const knownShields = new Set(viewFor(run, actorId).knownNightShieldIds)
-  const conversations = getSocialView(run, actorId)
-  const reads = nightShieldReads(run, actorId)
-  const choices = targetIds
-    .filter((id) => id !== run.immunityId && !knownShields.has(id))
-    .map((id) => ({
-      id,
-      score:
-        nightExposure(run, id) +
-        (id === actorId ? 0.12 : rapport(conversations, actorId, id) * 0.25) -
-        (reads.get(id)?.protected ?? 0) * 0.4 +
-        shieldRoll(run, actorId + ':' + id, 33413) * 0.2,
-    }))
-  choices.sort((left, right) => right.score - left.score || left.id.localeCompare(right.id))
-  return choices[0]?.id
-}
-
 function spendAiNightRoles(run: Run) {
   if (!run.private.castleRoles?.length) return run
   let next = run
@@ -168,20 +158,14 @@ function spendAiNightRoles(run: Run) {
     const prompt = nightRoleFor(next, id)
     if (!prompt?.targetIds) continue
     if (prompt.roleId === 'columbus') {
-      const perspective = resolutionPerspective(next, id, prompt.targetIds)
-      // Check the strongest lead alongside less suspicious guests, so either result is useful.
-      const [lead, ...otherGuests] = rankedTargets(perspective, 'case')
-      if (lead)
-        next = spendCastleRole(next, id, {
-          roleId: 'columbus',
-          guestIds: [lead, ...otherGuests.slice(-(COLUMBUS_GROUP_SIZE - 1))],
-        })
+      const guestIds = aiSurveyGroup(next, id, prompt.targetIds)
+      if (guestIds) next = spendCastleRole(next, id, { roleId: 'columbus', guestIds })
       continue
     }
     const targetId =
       prompt.roleId === 'doctor'
-        ? doctorTarget(next, id, prompt.targetIds)
-        : chooseTarget(resolutionPerspective(next, id, prompt.targetIds), 'case')
+        ? aiDoctorTarget(next, id, prompt.targetIds)
+        : aiExtrasenseTarget(next, id, prompt.targetIds)
     if (targetId) next = spendCastleRole(next, id, { roleId: prompt.roleId, targetId })
   }
   // The Night command commits these private preparations in the same revision.
@@ -196,34 +180,7 @@ function aiNightPower(run: Run, roleId: NightPower) {
   const card = run.private.castleRoles?.find((card) => card.roleId === roleId)
   if (!card || card.guestId === run.humanId || !eligibleCastleRole(run, card.guestId, roleId))
     return
-  const living = run.seats.filter(({ exit }) => !exit).length
-  const view = viewFor(run, card.guestId)
-  const exposure =
-    view.hasNightShield || run.immunityId === card.guestId ? 0 : nightExposure(run, card.guestId)
-  const risk = getSocialPersonality(card.guestId).riskTolerance
-  const alliesAtRisk =
-    roleId === 'good-witch'
-      ? Math.max(
-          0,
-          ...run.seats.flatMap(({ id, exit }) =>
-            exit ||
-            id === card.guestId ||
-            id === run.immunityId ||
-            view.knownNightShieldIds.includes(id)
-              ? []
-              : [rapport(run.social, card.guestId, id) * nightExposure(run, id)]
-          )
-        )
-      : 0
-  const chance = Math.min(
-    0.85,
-    (living <= 11 ? 0.52 : run.day <= 2 ? 0.07 : 0.2) +
-      exposure * (roleId === 'good-witch' ? 0.23 : 0.1) +
-      risk * 0.08 +
-      alliesAtRisk * 0.18
-  )
-  if (shieldRoll(run, card.guestId, roleId === 'good-witch' ? 19391 : 21529) < chance)
-    return card.guestId
+  if (aiWitchOrRedirect(run, card.guestId, roleId)) return card.guestId
 }
 
 function hasMurderConclave(run: Run) {
@@ -244,7 +201,7 @@ export function aiGoodWitch(run: Run) {
 function cancelMurder(run: Run, witch: string): Run {
   const spent = spendCastleRole(run, witch, { roleId: 'good-witch' })
   if (spent === run) return run
-  return {
+  const prevented: Run = {
     ...spent,
     phase: 'night-resolved',
     private: {
@@ -252,6 +209,7 @@ function cancelMurder(run: Run, witch: string): Run {
       pendingNight: { targetId: null, blocked: false, castleEffect: { kind: 'good-witch' } },
     },
   }
+  return fulfillRoleStrategy(prevented, witch, { kind: 'good-witch-protect' })
 }
 
 export function nightTargets(run: Run, actorId: string): string[] {
@@ -301,7 +259,12 @@ function alphaNominations(run: Run, nominations: Ballot[], humanDouble: boolean)
   const support = base.get(ballot.targetId) ?? 0
   const useful =
     !majorityTarget(base, nominations.length) && support >= Math.max(...base.values()) - 1
-  if (alpha.guestId === run.humanId ? !humanDouble : !useful) return { run, nominations }
+  const use =
+    alpha.guestId === run.humanId
+      ? humanDouble
+      : useful &&
+        aiAlphaDouble(run, alpha.guestId, ballot.targetId, support === Math.max(...base.values()))
+  if (!use) return { run, nominations }
   return {
     run: recordCastleRoleUse(run, alpha, { roleId: 'alpha-betrayer', day: run.day }),
     nominations: nominations.map((row): Ballot => (row === ballot ? { ...row, weight: 2 } : row)),
@@ -473,7 +436,7 @@ function resolveNightTarget(
         (run.private.recruitmentSeed ?? hashId(run.id)) ^ Math.imul(run.day, 16217)
       )
       targetId = seededPick(random, candidates).id
-      prepared = spent
+      prepared = fulfillRoleStrategy(spent, illusionist, { kind: 'illusionist-redirect' })
       castleEffect = { kind: 'illusionist', originalTargetId }
     }
   }
@@ -582,6 +545,14 @@ function chooseNominee(
             confrontationPitchFactor(run, actorId),
         }
       : undefined
+  const turned = castleRoleFor(run, actorId)?.used
+  if (turned?.roleId === 'cursed' && run.day <= turned.day + 3) {
+    const judgment = createCastleJudgment(run, actorId)
+    const formerRival = judgment
+      .rank('cursed', eligibleIds)
+      .find(({ attackedMe, risk, close }) => attackedMe && risk !== 'protected' && !close)
+    if (formerRival && judgment.mood === 'wounded') return formerRival.id
+  }
   return chooseTarget({ ...perspective, shieldReads, nightPitch }, 'night')
 }
 
@@ -710,7 +681,9 @@ function resolveSealedVote(
   )
     return run
   const targetId =
-    (secretId === run.humanId ? humanTargetId : chooseNominee(run, secretId, shortlist, [])) ?? null
+    (secretId === run.humanId
+      ? humanTargetId
+      : createCastleJudgment(run, secretId).rank('secret-betrayer', shortlist)[0]?.id) ?? null
   const warded = targetId ? protectDarkAngel(run, [{ voterId: secretId, targetId }]) : run
   if (warded !== run) {
     if (secretId === run.humanId) return { ...warded, revision: run.revision + 1 }

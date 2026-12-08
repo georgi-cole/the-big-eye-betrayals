@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import './BetrayalsDock.css'
+import './betrayalsSkipButton.css'
 
 type DockTarget = 'home' | 'social' | 'incoming' | 'settings'
 
@@ -72,7 +73,11 @@ export function BetrayalsPlayButton({ label, actionText, onClick, disabled }: Pl
   const { t } = useBetrayalsLanguage()
   return (
     <button
-      className="betrayals-dock__play"
+      className={
+        actionText === 'Skip'
+          ? 'betrayals-dock__play betrayals-skip-button'
+          : 'betrayals-dock__play'
+      }
       type="button"
       onClick={onClick}
       aria-label={t(label)}

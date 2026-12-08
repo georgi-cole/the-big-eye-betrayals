@@ -1,4 +1,5 @@
 import { seededPick } from '../store/rng.ts'
+import { fulfillRoleStrategy } from './roleStrategyEffects.ts'
 import type { Role, Run } from './run.ts'
 import { FINALE_CAST_SIZE } from './seasonPhases.ts'
 
@@ -161,11 +162,19 @@ export type CastleRoleCard = {
   guestId: string
   status: 'ready' | 'used' | 'retired'
   used?: CastleRoleUse
+  extrasenseReadings?: readonly ExtrasenseReading[]
   passedDay?: number
   selfWardUsed?: true
   mayorUses?: number
   influenceUses?: number
   boundBetrayerId?: string
+}
+
+type ExtrasenseReading = Extract<CastleRoleUse, { roleId: 'extrasense' }>
+
+export function extrasenseReadingsFor(card?: CastleRoleCard): readonly ExtrasenseReading[] {
+  if (card?.roleId !== 'extrasense') return []
+  return card.extrasenseReadings ?? (card.used?.roleId === 'extrasense' ? [card.used] : [])
 }
 
 const CASTLE_ROLE_COUNT = 3
@@ -430,12 +439,15 @@ export function spendCastleRole(run: Run, actorId: string, choice: CastleRoleCho
     }
   } else used = { roleId: choice.roleId, day }
 
-  return replaceCastleRole(
+  const spent = replaceCastleRole(
     { ...run, revision: run.revision + 1 },
     {
       ...card,
       status: 'used',
       used,
+      ...(used.roleId === 'extrasense'
+        ? { extrasenseReadings: [used, ...extrasenseReadingsFor(card)] }
+        : {}),
       ...(used.roleId === 'mayor'
         ? { mayorUses: MAYOR_MAX_USES - mayorUsesRemaining(card) + 1 }
         : {}),
@@ -444,6 +456,14 @@ export function spendCastleRole(run: Run, actorId: string, choice: CastleRoleCho
         : {}),
     }
   )
+  if (used.roleId === 'extrasense')
+    return fulfillRoleStrategy(spent, actorId, {
+      kind: 'extrasense-check',
+      targetId: used.targetId,
+    })
+  if (used.roleId === 'doctor')
+    return fulfillRoleStrategy(spent, actorId, { kind: 'doctor-ward', targetId: used.targetId })
+  return spent
 }
 
 export function passCastleRole(run: Run, actorId: string): Run {

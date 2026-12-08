@@ -826,6 +826,7 @@ export default function NumberTrivia({
                       <button
                         type="button"
                         className="number-trivia__button number-trivia__button--secondary"
+                        data-skip-button
                         onClick={skipQuestion}
                         disabled={!answeringOpen}
                       >

@@ -34,13 +34,16 @@ describe('QuickTapSeasons', () => {
     const onFinish = vi.fn()
     render(<QuickTapSeasons onFinish={onFinish} />)
 
+    expect(screen.getByRole('main')).not.toHaveClass('qts--playing')
     fireEvent.click(screen.getByRole('button', { name: 'Start 40s race' }))
+    expect(screen.getByRole('main')).toHaveClass('qts--playing')
 
     act(() => {
       vi.advanceTimersByTime(40_000)
     })
 
     expect(screen.getByRole('heading', { name: /won/i })).toBeTruthy()
+    expect(screen.getByRole('main')).not.toHaveClass('qts--playing')
     expect(onFinish).toHaveBeenCalledOnce()
     expect(onFinish).toHaveBeenCalledWith(0)
   })

@@ -3,6 +3,8 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties
 import { createPortal } from 'react-dom'
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 'framer-motion'
 import { ANTIQUE_PORTRAIT_FRAME_URL, PORTRAIT_FRAMING } from '../../appearance/portraitFraming'
+import { IS_BETRAYALS_EDITION } from '../../betrayals/betrayalsAppearance'
+import '../../betrayals/betrayalsSkipButton.css'
 import './LookLockInReveal.css'
 
 export type LockInLook = {
@@ -261,7 +263,13 @@ export default function LookLockInReveal({
         </button>
       </motion.div>
       {!ready && (
-        <button type="button" className="look-lock__skip" onClick={skipReveal}>
+        <button
+          type="button"
+          className={
+            IS_BETRAYALS_EDITION ? 'look-lock__skip betrayals-skip-button' : 'look-lock__skip'
+          }
+          onClick={skipReveal}
+        >
           {t('Skip reveal')}
         </button>
       )}

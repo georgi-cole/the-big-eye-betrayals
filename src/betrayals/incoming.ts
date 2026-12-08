@@ -24,7 +24,14 @@ import {
   isCurrentCommand,
   publicNightShieldWinners,
 } from './run.ts'
-import type { CommandToken, Contestant, IncomingAnswer, Run, SocialEntry } from './run.ts'
+import type {
+  CommandToken,
+  Contestant,
+  IncomingAnswer,
+  IncomingResponse,
+  Run,
+  SocialEntry,
+} from './run.ts'
 import { respondToShieldFollowUp, shieldFollowUpFor } from './shieldSocial.ts'
 import type { ShieldFollowUpAction } from './shieldSocial.ts'
 import {
@@ -48,6 +55,16 @@ import { voteOfferId } from './votePlans.ts'
 import { publicTableMemory, tableAftermathFor } from './tableConsequences.ts'
 import { getCastleVoiceProfile } from './characterPersonality.ts'
 import { engagementRead, recordEngagement } from './engagement.ts'
+import { applyRoleStrategyReply, recordedRoleStrategy } from './roleCoordination.ts'
+import { mediumReturnOpinionCopy, type MediumReturnReason } from './mediumReturnOpinion.ts'
+import { roleAdviceCopy } from './roleJudgmentCopy.ts'
+import type { RoleAdvice } from './roleJudgment.ts'
+import type { RoleStrategyId } from './roleStrategyRules.ts'
+import {
+  roleStrategyRequest,
+  roleStrategyRequestMessage,
+  type RoleStrategyRequest,
+} from './roleStrategyRules.ts'
 
 type OrdinaryEncounter = 'confidence' | 'alliance' | 'vote-plan'
 type EncounterKind =
@@ -57,6 +74,7 @@ type EncounterKind =
   | 'shield-gift'
   | 'shield-request'
   | 'castle-moment'
+  | 'castle-role-request'
   | 'table-aftermath'
   | 'quiet-castle'
 export type IncomingAction =
@@ -74,13 +92,22 @@ export type IncomingInteraction = {
   target?: Contestant
   text: string
   title?: string
-  response?: IncomingAnswer
+  response?: IncomingResponse
   required?: boolean
   policy?: 'reply-required' | 'acknowledgement-required'
   voteAgreement?: 'current' | 'spent'
   voteOpinion?: VoteOpinion
   coordinatedVote?: boolean
   castleMoment?: ReturnType<typeof castleSocialMoment>
+  roleRequest?: RoleStrategyRequest
+  roleRequestReply?: SocialEntry['roleStrategyReply']
+  roleReturnOpinion?: { caseGuest?: Contestant }
+  roleRequestAdvice?: {
+    lines: string[]
+    subject?: Contestant
+    previous?: Contestant
+    alternative?: Contestant
+  }
   shieldFollowUp?: ReturnType<typeof shieldFollowUpFor>
   confrontation?: { reply?: Pick<BetrayerConfrontation, 'choice' | 'outcome'> }
 }
@@ -713,6 +740,114 @@ function ordinaryIncomingInteractions(run: Run): IncomingInteraction[] {
   return [...messages, ...ordinary]
 }
 
+function roleRequestId(day: number, guestId: string, strategyId: string) {
+  return `${day}:castle-role-request:${guestId}:${strategyId}`
+}
+
+function roleRequestGuest({ id, name, portrait }: Contestant): Contestant {
+  return { id, name, portrait }
+}
+
+function mediumRequestOpinion(run: Run, reason: MediumReturnReason | undefined) {
+  if (!reason) return
+  const caseGuest =
+    reason.kind === 'record' ? run.seats.find(({ id }) => id === reason.caseId) : undefined
+  return {
+    text: mediumReturnOpinionCopy(reason),
+    roleReturnOpinion: { caseGuest: caseGuest ? roleRequestGuest(caseGuest) : undefined },
+  }
+}
+
+function incomingRoleAdvice(run: Run, id: RoleStrategyId, guestId: string, advice?: RoleAdvice) {
+  if (!advice) return
+  const subject = run.seats.find(({ id }) => id === advice.subjectId)
+  const previous = run.seats.find(({ id }) => id === advice.previousId)
+  const alternative = run.seats.find(({ id }) => id === advice.alternativeId)
+  return {
+    lines: roleAdviceCopy(id, advice, guestId),
+    subject: subject ? roleRequestGuest(subject) : undefined,
+    previous: previous ? roleRequestGuest(previous) : undefined,
+    alternative: alternative ? roleRequestGuest(alternative) : undefined,
+  }
+}
+
+function incomingRoleRequests(run: Run): IncomingInteraction[] {
+  if (
+    !run.options.castleRoles ||
+    run.presentation?.length ||
+    !run.seats.some(({ id, exit }) => id === run.humanId && !exit)
+  )
+    return []
+
+  const resolved = Object.entries(run.incomingResponses ?? {}).find(([id]) =>
+    id.startsWith(`${run.day}:castle-role-request:`)
+  )
+  if (resolved) {
+    const [id, response] = resolved
+    const receipt = run.social.find(
+      (entry) =>
+        entry.kind === 'castle-role-strategy' &&
+        entry.actorId === run.humanId &&
+        entry.roleStrategyId &&
+        entry.roleStrategyReply &&
+        id === roleRequestId(entry.day, entry.recipientId, entry.roleStrategyId)
+    )
+    const speaker = run.seats.find(({ id }) => id === receipt?.recipientId)
+    if (!speaker || !receipt?.roleStrategyId) return []
+    const target = run.seats.find(({ id }) => id === receipt.suspectId)
+    return [
+      {
+        id,
+        kind: 'castle-role-request',
+        speaker: roleRequestGuest(speaker),
+        target: target ? roleRequestGuest(target) : undefined,
+        text:
+          roleStrategyRequestMessage(receipt.roleStrategyId) ??
+          'They approached you privately about your Castle Role.',
+        response,
+        roleRequestReply: receipt.roleStrategyReply,
+        roleRequestAdvice: incomingRoleAdvice(
+          run,
+          receipt.roleStrategyId,
+          speaker.id,
+          receipt.roleStrategyJudgment
+        ),
+        ...mediumRequestOpinion(run, receipt.roleStrategyReturnReason),
+      },
+    ]
+  }
+
+  const next = run.seats
+    .filter(({ id, exit }) => id !== run.humanId && !exit)
+    .flatMap((speaker) => {
+      const roleRequest = roleStrategyRequest(run, speaker.id)
+      return roleRequest && !recordedRoleStrategy(run, speaker.id, roleRequest.id)
+        ? [{ speaker, roleRequest, trust: rapport(run.social, speaker.id, run.humanId) }]
+        : []
+    })
+    .sort(
+      (a, b) =>
+        Number(Boolean(b.roleRequest.priority)) - Number(Boolean(a.roleRequest.priority)) ||
+        b.trust - a.trust ||
+        a.speaker.id.localeCompare(b.speaker.id)
+    )[0]
+  if (!next) return []
+  const { speaker, roleRequest } = next
+  const target = run.seats.find(({ id }) => id === roleRequest.suggestedId)
+  return [
+    {
+      id: roleRequestId(run.day, speaker.id, roleRequest.id),
+      kind: 'castle-role-request',
+      speaker: roleRequestGuest(speaker),
+      target: target ? roleRequestGuest(target) : undefined,
+      text: roleRequest.message,
+      roleRequest,
+      roleRequestAdvice: incomingRoleAdvice(run, roleRequest.id, speaker.id, roleRequest.advice),
+      ...mediumRequestOpinion(run, roleRequest.returnReason),
+    },
+  ]
+}
+
 export function getIncomingInteractions(
   run: Run,
   t?: Parameters<typeof castleSocialMoment>[1]
@@ -740,9 +875,10 @@ export function getIncomingInteractions(
     )
     return blocked ? { ...encounter, voteAgreement: 'spent' } : encounter
   })
+  const messages = [...ordinary, ...incomingRoleRequests(run)]
   const castleMoment = castleSocialMoment(run, t)
   const speaker = castleMoment && run.seats.find(({ id }) => id === castleMoment.guestId)
-  if (!castleMoment || !speaker) return ordinary
+  if (!castleMoment || !speaker) return messages
   const moment: IncomingInteraction = {
     id: castleMoment.id,
     kind: 'castle-moment',
@@ -755,10 +891,30 @@ export function getIncomingInteractions(
     response:
       castleMoment.response === 'passed' ? 'dismiss' : castleMoment.response ? 'engage' : undefined,
   }
-  return [moment, ...ordinary].sort(
+  return [moment, ...messages].sort(
     (a, b) =>
       Number(Boolean(b.required && !b.response)) - Number(Boolean(a.required && !a.response))
   )
+}
+
+export function resolveIncomingVoteCounter(before: Run, after: Run, interactionId?: string): Run {
+  if (before === after || !interactionId) return after
+  const encounter = getIncomingInteractions(before).find(({ id }) => id === interactionId)
+  if (encounter?.kind !== 'vote-plan' || encounter.response || !encounter.target) return after
+  const originalTarget = encounter.target.id
+  const counter = after.social
+    .slice(before.social.length)
+    .some(
+      ({ kind, actorId, recipientId, suspectId }) =>
+        kind === 'vote-plan' &&
+        actorId === before.humanId &&
+        recipientId === encounter.speaker.id &&
+        suspectId &&
+        suspectId !== originalTarget
+    )
+  return counter
+    ? { ...after, incomingResponses: { ...after.incomingResponses, [interactionId]: 'countered' } }
+    : after
 }
 
 export function hasRequiredIncoming(run: Run) {
@@ -928,6 +1084,20 @@ export function respondToIncomingInteraction(
   )
   if (!reply || encounter.response || (reply === 'engage' && encounter.voteAgreement === 'spent'))
     return run
+  if (encounter.kind === 'castle-role-request') {
+    const request = encounter.roleRequest
+    if (!request || (reply === 'listen' && !request.promise)) return run
+    const decision =
+      reply === 'dismiss'
+        ? 'decline'
+        : reply === 'engage' && request.promise
+          ? 'promise'
+          : 'consider'
+    const next = applyRoleStrategyReply(run, token, encounter.speaker.id, request, decision)
+    return next === run
+      ? run
+      : { ...next, incomingResponses: { ...next.incomingResponses, [interactionId]: reply } }
+  }
   if (encounter.kind === 'shield-request') {
     if (answer === 'listen') return run
     const next =

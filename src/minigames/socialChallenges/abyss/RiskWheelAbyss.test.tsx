@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { translateBetrayals } from '../../../betrayals/localization/useBetrayalsLanguage'
 import { pickSectorIndex, WHEEL_SECTORS } from '../../../features/riskWheel/riskWheelSlice'
 import { SoundManager } from '../../../services/sound/SoundManager'
+import { getChallengePlayers, socialPreference } from '../shared'
+import { settleHandoffs, spinAbyss, startAbyss } from './abyssRules'
 import RiskWheelAbyss from './RiskWheelAbyss'
 
 vi.mock('../../../services/sound/SoundManager', () => ({
@@ -97,6 +99,40 @@ describe('Risk Wheel: Abyss spin lifecycle', () => {
     fireEvent(document, new Event('pause'))
     expect(playback.signal?.aborted).toBe(true)
     expect(screen.getByRole('heading', { name: 'Pass your balance' })).toBeInTheDocument()
+  })
+
+  it('lets a tied human take their own playoff spin without a countdown', () => {
+    const human = contestants[0].id
+    const target = contestants[1].id
+    const props = { participants: contestants }
+    const ids = getChallengePlayers(props).map(({ id }) => id)
+    const seed = Array.from({ length: 1_000 }, (_, candidate) => candidate).find((candidate) => {
+      const state = spinAbyss(startAbyss(ids, candidate, human))
+      return settleHandoffs(
+        state,
+        (from, to) => socialPreference(props, from, to),
+        target
+      ).playoff.includes(human)
+    })
+    expect(seed).toBeDefined()
+
+    render(<RiskWheelAbyss {...props} seed={seed} />)
+    const playback = spin()
+    act(() => vi.advanceTimersByTime(playback.durationMs!))
+    const roster = screen.getByRole('list', { name: 'Contestants' })
+    fireEvent.click(within(roster).getByRole('button', { name: /^Contestant 1\b/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Seal handoff' }))
+    expect(screen.getByRole('list', { name: 'Balance handoffs' })).toHaveAttribute('tabindex', '0')
+    fireEvent.click(screen.getByRole('button', { name: 'Start playoff' }))
+
+    expect(screen.queryByRole('timer')).not.toBeInTheDocument()
+    act(() => vi.advanceTimersByTime(25_000))
+    const manualSpin = screen.getByRole('button', { name: 'Spin playoff' })
+    expect(manualSpin).toBeEnabled()
+    fireEvent.click(manualSpin)
+    expect(screen.queryByRole('list', { name: 'Playoff scores' })).not.toBeInTheDocument()
+    act(() => vi.advanceTimersByTime(playback.durationMs!))
+    expect(screen.getByRole('list', { name: 'Playoff scores' })).toHaveTextContent('Contestant 0')
   })
 
   it('stops spin playback when leaving the competition', () => {

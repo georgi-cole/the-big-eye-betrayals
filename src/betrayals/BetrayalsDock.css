@@ -224,6 +224,14 @@
   text-align: center;
 }
 
+.betrayals-dock__play.betrayals-skip-button {
+  --betrayals-skip-padding: 0.15rem 0.2rem;
+}
+
+.betrayals-skip-button .betrayals-dock__play-label {
+  font: inherit;
+}
+
 .betrayals-dock .betrayals-dock__side[aria-expanded='true'] .betrayals-dock__icon-frame svg,
 .betrayals-dock .betrayals-dock__side:enabled:hover .betrayals-dock__icon-frame svg {
   stroke: #f1d9b1;

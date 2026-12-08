@@ -597,7 +597,12 @@ export default function GatesOfTheEye({
                   <button type="button" className="gate-primary" onClick={() => beginRound()}>
                     {t('Watch this round')}
                   </button>
-                  <button type="button" className="gate-secondary" onClick={handleSkipSpectating}>
+                  <button
+                    type="button"
+                    className="gate-secondary"
+                    data-skip-button
+                    onClick={handleSkipSpectating}
+                  >
                     {t('Skip to results')}
                   </button>
                 </div>
@@ -751,7 +756,12 @@ export default function GatesOfTheEye({
                 {t('Round') + ' '} {roundOrdinal + 1}
               </button>
               {!humanIsActive && (
-                <button type="button" className="gate-secondary" onClick={handleSkipSpectating}>
+                <button
+                  type="button"
+                  className="gate-secondary"
+                  data-skip-button
+                  onClick={handleSkipSpectating}
+                >
                   {t('Skip to results')}
                 </button>
               )}

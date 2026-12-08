@@ -564,8 +564,8 @@ export const betrayalsRoundAndGamesBg: Readonly<Record<string, string>> = {
     'В индивидуалния спринт всеки получава отделна верига и една минута да натрупа запас.',
   'Call higher, equal, or lower. Risk your whole bank before a guess to double it on a hit or lose it on a miss.':
     'Избери „по-високо“, „равно“ или „по-ниско“. Ако рискуваш целия запас преди отговора, при успех го удвояваш, а при грешка го губиш.',
-  'Survive the cut after each round. The final round ranks the survivors by their banks and immunity.':
-    'Избягвай отпадане след всеки кръг. Последният кръг подрежда оцелелите според техния запас и имунитет.',
+  'The lowest three unprotected banks can be cut in each of the first two rounds. At least two guests play the third and final round.':
+    'Във всеки от първите два кръга могат да отпаднат до трима гости с най-ниски банки без имунитет. Поне двама играят в третия, финален кръг.',
   'Battery Low': 'Слаб заряд',
   'Choose a reserve battery, open the rack, and decide whether to take the bank offer.':
     'Избери резервна батерия, отвори останалите и реши дали да приемеш предложението на Банката.',

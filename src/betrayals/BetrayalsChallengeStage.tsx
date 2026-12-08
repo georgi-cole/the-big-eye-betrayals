@@ -8,12 +8,14 @@ import type { GameRegistryEntry } from '../minigames/registryBase'
 import { BetrayalsChallengeAccessContext } from './challengeAccessContext'
 import { betrayalsChallengeRules } from './challengeExperience'
 import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
+import './betrayalsSkipButton.css'
 import './challengeTheme.css'
 
 type Props = {
   title: string
   game: GameRegistryEntry
   premiumGames?: boolean
+  recoveringResult?: boolean
   motion?: 'reduced'
   onForfeit: () => void
   tutorial?: ReactNode
@@ -24,13 +26,16 @@ export function BetrayalsChallengeStage({
   title,
   game,
   premiumGames = false,
+  recoveringResult = false,
   motion,
   onForfeit,
   tutorial,
   children,
 }: Props) {
   const { t } = useBetrayalsLanguage()
-  const [phase, setPhase] = useState<'rules' | 'countdown' | 'playing'>('rules')
+  const [phase, setPhase] = useState<'rules' | 'countdown' | 'playing'>(
+    recoveringResult ? 'playing' : 'rules'
+  )
   const [committedAccess, setCommittedAccess] = useState<boolean | null>(null)
   const [utilityView, setUtilityView] = useState<'menu' | 'rules' | 'forfeit' | null>(null)
   const [portalTarget] = useState(() => {

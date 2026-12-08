@@ -207,7 +207,8 @@ export function nightExposure(run: Run, id: string) {
   const spokeUp = run.lastTable?.campaigns?.some(
     ({ speakerId, stance }) => speakerId === id && !stance
   )
-  const drewVotes = Math.min(0.3, (run.lastTable?.tally[id] ?? 0) * 0.06)
+  const visibleVotes = run.lastTable?.blind === false ? run.lastTable.tally[id] : undefined
+  const drewVotes = Math.min(0.3, (visibleVotes ?? 0) * 0.06)
   return 0.42 + (spokeUp ? 0.32 : 0) - drewVotes
 }
 

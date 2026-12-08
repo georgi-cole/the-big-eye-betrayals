@@ -126,6 +126,20 @@ vi.mock('../components/HoldTheWallComp/HoldTheWallComp', () => ({
   ),
 }))
 
+vi.mock('../components/MajorityRulesComp/MajorityRulesComp', () => ({
+  default: ({
+    participantIds,
+    onComplete,
+  }: {
+    participantIds: string[]
+    onComplete: (result: { authoritativeRankedIds: string[] }) => void
+  }) => (
+    <button onClick={() => onComplete({ authoritativeRankedIds: participantIds })}>
+      Finish challenge
+    </button>
+  ),
+}))
+
 vi.mock('../minigames/quickTapRace/QuickTapRaceCanvasGame', () => ({
   default: ({ onFinish }: { onFinish: (score: number) => void }) => (
     <button onClick={() => onFinish(1000)}>Finish challenge</button>
@@ -1133,7 +1147,7 @@ describe('Betrayals season review', () => {
     await spot('Play for Full Immunity')
     const immunityTip = screen.getByRole('complementary', { name: 'Season tutorial' })
     expect(immunityTip).toHaveTextContent('The winner is safe at the Round Table and at night.')
-    fireEvent.click(screen.getByRole('button', { name: 'Play Hold the Wall' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Play Majority Rules' }))
     await spot('Read the challenge rules')
     expect(restoreRun(localStorage, 'edition-local')).toMatchObject({
       status: 'ready',
@@ -1727,7 +1741,7 @@ describe('Betrayals season review', () => {
     const run = {
       ...initial,
       phase: 'safety' as const,
-      day: 2,
+      day: 4,
       immunityId: immune.id,
       challengeHistory: [] as string[],
     }
@@ -1792,7 +1806,7 @@ describe('Betrayals season review', () => {
   })
 
   it.each([
-    ['immunity', 'Hold the Wall', /Press and HOLD the wall panel/],
+    ['immunity', 'Majority Rules', /You get three hints/],
     ['safety', 'Quick Tap Race', /Wait for the start signal/],
   ] as const)('offers the shared Eye controls during %s', async (phase, game, rule) => {
     const run = startRun(
@@ -1944,6 +1958,13 @@ describe('Betrayals season review', () => {
     ).not.toBeInTheDocument()
     await clickAndSave(result)
     expect(screen.getByText('The Betrayers win.')).toBeVisible()
+    expect(screen.queryByRole('button', { name: /Reveal the Betrayers/ })).toBeNull()
+    expect(recharge.request).not.toHaveBeenCalled()
+    const roster = within(screen.getByRole('list', { name: 'Contestant roster' }))
+    for (const { id, name } of settled.seats) {
+      const allegiance = settled.private.betrayers.includes(id) ? 'Betrayer' : 'Loyal'
+      expect(roster.getByRole('button', { name: `${name}, ${allegiance}` })).toBeVisible()
+    }
     expect(screen.queryByLabelText('Season credits', { selector: 'video' })).not.toBeInTheDocument()
     await clickAndSave(screen.getByRole('button', { name: 'Replay credits' }))
     expect(await screen.findByLabelText('Season credits', { selector: 'video' })).toBeVisible()
@@ -2214,7 +2235,7 @@ describe('Betrayals season review', () => {
     fireEvent.click(within(conversations).getByRole('button', { name: 'Close social panel' }))
     expect(screen.queryByRole('dialog', { name: 'Social' })).not.toBeInTheDocument()
     await clickAndSave(screen.getByRole('button', { name: 'Go to Immunity Challenge' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Play Hold the Wall' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Play Majority Rules' }))
     vi.useFakeTimers()
     try {
       fireEvent.click(screen.getByRole('button', { name: 'Start competition' }))

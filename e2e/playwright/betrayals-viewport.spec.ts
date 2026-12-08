@@ -1,4 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
+import { eligibleChallengeGames } from '../../src/betrayals/challengeRotation'
+import type { Run } from '../../src/betrayals/run'
+import { readDurableItem, writeDurableItem } from './support/test'
 
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -180,7 +183,7 @@ test('Betrayals starts a new store route at the top inside the safe area', async
   await expect(page.getByRole('button', { name: 'Back to game' })).toBeInViewport({ ratio: 1 })
 })
 
-test('Betrayals fits the Inbox replies and the full playable Wall on a short phone', async ({
+test('Betrayals fits Inbox replies and starts Majority Rules on a short phone', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 568 })
@@ -227,8 +230,48 @@ test('Betrayals fits the Inbox replies and the full playable Wall on a short pho
   }
   await inbox.getByRole('button', { name: 'Close inbox' }).click()
   await dock.getByRole('button', { name: 'Go to Immunity Challenge' }).click()
-  await page.getByRole('button', { name: 'Play Hold the Wall' }).click()
+  await page.getByRole('button', { name: 'Play Majority Rules' }).click()
+  await page.getByRole('button', { name: 'Start competition' }).click()
+  await expect(page.getByText('25 in', { exact: true })).toBeVisible({ timeout: 15_000 })
+  const options = page.locator('.majority-rules-option')
+  await expect(options).toHaveCount(3)
+  await options.first().click()
+  await expect(page.getByRole('button', { name: 'Lock in answer' })).toBeEnabled()
+})
+
+test('Betrayals fits the full playable Wall from Day 4 on a short phone', async ({ page }) => {
+  await startSeason(page)
+  await expect(page.getByRole('heading', { name: 'Your role' })).toBeVisible()
+  const profileId = await page.evaluate(() => {
+    const profiles = localStorage.getItem('bbmobilenew:profiles:v1')
+    return profiles ? JSON.parse(profiles).activeProfileId : null
+  })
+  if (!profileId) throw new Error('Betrayals profile could not be opened')
+  const saveKey = `big-eye:betrayals:season:profile-${profileId}`
+  const saved = await readDurableItem(page, saveKey)
+  if (!saved) throw new Error('Betrayals season could not be restored')
+  const run: Run = {
+    ...(JSON.parse(saved) as Run),
+    day: 4,
+    phase: 'immunity',
+    dayFlow: { day: 4, castleDay: true },
+  }
+  run.challengeHistory = eligibleChallengeGames(run)
+    .map(({ key }) => key)
+    .filter((key) => key !== 'holdWall')
+  await writeDurableItem(page, saveKey, JSON.stringify(run))
+  await page.reload()
+  const continueSeason = page.getByRole('button', { name: 'Continue season' })
+  const playWall = page.getByRole('button', { name: 'Play Hold the Wall' })
+  await expect(continueSeason.or(playWall)).toBeVisible()
+  if (await continueSeason.isVisible()) await continueSeason.click()
+  const skipTutorial = page.getByRole('button', { name: 'Skip tutorial' })
+  if (await skipTutorial.isVisible()) await skipTutorial.click()
+  await playWall.click()
   await page.setViewportSize({ width: 320, height: 500 })
+  await page.addStyleTag({
+    content: ':root { --app-safe-area-top-fallback: 47px; --safe-area-inset-bottom: 34px; }',
+  })
   await page.getByRole('button', { name: 'Start competition' }).click()
 
   const wall = page.getByTestId('htw-wall')

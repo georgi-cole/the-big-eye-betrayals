@@ -8,7 +8,7 @@ import { openCastleMoment } from './castleLife.ts'
 import { recordBetrayalsChallengeRewards } from './economy.ts'
 import { FINALE_CAST_SIZE, NIGHT_SHIELD_COUNT } from './seasonPhases.ts'
 import { castleRoleFor, eligibleCastleRole, recordCastleRoleUse } from './castleRoles.ts'
-import { shieldRoll } from './nightShields.ts'
+import { aiFatiguedTrial } from './castleRoleDecisions.ts'
 import { recordEngagement } from './engagement.ts'
 
 export type RankedScore = {
@@ -33,7 +33,7 @@ function fatiguedChallenge(run: Run, id: string) {
   if (card?.roleId !== 'fatigued' || card.status === 'retired') return
   if (card.used?.roleId === 'fatigued' && card.used.day === run.day) return card.used.challenge
   if (!eligibleCastleRole(run, id, 'fatigued')) return
-  if (id !== run.humanId) return shieldRoll(run, id, 7853) < 0.55 ? 'safety' : 'immunity'
+  if (id !== run.humanId) return aiFatiguedTrial(run, id)
   return 'immunity'
 }
 

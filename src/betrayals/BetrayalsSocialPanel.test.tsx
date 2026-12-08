@@ -81,6 +81,238 @@ describe('Betrayals private conversations', () => {
     expect(screen.getByText(/Doctor.*Unverified claim/)).toBeVisible()
   })
 
+  it('shares an Extrasense result through a Social action card and guest chips', () => {
+    const onRoleFollowUp = vi.fn()
+    const reading = { day: 3, roleId: 'extrasense', targetId: 'sable', hasRole: false } as const
+    render(
+      <BetrayalsSocialPanel
+        hasDramaMode
+        actorId="human"
+        prospects={prospects}
+        initialContact="ren"
+        resources={resources}
+        roleFollowUp={() => ({
+          readings: [reading, { ...reading, day: 2, hasRole: true }],
+          question: undefined,
+          wardTargets: [],
+          requestedWardFor: undefined,
+          strategies: [],
+        })}
+        onRoleFollowUp={onRoleFollowUp}
+        onClose={vi.fn()}
+        onMove={vi.fn()}
+      />
+    )
+
+    const actions = within(screen.getByRole('region', { name: 'Social actions' }))
+    const card = actions.getByRole('button', { name: /Share Extrasense reading/ })
+    expect(card).toHaveClass('ac-card')
+    expect(card).not.toHaveClass('ac-card--premium-locked')
+    expect(screen.queryByRole('region', { name: 'Private Castle Role conversation' })).toBeNull()
+    fireEvent.click(card)
+
+    const guests = within(actions.getByRole('group', { name: 'Guest to discuss' }))
+    const execute = actions.getByRole('button', { name: 'Execute' })
+    expect(execute).toBeDisabled()
+    expect(guests.queryByRole('button', { name: 'Opal' })).toBeNull()
+    fireEvent.click(guests.getByRole('button', { name: 'Sable' }))
+    const options = within(actions.getByRole('group', { name: 'Reading to share' }))
+    expect(options.queryByText(/Night \d/)).toBeNull()
+    expect(screen.queryByRole('combobox')).toBeNull()
+    fireEvent.click(options.getByRole('button', { name: /Has a Castle Role/ }))
+    expect(onRoleFollowUp).not.toHaveBeenCalled()
+    fireEvent.click(execute)
+    expect(onRoleFollowUp).toHaveBeenCalledWith('ren', { kind: 'share-reading', night: 2 })
+  })
+
+  it('answers an Extrasense question with reply pills and the Social execute button', () => {
+    const onRoleFollowUp = vi.fn()
+    const reading = { day: 3, roleId: 'extrasense', targetId: 'sable', hasRole: false } as const
+    render(
+      <BetrayalsSocialPanel
+        hasDramaMode
+        actorId="human"
+        prospects={prospects}
+        initialContact="ren"
+        resources={resources}
+        roleFollowUp={() => ({
+          readings: [],
+          question: { targetId: 'sable', latest: reading, suggestsCheck: false },
+          wardTargets: [],
+          requestedWardFor: undefined,
+          strategies: [],
+        })}
+        onRoleFollowUp={onRoleFollowUp}
+        onClose={vi.fn()}
+        onMove={vi.fn()}
+      />
+    )
+
+    const actions = within(screen.getByRole('region', { name: 'Social actions' }))
+    const card = actions.getByRole('button', { name: /Answer Extrasense question/ })
+    expect(card).toHaveClass('ac-card')
+    fireEvent.click(card)
+    const reply = within(actions.getByRole('group', { name: 'Reply' }))
+    expect(actions.getAllByText('Ren asks whether you have checked Sable.')).toHaveLength(1)
+    expect(reply.queryByText('Ren asks whether you have checked Sable.')).toBeNull()
+    expect(reply.getByRole('button', { name: 'Pass' })).toBeVisible()
+    fireEvent.click(reply.getByRole('button', { name: /No Castle Role detected/ }))
+    expect(onRoleFollowUp).not.toHaveBeenCalled()
+    fireEvent.click(actions.getByRole('button', { name: 'Execute' }))
+    expect(onRoleFollowUp).toHaveBeenCalledWith('ren', { kind: 'answer-reading', answer: 'share' })
+  })
+
+  it('requests Doctor protection through the Social target picker', () => {
+    const onRoleFollowUp = vi.fn()
+    render(
+      <BetrayalsSocialPanel
+        hasDramaMode
+        actorId="human"
+        prospects={prospects}
+        initialContact="ren"
+        resources={resources}
+        roleFollowUp={() => ({
+          readings: [],
+          question: undefined,
+          wardTargets: [prospects[0], prospects[2]],
+          requestedWardFor: undefined,
+          strategies: [],
+        })}
+        onRoleFollowUp={onRoleFollowUp}
+        onClose={vi.fn()}
+        onMove={vi.fn()}
+      />
+    )
+
+    const actions = within(screen.getByRole('region', { name: 'Social actions' }))
+    const card = actions.getByRole('button', { name: /Ask for protection/ })
+    expect(card).toHaveClass('ac-card')
+    fireEvent.click(card)
+    const targets = within(actions.getByRole('group', { name: 'Protection target' }))
+    expect(targets.getByRole('button', { name: 'You' })).toHaveClass('hubmate-choice-chip')
+    expect(screen.queryByRole('combobox')).toBeNull()
+    fireEvent.click(targets.getByRole('button', { name: 'Sable' }))
+    expect(onRoleFollowUp).not.toHaveBeenCalled()
+    fireEvent.click(actions.getByRole('button', { name: 'Execute' }))
+    expect(onRoleFollowUp).toHaveBeenCalledWith('ren', { kind: 'request-ward', targetId: 'sable' })
+  })
+
+  it('uses the Social card grid and eligible guest chips to discuss a role strategy', () => {
+    const onRoleFollowUp = vi.fn()
+    render(
+      <BetrayalsSocialPanel
+        hasDramaMode
+        actorId="human"
+        prospects={prospects}
+        initialContact="ren"
+        resources={resources}
+        roleFollowUp={() => ({
+          readings: [],
+          question: undefined,
+          wardTargets: [],
+          requestedWardFor: undefined,
+          strategies: [
+            {
+              id: 'doctor-ward',
+              title: 'Discuss tonight’s ward',
+              description: 'Ask who needs protection most.',
+              targetPrompt: 'Who needs a ward?',
+              targetIds: ['sable'],
+            },
+          ],
+        })}
+        onRoleFollowUp={onRoleFollowUp}
+        onClose={vi.fn()}
+        onMove={vi.fn()}
+      />
+    )
+
+    const actions = within(screen.getByRole('region', { name: 'Social actions' }))
+    fireEvent.click(actions.getByRole('tab', { name: 'Strategic' }))
+    const card = actions.getByRole('button', { name: /Discuss tonight’s ward/ })
+    expect(card).toHaveClass('ac-card')
+    expect(card).not.toHaveClass('ac-card--premium-locked')
+    fireEvent.click(card)
+
+    const guests = within(actions.getByRole('group', { name: 'Who needs a ward?' }))
+    expect(guests.queryByText('Ask who needs protection most.')).toBeNull()
+    expect(actions.getAllByText('Ask who needs protection most.')).toHaveLength(1)
+    const execute = actions.getByRole('button', { name: 'Execute' })
+    expect(execute).toBeDisabled()
+    expect(guests.queryByRole('button', { name: 'Opal' })).toBeNull()
+    expect(screen.queryByRole('combobox')).toBeNull()
+    fireEvent.click(guests.getByRole('button', { name: 'Sable' }))
+    expect(onRoleFollowUp).not.toHaveBeenCalled()
+    fireEvent.click(execute)
+    expect(onRoleFollowUp).toHaveBeenCalledWith('ren', {
+      kind: 'role-strategy',
+      id: 'doctor-ward',
+      targetId: 'sable',
+    })
+  })
+
+  it('keeps the fixed Medium pledge and its fulfillment in the Castle Wire', () => {
+    const onRoleFollowUp = vi.fn()
+    const panel = (conversation: SocialEntry[]) => (
+      <BetrayalsSocialPanel
+        hasDramaMode
+        actorId="human"
+        prospects={prospects}
+        initialContact="ren"
+        resources={resources}
+        conversation={conversation}
+        roleFollowUp={() => ({
+          readings: [],
+          question: undefined,
+          wardTargets: [],
+          requestedWardFor: undefined,
+          strategies: [
+            {
+              id: 'medium-promise',
+              title: 'Promise to bring them back',
+              description: 'Promise to bring this guest back if they are murdered.',
+              suggestedId: 'ren',
+              promise: true,
+            },
+          ],
+        })}
+        onRoleFollowUp={onRoleFollowUp}
+        onClose={vi.fn()}
+        onMove={vi.fn()}
+      />
+    )
+    const { rerender } = render(panel([]))
+    const actions = within(screen.getByRole('region', { name: 'Social actions' }))
+    fireEvent.click(actions.getByRole('button', { name: /Promise to bring them back/ }))
+    expect(actions.queryByText('For Ren')).toBeNull()
+    expect(
+      actions.getAllByText('Promise to bring this guest back if they are murdered.')
+    ).toHaveLength(1)
+    expect(actions.queryByRole('group')).toBeNull()
+    fireEvent.click(actions.getByRole('button', { name: 'Execute' }))
+    expect(onRoleFollowUp).toHaveBeenCalledWith('ren', {
+      kind: 'role-strategy',
+      id: 'medium-promise',
+    })
+
+    rerender(
+      panel([
+        {
+          kind: 'castle-role-strategy',
+          day: 2,
+          actorId: 'human',
+          recipientId: 'ren',
+          roleStrategyId: 'medium-promise',
+          roleStrategyReply: 'promise',
+          roleStrategyFulfilledDay: 3,
+        },
+      ])
+    )
+    const wire = within(screen.getByRole('region', { name: 'Private notes' }))
+    expect(wire.getByText('Promise to bring them back')).toBeVisible()
+    expect(wire.getByText('Pledge made to Ren. Pledge kept on Day 3.')).toBeVisible()
+  })
+
   it('only offers private coordination with a Betrayer the player has met', () => {
     const onMove = vi.fn()
     render(

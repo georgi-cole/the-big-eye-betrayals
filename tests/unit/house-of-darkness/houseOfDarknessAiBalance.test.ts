@@ -35,6 +35,33 @@ describe('House of Darkness AI fatigue', () => {
     expect(totalMistakes('competitive')).toBeLessThan(totalMistakes('standard') * 0.9)
   })
 
+  it('lets Endless opponents play an eight-pair board with fewer repeat misses', () => {
+    const round = 5
+    const totalMistakes = (difficulty: HouseOfDarknessAiDifficulty) => {
+      const sessionAbility = getHouseOfDarknessAiAbility({
+        baseAbility: 55,
+        round,
+        health: 50,
+        difficulty,
+      })
+      return Array.from({ length: 96 }, (_, tournamentSeed) =>
+        simulateHouseOfDarknessAiMemory({
+          playerId: 'ai-memory',
+          round,
+          pairCount: 8,
+          tournamentSeed,
+          sessionAbility,
+          charm: 'shield',
+          difficulty,
+        })
+      ).reduce((total, result) => total + result.mistakes, 0)
+    }
+
+    const endlessMistakes = totalMistakes('endless')
+    expect(endlessMistakes).toBeGreaterThan(0)
+    expect(endlessMistakes).toBeLessThan(totalMistakes('competitive') * 0.7)
+  })
+
   it('reduces effective memory ability substantially as fatigue accumulates', () => {
     const early = getHouseOfDarknessAiAbility({ baseAbility: 70, round: 2, health: 100 })
     const late = getHouseOfDarknessAiAbility({ baseAbility: 70, round: 9, health: 100 })

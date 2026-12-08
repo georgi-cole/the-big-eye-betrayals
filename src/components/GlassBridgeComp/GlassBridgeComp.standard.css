@@ -330,16 +330,17 @@
 .gb-playing {
   flex: 1;
   width: 100%;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  overflow-y: auto;
-  padding-bottom: 1rem;
+  overflow: hidden;
   position: relative;
   z-index: 1;
 }
 
 .gb-floating-ui {
+  flex: 0 0 auto;
   width: min(420px, calc(100% - 1rem));
   margin: 0 auto 0.35rem;
   padding-top: 0.8rem;
@@ -347,8 +348,7 @@
   flex-direction: column;
   align-items: center;
   gap: 0.35rem;
-  position: sticky;
-  top: 0;
+  position: relative;
   z-index: 12;
   background: linear-gradient(
     180deg,
@@ -356,6 +356,19 @@
     rgba(5, 8, 20, 0.82) 78%,
     rgba(5, 8, 20, 0) 100%
   );
+}
+
+.gb-bridge-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.35rem 0 1rem;
 }
 
 .gb-active-banner-row {
@@ -417,9 +430,14 @@
 
 .gb-ffwd-btn {
   flex: 0 0 auto;
-  min-width: 4.4rem;
-  padding: 0.55rem 0.7rem;
-  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-width: 3.5rem;
+  min-height: 44px;
+  padding: 0.4rem 0.55rem;
+  border-radius: 10px;
   border: 1px solid rgba(126, 203, 255, 0.35);
   background: rgba(8, 16, 34, 0.82);
   color: #d7ecff;
@@ -438,7 +456,19 @@
   transform: translateY(-1px);
 }
 
+.gb-speed-icon {
+  width: 0.82rem;
+  height: 0.82rem;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.35;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .gb-bridge-container {
+  flex: 0 0 auto;
   position: relative;
   width: 100%;
   max-width: 360px;
