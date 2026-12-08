@@ -612,16 +612,16 @@ export function castleSocialMoment(run: Run, t?: CastleMomentTranslate) {
   const moment = visibleMoment(run)
   if (!moment || !isActiveGuest(run, run.humanId) || !isActiveGuest(run, moment.contactId)) return
   const scene = CASTLE_SCENES[moment.scene]
-  const previous = run.castleMoments?.at((run.castleMoments?.indexOf(moment) ?? 0) - 1)
-  const prior =
-    previous &&
-    previous !== moment &&
-    previous.day >= run.day - 1 &&
-    previous.response?.choice &&
-    previous.response.result !== 'guarded' &&
-    isActiveGuest(run, previous.contactId)
-      ? previous
-      : undefined
+  const prior = [...(run.castleMoments ?? [])]
+    .reverse()
+    .find(
+      (entry) =>
+        entry !== moment &&
+        entry.contactId === moment.contactId &&
+        entry.day >= run.day - 1 &&
+        entry.response?.choice &&
+        entry.response.result !== 'guarded'
+    )
   const priorChoice =
     prior &&
     CASTLE_SCENES[prior.scene].choices.find(({ action }) => action === prior.response?.choice)

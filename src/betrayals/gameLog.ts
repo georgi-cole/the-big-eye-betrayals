@@ -118,7 +118,13 @@ export function recordGameActivity(previous: Run | null, next: Run): Run {
   let kamikazeVictim: string | undefined
   for (const card of next.private.castleRoles ?? []) {
     const used = card.used
-    if (!used || used === castleRoleFor(previous, card.guestId)?.used) continue
+    const priorUse = castleRoleFor(previous, card.guestId)?.used
+    if (
+      !used ||
+      used === priorUse ||
+      (used.roleId === 'medium' && priorUse?.roleId === 'medium' && used.day === priorUse.day)
+    )
+      continue
     if (used.roleId === 'last-will') {
       const role = used.revealedRole
         ? ` with the ${CASTLE_ROLE_CATALOG[used.revealedRole].title} role`

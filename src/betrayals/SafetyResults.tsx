@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import { formatTiltLabyrinthScore } from '../components/TiltLabyrinthComp/formatTiltLabyrinthScore'
+import { getGame } from '../minigames/registry'
 import { getAdAvailabilityMessage } from '../services/ads/adAvailability'
 import { useRewardedAd } from '../services/ads/useRewardedAd'
 import type { safetyResultsFor } from './challenges'
@@ -34,6 +35,15 @@ export function SafetyResults({
       : score.format
   const finishedScores = rows.filter(({ forfeited }) => !forfeited).map(({ score }) => score)
   const pressurePlankTie = pressurePlank && new Set(finishedScores).size < finishedScores.length
+  const name = gameKey ? getGame(gameKey)?.title : undefined
+  const chainOfGreed = gameKey === 'chainOfGreed'
+  const finishOrderDiffers = finishedScores.some(
+    (value, index) =>
+      index > 0 &&
+      (timed || pressurePlank
+        ? value < finishedScores[index - 1]
+        : value > finishedScores[index - 1])
+  )
   const ref = useRef<HTMLDialogElement>(null)
   const ad = useRewardedAd()
   const claiming = useRef(false)
@@ -80,6 +90,18 @@ export function SafetyResults({
     >
       <header>
         <h2 id="betrayals-safety-results-title">{t('Safety Challenge results')}</h2>
+        {name && <p>{t(name)}</p>}
+        {chainOfGreed ? (
+          <p>
+            {t(
+              "Finish order follows survival and immunity in Solo Rush. Round bank shows points banked in each guest's last round."
+            )}
+          </p>
+        ) : finishOrderDiffers ? (
+          <p>
+            {t('Finish order follows the challenge outcome. The raw score is shown separately.')}
+          </p>
+        ) : null}
         <p>
           {t(
             publicResults
@@ -106,9 +128,17 @@ export function SafetyResults({
           <thead>
             <tr>
               <th scope="col">{t('Contestant')}</th>
-              <th scope="col">{t('Place')}</th>
+              <th scope="col">{t('Finish')}</th>
               <th scope="col">
-                {t(timed ? 'Adjusted time' : pressurePlank ? 'Time (s)' : 'Score')}
+                {t(
+                  timed
+                    ? 'Adjusted time'
+                    : pressurePlank
+                      ? 'Time (s)'
+                      : chainOfGreed
+                        ? 'Round bank'
+                        : 'Raw score'
+                )}
               </th>
               <th scope="col">{t('Shield')}</th>
             </tr>

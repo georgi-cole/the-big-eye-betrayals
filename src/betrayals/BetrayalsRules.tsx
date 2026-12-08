@@ -51,6 +51,8 @@ const roleGroups = [
 ] as const satisfies readonly { title: string; roles: readonly CastleRoleId[] }[]
 
 const roleNotes: Partial<Record<CastleRoleId, string>> = {
+  medium:
+    'When a publicly confirmed Loyal returns, they can be recruited only after a Betrayer is banished or killed.',
   doctor: 'The ward lasts one night and works independently of shields.',
   'good-witch': 'If the Conclave is recruiting, the spell does not spend its charge.',
   illusionist:

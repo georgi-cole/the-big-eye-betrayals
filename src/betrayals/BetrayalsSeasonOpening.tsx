@@ -122,28 +122,36 @@ export default function BetrayalsSeasonOpening({
   const [audioBlocked, setAudioBlocked] = useState(false)
   const audioMount = useRef<HTMLDivElement>(null)
   const completed = useRef(false)
+  const scoreGeneration = useRef(0)
+  const clock = useRef({ position: 0, lastSync: 0, requested: false })
   const showCompact = fallback || reducedMotion
   const cut = seasonOpeningCut(seasonNumber)
   const audibleCut = showCompact ? 'compact' : Film ? cut : undefined
+  const pauseScore = useCallback(() => {
+    scoreGeneration.current += 1
+    clock.current.requested = false
+    audio.pause()
+  }, [audio])
   const finish = useCallback(() => {
     if (completed.current) return
     completed.current = true
-    audio.pause()
+    pauseScore()
     onComplete()
-  }, [audio, onComplete])
+  }, [onComplete, pauseScore])
   const fallBack = useCallback(() => {
     if (!completed.current) setFallback(true)
   }, [])
 
   const playScore = useCallback(
-    (isActive: () => boolean) => {
+    (position: number) => {
       if (!audibleCut || volume <= 0 || completed.current) return
-      void audio.play(audibleCut, volume).then(
+      const generation = ++scoreGeneration.current
+      void audio.play(audibleCut, volume, position).then(
         () => {
-          if (isActive() && !completed.current) setAudioBlocked(false)
+          if (generation === scoreGeneration.current && !completed.current) setAudioBlocked(false)
         },
         (error: unknown) => {
-          if (!isActive() || completed.current) return
+          if (generation !== scoreGeneration.current || completed.current) return
           if (error instanceof DOMException && error.name === 'NotAllowedError') {
             setAudioBlocked(true)
           } else if (!showCompact) {
@@ -155,21 +163,35 @@ export default function BetrayalsSeasonOpening({
     [audio, audibleCut, volume, showCompact, fallBack]
   )
 
+  const followFilm = useCallback(
+    (position: number) => {
+      const timing = clock.current
+      timing.position = position
+      if (!timing.requested) {
+        timing.requested = true
+        timing.lastSync = position
+        playScore(position)
+      } else if (position - timing.lastSync >= 0.5) {
+        timing.lastSync = position
+        audio.sync(position)
+      }
+    },
+    [audio, playScore]
+  )
+
   useEffect(() => {
     const mount = audioMount.current
     if (!mount || !audibleCut || volume <= 0) return
     const { element } = audio
     if (!showCompact) element.addEventListener('error', fallBack)
     mount.appendChild(element)
-    let active = true
-    playScore(() => active)
+    if (showCompact) playScore(0)
     return () => {
-      active = false
-      audio.pause()
+      pauseScore()
       element.removeEventListener('error', fallBack)
       element.remove()
     }
-  }, [audio, audibleCut, playScore, volume, showCompact, fallBack])
+  }, [audio, audibleCut, pauseScore, playScore, volume, showCompact, fallBack])
 
   useEffect(() => {
     if (fallback) return
@@ -220,6 +242,8 @@ export default function BetrayalsSeasonOpening({
           cut={cut}
           onComplete={finish}
           onFailure={fallBack}
+          onFrame={followFilm}
+          onPause={pauseScore}
         />
       ) : (
         <div className="betrayals-opening-stills" aria-hidden="true">
@@ -232,7 +256,7 @@ export default function BetrayalsSeasonOpening({
         <button
           className="betrayals-season-opening__sound"
           type="button"
-          onClick={() => playScore(() => true)}
+          onClick={() => playScore(showCompact ? 0 : clock.current.position)}
         >
           {t('Play intro music')}
         </button>

@@ -11,6 +11,7 @@ import {
   dealCastleRoles,
   isCastleRoleId,
   isConcealedSecretBetrayer,
+  publicLoyalReturn,
 } from './castleRoles.ts'
 import type { CastleRoleCard, CastleRoleId, CastleRolePreview } from './castleRoles.ts'
 
@@ -330,6 +331,11 @@ export function eligibleBanishmentTargets(run: Run, voterId: string): string[] {
         (!run.runoffIds || run.runoffIds.includes(id))
     )
     .map(({ id }) => id)
+    .filter((id) => {
+      if (voterId === run.humanId) return true
+      const returned = publicLoyalReturn(run, id)
+      return !returned || returned.laterBetrayerExit === 'public'
+    })
 }
 
 export function commandToken(run: Run): CommandToken {

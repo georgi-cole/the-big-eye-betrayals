@@ -14,7 +14,7 @@ import { challengeContestantIds, resolveChallenge } from './challenges'
 import { investigationFor } from './investigationRecords'
 import { getConclaveView, resolveNightCastleRole } from './night'
 import { restoreRun, saveRun } from './persistence'
-import { presentationAfter } from './presentation'
+import { nightBroadcast, presentationAfter } from './presentation'
 import { recruitmentPlaytestNight } from './recruitmentPlaytest'
 import { commandToken, startRun } from './run'
 import { resolveEndVote, settleRun } from './settlement'
@@ -774,6 +774,8 @@ describe('Betrayals season review', () => {
     await clickAndSave(screen.getByRole('button', { name: 'Check for a Castle Role' }))
     const result = hasRole ? 'held a Castle Role' : 'held no Castle Role'
     expect(broadcast.getByText(`Night 2. ${target.name} ${result}.`)).toBeVisible()
+    expect(broadcast.getByRole('heading', { name: 'Extrasense' })).toBeVisible()
+    expect(broadcast.queryByText(nightBroadcast(run))).not.toBeInTheDocument()
     firstView.unmount()
     const sameNight = render(<BetrayalsScreen />)
     expect(screen.queryByRole('button', { name: 'Skip Extrasense and advance' })).toBeNull()
@@ -2607,6 +2609,12 @@ describe('Betrayals season review', () => {
   })
 
   it('keeps the revealed contestant in their original seat after a banishment', async () => {
+    const play = vi.mocked(SoundManager.play)
+    const release = vi.mocked(SoundManager.releaseExternalMusic)
+    play.mockClear()
+    release.mockClear()
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined)
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined)
     const run = startRun(
       { id: 'human', name: 'Georgi' },
       BETRAYALS_AI_POOL,
@@ -2644,6 +2652,18 @@ describe('Betrayals season review', () => {
     expect(tv.getByText('The ballots are sealed.')).toBeVisible()
     await clickAndSave(screen.getByRole('button', { name: 'Reveal result' }))
     expect(screen.getByRole('dialog')).toHaveAttribute('data-scene', 'departure')
+    await waitFor(
+      () => expect(play).toHaveBeenCalledWith('tv:betrayals_role_loyal', { volume: 0.82 }),
+      { timeout: 3500 }
+    )
+    const loyal = play.mock.calls.findIndex(([key]) => key === 'tv:betrayals_role_loyal')
+    const tableMusic = release.mock.calls.findIndex(([, audio]) =>
+      audio.src.includes('the-round-table')
+    )
+    expect(tableMusic).toBeGreaterThanOrEqual(0)
+    expect(release.mock.invocationCallOrder[tableMusic]).toBeLessThan(
+      play.mock.invocationCallOrder[loyal]
+    )
     await finishCinematic()
     expect(screen.getByRole('dialog')).toHaveAttribute('data-scene', 'nightfall')
     await finishCinematic()

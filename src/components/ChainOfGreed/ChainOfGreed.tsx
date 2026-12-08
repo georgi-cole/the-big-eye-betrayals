@@ -324,7 +324,8 @@ function simulateFinalAiWindow(
   let bankAvailableForSim = true
   let actionCount = 0
 
-  while (virtualTimeRemaining > 0 && actionCount < 20) {
+  const actionLimit = allowPawn ? 27 : 20
+  while (virtualTimeRemaining > 0 && actionCount < actionLimit) {
     const remainingDecisions = Math.max(1, Math.floor(virtualTimeRemaining / 3_600))
     const soloMove: ReturnType<typeof decideSoloRushMove> | null = allowPawn
       ? decideSoloRushMove(
@@ -371,7 +372,12 @@ function simulateFinalAiWindow(
       immunityEarned = true
     }
     bankAvailableForSim = choice !== 'bank'
-    const thinkingTime = choice === 'bank' ? 650 + rng() * 650 : 1_800 + rng() * 2_400
+    const thinkingTime =
+      choice === 'bank'
+        ? 650 + rng() * 650
+        : allowPawn
+          ? 1_450 + rng() * 1_600
+          : 1_800 + rng() * 2_400
     virtualTimeRemaining -= thinkingTime
     actionCount += 1
   }
@@ -3900,7 +3906,9 @@ export default function ChainOfGreed(
                       <strong>
                         {player.name}
                         {state.soloImmunityIds.includes(player.id) && (
-                          <small className="chain-of-greed__immune-tag">{localize('SAFE')}</small>
+                          <small className="chain-of-greed__immune-tag">
+                            {localize('Immune · step {step}', { step: CHAIN_LADDER.length })}
+                          </small>
                         )}
                         {eliminated && <small>{localize('OUT')}</small>}
                       </strong>
@@ -3913,7 +3921,7 @@ export default function ChainOfGreed(
                 <p className="chain-of-greed__solo-ranking-rules">
                   {state.eliminatedThisStep.length === 0 && `${localize('No one is out.')} `}
                   {localize(
-                    'Immunity protects you. Tied banks rank by correct guesses, then fewer misses. A draw breaks exact ties at the cut.'
+                    'Reaching the last step grants immunity for the rest of Solo Rush. Tied banks rank by correct guesses, then fewer misses. A draw breaks exact ties at the cut.'
                   )}
                 </p>
               </div>

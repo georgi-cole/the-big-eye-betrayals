@@ -16,6 +16,8 @@ export const betrayalsSeasonBg: Readonly<Record<string, string>> = {
   Cocktails: 'Коктейли',
   'End Season': 'Приключи сезона',
   'Play intro music': 'Пусни музиката на интрото',
+  'Replay credits': 'Пусни надписите отново',
+  'Castle Role': 'Специална роля',
   'End season': 'Приключи сезона',
   'Season result': 'Резултат от сезона',
   'The Oath': 'Клетвата',

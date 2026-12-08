@@ -655,11 +655,12 @@ export function decideSoloRushMove(
   }
 
   const pawnThreshold = clamp(
-    0.58 + player.personality.caution * 0.15 - player.personality.aggression * 0.1,
-    0.45,
-    0.78
+    0.84 + player.personality.caution * 0.1 - player.personality.aggression * 0.08,
+    0.78,
+    0.92
   )
-  const pawnStake = roundBank > 0 && best.probability >= pawnThreshold ? roundBank : 0
+  const pawnStake =
+    roundBank > 0 && secondsRemaining > 8 && best.probability >= pawnThreshold ? roundBank : 0
   return { choice: best.choice, pawnStake }
 }
 

@@ -393,6 +393,15 @@ export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
   Revive: 'Върни в играта',
   'Ask privately': 'Попитай насаме',
   'Join the Betrayers': 'Присъедини се към предателите',
+  'Select a guest to bring back.': 'Избери кого да върнеш.',
+  'Once per season at dawn, bring back a murdered guest or a banished guest whose Loyal allegiance was revealed.':
+    'Веднъж на сезон, на разсъмване, можеш да върнеш убит гост или прогонен гост, за когото е разкрито, че е Лоялен.',
+  'When a publicly confirmed Loyal returns, they can be recruited only after a Betrayer is banished or killed.':
+    'Ако се върне гост, за когото е разкрито, че е Лоялен, Предателите могат да го привлекат едва след като Предател бъде прогонен или убит.',
+  'At dawn, select a murdered guest or a banished guest publicly revealed as Loyal. They return with the same allegiance. A publicly confirmed Loyal can be recruited only after another Betrayer leaves.':
+    'На разсъмване избери убит гост или прогонен гост, за когото е разкрито, че е Лоялен. Гостът запазва своята страна. Ако всички са научили, че е Лоялен, Предателите могат да го привлекат едва след като Предател напусне.',
+  'At dawn, a Medium used a once-per-season power to bring a guest back.':
+    'На разсъмване Медиум използва еднократната си сила, за да върне гост.',
   'Select a murdered guest to bring back.': 'Избери убит гост, когото да върнеш в играта.',
   'Select a guest to ask for a truthful answer.':
     'Избери гост, от когото да поискаш откровен отговор.',

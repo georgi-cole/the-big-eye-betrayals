@@ -469,6 +469,18 @@
   margin-top: 6px;
 }
 
+.pulse-comparison .investigation-account > header {
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 360px) {
+  .pulse-comparison > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .pulse-comparison > p {
   color: var(--journal-accent);
 }

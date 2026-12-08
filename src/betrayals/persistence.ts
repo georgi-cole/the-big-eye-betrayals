@@ -1174,6 +1174,10 @@ function validCastleRoleUse(
   if (roleId === 'medium')
     return (
       item.targetId !== guestId &&
+      (item.publicLoyal === undefined || item.publicLoyal === true) &&
+      (item.laterBetrayerExit === undefined ||
+        (item.publicLoyal === true &&
+          (item.laterBetrayerExit === 'hidden' || item.laterBetrayerExit === 'public'))) &&
       (item.rememberedVote === undefined ||
         (typeof item.rememberedVote === 'string' && seats.has(item.rememberedVote)))
     )

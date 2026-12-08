@@ -536,10 +536,16 @@ function afterImmunityInteractions(run: Run): IncomingInteraction[] {
     if (!speaker || (targetId && (!target || !eligible.includes(targetId)))) return []
     const id = voteOfferId(run, index)
     const kind = target ? 'vote-plan' : 'confidence'
-    const replacement =
-      plans.kind === 'change' &&
-      run.dayFlow?.castleDay &&
-      latestPact(run.social, run.humanId, speakerId, run.day)?.suspectId
+    const pact = latestPact(run.social, run.humanId, speakerId, run.day)
+    const replacement = plans.kind === 'change' && run.dayFlow?.castleDay && pact?.suspectId
+    const savedCounter = Boolean(
+      target &&
+      pact?.actorId === run.humanId &&
+      pact.suspectId &&
+      pact.suspectId !== target.id &&
+      pact.suspectId !== plans.previousTargetId &&
+      eligible.includes(pact.suspectId)
+    )
     const explainedChange = opinionChangeCopy(
       voteOpinion?.change,
       opinionVoice({ day: run.day, actorId: speakerId, recipientId: run.humanId })
@@ -573,7 +579,7 @@ function afterImmunityInteractions(run: Run): IncomingInteraction[] {
           .replace('{previous}', () => oldTarget?.name ?? 'Our first pick')
           .replace('{subject}', () => target?.name ?? 'that guest')
           .replace('{target}', () => target?.name ?? 'that guest'),
-        response: run.incomingResponses?.[id],
+        response: run.incomingResponses?.[id] ?? (savedCounter ? 'countered' : undefined),
       },
     ]
   })

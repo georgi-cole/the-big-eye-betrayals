@@ -253,6 +253,50 @@ export function BetrayalsPulse({
     )
   }
 
+  function renderAccount(account: (typeof accounts)[number], comparing: boolean) {
+    const request = view?.witnesses.find(
+      ({ day: askedDay, reportId }) => askedDay === day && reportId === account.id
+    )
+    const witness =
+      account.access === 'firsthand' &&
+      account.speakerId &&
+      isVoteClaim(account.claim) &&
+      !account.claim.denies
+    return (
+      <InvestigationAccountCard key={account.id} account={account} name={name} inPulse>
+        <button
+          type="button"
+          aria-pressed={view?.saved.includes(account.id)}
+          onClick={() => onAction({ kind: 'save', reportId: account.id })}
+        >
+          {t(view?.saved.includes(account.id) ? 'Saved' : 'Save')}
+        </button>
+        {account.claim && (
+          <button
+            type="button"
+            aria-pressed={compareIds.includes(account.id)}
+            onClick={() => chooseForComparison(account.id)}
+          >
+            {t(comparing ? 'Remove from comparison' : 'Compare')}
+          </button>
+        )}
+        {witness &&
+          (request ? (
+            <small>{t(witnessReply(request))}</small>
+          ) : (
+            investigation?.open && (
+              <InvestigationButton
+                investigation={investigation}
+                action={{ kind: 'witness', reportId: account.id }}
+              >
+                {t('Ask to testify')}
+              </InvestigationButton>
+            )
+          ))}
+      </InvestigationAccountCard>
+    )
+  }
+
   return (
     <dialog
       ref={dialog}
@@ -373,7 +417,8 @@ export function BetrayalsPulse({
                 investigation={investigation}
               />
             )}
-            {selected.length > 0 && (
+            {selected.length === 1 && <p role="status">{t('Choose another account.')}</p>}
+            {selected.length === 2 && (
               <section className="pulse-comparison" aria-label={t('Compare accounts')}>
                 <header>
                   <h3>{t('Compare accounts')}</h3>
@@ -381,21 +426,8 @@ export function BetrayalsPulse({
                     {t('Clear')}
                   </button>
                 </header>
-                <div>
-                  {selected.map((account) => (
-                    <InvestigationAccountCard
-                      key={account.id}
-                      account={account}
-                      name={name}
-                      inPulse
-                    />
-                  ))}
-                </div>
-                <p role="status">
-                  {selected.length === 2
-                    ? t(compareReportAccounts(selected[0], selected[1]))
-                    : t('Choose another account.')}
-                </p>
+                <div>{selected.map((account) => renderAccount(account, true))}</div>
+                <p role="status">{t(compareReportAccounts(selected[0], selected[1]))}</p>
               </section>
             )}
             {notes.length > 0 && (
@@ -435,49 +467,9 @@ export function BetrayalsPulse({
               </details>
             )}
             <div className="pulse-accounts">
-              {accounts.map((account) => {
-                const request = view.witnesses.find(
-                  ({ day: askedDay, reportId }) => askedDay === day && reportId === account.id
-                )
-                const witness =
-                  account.access === 'firsthand' &&
-                  account.speakerId &&
-                  isVoteClaim(account.claim) &&
-                  !account.claim.denies
-                return (
-                  <InvestigationAccountCard key={account.id} account={account} name={name} inPulse>
-                    <button
-                      type="button"
-                      aria-pressed={view.saved.includes(account.id)}
-                      onClick={() => onAction({ kind: 'save', reportId: account.id })}
-                    >
-                      {t(view.saved.includes(account.id) ? 'Saved' : 'Save')}
-                    </button>
-                    {account.claim && (
-                      <button
-                        type="button"
-                        aria-pressed={compareIds.includes(account.id)}
-                        onClick={() => chooseForComparison(account.id)}
-                      >
-                        {t('Compare')}
-                      </button>
-                    )}
-                    {witness &&
-                      (request ? (
-                        <small>{t(witnessReply(request))}</small>
-                      ) : (
-                        investigation?.open && (
-                          <InvestigationButton
-                            investigation={investigation}
-                            action={{ kind: 'witness', reportId: account.id }}
-                          >
-                            {t('Ask to testify')}
-                          </InvestigationButton>
-                        )
-                      ))}
-                  </InvestigationAccountCard>
-                )
-              })}
+              {accounts
+                .filter(({ id }) => selected.length !== 2 || !compareIds.includes(id))
+                .map((account) => renderAccount(account, false))}
               {!accounts.length && (
                 <p className="pulse-empty">
                   {t(

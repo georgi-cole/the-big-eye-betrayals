@@ -63,6 +63,7 @@ const rulesSources = [
   'src/betrayals/table.ts',
   'src/betrayals/tableConsequences.ts',
   'src/components/ChainOfGreed/ChainOfGreed.tsx',
+  'src/components/ChainOfGreed/chainOfGreedLogic.ts',
   'src/components/PressurePlank/pressurePlankLogic.ts',
   'src/features/majorityRules/majorityRulesRules.ts',
   'src/services/ads/adsService.ts',

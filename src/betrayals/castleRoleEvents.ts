@@ -68,7 +68,14 @@ function applyDayRole(run: Run, actorId: string, roleId: DayPower, targetId?: st
           ballots.filter(({ voterId }) => voterId === targetId).map(({ targetId: vote }) => vote)
         )[0] ??
       run.lastTable?.revealedBallots?.find(({ voterId }) => voterId === targetId)?.targetId
-    const used = recordCastleRoleUse(run, card, { roleId, day, targetId, rememberedVote })
+    const publicLoyal = run.seats.find(({ id }) => id === targetId)?.exit?.revealedRole === 'loyal'
+    const used = recordCastleRoleUse(run, card, {
+      roleId,
+      day,
+      targetId,
+      rememberedVote,
+      ...(publicLoyal && { publicLoyal: true }),
+    })
     const revived = {
       ...used,
       seats: used.seats.map((seat) => (seat.id === targetId ? { ...seat, exit: undefined } : seat)),
@@ -139,6 +146,24 @@ export function unsealSecretBetrayer(run: Run): Run {
 }
 
 export function afterCastleDeparture(before: Run, after: Run, guestId: string): Run {
+  const exit = after.seats.find(({ id }) => id === guestId)?.exit
+  if (exit && before.private.betrayers.includes(guestId)) {
+    const visibility = exit.revealedRole === 'betrayer' ? 'public' : 'hidden'
+    for (const card of before.private.castleRoles ?? []) {
+      const used = card.used
+      if (
+        used?.roleId !== 'medium' ||
+        !used.publicLoyal ||
+        used.laterBetrayerExit === 'public' ||
+        used.laterBetrayerExit === visibility
+      )
+        continue
+      after = replaceCastleRole(after, {
+        ...card,
+        used: { ...used, laterBetrayerExit: visibility },
+      })
+    }
+  }
   const card = castleRoleFor(before, guestId)
   if (
     !card ||
