@@ -9,7 +9,6 @@ import {
 } from 'react'
 import { BetrayalsBroadcast } from './BetrayalsBroadcast'
 import { CinematicPortraitVerdict } from './CinematicScene'
-import BetrayalsCinematicSkipButton from './BetrayalsCinematicSkipButton'
 import GameButton from '../components/GameButton/GameButton'
 import GameBackButton from '../components/ui/GameBackButton/GameBackButton'
 import { DarkForestExile, FOREST_EXILE_MS } from './DarkForestExile'
@@ -25,13 +24,10 @@ import {
 import { BETRAYALS_REWARD_AMOUNTS } from './economy'
 import { forestPlates, forestPortrait } from './finaleFilmMedia'
 import type { FinaleFilmImages, ForestMember, ForestOutcome } from './finaleFilmMedia'
+import { finaleEnding, finaleExplanation, finalePayout } from './finaleResults'
 import type { EndVote } from './run'
 import { fireButtonCopy, fireInstructions, fireVerdictCopy, type FireRules } from './fireRules'
-import {
-  translateBetrayals,
-  useBetrayalsLanguage,
-  type BetrayalsLanguage,
-} from './localization/useBetrayalsLanguage'
+import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import './ceremonyActions.css'
 import './DarkForestCeremony.css'
 import './FinaleFilmOverlays.css'
@@ -41,6 +37,7 @@ const eye = base + 'ceremonies/shared/shock-eye-seal.webp'
 const letter = base + 'betrayals/wax-envelope.webp'
 const council = base + 'betrayals/council.jpg'
 const reward = '+' + BETRAYALS_REWARD_AMOUNTS.seasonWinner.toLocaleString('en-US') + ' Eyeros'
+const noFilmImages: FinaleFilmImages = new Map()
 
 function FinaleWindow({
   label,
@@ -312,21 +309,21 @@ function VerdictPortrait({
 function ForestResult({
   outcome,
   images,
-  title,
   onEnd,
   endButton,
 }: {
   outcome: ForestOutcome
   images: FinaleFilmImages
-  title: string
   onEnd: () => void
-  endButton: RefObject<HTMLButtonElement | null>
+  endButton?: RefObject<HTMLButtonElement | null>
 }) {
   const { language, t } = useBetrayalsLanguage()
+  const { reason, loyalSweep = false, potBurned, betrayer } = outcome
+  const role = potBurned ? 'none' : betrayer ? 'betrayer' : 'loyal'
   return (
-    <div className="finale-window__result" data-betrayer={outcome.betrayer}>
+    <div className="finale-window__result" data-betrayer={betrayer}>
       <header className="finale-window__title">
-        <h2>{t(title)}</h2>
+        <h2>{t(forestResultTitle(outcome))}</h2>
       </header>
       <div
         className="finale-window__records"
@@ -335,21 +332,24 @@ function ForestResult({
         aria-label={t('Season results')}
       >
         <div className="finale-window__records-inner">
-          <ul className="finale-window__winners" aria-label={t('Winners')} role="list">
-            {outcome.winners.map((guest) => (
-              <li key={guest.id}>
-                <VerdictPortrait guest={guest} images={images} loyal={!outcome.betrayer} />
-                <span>{guest.name}</span>
-                <small>
-                  {outcome.betrayer || outcome.loyalSweep
-                    ? formatPayout(outcome.payouts[guest.id], language)
-                    : reward}
-                </small>
-              </li>
-            ))}
-          </ul>
-          {outcome.potBurned && <p>{t('Everyone poured gasoline. No one receives a payout.')}</p>}
-          {outcome.loyalSweep && <p>{t('Every Loyal who survived the sweep shares the pot.')}</p>}
+          {outcome.winners.length > 0 && (
+            <ul className="finale-window__winners" aria-label={t('Winners')} role="list">
+              {outcome.winners.map((guest) => (
+                <li key={guest.id}>
+                  <VerdictPortrait guest={guest} images={images} loyal={!betrayer} />
+                  <span>{guest.name}</span>
+                  <small>{finalePayout(outcome.payouts[guest.id], language)}</small>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="finale-window__explanation">
+            {reason && <p>{t(finaleEnding[reason])}</p>}
+            <p>{t(finaleExplanation(role, loyalSweep, reason))}</p>
+            {!betrayer && !potBurned && !loyalSweep && (
+              <p>{t('{reward} for each winner', { reward })}</p>
+            )}
+          </div>
           <TraitorsRevealed traitors={outcome.traitors} />
         </div>
       </div>
@@ -371,10 +371,9 @@ const betrayerRevealMs = 2940
 const betrayerWinnerMs = 2650
 const identityCueMs = 610
 
-function formatPayout(points: number, language: BetrayalsLanguage): string {
-  return translateBetrayals(language, points === 1 ? '{count} point' : '{count} points', {
-    count: points.toLocaleString(language === 'bg' ? 'bg-BG' : 'en-US'),
-  })
+function forestResultTitle({ potBurned, betrayer }: ForestOutcome): string {
+  if (potBurned) return 'The pot burns'
+  return betrayer ? 'The Betrayers win' : 'The Loyals win'
 }
 
 type VerdictBeat =
@@ -432,7 +431,6 @@ export function ForestVictory({
   const { t } = useBetrayalsLanguage()
   const [namedPortrait, setNamedPortrait] = useState(-1)
   const signalled = useRef(false)
-  const returnFocus = useRef(false)
   const endButton = useRef<HTMLButtonElement>(null)
   const revealed = beat.kind !== 'build'
   const signalReveal = useEffectEvent(onReveal)
@@ -459,14 +457,10 @@ export function ForestVictory({
   }, [revealed])
 
   useLayoutEffect(() => {
-    if (beat.kind === 'summary' && returnFocus.current) endButton.current?.focus()
+    if (beat.kind === 'summary') endButton.current?.focus({ preventScroll: true })
   }, [beat.kind])
 
-  const title = outcome.potBurned
-    ? 'The pot burns'
-    : outcome.betrayer
-      ? 'The Betrayers win'
-      : 'The Loyals win'
+  const title = forestResultTitle(outcome)
   const traitor = beat.kind === 'traitor' ? outcome.traitors[beat.index] : undefined
   const victor = beat.kind === 'betrayer-winner' ? outcome.winners[beat.index] : undefined
   const portraitGuest = victor ?? traitor
@@ -476,11 +470,6 @@ export function ForestVictory({
     outcome.betrayer || outcome.potBurned ? forestPlates.betrayal : forestPlates.victory
   )
   const featured = outcome.winners.find(({ id }) => id === featuredWinner)
-
-  function skip() {
-    returnFocus.current = true
-    setBeat({ kind: 'summary' })
-  }
 
   return (
     <FinaleWindow
@@ -550,20 +539,8 @@ export function ForestVictory({
           </ForestCaption>
         </section>
       )}
-      {finished ? (
-        <ForestResult
-          outcome={outcome}
-          images={images}
-          title={title}
-          onEnd={onEnd}
-          endButton={endButton}
-        />
-      ) : (
-        <BetrayalsCinematicSkipButton
-          ariaLabel={t('Skip to results')}
-          label={t('Skip')}
-          onClick={skip}
-        />
+      {finished && (
+        <ForestResult outcome={outcome} images={images} onEnd={onEnd} endButton={endButton} />
       )}
     </FinaleWindow>
   )
@@ -589,7 +566,7 @@ type BroadcastScene =
   | { kind: 'result'; outcome: ForestOutcome; onReveal: () => void; onContinue: () => void }
 
 export function FinaleBroadcast({ scene }: { scene: BroadcastScene }) {
-  const { language, t } = useBetrayalsLanguage()
+  const { t } = useBetrayalsLanguage()
   const [step, setStep] = useState(0)
   const reveal = useEffectEvent(() => {
     if (scene.kind === 'result') scene.onReveal()
@@ -597,9 +574,15 @@ export function FinaleBroadcast({ scene }: { scene: BroadcastScene }) {
   useEffect(() => {
     reveal()
   }, [])
+  if (scene.kind === 'result') {
+    return (
+      <FinaleWindow label={forestResultTitle(scene.outcome)} phase="result">
+        <ForestResult outcome={scene.outcome} images={noFilmImages} onEnd={scene.onContinue} />
+      </FinaleWindow>
+    )
+  }
   let title = 'Dark Forest'
   let message: ReactNode
-  let detail: ReactNode
   let actions: ReactNode
 
   if (scene.kind === 'decision') {
@@ -663,44 +646,12 @@ export function FinaleBroadcast({ scene }: { scene: BroadcastScene }) {
         {t('Continue')}
       </button>
     )
-  } else if (scene.kind === 'exile') {
+  } else {
     title = 'The last banishments'
     message = t('{name} is banished. Their role stays sealed.', { name: scene.guest.name })
     actions = (
       <button type="button" onClick={scene.onContinue}>
         {t('Continue')}
-      </button>
-    )
-  } else {
-    const { outcome } = scene
-    title = outcome.potBurned
-      ? 'The pot burns'
-      : outcome.betrayer
-        ? 'The Betrayers win'
-        : 'The Loyals win'
-    message = outcome.potBurned
-      ? 'Everyone poured gasoline. No one receives a payout.'
-      : outcome.winners
-          .map(({ id, name }) =>
-            outcome.betrayer ? name + ' · ' + formatPayout(outcome.payouts[id], language) : name
-          )
-          .join(' · ')
-    detail = (
-      <>
-        {!outcome.betrayer && !outcome.potBurned && !outcome.loyalSweep && (
-          <p>{t('{reward} for each winner', { reward })}</p>
-        )}
-        {outcome.loyalSweep && <p>{t('Every Loyal who survived the sweep shares the pot.')}</p>}
-        <TraitorsRevealed traitors={outcome.traitors} />
-      </>
-    )
-    actions = (
-      <button
-        type="button"
-        className="betrayals-ceremony-action--primary"
-        onClick={scene.onContinue}
-      >
-        {t('The End')}
       </button>
     )
   }
@@ -712,13 +663,7 @@ export function FinaleBroadcast({ scene }: { scene: BroadcastScene }) {
       onBack={scene.kind === 'decision' ? scene.onBack : undefined}
     >
       <section className="finale-window__broadcast" data-betrayals-motion="reduced">
-        <BetrayalsBroadcast
-          title={title}
-          message={message}
-          detail={detail}
-          art={council}
-          mode="finale"
-        />
+        <BetrayalsBroadcast title={title} message={message} art={council} mode="finale" />
         <div className="finale-window__actions">{actions}</div>
       </section>
     </FinaleWindow>

@@ -505,6 +505,9 @@ describe('Betrayals cinematic scenes', () => {
     expect(onDepartureWalkChange).toHaveBeenCalledExactlyOnceWith(wingRevealId)
     expect(screen.getByText('The Big Eye')).toBeInTheDocument()
     expect(container.querySelector('.banishment-ident__envelope')).toBeInTheDocument()
+    expect(container.querySelector('.betrayals-cine__caption')).not.toBeInTheDocument()
+    expect(screen.queryByText('Georgi')).not.toBeInTheDocument()
+    expect(screen.queryByText('Banished')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument()
     act(() => vi.advanceTimersByTime(3350))
     expect(onDepartureWalkChange.mock.calls).toEqual([[wingRevealId], [undefined]])
@@ -862,6 +865,7 @@ describe('Betrayals cinematic scenes', () => {
     ).mockReturnValue(new DOMRect(80, 230, 180, 210))
     const continueButton = screen.getByRole('button', { name: 'Continue' })
     expect(continueButton).toHaveClass('betrayals-ceremony-action--primary')
+    expect(screen.queryByRole('button', { name: 'Skip cinematic' })).not.toBeInTheDocument()
     fireEvent.click(continueButton)
     expect(container.querySelector('.betrayals-cine__handoff')).toHaveStyle('--exit-to-y: 400px')
     act(() => vi.advanceTimersByTime(1100))
@@ -962,6 +966,14 @@ describe('Betrayals cinematic scenes', () => {
     expect(onComplete).toHaveBeenCalledExactlyOnceWith('skipped')
   })
 
+  it('starts nightfall with focus on the scene away from the skip control', () => {
+    const { container } = render(
+      <CinematicScene scene={{ id: 'night', kind: 'nightfall' }} onComplete={vi.fn()} />
+    )
+    expect(container.querySelector('.betrayals-cine__frame')).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Skip cinematic' })).not.toHaveFocus()
+  })
+
   it('presents five winners and the Betrayer reveal before waiting for The End', () => {
     vi.useFakeTimers()
     const onComplete = vi.fn()
@@ -984,7 +996,10 @@ describe('Betrayals cinematic scenes', () => {
       />
     )
     expect(screen.queryByRole('list', { name: 'Winners' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Skip cinematic' }))
+    expect(screen.queryByRole('button', { name: 'Skip cinematic' })).not.toBeInTheDocument()
+    fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }))
+    expect(screen.queryByRole('list', { name: 'Winners' })).not.toBeInTheDocument()
+    act(() => vi.advanceTimersByTime(900))
     const gallery = within(screen.getByRole('list', { name: 'Winners' }))
     const frames = gallery.getAllByRole('listitem')
     expect(frames).toHaveLength(5)

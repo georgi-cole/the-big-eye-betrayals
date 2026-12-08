@@ -175,7 +175,17 @@ function HandbookSpecials() {
         </p>
         <p>
           {t(
-            'An invitation needs the group’s approval and the guest’s consent. The leader breaks tied admission votes. Consult Alliance lets each member share a private view of the current phase.'
+            'Inviting a guest into an existing alliance needs the group’s approval and the guest’s consent. The leader breaks tied admission votes.'
+          )}
+        </p>
+        <p>
+          {t(
+            'To found an alliance, invite at least two guests. The group forms with the guests who agree. Each invite costs Energy and you can found a second group.'
+          )}
+        </p>
+        <p>
+          {t(
+            'Consult Alliance lets members share who they are considering for the next Round Table. You can consult once per Social phase.'
           )}
         </p>
         <p>
@@ -213,6 +223,11 @@ function HandbookSpecials() {
           )}
         </p>
         <p>{t('A guest who gives you a Night Shield will not ask you for one that evening.')}</p>
+        <p>
+          {t(
+            'Living Loyals can buy a Night Shield after the Round Table reveals its banishment, until the Conclave resolves. At least six players must remain in the castle.'
+          )}
+        </p>
         <p>
           {t(
             'Pressure Plank lasts up to 150 seconds. If guests survive equally long, compare remaining stability, then time in the green zone. If those also match, draw lots.'
@@ -389,6 +404,19 @@ function HandbookChapter({ chapter }: { chapter: (typeof chapters)[number]['key'
             { day: HOLD_WALL_FIRST_DAY }
           )}
         </p>
+        <p>
+          {t(
+            'Majority Rules continues until one guest survives. If two guests remain, a final dice duel decides the winner.'
+          )}
+        </p>
+        <p>
+          {t('In Capitalization, all guests answer nine questions. The highest total score wins.')}
+        </p>
+        <p>
+          {t(
+            'Solo Rush immunity protects through the early cuts. The highest bank in the final round wins.'
+          )}
+        </p>
       </section>
       <section className="betrayals-rules__feature">
         <h4>{t('Reply required')}</h4>
@@ -442,7 +470,7 @@ function HandbookChapter({ chapter }: { chapter: (typeof chapters)[number]['key'
         </p>
         <p>
           {t(
-            'Select The End after the winner reveal to play the credits and Kolequant Games promo. You can revisit the result from the Intro Hub and replay the credits.'
+            'Review the prize split and revealed Betrayers after the winner announcement. Select The End to play the credits and the Kolequant Games promo, then return to Home.'
           )}
         </p>
       </section>

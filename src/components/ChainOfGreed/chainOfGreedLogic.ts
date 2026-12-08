@@ -333,7 +333,14 @@ export function getNextNumberOdds(chain: ChainOfGreedChainState) {
     },
     { lower: 0, equal: 0, higher: 0 }
   )
-  const denominator = Math.max(1, totals.lower + totals.equal + totals.higher)
+  const denominator = totals.lower + totals.equal + totals.higher
+  if (denominator === 0) {
+    return {
+      lower: (chain.referenceNumber - 1) / 100,
+      equal: 1 / 100,
+      higher: (100 - chain.referenceNumber) / 100,
+    }
+  }
   return {
     lower: totals.lower / denominator,
     equal: totals.equal / denominator,
@@ -599,15 +606,17 @@ export function decideAiAction(options: {
   }
 
   const odds = getNextNumberOdds(chain)
-  const volatilitySwing = (player.personality.volatility - 0.5) * 0.18
-  const pressureBias = comebackDrive * 0.2 - safetyBias * 0.07
-  const bias =
-    player.personality.aggression -
-    player.personality.caution * 0.2 +
-    volatilitySwing +
-    pressureBias
-  const higherScore = odds.higher + bias / (options.aiCapability ?? 1)
-  const lowerScore = odds.lower - bias / (options.aiCapability ?? 1)
+  const { aggression, caution, volatility } = player.personality
+  const preference =
+    aggression -
+    0.5 -
+    (caution - 0.5) * 0.4 +
+    (volatility - 0.5) * 0.35 +
+    (comebackDrive - 0.5) * 0.25
+  // Personality can sway a close call by up to 2.5 percentage points in each direction.
+  const bias = clamp((preference * 0.06) / Math.max(0.75, options.aiCapability ?? 1), -0.025, 0.025)
+  const higherScore = odds.higher + bias
+  const lowerScore = odds.lower - bias
   if (odds.equal > Math.max(higherScore, lowerScore)) return 'equal'
   return higherScore >= lowerScore ? 'higher' : 'lower'
 }
@@ -1040,7 +1049,6 @@ export function rankSoloRushPlayers(
   immuneIds: string[] = [],
   seed = 0
 ) {
-  const immune = new Set(immuneIds)
   const roundPlayers = players.filter((player) => Object.hasOwn(scores, player.id))
   const draws = new Map(
     roundPlayers.map(({ id }) => [id, createPairRng(seed + roundNumber, 'solo-rush', id)()])
@@ -1052,11 +1060,9 @@ export function rankSoloRushPlayers(
       left.id.localeCompare(right.id)
   )
   if (roundNumber >= SOLO_RUSH_ROUND_COUNT) {
-    const safe = ordered.filter((player) => immune.has(player.id))
-    const winners =
-      safe.length > 0
-        ? safe
-        : ordered.filter((player) => compareSoloRushBank(player, ordered[0], scores) === 0)
+    const winners = ordered.filter(
+      (player) => compareSoloRushBank(player, ordered[0], scores) === 0
+    )
     return {
       ordered,
       eliminatedIds: [],
@@ -1065,6 +1071,7 @@ export function rankSoloRushPlayers(
     }
   }
 
+  const immune = new Set(immuneIds)
   const minimumRemaining = roundNumber === SOLO_RUSH_ROUND_COUNT - 1 ? 2 : 3
   const cut = Math.max(0, Math.min(3, ordered.length - minimumRemaining))
   const eliminated = ordered

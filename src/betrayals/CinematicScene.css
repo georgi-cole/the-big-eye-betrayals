@@ -79,13 +79,16 @@
   background: #0b1015;
 }
 
+.betrayals-cine__frame:focus {
+  outline: none;
+}
+
 .betrayals-cine__shared-exit {
   position: absolute;
   inset: 0;
 }
 
-.betrayals-cine[data-scene='departure']:is([data-beat='2'], [data-beat='3'])
-  .betrayals-cine__caption {
+.betrayals-cine[data-betrayal-turn]:not([data-role-revealed]) .betrayals-cine__caption {
   opacity: 0;
 }
 

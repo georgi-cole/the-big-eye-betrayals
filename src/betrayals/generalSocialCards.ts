@@ -35,7 +35,7 @@ export const generalActionCards = [
     title: 'Found an alliance',
     category: 'alliance',
     icon: '🛡️',
-    description: 'Invite at least two guests. Everyone must agree before the alliance forms.',
+    description: 'Invite at least two guests. Only those who agree join. One Energy per invite.',
   },
   {
     id: 'consult-alliance',

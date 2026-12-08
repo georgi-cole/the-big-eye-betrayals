@@ -127,6 +127,7 @@ export function socialMoveCost(
 ): SocialResources {
   const { cost } = actionEconomy[kind]
   if (kind === 'group-chat') return { ...cost, energy: guestCount }
+  if (kind === 'found-alliance') return { ...cost, energy: Math.max(cost.energy, guestCount) }
   return reality !== 'off' && (kind === 'question' || kind === 'vote-plan')
     ? { ...cost, energy: cost.energy + 1 }
     : cost

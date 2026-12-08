@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { castleSocialMoment } from '../castleLife'
+import { startRun, type Run } from '../run'
 import { betrayalsBg } from './betrayalsBg'
 import { betrayalsCastNames } from './castNamesBg'
 import { translateBetrayals } from './useBetrayalsLanguage'
@@ -44,6 +46,41 @@ describe('Betrayals localization', () => {
     expect(translateBetrayals('bg', source)).toBe(
       'Остана в играта след Кръглата маса. Да използваме възможността, докато я имаме.'
     )
+  })
+
+  it('uses the right Bulgarian pronoun in a returning guest’s Inbox callback', () => {
+    const start = startRun(
+      { id: 'human', name: 'Human' },
+      [
+        { id: 'rae', name: 'Rae' },
+        { id: 'rey', name: 'Rey' },
+        ...Array.from({ length: 22 }, (_, i) => ({ id: 'guest-' + i, name: 'Guest ' + i })),
+      ],
+      { realityMode: 'off' },
+      { id: 'inbox-gender', roleSeed: 11, publicSeed: 17 }
+    )
+    const cast = betrayalsCastNames(start.seats, start.humanId)
+    const callback = (contactId: string) => {
+      const run: Run = {
+        ...start,
+        day: 2,
+        phase: 'dawn',
+        castleMoments: [
+          {
+            day: 1,
+            scene: 'first-kettle',
+            contactId,
+            response: { choice: 'rapport', result: 'shared', confidence: true },
+          },
+          { day: 2, scene: 'first-kettle', contactId },
+        ],
+      }
+      return castleSocialMoment(run, (source, params) =>
+        translateBetrayals('bg', source, params, cast)
+      )?.callback
+    }
+    expect(callback('rae')).toBe('Рей помни, че отдели време да я изслушаш.')
+    expect(callback('rey')).toBe('Рей Сантос помни, че отдели време да го изслушаш.')
   })
 
   it('fills placeholders in both languages and preserves uncatalogued text', () => {

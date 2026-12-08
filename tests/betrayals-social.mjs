@@ -430,6 +430,35 @@ test('Conclave agendas stack with a vote plan, with one revision and an immunity
   assert.notStrictEqual(meet(tomorrow, 'banish', target), tomorrow)
 })
 
+test('an alliance forms with consenting guests and a second group can form the same day', () => {
+  const start = createRun()
+  const [actor, one, two, three, four, refused, five, six] = start.seats.map(({ id }) => id)
+  const ready = {
+    ...start,
+    social: [one, two, three, four, five, six].map((recipientId) => ({
+      actorId: actor,
+      recipientId,
+      day: start.day,
+      kind: 'rapport',
+    })),
+    socialWallets: recordSocialWallet(start, actor, { energy: 15 }),
+  }
+  const found = (state, guests) =>
+    applyGeneralSocialMove(state, commandToken(state), 'found-alliance', guests)
+  const first = found(ready, [one, two, three, four, refused])
+  assert.deepEqual(castleAlliances(first.social)[0].memberIds, [actor, one, two, three, four])
+  assert.deepEqual(first.social.at(-1).declinedIds, [refused])
+  assert.equal(getSocialView(first, refused).length, 0)
+  assert.equal(socialWalletFor(first, actor).energy, socialWalletFor(ready, actor).energy - 5)
+  assert.strictEqual(found(first, [one, two, three, four, refused]), first)
+
+  const second = found(first, [five, six])
+  assert.equal(second.day, first.day)
+  assert.deepEqual(castleAlliances(second.social)[1].memberIds, [actor, five, six])
+  assert.equal(socialWalletFor(second, actor).energy, socialWalletFor(first, actor).energy - 2)
+  assert.strictEqual(found(second, [one, six]), second)
+})
+
 test('mixed alliances keep ordinary actions and only known teammates auto-accept', () => {
   const run = createRun()
   const [actor, first, concealed, outsider] = run.seats.map(({ id }) => id)
@@ -495,7 +524,7 @@ test('alliance officers need consent and cannot use a power reserved for the lea
   assert.equal(promoted.coLeaderId, undefined)
 })
 
-test('consultations follow the phase and only use confirmed public protections', () => {
+test('consultations discuss Round Table candidates and only draw on visible evidence', () => {
   const start = createRun()
   const [actor, ally, subject, departed] = start.seats.map(({ id }) => id)
   const run = {
@@ -512,60 +541,43 @@ test('consultations follow the phase and only use confirmed public protections',
       subjectId: subject,
     })
   }
-  const scenarios = [
-    ['dawn', {}, 'breakfast', 'wary', /account/],
-    ['immunity', {}, 'immunity-challenge', 'uncertain', /Immunity Challenge/],
-    ['social', {}, 'banishment', 'wary', /Round Table/],
-    [
-      'social',
-      { lastTable: { ...run.lastTable, blind: true } },
-      'banishment',
-      'uncertain',
-      /evidence/,
-    ],
-    ['after-immunity', {}, 'banishment', 'wary', /Round Table/],
-    ['after-immunity', { immunityId: subject }, 'full-immunity', undefined, /Full Immunity/],
-    ['safety', { immunityId: subject }, 'full-immunity', undefined, /Full Immunity/],
-    ['safety', {}, 'safety-challenge', 'uncertain', /Safety Challenge/],
-    [
-      'shield-deals',
-      { private: { ...run.private, nightShieldIds: [subject] } },
-      'shield-deals',
-      'uncertain',
-      /ask/,
-    ],
-    [
-      'shield-deals',
-      {
-        private: {
-          ...run.private,
-          nightShieldIds: [ally],
-          safetyStandings: {
-            publicResults: true,
-            day: run.day,
-            rows: [{ contestantId: subject, score: 100 }],
-          },
-        },
-      },
-      'public-night-award',
-      undefined,
-      /win a Night Shield/,
-    ],
-    ['cocktail', {}, 'cocktails', 'wary', /plans for the night/],
-  ]
-  for (const [phase, overrides, topic, reaction, copy] of scenarios) {
-    const next = consult(phase, overrides)
+  for (const phase of [
+    'dawn',
+    'immunity',
+    'social',
+    'after-immunity',
+    'safety',
+    'shield-deals',
+    'cocktail',
+  ]) {
+    const next = consult(phase)
     const advice = next.social.at(-1)
     assert.equal(advice.kind, 'consult-alliance')
-    assert.equal(advice.consultation, topic)
-    assert.equal(advice.reaction, reaction)
-    assert.match(allianceConsultationReply(advice), copy)
+    assert.equal(advice.consultation, 'banishment')
+    assert.equal(advice.reaction, 'wary')
+    assert.equal(advice.meeting.phase, phase)
+    assert.match(allianceConsultationReply(advice), /Round Table/)
     assert.ok(!getSocialView(next, subject).some(({ kind }) => kind === 'consult-alliance'))
   }
 
-  const after = consult('round-table')
-  assert.strictEqual(after.social, run.social)
-  assert.strictEqual(after.socialWallets, run.socialWallets)
+  const blindTable = { ...run.lastTable, blind: true }
+  const confidential = consult('shield-deals', {
+    lastTable: blindTable,
+    private: { ...run.private, nightShieldIds: [subject] },
+  }).social.at(-1)
+  assert.equal(confidential.consultation, 'banishment')
+  assert.equal(confidential.reaction, 'uncertain')
+  assert.match(allianceConsultationReply(confidential), /evidence/)
+
+  const protectedSubject = consult('after-immunity', { immunityId: subject }).social.at(-1)
+  assert.equal(protectedSubject.consultation, 'full-immunity')
+  assert.match(allianceConsultationReply(protectedSubject), /Full Immunity/)
+
+  const exitedSeats = run.seats.map((seat) =>
+    seat.id === subject ? { ...seat, exit: { day: run.day, cause: 'banished' } } : seat
+  )
+  assert.strictEqual(consult('cocktail', { seats: exitedSeats }).social, run.social)
+  assert.strictEqual(consult('round-table').social, run.social)
 })
 
 test('Eavesdrop records uncertain intel and never exposes a private shield handoff', () => {

@@ -112,7 +112,7 @@ describe('the Dark Forest verdict', () => {
     expect(onEnd).toHaveBeenCalledTimes(1)
   })
 
-  it('skips the Betrayer ending to a complete accessible summary without opening credits', () => {
+  it('plays the Betrayer reveal before its accessible summary and waits for The End', () => {
     vi.useFakeTimers()
     const onReveal = vi.fn()
     const onEnd = vi.fn()
@@ -128,13 +128,18 @@ describe('the Dark Forest verdict', () => {
     expect(screen.getByRole('dialog', { name: 'The Betrayers win' })).toBeInTheDocument()
     expect(screen.queryByText('Vera')).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'The Betrayers win' })).not.toBeInTheDocument()
-    const skip = screen.getByRole('button', { name: 'Skip to results' })
-    expect(skip).toHaveClass('cinematic-skip-button')
-    fireEvent.click(skip)
+    const dialog = screen.getByRole('dialog', { name: 'The Betrayers win' })
+    expect(screen.queryByRole('button', { name: 'Skip to results' })).not.toBeInTheDocument()
+    fireEvent(dialog, new Event('cancel', { cancelable: true }))
+    expect(screen.queryByRole('list', { name: 'Winners' })).not.toBeInTheDocument()
+    advanceBeat()
+    expect(screen.getByRole('heading', { name: 'Vera' })).toBeVisible()
+    advanceBeat()
 
     expect(screen.getByRole('heading', { name: 'The Betrayers win' })).toBeInTheDocument()
     expect(screen.getByRole('list', { name: 'Betrayers revealed' })).toHaveTextContent('Rook')
-    expect(screen.getByRole('list', { name: 'Winners' })).toHaveTextContent('Vera')
+    expect(screen.getByRole('list', { name: 'Winners' })).toHaveTextContent('Vera80,005 points')
+    expect(screen.getByText('The season ended automatically when 2 guests remained.')).toBeVisible()
     expect(screen.getByRole('button', { name: 'The End' })).toHaveFocus()
     expect(onReveal).toHaveBeenCalledTimes(1)
     expect(onEnd).not.toHaveBeenCalled()

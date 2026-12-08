@@ -60,9 +60,9 @@ export const fixRetestChecks = [
     cases: [['darkness-endless', 'Play Deck of Darkness Endless']],
   },
   {
-    title: 'Finale roster',
+    title: 'Finale results',
     steps:
-      'Check the final Betrayer names on the TV and the matching role badges on their portraits.',
+      'Watch the finalists’ reveal and check the winner payouts and revealed Betrayers before credits.',
     cases: [['finale-roster', 'Open the settled finale']],
   },
   {
@@ -161,8 +161,7 @@ export function isSeasonFix(id: FixRetestId): id is keyof typeof seasonFixes {
 }
 
 export function prepareSeasonFix(run: Run, id: keyof typeof seasonFixes): Run {
-  if (id === 'roster-hold') return run
-  if (id === 'finale-roster') return { ...run, presentation: [] }
+  if (id === 'roster-hold' || id === 'finale-roster') return run
   if (id === 'day-one-challenge' || id === 'day-four-wall')
     return { ...run, day: id === 'day-one-challenge' ? 1 : 4, phase: 'immunity' }
   const day = 4

@@ -1,4 +1,4 @@
-import type { Run, SocialEntry } from './run.ts'
+import type { Phase, Run, SocialEntry } from './run.ts'
 import { eligibleBanishmentTargets, hashId } from './run.ts'
 import { getCastlePersonality } from './characterPersonality.ts'
 import { mulberry32 } from '../store/rng.ts'
@@ -13,6 +13,7 @@ export type DayMeeting = {
   id: string
   participantIds: string[]
   agenda?: SecretMeetingAgenda
+  phase?: Phase
 }
 
 export function isSecretMeetingAgenda(value: unknown): value is SecretMeetingAgenda {

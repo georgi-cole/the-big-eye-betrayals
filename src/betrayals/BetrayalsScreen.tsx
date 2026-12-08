@@ -211,13 +211,7 @@ import { abandonRun, restoreRun, saveRun } from './persistence'
 import { Roster } from './Roster'
 import { BetrayalsCastProfile } from './BetrayalsCastProfile'
 import { getCastleCharacter } from './characterPersonality'
-import {
-  FINAL_SURVIVOR_COUNT,
-  NIGHT_SHIELD_COUNT,
-  phaseGroupLabel,
-  phaseLabel,
-  phaseSubphaseLabel,
-} from './seasonPhases'
+import { NIGHT_SHIELD_COUNT, phaseGroupLabel, phaseLabel, phaseSubphaseLabel } from './seasonPhases'
 import './season.css'
 import './ceremonyActions.css'
 
@@ -235,12 +229,6 @@ const legacyClaim = 'big-eye:betrayals:season:legacy-claimed'
 const artBase = import.meta.env.BASE_URL + 'assets/betrayals/'
 const castleExterior = artBase + 'castle-exterior.jpg'
 const finaleOutro: PresentationCue[] = ['credits', 'promo']
-const finaleEnding = {
-  'last-betrayer': 'The last Betrayer was eliminated.',
-  'betrayers-only': 'Only Betrayers were left at the fire.',
-  unanimous: 'Every remaining guest voted to end the season.',
-  'final-two': `The season ended automatically when ${FINAL_SURVIVOR_COUNT} guests remained.`,
-} as const
 const saveStorage = {
   getItem: getDurableItem,
   setItem(key: string, value: string) {
@@ -341,7 +329,9 @@ export default function BetrayalsScreen({
   )
   const { t, castName } = useBetrayalsLanguage(castNames)
   const current = useRef(run)
-  const [name, setName] = useState('')
+  const [name, setName] = useState(() =>
+    run?.phase === 'settled' ? (seats?.find(({ id }) => id === humanId)?.name ?? '') : ''
+  )
   const [selected, setSelected] = useState<string>()
   const [castProfile, setCastProfile] = useState<{ runId: string; guestId: string }>()
   const [invitationBallot, setInvitationBallot] = useState<string>()
@@ -453,7 +443,8 @@ export default function BetrayalsScreen({
   const motion = utilities.preferences.reducedMotion ? 'reduced' : undefined
   const portrait = profiles ? player?.portrait : getBetrayalsPortrait(utilities.preferences.lookId)
   const needsLook = Boolean(profiles && !portrait)
-  const showHome = !run || homeOpen || needsLook
+  const completedSeason = run?.phase === 'settled' && !firstCue
+  const showHome = !run || homeOpen || needsLook || completedSeason
   useEffect(() => {
     if (!showHome || needsLook || shouldUseCompactSeasonOpening(!playNightFilm)) return
     // Warm the player and its first shots while the start screen is idle.
@@ -467,7 +458,8 @@ export default function BetrayalsScreen({
   }, [showHome, needsLook, playNightFilm])
   useGameMode(!showHome)
   useEffect(() => {
-    if (!CastleQaDialog || showHome || playing || playingOutro) return
+    if (!CastleQaDialog || needsLook || (showHome && !completedSeason) || playing || playingOutro)
+      return
     function openQa(event: KeyboardEvent) {
       if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.code === 'KeyD') {
         event.preventDefault()
@@ -476,7 +468,7 @@ export default function BetrayalsScreen({
     }
     window.addEventListener('keydown', openQa)
     return () => window.removeEventListener('keydown', openQa)
-  }, [showHome, playing, playingOutro])
+  }, [showHome, completedSeason, needsLook, playing, playingOutro])
   const bypassHotel =
     firstCue === 'death-letter' && !playNightFilm && run?.presentation?.includes('awakening')
   const presentationId = run && `${run.id}:${run.day}:${run.revision}:${firstCue}`
@@ -484,14 +476,9 @@ export default function BetrayalsScreen({
   const forestRequest =
     !showHome && run ? finaleFilmRequest(run, forestDecisionOpen, portrait) : null
   const forestState = useFinaleFilm(forestRequest, !playNightFilm)
-  const forestBroadcast = forestRequest && forestState?.kind === 'broadcast'
+  const forestBroadcast =
+    forestRequest && forestRequest.kind !== 'result' && forestState?.kind === 'broadcast'
   const votingOnCastleTV = forestBroadcast && forestRequest.kind === 'decision'
-  const broadcastResult = forestBroadcast && forestRequest.kind === 'result' ? presentationId : null
-  useEffect(() => {
-    if (!broadcastResult) return
-    const frame = requestAnimationFrame(() => setRevealedFinaleId(broadcastResult))
-    return () => cancelAnimationFrame(frame)
-  }, [broadcastResult])
   const forestOverlay = forestRequest && !forestBroadcast
   const forestBallot = forestRequest?.kind === 'ballot' && forestState?.kind === 'ready'
   const soundtrackScene = resolveBetrayalsSoundtrackScene(
@@ -511,22 +498,14 @@ export default function BetrayalsScreen({
     }
   )
   const showingFinale = !showHome && firstCue === 'finale'
-  const autoCredits = showingFinale && !forestRequest && soundtrackScene === 'betrayers-win'
   useEffect(() => {
     if (showingFinale) prepareBetrayalsCredits()
   }, [showingFinale])
 
-  function advanceBetrayerCredits() {
-    if (!autoCredits || !run || current.current !== run) return false
-    void commit({ ...run, presentation: finaleOutro })
-    return true
-  }
-
   const silenceSoundtrack = useBetrayalsSoundtrack(
     revealingInitialRole || playingOutro ? null : soundtrackScene,
     !showHome && firstCue === 'departure' && playNightFilm,
-    playingOutro && firstCue === 'credits',
-    autoCredits ? advanceBetrayerCredits : undefined
+    playingOutro && firstCue === 'credits'
   )
   const loyalRevealCue = betrayalsRoleRevealCue('loyal')
   const inRoleReveal = revealingInitialRole || (!showHome && firstCue === 'departure')
@@ -977,45 +956,52 @@ export default function BetrayalsScreen({
     const exitDay = run?.seats.find(({ id }) => id === run.humanId)?.exit?.day
 
     return (
-      <BetrayalsHome
-        utilities={utilities}
-        profiles={profiles}
-        market={market}
-        onOpenStore={() => openStore()}
-        onUpgrade={openUpgrade}
-        name={name}
-        onNameChange={setName}
-        castleRolesPreview={
-          IS_BETRAYALS_QA_BUILD ||
-          (import.meta.env.DEV && !(commerce.dramaMode && utilities.seasonOptions.castleRoles))
-            ? { value: castleRolesPreview, onChange: setCastleRolesPreview }
-            : undefined
-        }
-        milestones={
-          run
-            ? {
-                runId: run.id,
-                dayReached: exitDay ?? run.day,
-                won: !!run.result && Object.hasOwn(run.result.payouts, run.humanId),
-                rewards: betrayalsRewardEvents(run),
-              }
-            : undefined
-        }
-        seasonState={run ? (run.phase === 'settled' ? 'settled' : 'active') : undefined}
-        onReplayTutorial={() => {
-          tutorialProgress.replay()
-          utilities.updatePreferences({ tutorialOn: true })
-          utilities.closePanel()
-        }}
-        prepareNewSeason={() =>
-          prepareNewSeason(
-            player?.name ?? name,
-            commerce.realityMode ? utilities.seasonOptions.realityMode : 'off'
-          )
-        }
-        onReturnToSeason={() => setHomeOpen(false)}
-        onResumeLegacy={resumeLegacy}
-      />
+      <>
+        <BetrayalsHome
+          utilities={utilities}
+          profiles={profiles}
+          market={market}
+          onOpenStore={() => openStore()}
+          onUpgrade={openUpgrade}
+          name={name}
+          onNameChange={setName}
+          castleRolesPreview={
+            IS_BETRAYALS_QA_BUILD ||
+            (import.meta.env.DEV && !(commerce.dramaMode && utilities.seasonOptions.castleRoles))
+              ? { value: castleRolesPreview, onChange: setCastleRolesPreview }
+              : undefined
+          }
+          milestones={
+            run
+              ? {
+                  runId: run.id,
+                  dayReached: exitDay ?? run.day,
+                  won: !!run.result && Object.hasOwn(run.result.payouts, run.humanId),
+                  rewards: betrayalsRewardEvents(run),
+                }
+              : undefined
+          }
+          seasonState={run ? (run.phase === 'settled' ? 'settled' : 'active') : undefined}
+          onReplayTutorial={() => {
+            tutorialProgress.replay()
+            utilities.updatePreferences({ tutorialOn: true })
+            utilities.closePanel()
+          }}
+          prepareNewSeason={() =>
+            prepareNewSeason(
+              player?.name ?? name,
+              commerce.realityMode ? utilities.seasonOptions.realityMode : 'off'
+            )
+          }
+          onReturnToSeason={() => setHomeOpen(false)}
+          onResumeLegacy={resumeLegacy}
+        />
+        {CastleQaDialog && run && completedSeason && !needsLook && qaOpen && (
+          <Suspense fallback={null}>
+            <CastleQaDialog run={run} onClose={() => setQaOpen(false)} onSimulate={simulateQa} />
+          </Suspense>
+        )}
+      </>
     )
   }
 
@@ -1461,6 +1447,7 @@ export default function BetrayalsScreen({
           true,
           active
         )
+        setHomeOpen(false)
         return ''
       }
       const { simulateCastleQa } = await import('./castleQa')
@@ -2032,49 +2019,7 @@ export default function BetrayalsScreen({
       }
       break
     case 'settled':
-      message =
-        run.result?.winningRole === 'none'
-          ? 'The pot burns.'
-          : run.result?.winningRole === 'loyal'
-            ? 'The Loyals win.'
-            : 'The Betrayers win.'
-      detail = run.result && (
-        <div className="betrayals-finale-detail">
-          <p>{t(finaleEnding[run.result.reason])}</p>
-          <p>
-            {t(
-              run.result.winningRole === 'none'
-                ? 'Everyone poured gasoline. No one receives a payout.'
-                : run.result.winningRole === 'loyal'
-                  ? 'Only Loyals remained, so they split the pot.'
-                  : run.result.reason === 'betrayers-only'
-                    ? 'The payout follows the final pours.'
-                    : 'A Betrayer was still in the game. The surviving Betrayers take the pot.'
-            )}
-          </p>
-          <p>
-            {Object.entries(run.result.payouts)
-              .map(([id, amount]) => label(id) + ' ' + amount.toLocaleString())
-              .join(', ')}
-          </p>
-          {(!cue || broadcastResult) && (
-            <p>
-              {t('Betrayers revealed')}{' '}
-              {run.seats
-                .filter(({ id }) => run.private.betrayers.includes(id))
-                .map(({ name }) => name)
-                .join(' · ')}
-            </p>
-          )}
-          {!cue && (
-            <GameButton
-              variant="secondary_small"
-              label={t('Replay credits')}
-              onClick={() => apply((active) => ({ ...active, presentation: finaleOutro }))}
-            />
-          )}
-        </div>
-      )
+      message = 'The final verdict'
       play = {
         label: 'New season',
         actionText: 'New season',
@@ -2527,7 +2472,7 @@ export default function BetrayalsScreen({
       play = { label: 'View decision', onClick: () => end(false) }
     } else {
       play = {
-        label: forestRequest.kind === 'result' ? 'The End' : 'Continue',
+        label: 'Continue',
         onClick: () => finishCue(),
       }
       if (forestRequest.kind === 'votes') {
@@ -2947,7 +2892,7 @@ export default function BetrayalsScreen({
                   label: 'Reply in the Inbox to continue',
                   actionText: undefined,
                 }
-              : broadcastResult || (votingOnCastleTV && canChooseFire)
+              : votingOnCastleTV && canChooseFire
                 ? undefined
                 : {
                     ...play,
@@ -2962,7 +2907,6 @@ export default function BetrayalsScreen({
             finaleActions ||
             recruitmentOffer ||
             showSpectatorSkip ||
-            broadcastResult ||
             (votingOnCastleTV && canChooseFire) ? (
               <>
                 {finaleActions}
@@ -2986,17 +2930,6 @@ export default function BetrayalsScreen({
                         onClick={() => end(true)}
                       />
                     )}
-                  </div>
-                )}
-                {broadcastResult && (
-                  <div className="betrayals-on-air__actions">
-                    <button
-                      type="button"
-                      className="betrayals-ceremony-action--primary"
-                      onClick={() => finishCue()}
-                    >
-                      {t('The End')}
-                    </button>
                   </div>
                 )}
                 {recruitmentOffer && (

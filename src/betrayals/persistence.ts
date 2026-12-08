@@ -536,7 +536,7 @@ function validDayMeeting(entry: Record<string, unknown>, ids: Set<string>): bool
     (kind !== 'consult-alliance' && kind !== 'sway-alliance' && kind !== 'secret-meeting')
   )
     return false
-  const { participantIds, agenda, id } = meeting
+  const { participantIds, agenda, id, phase } = meeting
   if (
     typeof id !== 'string' ||
     !/^meeting:[0-9]+$/.test(id) ||
@@ -546,6 +546,11 @@ function validDayMeeting(entry: Record<string, unknown>, ids: Set<string>): bool
     !participantIds.every((guest) => typeof guest === 'string' && ids.has(guest)) ||
     !participantIds.includes(entry.actorId) ||
     !participantIds.includes(entry.recipientId)
+  )
+    return false
+  if (
+    phase !== undefined &&
+    (kind !== 'consult-alliance' || !PHASES.some((value) => value === phase))
   )
     return false
   return kind === 'secret-meeting' ? isSecretMeetingAgenda(agenda) : agenda === undefined

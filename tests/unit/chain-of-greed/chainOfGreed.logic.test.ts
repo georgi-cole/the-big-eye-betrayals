@@ -266,16 +266,27 @@ describe('chainOfGreedLogic', () => {
     expect(ranking.eliminatedIds).toEqual(['last', 'third'])
   })
 
-  it('makes every immune finalist a co-winner in the final round', () => {
-    const players = [buildPlayer('immune-one'), buildPlayer('immune-two'), buildPlayer('other')]
-    const ranking = rankSoloRushPlayers(
-      { 'immune-one': 100, 'immune-two': 0, other: 500 },
-      players,
-      3,
-      ['immune-one', 'immune-two']
-    )
+  it('ranks the biggest final bank first even when an immune finalist banked zero', () => {
+    const finalists = [buildPlayer('immune-one'), buildPlayer('immune-two'), buildPlayer('leader')]
+    const scores = { 'immune-one': 21100, 'immune-two': 0, leader: 22400 }
+    const ranking = rankSoloRushPlayers(scores, finalists, 3, ['immune-one', 'immune-two'])
     expect(ranking.eliminatedIds).toEqual([])
-    expect(ranking.winnerIds).toEqual(['immune-one', 'immune-two'])
+    expect(ranking.winnerIds).toEqual(['leader'])
+
+    const eliminated = { ...buildPlayer('eliminated'), isEliminated: true, finalScore: 30000 }
+    const results = buildChainOfGreedStandings(
+      [...finalists, eliminated],
+      scores,
+      ranking.winnerIds,
+      [['eliminated']],
+      'solo'
+    )
+    expect(results.authoritativeRankedIds).toEqual([
+      'leader',
+      'immune-one',
+      'immune-two',
+      'eliminated',
+    ])
   })
 
   it('eliminates everyone fully tied at the lowest Solo Rush rank', () => {
@@ -551,6 +562,50 @@ describe('chainOfGreedLogic', () => {
     })
     expect(result.tieBreaks[0]?.message).toMatch(/a and b tied.*human decides/i)
     expect(result.updatedPlayers.every((player) => !player.isEliminated)).toBe(true)
+  })
+
+  it.each([
+    [2, 'higher'],
+    [98, 'lower'],
+  ])(
+    'uses the shoe odds at %i even for aggressive guests under pressure',
+    (referenceNumber, expected) => {
+      const player = {
+        ...buildPlayer('rival'),
+        personality: { aggression: 1, caution: 0, volatility: 1, social: 0.5 },
+      }
+      const leader = { ...buildPlayer('leader'), roundContribution: 10000 }
+      expect(
+        decideAiAction({
+          aiCapability: 0.6,
+          player,
+          chain: { referenceNumber, step: 0, pot: 0, recentNumbers: [referenceNumber] },
+          remainingTurns: 1,
+          phase: 'standard',
+          activePlayers: [leader, player],
+          bankAvailable: false,
+        })
+      ).toBe(expected)
+    }
+  )
+
+  it('uses the actual remaining shoe, including equal and exhausted shoes', () => {
+    const fullShoe = Array.from(
+      { length: CHAIN_SHOE_TOTAL_CARDS },
+      (_, index) => Math.floor(index / 2) + 1
+    )
+    const player = buildPlayer('rival')
+    const choose = (drawnNumbers: number[]) =>
+      decideAiAction({
+        player,
+        chain: { referenceNumber: 98, step: 0, pot: 0, recentNumbers: [98], drawnNumbers },
+        remainingTurns: 5,
+        phase: 'standard',
+        activePlayers: [player],
+      })
+    expect(choose(fullShoe.filter((number) => number !== 99))).toBe('higher')
+    expect(choose(fullShoe.filter((number) => number !== 98))).toBe('equal')
+    expect(choose(fullShoe)).toBe('lower')
   })
 
   it('prevents AI from banking twice in the same turn', () => {

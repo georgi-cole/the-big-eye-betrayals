@@ -25,6 +25,8 @@ export const castleLifeBg: Readonly<Record<string, string>> = {
     'Още не ми е минало от начина, по който се разви вотът. Дай ми време до закуска.',
   'I wrote {subject}. I want to hear where everyone else stood before I carry that vote into tomorrow.':
     'Записах {subject}. Искам да чуя какво мислят другите, преди да повторя този вот утре.',
+  'I wrote {subject}. Now I want to hear how the others see the guests who are still here.':
+    'Записах {subject}. Сега искам да чуя какво мислят другите за гостите, които остават.',
   'That tie showed how differently we saw things. I’ll ask around before I pick a side again.':
     'Равенството показа колко различно виждаме нещата. Ще поразпитам, преди пак да взема страна.',
   'I want to compare what we heard at the Table with what people are saying in the hall.':
@@ -126,7 +128,7 @@ export const castleLifeBg: Readonly<Record<string, string>> = {
     'Приносът ми към замъка тази сутрин май ще се окаже само дим.',
   'Stay and laugh it off': 'Остани и се пошегувайте',
   '{guest} asks whether you trust them with a second batch.':
-    '{guest} пита дали ще му повериш още една порция.',
+    '{guest} пита дали може да поеме и още една порция.',
   'See who has been keeping their distance': 'Виж кой стои настрана',
   '{guest} remembers who they spoke about while the room cleared.':
     '{guest} помни кого обсъдихте, докато стаята се опразваше.',

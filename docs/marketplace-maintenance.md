@@ -52,6 +52,12 @@ store listings or change configured prices.
 
 ## Review log
 
+- 2026-12-09. Reviewed Betrayals challenge rules, results and presentation.
+  Solo Rush immunity protects against early cuts and the final bank determines
+  the winner. Capitalization keeps every guest in the field. The paid Night
+  Shield purchase window opens with the revealed banishment. The Night Shield
+  price and existing VIP access apply.
+
 - 2026-12-08. Reviewed the Solo Rush rivals and results screen. Rivals take
   quicker turns and risk their bank less often near the end. Immunity and
   finish order now have separate labels. Access, prices and rewards follow

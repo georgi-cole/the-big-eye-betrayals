@@ -27,3 +27,10 @@ When a change affects phases, eligibility, protections, votes, win conditions, o
 Keep the handbook suitable for first-time players. Explain objectives, role abilities, and the choices players make. Leave the upper limit on Betrayers and hidden decision logic out of the handbook.
 
 After reviewing the resulting guide against the gameplay changes, record the review with `node scripts/check-betrayals-rules.mjs --record-reviewed`. The automatic check is part of `check:pr` and runs before the Pages build.
+
+## Compact translated controls
+
+Keep fixed-size controls aligned across languages. Use a short natural label or fit the
+type inside the existing hit area. Where the icon is clear on its own, keep the full
+localized accessible name and show the icon alone. Check narrow phone layouts with
+the longest supported labels.

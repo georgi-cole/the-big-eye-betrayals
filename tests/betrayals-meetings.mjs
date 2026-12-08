@@ -83,6 +83,12 @@ test('alliance consultation records each voice privately and charges once withou
     JSON.parse(saved).social.slice(run.social.length)
   )
   assert.strictEqual(meet(next, 'consult-alliance', { allianceId: alliance.id }), next)
+  const breakfast = { ...restored.run, phase: 'dawn' }
+  const later = meet(breakfast, 'consult-alliance', { allianceId: alliance.id })
+  assert.equal(later.social.at(-1).meeting.phase, 'dawn')
+  assert.equal(later.social.at(-1).consultation, 'banishment')
+  assert.equal(socialWalletFor(later, actor).energy, socialWalletFor(breakfast, actor).energy - 1)
+  assert.strictEqual(meet(later, 'consult-alliance', { allianceId: alliance.id }), later)
   assert.strictEqual(
     applyGeneralSocialMove(next, commandToken(run), 'sway-alliance', [], {
       allianceId: alliance.id,

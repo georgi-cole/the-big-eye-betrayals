@@ -10,6 +10,7 @@ import { prepareVotePlans, settleUnansweredVoteOffers } from './votePlans.ts'
 import { openAfternoonInvestigation } from './castleIncidents.ts'
 import { closeCastleMoment, openCastleMoment } from './castleLife.ts'
 import { preparePolitician } from './castleRoleEvents.ts'
+import { pendingPaidNightShieldPurchase } from './economy.ts'
 
 export function openShieldDeals(run: Run): Run {
   const next = prepareShieldConversations(run)
@@ -52,7 +53,8 @@ export function advanceDayAftermath(run: Run, token: CommandToken): Run {
     !isCurrentCommand(run, token) ||
     run.presentation?.length ||
     run.private.departurePower ||
-    hasRequiredIncoming(run)
+    hasRequiredIncoming(run) ||
+    pendingPaidNightShieldPurchase(run)
   )
     return run
   if (run.phase === 'cocktail') {

@@ -281,7 +281,7 @@ function ChallengeAttempt({
           {...field}
           prizeType={prizeType}
           premiumPresentation={experience.premiumPresentation}
-          simultaneousFinish
+          betrayalsRules
           onComplete={hosted.onComplete}
         />
       )

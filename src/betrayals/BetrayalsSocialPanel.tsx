@@ -15,6 +15,7 @@ import { generalSocialOpen } from './generalSocial'
 import type { AllianceMoveDetails, GeneralSocialMove } from './generalSocial'
 import {
   activeCastleAlliances,
+  castleAllianceTitle,
   defaultAllianceFounder,
   socialEntryVisibleTo,
   type CastleAllianceChange,
@@ -574,14 +575,17 @@ function exchangeText(
         : t('You heard fragments, but no clear lead. +{info} Info.', {
             info: CASTLE_EXPLORATION_INFO,
           })
-    case 'found-alliance':
-      return entry.accepted
-        ? t('The group agreed to form {alliance}.', {
-            alliance: entry.alliance ? allianceTitle(entry.alliance) : t('the alliance'),
-          })
-        : t('{guests} declined. The alliance did not form.', {
-            guests: entry.declinedIds?.map(label).join(', ') || t('An invitee'),
-          })
+    case 'found-alliance': {
+      const guests = entry.declinedIds?.map(label).join(', ')
+      if (!entry.accepted)
+        return t('{guests} declined. The alliance did not form.', {
+          guests: guests || t('An invitee'),
+        })
+      const alliance = entry.alliance ? allianceTitle(entry.alliance) : t('the alliance')
+      return guests
+        ? t('{alliance} formed. {guests} declined the invitation.', { alliance, guests })
+        : t('The group agreed to form {alliance}.', { alliance })
+    }
     case 'consult-alliance': {
       const reply = allianceOpinionCopy(entry, (template) =>
         t(template, { subject, previous: label(entry.voteOpinion?.previousId) })
@@ -1013,15 +1017,11 @@ function CastleWire({
                           : exchangeText(entry, actorId, label, t, (alliance) => {
                               const position = notes.indexOf(entry)
                               const relevant = position >= 0 ? notes.slice(0, position + 1) : notes
-                              const founder = defaultAllianceFounder(alliance, relevant)
-                              return founder
-                                ? t(
-                                    alliance.conclave
-                                      ? "{name}'s Conclave alliance"
-                                      : "{name}'s alliance",
-                                    { name: founder }
-                                  )
-                                : alliance.name
+                              return castleAllianceTitle(
+                                alliance,
+                                defaultAllianceFounder(alliance, relevant),
+                                t
+                              )
                             })}
                     </span>
                   </span>
@@ -1129,10 +1129,7 @@ export function BetrayalsSocialPanel({
     new Set([actorId, ...contacts.map(({ id }) => id)])
   ).filter(({ memberIds }) => memberIds.includes(actorId))
   function allianceTitle(alliance: CastleAlliance) {
-    const founder = defaultAllianceFounder(alliance, notes)
-    return founder
-      ? t(alliance.conclave ? "{name}'s Conclave alliance" : "{name}'s alliance", { name: founder })
-      : alliance.name
+    return castleAllianceTitle(alliance, defaultAllianceFounder(alliance, notes), t)
   }
   const sharesGroup = (id: string) => groups.some(({ memberIds }) => memberIds.includes(id))
   const relationships: RelationshipsMap = {

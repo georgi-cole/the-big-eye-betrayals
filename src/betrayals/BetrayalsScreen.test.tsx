@@ -357,9 +357,10 @@ describe('Betrayals season review', () => {
     )
     saveRun(localStorage, 'edition-local', run)
     render(<BetrayalsScreen />)
-    await clickAndSave(screen.getByRole('button', { name: 'Open Castle QA' }))
+    fireEvent.keyDown(window, { code: 'KeyD', ctrlKey: true, shiftKey: true })
     const qa = within(await screen.findByRole('dialog', { name: 'Castle QA' }))
     await clickAndSave(qa.getByRole('button', { name: 'Replay winner reveal, credits and promo' }))
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-scene', 'finale')
     const replay = restoreRun(localStorage, 'edition-local')
     expect(replay).toMatchObject({
       status: 'ready',
@@ -1928,6 +1929,11 @@ describe('Betrayals season review', () => {
 
     const app = render(<BetrayalsScreen />)
     expect(screen.getByRole('dialog')).toHaveAttribute('data-scene', 'finale')
+    expect(screen.getByText('Every remaining guest voted to end the season.')).toBeVisible()
+    const revealed = screen.getByRole('list', { name: 'Betrayers revealed' })
+    for (const { id, name } of settled.seats) {
+      if (settled.private.betrayers.includes(id)) expect(revealed).toHaveTextContent(name)
+    }
     expect(screen.queryByLabelText('Season credits', { selector: 'video' })).not.toBeInTheDocument()
     await clickAndSave(screen.getByRole('button', { name: 'The End' }))
     const credits = await screen.findByLabelText('Season credits', { selector: 'video' })
@@ -1949,33 +1955,29 @@ describe('Betrayals season review', () => {
     expect(promo).toHaveAttribute('src', expect.stringMatching(/kolequant-promo\.mp4$/))
     expect(videoPlays()).toHaveLength(3)
     app.unmount()
-    render(<BetrayalsScreen />)
+    const reloaded = render(<BetrayalsScreen />)
     const resumed = await screen.findByLabelText('Kolequant Games promo', { selector: 'video' })
     expect(screen.queryByLabelText('Season credits', { selector: 'video' })).not.toBeInTheDocument()
     await act(async () => fireEvent.ended(resumed))
 
-    const result = await screen.findByRole('button', { name: 'View season result' })
+    expect(await screen.findByRole('button', { name: 'Start season' })).toBeVisible()
     expect(
       screen.queryByLabelText('Kolequant Games promo', { selector: 'video' })
     ).not.toBeInTheDocument()
-    await clickAndSave(result)
-    expect(screen.getByText('The Betrayers win.')).toBeVisible()
-    expect(screen.queryByRole('button', { name: /Reveal the Betrayers/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'View season result' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Replay credits' })).not.toBeInTheDocument()
     expect(recharge.request).not.toHaveBeenCalled()
-    const roster = within(screen.getByRole('list', { name: 'Contestant roster' }))
-    for (const { id, name } of settled.seats) {
-      const allegiance = settled.private.betrayers.includes(id) ? 'Betrayer' : 'Loyal'
-      expect(roster.getByRole('button', { name: `${name}, ${allegiance}` })).toBeVisible()
-    }
-    expect(screen.queryByLabelText('Season credits', { selector: 'video' })).not.toBeInTheDocument()
-    await clickAndSave(screen.getByRole('button', { name: 'Replay credits' }))
-    expect(await screen.findByLabelText('Season credits', { selector: 'video' })).toBeVisible()
+    reloaded.unmount()
+    render(<BetrayalsScreen />)
+    expect(await screen.findByRole('button', { name: 'Start season' })).toBeVisible()
+    expect(screen.getByLabelText('Your name')).toHaveValue('Georgi')
+    expect(screen.queryByRole('region', { name: 'Faux TV' })).not.toBeInTheDocument()
   })
 
-  it('starts credits on the Betrayers score cue and keeps playing the final two seconds', async () => {
+  it('keeps the result available when the Betrayers score reaches the credits cue', async () => {
     vi.mocked(SoundManager.claimExternalMusic).mockClear()
     vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined)
-    const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
     const active = startRun(
       { id: 'human', name: 'Georgi' },
       BETRAYALS_AI_POOL,
@@ -2001,15 +2003,12 @@ describe('Betrayals season review', () => {
 
     score!.currentTime = 20
     await act(async () => fireEvent.timeUpdate(score!))
-    expect(screen.getByLabelText('Season credits', { selector: 'video' })).toBeVisible()
-    expect(pause.mock.contexts).not.toContain(score)
+    expect(screen.queryByLabelText('Season credits', { selector: 'video' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'The End' })).toBeVisible()
     expect(restoreRun(localStorage, 'edition-local')).toMatchObject({
       status: 'ready',
-      run: { presentation: ['credits', 'promo'] },
+      run: { presentation: ['finale', 'credits', 'promo'] },
     })
-
-    fireEvent.ended(score!)
-    expect(pause.mock.contexts).toContain(score)
   })
 
   it('keeps the final-two exile sealed and shows all Betrayers before the complete outro', async () => {
@@ -2072,7 +2071,10 @@ describe('Betrayals season review', () => {
 
     const end = screen.getByRole('button', { name: 'The End' })
     expect(end).toHaveClass('betrayals-ceremony-action--primary')
-    const revealed = broadcast.getByText(/Betrayers revealed/)
+    const finale = within(screen.getByRole('dialog', { name: 'Dark Forest finale' }))
+    expect(finale.getByText('The season ended automatically when 2 guests remained.')).toBeVisible()
+    expect(finale.getByRole('list', { name: 'Winners' })).toHaveTextContent('points')
+    const revealed = finale.getByRole('list', { name: 'Betrayers revealed' })
     for (const { id, name } of settled.seats) {
       if (settled.private.betrayers.includes(id)) expect(revealed).toHaveTextContent(name)
     }
@@ -2094,7 +2096,8 @@ describe('Betrayals season review', () => {
     await act(async () => fireEvent.ended(credits))
     const promo = await screen.findByLabelText('Kolequant Games promo', { selector: 'video' })
     await act(async () => fireEvent.ended(promo))
-    expect(await screen.findByRole('button', { name: 'View season result' })).toBeVisible()
+    expect(await screen.findByRole('button', { name: 'Start season' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'View season result' })).not.toBeInTheDocument()
   })
 
   it('offers offline Dark Forest voting and continues the sealed banishment on the castle TV', async () => {
@@ -2182,23 +2185,23 @@ describe('Betrayals season review', () => {
     })
     app.unmount()
 
-    saveRun(
-      localStorage,
-      'edition-local',
-      settleRun(
-        {
-          ...endVote,
-          seats: endVote.seats.map((seat) =>
-            seat.id === finalists[2].id
-              ? { ...seat, exit: { cause: 'banished' as const, day: 1 } }
-              : seat
-          ),
-        },
-        'final-two'
-      )
+    const settled = settleRun(
+      {
+        ...endVote,
+        seats: endVote.seats.map((seat) =>
+          seat.id === finalists[2].id
+            ? { ...seat, exit: { cause: 'banished' as const, day: 1 } }
+            : seat
+        ),
+      },
+      'final-two'
     )
+    saveRun(localStorage, 'edition-local', {
+      ...settled,
+      presentation: presentationAfter(endVote, settled),
+    })
     render(<BetrayalsScreen />)
-    expect(screen.getByText('The Loyals win.')).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'The Loyals win' })).toBeVisible()
     expect(screen.getByText('The season ended automatically when 2 guests remained.')).toBeVisible()
     expect(screen.getByText('Only Loyals remained, so they split the pot.')).toBeVisible()
   })
