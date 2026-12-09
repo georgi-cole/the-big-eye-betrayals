@@ -329,16 +329,33 @@ export function finalStandings(game: Tournament): string[][] {
   ]
 }
 
-export function simulateRpsTournament(
+export function simulateRpsGame(
   ids: readonly string[],
   seed?: number,
   preference: Preference = () => 0
-): string[][] {
+): Tournament {
   let game = createTournament(ids, seed)
   while (game.phase !== 'finished') {
     if (game.phase === 'wager') game = playWagerWave(game, [], preference)
     else if (game.phase === 'showdown') game = playShowdown(game)
     else game = advanceTournament(game)
   }
-  return finalStandings(game)
+  return game
+}
+
+export function simulateRpsTournament(
+  ids: readonly string[],
+  seed?: number,
+  preference: Preference = () => 0
+): string[][] {
+  return finalStandings(simulateRpsGame(ids, seed, preference))
+}
+
+export function rpsPrizeEvidence(game: Tournament) {
+  const lives = Object.values(game.lives)
+  return {
+    group:
+      lives.reduce((sum, value) => sum + Math.min(STARTING_LIVES, value), 0) /
+      (STARTING_LIVES * (lives.length || 1)),
+  }
 }

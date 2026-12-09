@@ -100,9 +100,14 @@ describe('Betrayals Challenge Reverse Time', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Start the retry' }))
     await screen.findByText(`Seed ${competitionAttemptSeed(challengeSeed(run), 1)}`)
     fireEvent.click(screen.getByRole('button', { name: 'Finish last' }))
-    expect(applyResult).toHaveBeenCalledExactlyOnceWith(-1, undefined, {
-      betrayalsChallengeAttempt: 1,
-    })
+    expect(applyResult).toHaveBeenCalledExactlyOnceWith(
+      -1,
+      undefined,
+      expect.objectContaining({
+        betrayalsChallengeAttempt: 1,
+        prizeEvidence: { vip: false },
+      })
+    )
     expect(screen.queryByRole('button', { name: 'Reverse time' })).toBeNull()
   })
 
@@ -117,7 +122,11 @@ describe('Betrayals Challenge Reverse Time', () => {
     expect(applyResult).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Keep this result' }))
     await waitFor(() => expect(mock.store.has(challengeRewindKey(run, game))).toBe(false))
-    expect(applyResult).toHaveBeenCalledExactlyOnceWith(-1, undefined, undefined)
+    expect(applyResult).toHaveBeenCalledExactlyOnceWith(
+      -1,
+      undefined,
+      expect.objectContaining({ prizeEvidence: { vip: false } })
+    )
   })
 
   it('keeps the first result if a started replay is interrupted', async () => {
@@ -138,7 +147,11 @@ describe('Betrayals Challenge Reverse Time', () => {
     expect(screen.queryByRole('button', { name: 'Reverse time' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Keep this result' }))
     await waitFor(() => expect(mock.store.has(challengeRewindKey(run, game))).toBe(false))
-    expect(applyResult).toHaveBeenCalledExactlyOnceWith(-1, undefined, undefined)
+    expect(applyResult).toHaveBeenCalledExactlyOnceWith(
+      -1,
+      undefined,
+      expect.objectContaining({ prizeEvidence: { vip: false } })
+    )
   })
 
   it.each(['Finish first', 'Forfeit'])('does not open a replay after %s', async (button) => {

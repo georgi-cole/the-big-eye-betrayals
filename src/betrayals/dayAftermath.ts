@@ -51,6 +51,7 @@ export function openShieldDeals(run: Run): Run {
 export function advanceDayAftermath(run: Run, token: CommandToken): Run {
   if (
     !isCurrentCommand(run, token) ||
+    run.pendingChallengePrize ||
     run.presentation?.length ||
     run.private.departurePower ||
     hasRequiredIncoming(run) ||

@@ -10,6 +10,8 @@ import {
   buildCapitalizationHintOptions,
   buildCapitalizationQuestionSet,
   computeCapitalizationQuestionScore,
+  capitalizationPrizeEvidence,
+  applyCapitalizationPerformance,
   createCapitalizationAiRng,
   createCapitalizationStandings,
   eliminateCapitalizationField,
@@ -277,4 +279,23 @@ describe('Capitalization registry wiring', () => {
       expect.arrayContaining(['Australia', 'New Zealand'])
     )
   })
+})
+
+it('divides each question among only the offered players, including skips at zero and hints at half', () => {
+  const participants = ['a', 'b', 'c', 'd'].map((id) => ({
+    id,
+    name: id,
+    isHuman: false,
+    precomputedScore: 0,
+  }))
+  const perfect = { guessed: true, attempts: 1, timeMs: 0 }
+  let standings = applyCapitalizationPerformance(createCapitalizationStandings(participants), {
+    a: perfect,
+    b: { ...perfect, hintUsed: true },
+    c: { ...perfect, guessed: false },
+    d: { ...perfect, skipped: true },
+  })
+  standings = eliminateCapitalizationField(standings, 3).standings
+  standings = applyCapitalizationPerformance(standings, { a: perfect, b: perfect })
+  expect(capitalizationPrizeEvidence(standings).group).toBeCloseTo((1.5 / 4 + 1) / 9)
 })

@@ -5,7 +5,11 @@ import { boxOpenSequence, boxVariants } from '../../animations/gridOfLuckAnimati
 import { cryptoSeed } from '../../features/riskWheel/cryptoSpin'
 import type { GenericMinigameProps } from '../../minigames/reactComponents'
 import { useCompetitionResultCheckpoint } from '../../minigames/competitionResultContext'
-import { getNextEligiblePlayer } from './gridOfLuckLogic'
+import {
+  getNextEligiblePlayer,
+  resolveBoxSelection as resolveSeasonBox,
+  applyEffectSelection as applySeasonEffect,
+} from './gridOfLuckLogic'
 import { mulberry32 } from '../../store/rng'
 import { isEmoji, resolveAvatarCandidates } from '../../utils/avatar'
 import { resolvePresentationAvatar } from '../../utils/presentationAvatar'
@@ -1505,6 +1509,9 @@ function GridOfLuckAvatar({ player }: { player: GridPlayer }) {
 }
 
 export default function GridOfLuck(props: GenericMinigameProps) {
+  const openBox = props.betrayalsPrizeRulesVersion === 2 ? resolveSeasonBox : resolveBoxSelection
+  const applyBoxEffect =
+    props.betrayalsPrizeRulesVersion === 2 ? applySeasonEffect : applyEffectSelection
   const { language, t } = useBetrayalsLanguage()
   const resolvedParticipants = useMemo(() => resolveParticipants(props), [props])
   const [sessionSeed] = useState<number>(() =>
@@ -1809,7 +1816,7 @@ export default function GridOfLuck(props: GenericMinigameProps) {
         window.setTimeout(() => {
           if (revealSequenceRef.current !== revealSequence) return
           resolveOutcome(
-            resolveBoxSelection(
+            openBox(
               revealResolutionStateRef.current ?? sourceState,
               actor.id,
               boxId,
@@ -1820,7 +1827,7 @@ export default function GridOfLuck(props: GenericMinigameProps) {
         }, BOX_CHOICE_BEAT_MS + BOX_REVEAL_BEAT_MS)
       )
     },
-    [clearRevealTimers, resolveOutcome]
+    [clearRevealTimers, openBox, resolveOutcome]
   )
 
   const handleBoxSelection = useCallback(
@@ -1854,7 +1861,7 @@ export default function GridOfLuck(props: GenericMinigameProps) {
         pendingSelection.step === 'martyr-curse'
           ? [...pendingSelection.chosenTargets, playerId]
           : [playerId]
-      const outcome = applyEffectSelection(
+      const outcome = applyBoxEffect(
         state,
         pendingSelection.actorId,
         pendingSelection.effectType,
@@ -1864,7 +1871,7 @@ export default function GridOfLuck(props: GenericMinigameProps) {
       )
       resolveOutcome(outcome, pendingSelection.sourceBoxId)
     },
-    [pendingSelection, resolveOutcome, state, validTargets]
+    [applyBoxEffect, pendingSelection, resolveOutcome, state, validTargets]
   )
 
   useEffect(() => {
@@ -1942,7 +1949,7 @@ export default function GridOfLuck(props: GenericMinigameProps) {
         continue
       }
       const box = chooseAiBox(simulatedState, current.id, rngRef.current)
-      const outcome = resolveBoxSelection(simulatedState, current.id, box.id, rngRef.current)
+      const outcome = openBox(simulatedState, current.id, box.id, rngRef.current)
       simulatedState = outcome.state
       latestMessage = outcome.message
       if (simulatedState.gamePhase === 'finished') break
@@ -1962,7 +1969,7 @@ export default function GridOfLuck(props: GenericMinigameProps) {
         : latestMessage
     )
     setTurnMode(simulatedState.gamePhase === 'finished' ? 'finished' : 'awaiting-continue')
-  }, [announcement, state])
+  }, [announcement, openBox, state])
 
   return (
     <div

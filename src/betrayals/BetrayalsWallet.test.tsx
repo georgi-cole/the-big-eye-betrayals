@@ -1,3 +1,7 @@
+import { configureStore } from '@reduxjs/toolkit'
+import { Provider } from 'react-redux'
+import { I18nProvider } from '../i18n/I18nProvider'
+import settingsReducer, { setLocalization } from '../store/settingsSlice'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { EyeoleanTransaction } from '../store/profilesSlice'
@@ -82,6 +86,34 @@ describe('Betrayals Wallet', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show less activity' }))
     expect(screen.getAllByRole('listitem')).toHaveLength(5)
     expect(transactions[0].id).toBe('event-1')
+  })
+
+  it('renders the saved season share in Bulgarian in Wallet activity', () => {
+    const store = configureStore({ reducer: { settings: settingsReducer } })
+    store.dispatch(setLocalization({ language: 'bg-BG' }))
+    render(
+      <Provider store={store}>
+        <I18nProvider betrayals>
+          <BetrayalsWallet
+            profileId="saved-profile"
+            balance={4521}
+            onBack={vi.fn()}
+            transactions={[
+              {
+                id: 'betrayals:season:reward:season-winner',
+                source: 'season_reward',
+                amount: 4521,
+                label: 'Season pot share',
+                createdAt: '2026-11-23T12:00:00Z',
+              },
+            ]}
+          />
+        </I18nProvider>
+      </Provider>
+    )
+    const activity = screen.getByRole('listitem')
+    expect(activity).toHaveTextContent('Дял от наградния фонд на сезона')
+    expect(activity).toHaveTextContent('Награда от сезона')
   })
 
   it('keeps top-up navigation inside the wallet and exits only from its overview', () => {

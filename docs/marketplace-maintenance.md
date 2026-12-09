@@ -865,3 +865,8 @@ store listings or change configured prices.
 
 - 2026-12-06: Reviewed private role questions. The existing Drama Mode purchase
   covers this conversation in Castle Role seasons at its current price.
+
+- 2026-12-08. Reviewed the complete Betrayals prize rotation and payout. Every
+  new season uses game-specific prizes and credits each winner’s settled share.
+  The existing VIP Quick Tap variants use duration-adjusted targets. The
+  same 1,000-Eyeros regular prize cap applies across access tiers.

@@ -131,8 +131,8 @@ export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
     'Ако след отпадане можеш да се върнеш в играта, гледай реклама, за да опиташ пак от последния запазен момент. Ако се върнеш в началото на деня, можеш да повториш изпитанията. Можеш също да напуснеш замъка или да отвориш настройките за поверителност на рекламите.',
   'If you finish last in a completed Immunity or Safety Challenge and Reverse Time is offered, watch an ad to replay the challenge once with a fresh setup. Choose Keep this result to continue with your original score.':
     'Ако завършиш на последно място в изпитание за имунитет или защита и получиш предложение да върнеш времето, гледай реклама, за да повториш изпитанието веднъж с ново начало. Избери „Запази този резултат“, за да продължиш с първоначалния си резултат.',
-  'Your Eyeros go to your Wallet. The surviving winners share the season pot. On Home, choose Save for later to resume this season or Abandon the castle to end it. A new season starts at Day 1.':
-    'Спечелените Eyeros постъпват в портфейла ти. Останалите в играта победители си поделят общия фонд. От началния екран избери „Запази за по-късно“, за да продължиш този сезон, или „Напусни замъка“, за да го прекратиш. Новият сезон започва от Ден 1.',
+  'Winning a new season credits your share of the pot to your Wallet in Eyeros. Challenge and survival rewards are paid separately. On Home, choose Save for later to resume or Abandon the castle to end your season.':
+    'При победа в нов сезон твоят дял от наградния фонд постъпва в портфейла ти в Eyeros. Наградите за изпитания и оцеляване се плащат отделно. На началния екран избери „Запази за по-късно“, за да продължиш сезона, или „Напусни замъка“, за да го прекратиш.',
   'You know your own role. The other guests must earn your trust. Listen in Social, compare stories and decide whose actions match their words.':
     'Знаеш своята роля. Останалите трябва да заслужат доверието ти. Слушай разговорите, сравнявай разказите и прецени чии действия отговарят на думите им.',
   'What you can do': 'Какво можеш да правиш',
@@ -148,8 +148,8 @@ export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
   'Breakfast to afternoon': 'От закуска до следобед',
   'At breakfast, find out who returned and check the Inbox. Play the Immunity Challenge, catch up at lunch and spend the afternoon comparing accounts, speaking privately or arranging cover for the Safety Challenge.':
     'На закуска разбери кой се е върнал и провери входящите си съобщения. Участвай в изпитанието за имунитет, поговори с другите на обяд, а следобед сравнявай сведения, води лични разговори или търси защита преди изпитанието за щит.',
-  'The Immunity Challenge can protect you from banishment and the Conclave. The Safety Challenge offers Night Shields. Your performances help build the shared pot.':
-    'Изпитанието за имунитет може да ти донесе защита от прогонване и от Конклава. В изпитанието за щит можеш да спечелиш Нощен щит. Резултатите ти увеличават общия фонд.',
+  'Immunity can protect you from banishment and the Conclave. Safety awards Night Shields. Before the challenge, open More details under the prize to see how the cast earns Eyeros. After the results, press Continue to reveal the prize on TV, then Play to add it to the pot.':
+    'Имунитетът може да те предпази от изгнание и от Конклава. В изпитанието за защита се печелят нощни щитове. Преди изпитанието отвори „Подробности“ под наградата, за да видиш как участниците печелят ейроси. След резултатите натисни „Продължи“, за да видиш наградата по телевизора, а после натисни бутона за пускане, за да я добавиш във фонда.',
   'Day 1 opens with Majority Rules for Immunity and Quick Tap Race for Safety. Hold the Wall can appear from Day {day} onward.':
     'През Ден 1 „Мнозинството решава“ е изпитанието за имунитет, а „Спринт с докосвания“ е изпитанието за щит. „Задръж се на стената“ може да се появи от Ден {day} нататък.',
   'Reply required': 'Изисква отговор',

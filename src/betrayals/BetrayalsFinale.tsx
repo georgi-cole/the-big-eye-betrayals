@@ -1,7 +1,6 @@
 import { useState, type CSSProperties } from 'react'
 import type { CinematicCastMember } from './CinematicScene'
-import { BETRAYALS_REWARD_AMOUNTS } from './economy'
-import { finaleEnding, finaleExplanation, finalePayout } from './finaleResults'
+import { finaleEnding, finaleExplanation } from './finaleResults'
 import { FINALE_CAST_SIZE } from './seasonPhases'
 import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import type { Run } from './run'
@@ -9,19 +8,17 @@ import './BetrayalsFinale.css'
 
 export const finaleBackdrop = import.meta.env.BASE_URL + 'assets/betrayals/finale-gallery.jpg'
 const wallDrips = import.meta.env.BASE_URL + 'assets/betrayals/final-five/finale-wall-drips.png'
-const victoryBonus = BETRAYALS_REWARD_AMOUNTS.seasonWinner.toLocaleString('en-US')
 
 function WinnerPortrait({
   winner,
   index,
-  showReward,
   payout,
 }: {
   winner: CinematicCastMember
   index: number
-  showReward: boolean
-  payout?: string
+  payout?: number
 }) {
+  const { language } = useBetrayalsLanguage()
   const [missingPortrait, setMissingPortrait] = useState(false)
   return (
     <li className="betrayals-finale__winner" style={{ '--winner-order': index } as CSSProperties}>
@@ -41,8 +38,11 @@ function WinnerPortrait({
         </div>
       </div>
       <span className="betrayals-finale__name">{winner.name}</span>
-      {payout && <span className="betrayals-finale__reward">{payout}</span>}
-      {showReward && <span className="betrayals-finale__reward">+{victoryBonus} Eyeros</span>}
+      {payout !== undefined && (
+        <span className="betrayals-finale__reward">
+          +{payout.toLocaleString(language === 'bg' ? 'bg-BG' : 'en-US')} Eyeros
+        </span>
+      )}
     </li>
   )
 }
@@ -54,6 +54,7 @@ export function BetrayalsFinale({
   result,
   loyalSweep = false,
   winners = [],
+  winnerPayouts,
   revealedBetrayers = [],
   revealed,
   reducedMotion,
@@ -62,6 +63,7 @@ export function BetrayalsFinale({
   title: string
   titleId: string
   verdict?: 'loyal' | 'betrayer'
+  winnerPayouts?: Readonly<Record<string, number>>
   result?: Run['result']
   loyalSweep?: boolean
   winners?: readonly CinematicCastMember[]
@@ -70,7 +72,7 @@ export function BetrayalsFinale({
   reducedMotion: boolean
   onEnd: () => void
 }) {
-  const { language, t } = useBetrayalsLanguage()
+  const { t } = useBetrayalsLanguage()
   const [page, setPage] = useState(0)
   const pageCount = Math.max(1, Math.ceil(winners.length / FINALE_CAST_SIZE))
   const largePageCount = winners.length % pageCount
@@ -120,8 +122,7 @@ export function BetrayalsFinale({
                   key={winner.id}
                   winner={winner}
                   index={index}
-                  showReward={verdict === 'loyal' && !loyalSweep}
-                  payout={result && finalePayout(result.payouts[winner.id], language)}
+                  payout={winnerPayouts?.[winner.id] ?? result?.payouts[winner.id]}
                 />
               ))}
             </ul>

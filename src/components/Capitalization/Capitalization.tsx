@@ -19,18 +19,16 @@ import {
   CAPITALIZATION_QUESTIONS_PER_CONTINENT,
   CAPITALIZATION_TOTAL_CONTINENTS,
   CAPITALIZATION_TOTAL_QUESTIONS,
-  applyCapitalizationPerformance,
+  capitalizationPrizeEvidence,
   buildCapitalizationHintOptions,
   buildCapitalizationQuestionSet,
   buildCapitalizationRawResults,
-  createCapitalizationAiRng,
   createCapitalizationStandings,
-  eliminateCapitalizationField,
   formatCapitalizationTimeMs,
   isCapitalAnswerAccepted,
   rankCapitalizationStandings,
   resolveCapitalizationRunSeed,
-  simulateCapitalizationAiPerformance,
+  playCapitalizationQuestion,
   type CapitalizationParticipant,
   type CapitalizationQuestion,
   type CapitalizationRoundPerformance,
@@ -231,6 +229,9 @@ export default function Capitalization({
           : {}),
         rawValue: humanRawValue,
         rawResults,
+        authoritativeRankedIds: ranked.map((standing) => standing.participantId),
+        authoritativeLastPlaceId: ranked.at(-1)?.participantId ?? null,
+        prizeEvidence: capitalizationPrizeEvidence(finalStandings),
       })
     },
     [context, humanId, onFinish]
@@ -253,6 +254,7 @@ export default function Capitalization({
             authoritativeRankedIds: checkpointStandings.map((entry) => entry.participantId),
             rawValue: checkpointScores[humanId] ?? checkpointStandings[0]?.cumulativeScore ?? 0,
             rawResults: checkpointScores,
+            prizeEvidence: capitalizationPrizeEvidence(scoreboard.standings),
           },
         }
       : null
@@ -262,40 +264,15 @@ export default function Capitalization({
     (humanPerformance: CapitalizationRoundPerformance) => {
       if (!currentQuestion || phase !== 'question') return
 
-      const activeIds = new Set(
-        standings
-          .filter((standing) => standing.eliminatedAfterQuestion === null)
-          .map((standing) => standing.participantId)
+      const { standings: nextStandings, eliminatedIds } = playCapitalizationQuestion(
+        standings,
+        resolvedParticipants,
+        currentQuestion,
+        runSeed,
+        aiCapability,
+        { id: humanId, performance: humanPerformance },
+        !playFullField
       )
-      const performanceByParticipantId: Record<string, CapitalizationRoundPerformance> =
-        activeIds.has(humanId) ? { [humanId]: humanPerformance } : {}
-
-      const choices = buildCapitalizationHintOptions(currentQuestion, runSeed)
-      resolvedParticipants.forEach((participant) => {
-        if (participant.isHuman || !activeIds.has(participant.id)) return
-        performanceByParticipantId[participant.id] = simulateCapitalizationAiPerformance(
-          {
-            aiCapability,
-            participant,
-            question: currentQuestion,
-            hintOptions: choices,
-          },
-          createCapitalizationAiRng({
-            seed: runSeed,
-            participantId: participant.id,
-            questionNumber: currentQuestion.questionNumber,
-          })
-        )
-      })
-
-      const scoredStandings = applyCapitalizationPerformance(standings, performanceByParticipantId)
-      const shouldEliminate =
-        !playFullField &&
-        currentQuestion.questionNumber % CAPITALIZATION_QUESTIONS_PER_CONTINENT === 0 &&
-        currentQuestion.questionNumber < CAPITALIZATION_TOTAL_QUESTIONS
-      const { standings: nextStandings, eliminatedIds } = shouldEliminate
-        ? eliminateCapitalizationField(scoredStandings, currentQuestion.questionNumber)
-        : { standings: scoredStandings, eliminatedIds: [] }
       const ranked = rankCapitalizationStandings(nextStandings)
       const final = currentQuestion.questionNumber >= CAPITALIZATION_TOTAL_QUESTIONS
       const checkpoint =

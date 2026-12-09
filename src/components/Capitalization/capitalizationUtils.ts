@@ -46,6 +46,8 @@ export interface CapitalizationStanding {
   participantName: string
   isHuman: boolean
   cumulativeScore: number
+  /** Question shares earned, each divided among the contestants actually offered it. */
+  earnedQuestionShares?: number
   correctAnswers: number
   questionsPlayed: number
   lastQuestionScore: number
@@ -160,6 +162,17 @@ export function computeCapitalizationQuestionScore(
   const firstTryBonus = attempts === 1 ? 110 : 0
   const score = Math.max(90, 1000 + firstTryBonus - timePenalty - attemptPenalty)
   return performance.hintUsed ? Math.floor(score / 2) : score
+}
+
+const MAX_QUESTION_SCORE = computeCapitalizationQuestionScore({
+  guessed: true,
+  attempts: 1,
+  timeMs: 0,
+})
+
+export function capitalizationPrizeEvidence(standings: CapitalizationStanding[]) {
+  const earned = standings.reduce((sum, standing) => sum + (standing.earnedQuestionShares ?? 0), 0)
+  return { group: Math.min(1, earned / CAPITALIZATION_TOTAL_QUESTIONS) }
 }
 
 export function createCapitalizationAiRng(context: CapitalizationAiRngContext): () => number {
@@ -295,13 +308,16 @@ export function applyCapitalizationPerformance(
   standings: CapitalizationStanding[],
   performanceByParticipantId: Record<string, CapitalizationRoundPerformance>
 ): CapitalizationStanding[] {
+  const offered = standings.filter((standing) => standing.eliminatedAfterQuestion === null).length
   return standings.map((standing) => {
     const performance = performanceByParticipantId[standing.participantId]
-    if (!performance) return standing
+    if (!performance || standing.eliminatedAfterQuestion !== null) return standing
     const score = computeCapitalizationQuestionScore(performance)
     return {
       ...standing,
       cumulativeScore: standing.cumulativeScore + score,
+      earnedQuestionShares:
+        (standing.earnedQuestionShares ?? 0) + score / (MAX_QUESTION_SCORE * offered),
       correctAnswers: standing.correctAnswers + (performance.guessed ? 1 : 0),
       questionsPlayed: standing.questionsPlayed + 1,
       lastQuestionScore: score,
@@ -312,6 +328,69 @@ export function applyCapitalizationPerformance(
       hintsUsed: standing.hintsUsed + (performance.hintUsed ? 1 : 0),
     }
   })
+}
+
+export function playCapitalizationQuestion(
+  standings: CapitalizationStanding[],
+  participants: CapitalizationParticipant[],
+  question: CapitalizationQuestion,
+  seed: number,
+  aiCapability?: number,
+  human?: { id: string; performance: CapitalizationRoundPerformance },
+  cuts = true
+) {
+  const active = new Set(
+    standings.filter((s) => s.eliminatedAfterQuestion === null).map((s) => s.participantId)
+  )
+  const hintOptions = buildCapitalizationHintOptions(question, seed)
+  const performances = Object.fromEntries(
+    participants
+      .filter((p) => active.has(p.id))
+      .map((participant) => [
+        participant.id,
+        human?.id === participant.id
+          ? human.performance
+          : simulateCapitalizationAiPerformance(
+              { aiCapability, participant, question, hintOptions },
+              createCapitalizationAiRng({
+                seed,
+                participantId: participant.id,
+                questionNumber: question.questionNumber,
+              })
+            ),
+      ])
+  )
+  const scored = applyCapitalizationPerformance(standings, performances)
+  return cuts &&
+    question.questionNumber % CAPITALIZATION_QUESTIONS_PER_CONTINENT === 0 &&
+    question.questionNumber < CAPITALIZATION_TOTAL_QUESTIONS
+    ? eliminateCapitalizationField(scored, question.questionNumber)
+    : { standings: scored, eliminatedIds: [] }
+}
+
+export function simulateCapitalization(
+  participants: CapitalizationParticipant[],
+  seed: number,
+  aiCapability?: number,
+  cuts = true
+) {
+  let standings = createCapitalizationStandings(participants)
+  for (const question of buildCapitalizationQuestionSet(seed).questions) {
+    standings = playCapitalizationQuestion(
+      standings,
+      participants,
+      question,
+      seed,
+      aiCapability,
+      undefined,
+      cuts
+    ).standings
+  }
+  return {
+    rankedIds: rankCapitalizationStandings(standings).map((s) => s.participantId),
+    rawResults: buildCapitalizationRawResults(standings),
+    prizeEvidence: capitalizationPrizeEvidence(standings),
+  }
 }
 
 export function getCapitalizationEliminationCount(activePlayerCount: number): number {

@@ -1039,6 +1039,7 @@ describe('Betrayals cinematic scenes', () => {
           title: 'The Loyals win',
           verdict: 'loyal',
           winners,
+          winnerPayouts: Object.fromEntries(winners.map(({ id }, index) => [id, 1200 + index])),
           revealedBetrayers,
         }}
         autoAdvance
@@ -1056,7 +1057,9 @@ describe('Betrayals cinematic scenes', () => {
     expect(frames).toHaveLength(5)
     winners.forEach(({ name }, index) => {
       expect(within(frames[index]).getByText(name)).toBeInTheDocument()
-      expect(within(frames[index]).getByText('+10,000 Eyeros')).toBeInTheDocument()
+      expect(
+        within(frames[index]).getByText('+' + (1200 + index).toLocaleString('en-US') + ' Eyeros')
+      ).toBeInTheDocument()
     })
     expect(screen.getByRole('list', { name: 'Betrayers revealed' })).toHaveTextContent(
       revealedBetrayers[0].name

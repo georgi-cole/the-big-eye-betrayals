@@ -98,7 +98,7 @@ import {
   revealCastleRole,
 } from './roleDisclosure'
 import { applyRoleCoordinationMove, privateRoleIntel, roleFollowUpFor } from './roleCoordination'
-import { BetrayalsChallengeStage } from './BetrayalsChallengeStage'
+import { BetrayalsChallengeStage, SpectatorChallengeRules } from './BetrayalsChallengeStage'
 import { BetrayalsConclave, ConclaveDiscussion } from './BetrayalsConclave'
 import { BetrayalsDock, type BetrayalsDockProps } from './BetrayalsDock'
 import { BetrayalsHome, type CastleRolesPreview } from './BetrayalsHome'
@@ -124,6 +124,7 @@ import { acknowledgeRole, commandToken, eligibleBanishmentTargets, startRun, vie
 import { BETRAYALS_AI_POOL } from './cast'
 import { castleExteriorAngles, clearMoonSky } from './castleNightfallArt'
 import {
+  bankChallengePrize,
   canRevealSafetyWinners,
   challengeContestantIds,
   chooseFatiguedSafety,
@@ -131,7 +132,16 @@ import {
   revealSafetyWinners,
   safetyResultsFor,
 } from './challenges'
-import { challengeGame, eligibleChallengeGames, scoreField } from './challengeRotation'
+import {
+  challengeGame,
+  eligibleChallengeGames,
+  scoreField,
+  collectChallengePrizeEvidence,
+  simulateSharedChainBank,
+} from './challengeRotation'
+import { getGame } from '../minigames/registryBase'
+import { ChallengePrizeAmount, ChallengePrizeResult } from './ChallengePrizeDisplay'
+import { getChallengePrizeRule } from './challengePrizes'
 import { challengeRewindKey, readChallengeRewind } from './challengeRewind'
 import type { ReactMinigameCompletion } from '../minigames/competitionResult'
 import { BriefRosterExit, CinematicScene, type CinematicCompletion } from './CinematicScene'
@@ -330,7 +340,7 @@ export default function BetrayalsScreen({
     () => (seats && humanId ? betrayalsCastNames(seats, humanId) : undefined),
     [seats, humanId]
   )
-  const { t, castName } = useBetrayalsLanguage(castNames)
+  const { t, castName, language } = useBetrayalsLanguage(castNames)
   const current = useRef(run)
   const [name, setName] = useState(() =>
     run?.phase === 'settled' ? (seats?.find(({ id }) => id === humanId)?.name ?? '') : ''
@@ -425,17 +435,35 @@ export default function BetrayalsScreen({
     if (inboxReads) setDurableItem(inboxReadsKey, JSON.stringify(inboxReads))
   }, [inboxReads, inboxReadsKey])
 
-  const firstCue = run?.presentation?.[0]
+  const [banking, setBanking] = useState<{
+    runId: string
+    prize: NonNullable<Run['pendingChallengePrize']>
+  }>()
+  const bankedPrize = banking && banking.runId === run?.id ? banking.prize : undefined
+  const queuedCue = run?.presentation?.[0]
+  const showingChallengeResult =
+    queuedCue === 'shield' ||
+    queuedCue === 'safety-results' ||
+    queuedCue === 'final-five' ||
+    queuedCue === 'shared-chain-results'
+  const prize = showingChallengeResult ? undefined : (run?.pendingChallengePrize ?? bankedPrize)
+  const prizeBanked = Boolean(bankedPrize && !run?.pendingChallengePrize)
+  const firstCue = prize ? undefined : queuedCue
   const playingOutro = !homeOpen && (firstCue === 'credits' || firstCue === 'promo')
   const revealingInitialRole = !homeOpen && run?.phase === 'role-reveal'
   const playingIntro = revealingInitialRole && run.id === seasonIntro?.id
   const utilities = useBetrayalsUtilities(
-    homeOpen ? undefined : run?.phase,
+    homeOpen ? undefined : (prize?.phase ?? run?.phase),
     playing || playingOutro || revealingInitialRole || firstCue === 'departure',
     run?.options
   )
   const systemReducedMotion = usePresentationReducedMotion()
   const playNightFilm = !utilities.preferences.reducedMotion && !systemReducedMotion
+  useEffect(() => {
+    if (!prizeBanked) return
+    const timer = window.setTimeout(() => setBanking(undefined), playNightFilm ? 650 : 0)
+    return () => window.clearTimeout(timer)
+  }, [prizeBanked, playNightFilm])
   const roleFilmsEnabled =
     playNightFilm &&
     utilities.preferences.roleCinematics &&
@@ -451,6 +479,7 @@ export default function BetrayalsScreen({
     roleFilmsEnabled &&
     !homeOpen &&
     !firstCue &&
+    !prize &&
     !adBreak.active &&
     !run?.pendingAdBreak &&
     pendingRoleFilm?.runId === run?.id &&
@@ -488,7 +517,15 @@ export default function BetrayalsScreen({
   }, [showHome, needsLook, playNightFilm])
   useGameMode(!showHome)
   useEffect(() => {
-    if (!CastleQaDialog || needsLook || (showHome && !completedSeason) || playing || playingOutro)
+    if (
+      !CastleQaDialog ||
+      needsLook ||
+      (showHome && !completedSeason) ||
+      playing ||
+      playingOutro ||
+      run?.pendingChallengePrize ||
+      prize
+    )
       return
     function openQa(event: KeyboardEvent) {
       if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.code === 'KeyD') {
@@ -498,13 +535,21 @@ export default function BetrayalsScreen({
     }
     window.addEventListener('keydown', openQa)
     return () => window.removeEventListener('keydown', openQa)
-  }, [showHome, completedSeason, needsLook, playing, playingOutro])
+  }, [
+    showHome,
+    completedSeason,
+    needsLook,
+    playing,
+    playingOutro,
+    run?.pendingChallengePrize,
+    prize,
+  ])
   const bypassHotel =
     firstCue === 'death-letter' && !playNightFilm && run?.presentation?.includes('awakening')
   const presentationId = run && `${run.id}:${run.day}:${run.revision}:${firstCue}`
   const forestDecisionOpen = fireOpen || (playNightFilm && run?.lastTable?.blind === true)
   const forestRequest =
-    !showHome && run ? finaleFilmRequest(run, forestDecisionOpen, portrait) : null
+    !showHome && !prize && run ? finaleFilmRequest(run, forestDecisionOpen, portrait) : null
   const forestState = useFinaleFilm(forestRequest, !playNightFilm)
   const forestBroadcast =
     forestRequest && forestRequest.kind !== 'result' && forestState?.kind === 'broadcast'
@@ -512,7 +557,7 @@ export default function BetrayalsScreen({
   const forestOverlay = forestRequest && !forestBroadcast
   const forestBallot = forestRequest?.kind === 'ballot' && forestState?.kind === 'ready'
   const soundtrackScene = resolveBetrayalsSoundtrackScene(
-    run,
+    run && prize ? { ...run, phase: prize.phase } : run,
     showHome,
     bypassHotel ? 'awakening' : firstCue,
     {
@@ -653,6 +698,17 @@ export default function BetrayalsScreen({
       }
     }
     setRun(next)
+    const bankedPrize = before?.pendingChallengePrize
+    if (
+      !rewinding &&
+      before?.id === next.id &&
+      bankedPrize &&
+      bankedPrize.amount > 0 &&
+      !next.pendingChallengePrize &&
+      next.pot === before.pot + bankedPrize.amount
+    ) {
+      utilities.playEffect('ui:risk_wheel_stop_and_bank', 0.72)
+    }
     if (before?.id !== next.id) setHomeOpen(false)
     setSaveIssue(!saved)
     const phaseChanged = before?.phase !== next.phase || next.id !== before?.id
@@ -800,6 +856,8 @@ export default function BetrayalsScreen({
     if (
       !active ||
       !profiles?.wallet ||
+      active.pendingChallengePrize ||
+      prize ||
       financialBusy.current ||
       active.presentation?.length ||
       active.pendingAdBreak
@@ -868,6 +926,8 @@ export default function BetrayalsScreen({
       !active ||
       !event ||
       active.presentation?.length ||
+      active.pendingChallengePrize ||
+      prize ||
       homeOpen ||
       playing ||
       adInFlight.current
@@ -886,7 +946,7 @@ export default function BetrayalsScreen({
   })
   useEffect(() => {
     void finishAdBreak()
-  }, [run, homeOpen, playing])
+  }, [run, homeOpen, playing, prize])
 
   const shieldOffer = paidNightShieldOffer(run, profiles?.wallet?.balance ?? 0)
   const market: BetrayalsStoreProps = {
@@ -1127,7 +1187,7 @@ export default function BetrayalsScreen({
   const labels = new Map(view.seats.map(({ id, name }) => [id, name]))
   const label = (id: string) => labels.get(id) ?? 'Contestant'
   const pulseIntel = pulse && commerce.myPulse ? pulseView(run) : undefined
-  const stage = run.phase
+  const stage = prize?.phase ?? run.phase
   const showSpectatorSkip =
     human?.exit?.cause === 'ultimatum' &&
     !firstCue &&
@@ -1157,7 +1217,7 @@ export default function BetrayalsScreen({
   const mayorChoice = !cue && viewerId ? mayorChoiceFor(run, viewerId) : false
   const castleDay = run.dayFlow?.castleDay
   const glance = castleGlance(run, t)
-  const stageTitle = titleFor(run)
+  const stageTitle = prize ? (getGame(prize.gameKey)?.title ?? 'Challenge prize') : titleFor(run)
   const stageGroup = (castleDay && castlePhaseLabels[stage]?.[0]) || phaseGroupLabel[stage]
   const atRoundTable = stage === 'round-table'
   const votePhase = atRoundTable || stage === 'final-banishment'
@@ -1211,7 +1271,7 @@ export default function BetrayalsScreen({
       {selectingInvitation ? 'Return to murder ballot' : 'Invite a Loyal'}
     </button>
   )
-  let subphase = phaseSubphaseLabel[stage]
+  let subphase = prize ? 'Challenge prize' : phaseSubphaseLabel[stage]
   if (stage === 'night') {
     if (nightPower === 'good-witch') subphase = 'The Lullaby'
     else if (nightPower === 'illusionist') subphase = 'The False Letter'
@@ -1331,6 +1391,7 @@ export default function BetrayalsScreen({
   const unreadIncoming = pendingIncoming.filter(({ id }) => !readIncoming.has(id))
   const availableRewind = rewindOffer(run)
   const rewindTarget =
+    prize ||
     qaOpen ||
     cue ||
     run.pendingAdBreak ||
@@ -1367,6 +1428,7 @@ export default function BetrayalsScreen({
   const conclaveVerdict =
     cue === 'conclave-seal' ? describeConclaveVerdict(run, viewerId, t, castName) : undefined
   const showConclaveDialog =
+    !prize &&
     !qaOpen &&
     !departure &&
     Boolean(
@@ -1377,7 +1439,8 @@ export default function BetrayalsScreen({
     )
   const shownCue = bypassHotel ? 'awakening' : cue
   const discussionKey = run.id + ':' + run.day
-  const discussionVisible = discussion && !cue && !qaOpen && closedDiscussion !== discussionKey
+  const discussionVisible =
+    !prize && discussion && !cue && !qaOpen && closedDiscussion !== discussionKey
   const cinematicSource =
     shownCue &&
     !forestOverlay &&
@@ -1481,6 +1544,8 @@ export default function BetrayalsScreen({
     const active = current.current
     if (
       !active ||
+      active.pendingChallengePrize ||
+      prize ||
       (active.presentation?.length &&
         !(active.presentation.length === 1 && active.presentation[0] === during)) ||
       active.pendingAdBreak ||
@@ -1492,6 +1557,27 @@ export default function BetrayalsScreen({
     }
     const next = transform(active)
     if (next !== active) return commit(next)
+  }
+
+  function skipSeasonChallenge(active: Run): Run {
+    const simulatedGame = challengeGame(active)
+    if (!simulatedGame) return active
+    const field = scoreField(active, simulatedGame, undefined, commerce.premiumGames)
+    const result = resolveChallenge(
+      active,
+      commandToken(active),
+      field,
+      simulatedGame.key,
+      simulatedGame.publicResults,
+      active.phase === 'final-challenge' && simulatedGame.key === 'chainOfGreed'
+        ? simulateSharedChainBank(active, simulatedGame)
+        : undefined,
+      false,
+      active.prizeRulesVersion === 2
+        ? collectChallengePrizeEvidence(active, simulatedGame, undefined, commerce.premiumGames)
+        : undefined
+    )
+    return bankChallengePrize(result, commandToken(result))
   }
 
   async function simulateQa(advance: QaAdvance | 'replay-ending') {
@@ -1520,8 +1606,11 @@ export default function BetrayalsScreen({
       const { simulateCastleQa } = await import('./castleQa')
       if (current.current !== active || financialBusy.current || recharging.current)
         return 'The season changed. Try again.'
-      const next = simulateCastleQa(active, advance, (before, after) =>
-        presentationAfter(before, after, playNightFilm)
+      const next = simulateCastleQa(
+        active,
+        advance,
+        (before, after) => presentationAfter(before, after, playNightFilm),
+        skipSeasonChallenge
       )
       if (!next) return 'This season could not reach the selected point. Your save is unchanged.'
       const saved = await commit(next, false, true, active)
@@ -1537,8 +1626,11 @@ export default function BetrayalsScreen({
     const { simulateCastleQa } = await import('./castleQa')
     const active = current.current
     if (!active || active !== run) return
-    const next = simulateCastleQa(active, 'final-challenge', (before, after) =>
-      presentationAfter(before, after, playNightFilm)
+    const next = simulateCastleQa(
+      active,
+      'final-challenge',
+      (before, after) => presentationAfter(before, after, playNightFilm),
+      skipSeasonChallenge
     )
     if (next && (await commit(next, false, true, active))) return
     setSpectatorSkipNotice(active.id)
@@ -1648,17 +1740,38 @@ export default function BetrayalsScreen({
           scoreField(
             active,
             game,
-            score === undefined ? undefined : { score, tieBreak, completion }
+            score === undefined ? undefined : { score, tieBreak, completion },
+            completion?.prizeEvidence?.vip ?? commerce.premiumGames
           ),
           game.key,
           game.publicResults,
           active.phase === 'final-challenge' && game.key === 'chainOfGreed'
-            ? (score ?? 0)
+            ? (score ??
+                (active.prizeRulesVersion === 2 ? simulateSharedChainBank(active, game) : 0))
             : undefined,
-          voluntaryForfeit
+          voluntaryForfeit,
+          active.prizeRulesVersion === 2
+            ? collectChallengePrizeEvidence(active, game, completion, commerce.premiumGames)
+            : undefined
         )
       )) ?? false
     )
+  }
+
+  function bankPrize() {
+    const active = current.current
+    if (
+      !active?.pendingChallengePrize ||
+      active !== run ||
+      active.pendingChallengePrize.id !== prize?.id
+    )
+      return
+    const next = bankChallengePrize(active, token)
+    if (next === active) return
+    if (playNightFilm && active.pendingChallengePrize.amount > 0) {
+      setBanking({ runId: active.id, prize: active.pendingChallengePrize })
+    }
+    void commit(next)
   }
 
   function saveEnergyForSafety() {
@@ -1669,14 +1782,20 @@ export default function BetrayalsScreen({
       return resolveChallenge(
         prepared,
         commandToken(prepared),
-        scoreField(prepared, game),
+        scoreField(prepared, game, undefined, commerce.premiumGames),
         game.key,
-        game.publicResults
+        game.publicResults,
+        undefined,
+        false,
+        prepared.prizeRulesVersion === 2
+          ? collectChallengePrizeEvidence(prepared, game, undefined, commerce.premiumGames)
+          : undefined
       )
     })
   }
 
   const tutorialAvailable =
+    !prize &&
     utilities.preferences.tutorialOn &&
     participating &&
     !playtestRun &&
@@ -1712,6 +1831,8 @@ export default function BetrayalsScreen({
           key={run.id + ':' + run.revision}
           title={stageTitle}
           game={game}
+          prizePhase={run.prizeRulesVersion === 2 ? stage : undefined}
+          loyalSweep={Boolean(run.loyalSweep)}
           recoveringResult={Boolean(readChallengeRewind(challengeRewindKey(run, game)))}
           premiumGames={commerce.premiumGames}
           motion={motion}
@@ -1740,6 +1861,7 @@ export default function BetrayalsScreen({
 
   let message: ReactNode = null
   let detail: ReactNode = null
+  let spectatorRules: ReactNode = null
   let play: NonNullable<BetrayalsDockProps['play']>
   const outcome = run.lastTable
   const tableExit = outcome
@@ -1871,6 +1993,33 @@ export default function BetrayalsScreen({
                 .filter(Boolean)
                 .join(' ')
             : 'The winner is safe at the Round Table and at Night.'
+      if (
+        !prize &&
+        !canPlay &&
+        stage !== 'final-challenge' &&
+        game &&
+        run.prizeRulesVersion === 2
+      ) {
+        const rule = getChallengePrizeRule(
+          game.key,
+          stage,
+          Boolean(run.loyalSweep),
+          commerce.premiumGames
+        )
+        if (rule) {
+          spectatorRules = (
+            <SpectatorChallengeRules game={game} rule={rule} premiumGames={commerce.premiumGames} />
+          )
+          detail = (
+            <>
+              {typeof detail === 'string' ? t(detail) : detail}
+              <p>
+                <ChallengePrizeAmount rule={rule} />
+              </p>
+            </>
+          )
+        }
+      }
       play =
         canPlay || stage === 'final-challenge'
           ? {
@@ -2689,12 +2838,13 @@ export default function BetrayalsScreen({
             : undefined
         }
         inert={
-          (Boolean(cue) && !forestBroadcast) ||
-          Boolean(forestOverlay) ||
-          discussionVisible ||
-          showConclaveDialog ||
-          (Boolean(run.pendingAdBreak) && !(cue && forestBroadcast)) ||
-          adBreak.active
+          !prize &&
+          ((Boolean(cue) && !forestBroadcast) ||
+            Boolean(forestOverlay) ||
+            discussionVisible ||
+            showConclaveDialog ||
+            (Boolean(run.pendingAdBreak) && !(cue && forestBroadcast)) ||
+            adBreak.active)
         }
       >
         <div className="betrayals-room" aria-hidden="true">
@@ -2728,6 +2878,7 @@ export default function BetrayalsScreen({
               </div>
               <div
                 className="betrayals-phase-strip__tools"
+                inert={Boolean(prize)}
                 role="group"
                 aria-label={t('Season shortcuts')}
               >
@@ -2784,11 +2935,23 @@ export default function BetrayalsScreen({
 
           <BetrayalsBroadcast
             title={
-              conclave?.sealed ? 'The Sealed Ballot' : conclaveChoice ? 'The Conclave' : stageTitle
+              prize
+                ? stageTitle
+                : conclave?.sealed
+                  ? 'The Sealed Ballot'
+                  : conclaveChoice
+                    ? 'The Conclave'
+                    : stageTitle
             }
-            message={message}
+            message={
+              prize ? (
+                <ChallengePrizeResult key={prize.id} receipt={prize} banked={prizeBanked} />
+              ) : (
+                message
+              )
+            }
             detail={
-              forestBallot ? undefined : requiredReply && !cue ? (
+              prize ? undefined : forestBallot ? undefined : requiredReply && !cue ? (
                 <>
                   {typeof detail === 'string' ? t(detail) : detail}
                   <p>{t('Reply in the Inbox to continue')}</p>
@@ -2798,13 +2961,16 @@ export default function BetrayalsScreen({
               )
             }
             interactive={Boolean(
-              tableFeed || nightPower || dayPower || tablePower || conclave?.alphaAvailable
+              prize || tableFeed || nightPower || dayPower || tablePower || conclave?.alphaAvailable
             )}
             controlsRef={
-              !cue && (counting || stage === 'cocktail') ? setVoteActionsTarget : undefined
+              !prize && !cue && (counting || stage === 'cocktail')
+                ? setVoteActionsTarget
+                : undefined
             }
-            cueKey={run.id + ':' + run.day + ':' + stage + ':' + beat}
+            cueKey={prize?.id ?? run.id + ':' + run.day + ':' + stage + ':' + beat}
             notices={
+              !prize &&
               !cue &&
               !discussionVisible &&
               !showConclaveDialog &&
@@ -2817,6 +2983,7 @@ export default function BetrayalsScreen({
             mode={broadcastMode}
             art={artBase + scene + '.jpg'}
             opener={
+              !prize &&
               openWeather && (
                 <DawnWeather
                   key={[run.id, run.day, stage].join(':')}
@@ -2845,17 +3012,27 @@ export default function BetrayalsScreen({
                 <strong>{activeCast.length}</strong>/{view.seats.length} {t('left')}
               </span>
             </span>
-            <span className="betrayals-status__pot">
+            <span className="betrayals-status__pot" data-prize-banked={prizeBanked || undefined}>
               <svg viewBox="0 0 20 20" aria-hidden="true">
                 <path d="M5 6h10l3 4-8 7-8-7zm0 0 2.5 4L10 17m5-11-2.5 4-2.5 7M2 10h16M10 2v1" />
               </svg>
-              <strong>{run.pot.toLocaleString()}</strong> {t('pot')}
+              <strong>{run.pot.toLocaleString(language)}</strong> {t('pot')}
+              {prizeBanked && prize && (
+                <span className="betrayals-status__prize-credit" aria-hidden="true">
+                  +{prize.amount.toLocaleString(language)}
+                </span>
+              )}
             </span>
           </div>
 
-          <section ref={rosterSection} className="betrayals-cast" aria-label={t('Cast seats')}>
+          <section
+            ref={rosterSection}
+            className="betrayals-cast"
+            aria-label={t('Cast seats')}
+            inert={Boolean(prize)}
+          >
             <Roster
-              view={view}
+              view={prize?.phase === 'safety' ? { ...view, knownNightShieldIds: [] } : view}
               selectedId={browsingCast ? undefined : selected}
               selectedIds={columbusChoice ? columbusIds : undefined}
               onOpenProfile={
@@ -2952,30 +3129,39 @@ export default function BetrayalsScreen({
 
         <BetrayalsDock
           play={
-            requiredReply
+            prize
               ? {
-                  ...play,
-                  disabled: true,
-                  label: 'Reply in the Inbox to continue',
-                  actionText: undefined,
+                  label: 'Play: bank the challenge prize',
+                  actionText: 'Play',
+                  onClick: bankPrize,
+                  disabled: prizeBanked,
                 }
-              : votingOnCastleTV && canChooseFire
-                ? undefined
-                : {
+              : requiredReply
+                ? {
                     ...play,
-                    onClick: () => {
-                      utilities.playEffect('ui:risk_wheel_click', 0.5)
-                      play.onClick()
-                    },
-                    disabled: play.disabled || Boolean(pendingPaidNightShieldPurchase(run)),
+                    disabled: true,
+                    label: 'Reply in the Inbox to continue',
+                    actionText: undefined,
                   }
+                : votingOnCastleTV && canChooseFire
+                  ? undefined
+                  : {
+                      ...play,
+                      onClick: () => {
+                        utilities.playEffect('ui:risk_wheel_click', 0.5)
+                        play.onClick()
+                      },
+                      disabled: play.disabled || Boolean(pendingPaidNightShieldPurchase(run)),
+                    }
           }
           utility={
-            finaleActions ||
-            recruitmentOffer ||
-            showSpectatorSkip ||
-            (votingOnCastleTV && canChooseFire) ? (
+            prize ? undefined : spectatorRules ||
+              finaleActions ||
+              recruitmentOffer ||
+              showSpectatorSkip ||
+              (votingOnCastleTV && canChooseFire) ? (
               <>
+                {spectatorRules}
                 {finaleActions}
                 {votingOnCastleTV && canChooseFire && (
                   <div className="betrayals-on-air__actions" role="group" aria-label="Finale vote">
@@ -3041,16 +3227,16 @@ export default function BetrayalsScreen({
           social={{
             onClick: () => openSocial(),
             active: socialOpen,
-            disabled: atRoundTable || !participating || quietDay,
+            disabled: Boolean(prize) || atRoundTable || !participating || quietDay,
             count: canSocialize ? socialResources.energy : undefined,
           }}
           incoming={{
             onClick: openIncoming,
             active: incomingOpen,
-            disabled: atRoundTable,
-            count: pendingIncoming.length,
-            unread: unreadIncoming.length,
-            replyRequired: requiredReply,
+            disabled: Boolean(prize) || atRoundTable,
+            count: prize ? 0 : pendingIncoming.length,
+            unread: prize ? 0 : unreadIncoming.length,
+            replyRequired: !prize && requiredReply,
             attentionKey: run.id + ':' + run.day + ':' + stage,
           }}
           settings={{
@@ -3062,7 +3248,7 @@ export default function BetrayalsScreen({
           }}
         />
 
-        {socialOpen && !atRoundTable && (
+        {!prize && socialOpen && !atRoundTable && (
           <BetrayalsSocialPanel
             key={run.id}
             actorId={run.humanId}
@@ -3162,7 +3348,7 @@ export default function BetrayalsScreen({
             }}
           />
         )}
-        {incomingOpen && !atRoundTable && (
+        {!prize && incomingOpen && !atRoundTable && (
           <BetrayalsIncomingInteractions
             interactions={incoming}
             resources={socialResources}
@@ -3250,7 +3436,7 @@ export default function BetrayalsScreen({
           onFinishFilm={sealedIntro ? () => setSeenSealedIntro(conclaveKey) : finishCue}
         />
       )}
-      {discussion && !cue && (
+      {!prize && discussion && !cue && (
         <RoundTableDiscussion
           key={discussionKey}
           run={run}

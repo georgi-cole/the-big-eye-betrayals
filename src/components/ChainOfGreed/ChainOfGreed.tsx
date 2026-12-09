@@ -9,6 +9,10 @@ import { useTranslate } from '../../i18n'
 import type { GenericMinigameProps } from '../../minigames/reactComponents'
 import {
   applyRoundReset,
+  STANDARD_ROUND_COUNT,
+  getSharedRoundDurationMs,
+  simulateFinalAiWindow,
+  soloRoundPrizeFraction,
   buildAiVoteRecords,
   buildFinalRawResults,
   buildChainOfGreedStandings,
@@ -19,7 +23,6 @@ import {
   createChainOfGreedRng,
   createInitialChainState,
   decideAiAction,
-  decideSoloRushMove,
   FINAL_ROUND_DURATION_MS,
   formatInfluence,
   getNextNumberOdds,
@@ -64,20 +67,6 @@ type Phase =
 
 type TurnPhaseKind = 'standard' | 'semifinal' | 'final'
 type GameMode = 'shared' | 'solo'
-const SHARED_CHAIN_TOTAL_DURATION_MS = 5 * 60 * 1000
-
-function getSharedRoundDurationMs(startingPlayers: number, activePlayers: number) {
-  let expectedPlayers = startingPlayers
-  let plannedTurns = 0
-  for (let round = 1; round <= STANDARD_ROUND_COUNT && expectedPlayers > 2; round += 1) {
-    plannedTurns += getStandardRoundTurnCap(expectedPlayers)
-    expectedPlayers -= getStandardRoundEliminationCount(startingPlayers, round, expectedPlayers)
-  }
-  if (plannedTurns === 0) return SHARED_CHAIN_TOTAL_DURATION_MS
-  return Math.round(
-    (SHARED_CHAIN_TOTAL_DURATION_MS * getStandardRoundTurnCap(activePlayers)) / plannedTurns
-  )
-}
 type TurnPipelineStage =
   | 'decision'
   | 'reveal'
@@ -92,6 +81,7 @@ interface ChainOfGreedState {
   players: ChainOfGreedPlayerState[]
   startingCount: number
   roundNumber: number
+  soloPrizeRounds?: number[]
   securedTotal: number
   roundSecured: number
   chain: ChainOfGreedChainState
@@ -224,7 +214,6 @@ const FAST_FINAL_BANK_PIPELINE_DURATIONS: Record<TurnPipelineStage, number> = {
   settle: 120,
 }
 
-const STANDARD_ROUND_COUNT = 5
 const ROUND_INTRO_DURATION_MS = 1_500
 const SKIP_TO_RESULTS_STEP_MS = 8
 
@@ -287,112 +276,6 @@ function getPlayerTurnMessage(players: ChainOfGreedPlayerState[], turnOrder: str
 function getTurnOrderPlayerId(turnOrder: string[], turnIndex: number) {
   if (turnOrder.length === 0) return null
   return turnOrder[turnIndex % turnOrder.length] ?? null
-}
-
-interface SimulatedFinalAiRound {
-  chain: ChainOfGreedChainState
-  score: number
-  mistakes: number
-  correct: number
-  banks: number
-  recovered: number
-  lost: number
-  safetyAvailable: boolean
-  immunityEarned: boolean
-}
-
-function simulateFinalAiWindow(
-  aiPlayer: ChainOfGreedPlayerState,
-  startChain: ChainOfGreedChainState,
-  startScore: number,
-  durationMs: number,
-  activePlayers: ChainOfGreedPlayerState[],
-  rng: () => number,
-  allowPawn: boolean,
-  aiCapability = 1
-): SimulatedFinalAiRound {
-  let chain = startChain
-  let score = startScore
-  let mistakes = 0
-  let correct = 0
-  let banks = 0
-  let recovered = 0
-  let lost = 0
-  let safetyAvailable = aiPlayer.safetyAvailable
-  let immunityEarned = false
-  let virtualTimeRemaining = durationMs
-  let bankAvailableForSim = true
-  let actionCount = 0
-
-  const actionLimit = allowPawn ? 27 : 20
-  while (virtualTimeRemaining > 0 && actionCount < actionLimit) {
-    const remainingDecisions = Math.max(1, Math.floor(virtualTimeRemaining / 3_600))
-    const soloMove: ReturnType<typeof decideSoloRushMove> | null = allowPawn
-      ? decideSoloRushMove(
-          aiPlayer,
-          chain,
-          score,
-          bankAvailableForSim,
-          virtualTimeRemaining / 1_000
-        )
-      : null
-    const choice: ChainAction =
-      soloMove?.choice ??
-      decideAiAction({
-        aiCapability,
-        player: aiPlayer,
-        chain,
-        remainingTurns: remainingDecisions,
-        phase: 'final',
-        activePlayers,
-        playerScore: score,
-        bankAvailable: bankAvailableForSim,
-      })
-    const pawnStake = soloMove?.pawnStake ?? 0
-    const useSafety =
-      pawnStake === 0 && safetyAvailable && shouldAiUseSafety(aiPlayer, chain, choice)
-    const resolution = resolveChainAction(choice, chain, rng, useSafety)
-    score =
-      pawnStake > 0
-        ? resolvePawnedRoundBank(
-            score,
-            pawnStake,
-            Boolean(resolution.wasCorrect),
-            resolution.individualDelta
-          )
-        : score + resolution.individualDelta
-    mistakes += resolution.wasCorrect === false ? 1 : 0
-    correct += resolution.wasCorrect === true ? 1 : 0
-    banks += choice === 'bank' ? 1 : 0
-    recovered += resolution.recoveredDelta
-    lost += resolution.lostAmount
-    safetyAvailable = resolution.safetyUsed ? false : safetyAvailable
-    chain = resolution.updatedChain
-    if (resolution.wasCorrect && resolution.updatedChain.step >= CHAIN_LADDER.length) {
-      immunityEarned = true
-    }
-    bankAvailableForSim = choice !== 'bank'
-    const thinkingTime =
-      choice === 'bank'
-        ? 650 + rng() * 650
-        : allowPawn
-          ? 1_450 + rng() * 1_600
-          : 1_800 + rng() * 2_400
-    virtualTimeRemaining -= thinkingTime
-    actionCount += 1
-  }
-
-  return {
-    chain,
-    score,
-    mistakes,
-    correct,
-    banks,
-    recovered,
-    lost,
-    safetyAvailable,
-    immunityEarned,
-  }
 }
 
 function getActionVerb(choice: ChainAction) {
@@ -1465,6 +1348,10 @@ export default function ChainOfGreed(
       phase: isFinalRound ? 'finalResult' : 'eliminationReveal',
       finalScores: nextScores,
       finalChains: nextChains,
+      soloPrizeRounds: [
+        ...(state.soloPrizeRounds ?? []),
+        soloRoundPrizeFraction(state.finalOrder.map((id) => nextScores[id] ?? 0)),
+      ],
       soloImmunityIds: [...nextImmuneIds],
       winnerIds: ranking.winnerIds,
       eliminatedThisStep: eliminatedIds,
@@ -1657,6 +1544,15 @@ export default function ChainOfGreed(
           state.gameMode
         ),
         authoritativeWinnerId: winnerId,
+        ...(props.soloRushOnly
+          ? {
+              prizeEvidence: {
+                group:
+                  (state.soloPrizeRounds ?? []).reduce((sum, fraction) => sum + fraction, 0) /
+                  SOLO_RUSH_ROUND_COUNT,
+              },
+            }
+          : {}),
         ...(winnerIds.length > 1 ? { authoritativeWinnerIds: winnerIds } : {}),
         rawValue,
         rawResults,
@@ -2513,7 +2409,7 @@ export default function ChainOfGreed(
                   <span className="chain-of-greed__mode-option-index">02</span>
                   <strong>{localize('Solo Rush')}</strong>
                   <small>
-                    {localize('Build your bank, risk it to double it, and survive four rounds.')}
+                    {localize('Build your bank, risk it to double it, and survive three rounds.')}
                   </small>
                   <span className="chain-of-greed__mode-option-cta">
                     {selectedModePreview === 'solo'
@@ -3620,7 +3516,7 @@ export default function ChainOfGreed(
                       })
               }
             >
-              {localize(props.finaleTeamRound ? 'Enter the Dark Forest' : 'Proceed to Vote')}
+              {localize(props.finaleTeamRound ? 'Continue' : 'Proceed to Vote')}
             </button>
           </div>
         </div>

@@ -55,7 +55,9 @@ describe('ChainOfGreed component', () => {
     ).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Start round' }))
     act(() => vi.advanceTimersByTime(300_000))
-    fireEvent.click(screen.getByRole('button', { name: 'Enter the Dark Forest' }))
+    expect(screen.getByText('The team bank is sealed.')).toBeVisible()
+    expect(onFinish).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
     expect(onFinish).toHaveBeenCalledExactlyOnceWith(0, undefined, {
       rawValue: 0,
       rawResults: { human: 0, mira: 0, alex: 0, nina: 0, sasha: 0 },

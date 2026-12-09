@@ -93,6 +93,26 @@ describe('Betrayals wallet persistence boundary', () => {
     expect(persistence.flush).toHaveBeenCalledTimes(2)
   })
 
+  it('keeps an outstanding season share retryable if the balance has no room for it yet', async () => {
+    const { wallet, state } = setup(Number.MAX_SAFE_INTEGER - reward.amount)
+    const share: BetrayalsRewardEvent = {
+      id: 'betrayals:season:reward:season-winner',
+      day: 1,
+      ordinal: 1,
+      code: 'season-winner',
+      amount: 3000,
+      label: 'Season pot share',
+    }
+    expect(await wallet.claimRewards([reward, share])).toBe(false)
+    expect(state().profiles[0].betrayalsWalletTransactionIds).toEqual([reward.id])
+    expect(await wallet.spend(shieldId, share.amount, 'Night Shield')).toBe('paid')
+    expect(await wallet.claimRewards([reward, share])).toBe(true)
+    expect(state().profiles[0].eyeoleans).toBe(Number.MAX_SAFE_INTEGER)
+    expect(state().profiles[0].eyeoleanTransactions?.filter((t) => t.id === share.id)).toHaveLength(
+      1
+    )
+  })
+
   it('returns paid for an existing debit without requiring the original balance again', async () => {
     const { wallet, state } = setup(3500)
     expect(await wallet.spend(shieldId, 3000, 'Night Shield')).toBe('paid')

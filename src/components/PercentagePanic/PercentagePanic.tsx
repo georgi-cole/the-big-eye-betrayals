@@ -16,6 +16,7 @@ import {
   choosePercentageDuelOrder,
   createPercentagePanic,
   percentagePanicLastPlaceIds,
+  percentagePanicPrizeEvidence,
   percentagePanicRankedGroups,
   percentagePanicRankedIds,
   pickAiDuelGuess,
@@ -294,6 +295,7 @@ export default function PercentagePanic({
           ),
           authoritativeRankedIds: percentagePanicRankedIds(state),
           rawResults: { ...state.scores },
+          prizeEvidence: percentagePanicPrizeEvidence(state),
           rawValue: state.humanId ? state.scores[state.humanId] : 0,
         }
       : null

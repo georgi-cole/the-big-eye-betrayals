@@ -290,7 +290,7 @@ function HandbookSpecials() {
         </p>
         <p>
           {t(
-            'Your Eyeros go to your Wallet. The surviving winners share the season pot. On Home, choose Save for later to resume this season or Abandon the castle to end it. A new season starts at Day 1.'
+            'Winning a new season credits your share of the pot to your Wallet in Eyeros. Challenge and survival rewards are paid separately. On Home, choose Save for later to resume or Abandon the castle to end your season.'
           )}
         </p>
       </section>
@@ -395,7 +395,7 @@ function HandbookChapter({ chapter }: { chapter: (typeof chapters)[number]['key'
         </p>
         <p>
           {t(
-            'The Immunity Challenge can protect you from banishment and the Conclave. The Safety Challenge offers Night Shields. Your performances help build the shared pot.'
+            'Immunity can protect you from banishment and the Conclave. Safety awards Night Shields. Before the challenge, open More details under the prize to see how the cast earns Eyeros. After the results, press Continue to reveal the prize on TV, then Play to add it to the pot.'
           )}
         </p>
         <p>

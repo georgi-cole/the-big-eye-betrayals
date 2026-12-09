@@ -2,6 +2,7 @@ import { challengeRng, pickWeighted, shuffle } from '../shared'
 
 export const STARTING_FLAMES = 3
 export const BALLOT_LIMIT = 8
+const OPENING_BALLOTS = 3
 
 type Flames = Record<string, number>
 type Votes = Record<string, string>
@@ -214,6 +215,15 @@ export function resolveLastLightBallot({
   }
 }
 
+/** Donations conserve the original flames. Freeze this balance before later ballots and dice. */
+export function openingFlameShare(ballot: LastLightBallot, previous: number): number {
+  if (ballot.round > OPENING_BALLOTS) return previous
+  const flames = Object.values(ballot.flames)
+  return flames.length
+    ? flames.reduce((sum, count) => sum + count, 0) / (flames.length * STARTING_FLAMES)
+    : 0
+}
+
 export function evaluateLastLightBallot(ballot: LastLightBallot): BallotResult {
   const active = getActivePlayers(ballot.flames)
   if (active.length === 1) return { kind: 'winner', winnerId: active[0] }
@@ -301,12 +311,17 @@ export function runLastLightSimulation({
   participants: readonly string[]
   seed?: number
   preference?: (from: string, to: string) => number
-}): { rankedGroups: string[][]; rawResults: Record<string, number> } {
+}) {
   let flames = initialFlames(participants)
   const eliminations: string[][] = []
   let previousVotes: Votes = {}
+  let preserved = 0
   if (participants.length < 2) {
-    return { rankedGroups: participants.map((id) => [id]), rawResults: flames }
+    return {
+      rankedGroups: participants.map((id) => [id]),
+      rawResults: flames,
+      prizeEvidence: { group: preserved },
+    }
   }
 
   for (let round = 1; ; round += 1) {
@@ -319,6 +334,7 @@ export function runLastLightSimulation({
       preference,
     })
     const ballot = resolveLastLightBallot({ flames, selections, previousVotes, round, seed })
+    preserved = openingFlameShare(ballot, preserved)
     flames = ballot.flames
     previousVotes = ballot.votes
     if (ballot.eliminated.length) eliminations.push(ballot.eliminated)
@@ -335,6 +351,10 @@ export function runLastLightSimulation({
         winnerId = rollLastLightDie(picks, rollIndex, round, seed).winnerId
       }
     }
-    return { rankedGroups: rankLastLight(winnerId, flames, eliminations), rawResults: flames }
+    return {
+      rankedGroups: rankLastLight(winnerId, flames, eliminations),
+      rawResults: flames,
+      prizeEvidence: { group: preserved },
+    }
   }
 }

@@ -18,6 +18,7 @@ import {
   createTournament,
   EXTRA_LIFE_COST,
   finalStandings,
+  rpsPrizeEvidence,
   HANDS,
   MIN_WAGER,
   playShowdown,
@@ -583,8 +584,12 @@ export default function RockPaperScissors(props: GenericMinigameProps) {
       ahead += group.length
     }
     const completion = buildChallengeCompletion(groups, scores, humanId)
-    return { rawValue: completion.rawValue ?? 0, partial: false, completion }
-  }, [groups, humanId, players.length])
+    return {
+      rawValue: completion.rawValue ?? 0,
+      partial: false,
+      completion: { ...completion, prizeEvidence: rpsPrizeEvidence(game) },
+    }
+  }, [game, groups, humanId, players.length])
   useCompetitionResultCheckpoint(result)
   useEffect(() => {
     if (result) playSound('success')

@@ -21,6 +21,7 @@ export type Abyss = {
   round: number
   roundScores: Scores
   finalScores: Scores
+  securedRoundShares: number
   spins: number
   calls: number
   playoff: string[]
@@ -43,6 +44,7 @@ export function startAbyss(ids: string[], seed: number, human?: string): Abyss {
     round: 1,
     roundScores: zeroScores(ids),
     finalScores: zeroScores(ids),
+    securedRoundShares: 0,
     spins: 0,
     calls: 0,
     playoff: [],
@@ -105,6 +107,13 @@ export function spinAbyss(state: Abyss): Abyss {
   return stop || next.spins >= MAX_SPINS_PER_TURN ? finishSpins(next) : next
 }
 
+const SECURED_TARGET_PER_PLAYER = 250
+
+export function abyssPrizeEvidence(state: Abyss) {
+  const rounds = state.active.length + state.eliminated.length - 1
+  return { group: rounds > 0 ? state.securedRoundShares / rounds : 0 }
+}
+
 export function settleHandoffs(state: Abyss, preference: Preference, target?: string): Abyss {
   if (state.phase !== 'handoff') return state
   const scores = zeroScores(state.active)
@@ -125,6 +134,12 @@ export function settleHandoffs(state: Abyss, preference: Preference, target?: st
     return { from: actor, to: recipient, amount: cents / 100 }
   })
   for (const id of state.active) scores[id] /= 100
+  const lockedNet =
+    transfers.reduce((sum, transfer) => sum + Math.round(transfer.amount * 100), 0) / 100
+  const secured = Math.min(
+    1,
+    Math.max(0, lockedNet / (SECURED_TARGET_PER_PLAYER * state.active.length))
+  )
   const lowest = Math.min(...Object.values(scores))
   const tied = state.active.filter((id) => scores[id] === lowest)
   return {
@@ -132,6 +147,7 @@ export function settleHandoffs(state: Abyss, preference: Preference, target?: st
     phase: 'verdict',
     roundScores: scores,
     finalScores: { ...state.finalScores, ...scores },
+    securedRoundShares: state.securedRoundShares + secured,
     transfers,
     landed: undefined,
     playoff: tied.length > 1 ? tied : [],

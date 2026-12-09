@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { eligibleChallengeGames } from '../../src/betrayals/challengeRotation'
+import { getAllGames } from '../../src/minigames/registryBase'
 import type { Run } from '../../src/betrayals/run'
 import { readDurableItem, writeDurableItem } from './support/test'
 
@@ -53,6 +53,37 @@ async function startSeason(page: Page) {
   const intro = page.getByRole('main', { name: 'Season intro' })
   await expect(intro).toHaveAttribute('data-cut', 'compact')
   await intro.getByRole('button', { name: 'Skip season intro' }).click()
+}
+
+async function startWallChallenge(page: Page) {
+  await startSeason(page)
+  await expect(page.getByRole('heading', { name: 'Your role' })).toBeVisible()
+  const profileId = await page.evaluate(() => {
+    const profiles = localStorage.getItem('bbmobilenew:profiles:v1')
+    return profiles ? JSON.parse(profiles).activeProfileId : null
+  })
+  if (!profileId) throw new Error('Betrayals profile could not be opened')
+  const saveKey = `big-eye:betrayals:season:profile-${profileId}`
+  const saved = await readDurableItem(page, saveKey)
+  if (!saved) throw new Error('Betrayals season could not be restored')
+  const run: Run = {
+    ...(JSON.parse(saved) as Run),
+    day: 4,
+    phase: 'immunity',
+    dayFlow: { day: 4, castleDay: true },
+  }
+  run.challengeHistory = getAllGames()
+    .map(({ key }) => key)
+    .filter((key) => key !== 'holdWall')
+  await writeDurableItem(page, saveKey, JSON.stringify(run))
+  await page.reload()
+  const continueSeason = page.getByRole('button', { name: 'Continue season' })
+  const playWall = page.getByRole('button', { name: 'Play Hold the Wall' })
+  await expect(continueSeason.or(playWall)).toBeVisible()
+  if (await continueSeason.isVisible()) await continueSeason.click()
+  const skipTutorial = page.getByRole('button', { name: 'Skip tutorial' })
+  if (await skipTutorial.isVisible()) await skipTutorial.click()
+  await playWall.click()
 }
 
 for (const { width, height, topInset, bottomInset } of [
@@ -240,34 +271,7 @@ test('Betrayals fits Inbox replies and starts Majority Rules on a short phone', 
 })
 
 test('Betrayals fits the full playable Wall from Day 4 on a short phone', async ({ page }) => {
-  await startSeason(page)
-  await expect(page.getByRole('heading', { name: 'Your role' })).toBeVisible()
-  const profileId = await page.evaluate(() => {
-    const profiles = localStorage.getItem('bbmobilenew:profiles:v1')
-    return profiles ? JSON.parse(profiles).activeProfileId : null
-  })
-  if (!profileId) throw new Error('Betrayals profile could not be opened')
-  const saveKey = `big-eye:betrayals:season:profile-${profileId}`
-  const saved = await readDurableItem(page, saveKey)
-  if (!saved) throw new Error('Betrayals season could not be restored')
-  const run: Run = {
-    ...(JSON.parse(saved) as Run),
-    day: 4,
-    phase: 'immunity',
-    dayFlow: { day: 4, castleDay: true },
-  }
-  run.challengeHistory = eligibleChallengeGames(run)
-    .map(({ key }) => key)
-    .filter((key) => key !== 'holdWall')
-  await writeDurableItem(page, saveKey, JSON.stringify(run))
-  await page.reload()
-  const continueSeason = page.getByRole('button', { name: 'Continue season' })
-  const playWall = page.getByRole('button', { name: 'Play Hold the Wall' })
-  await expect(continueSeason.or(playWall)).toBeVisible()
-  if (await continueSeason.isVisible()) await continueSeason.click()
-  const skipTutorial = page.getByRole('button', { name: 'Skip tutorial' })
-  if (await skipTutorial.isVisible()) await skipTutorial.click()
-  await playWall.click()
+  await startWallChallenge(page)
   await page.setViewportSize({ width: 320, height: 500 })
   await page.addStyleTag({
     content: ':root { --app-safe-area-top-fallback: 47px; --safe-area-inset-bottom: 34px; }',
@@ -310,4 +314,67 @@ test('Betrayals fits the full playable Wall from Day 4 on a short phone', async 
   }
   await expect(page.getByTestId('htw-spectating')).toBeInViewport()
   await expect(page.getByRole('button', { name: 'Fast-forward 5x' })).toBeInViewport()
+})
+
+test('shows the Wall results before the prize and banks exactly once across reloads', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await startWallChallenge(page)
+  const dock = page.getByRole('navigation', { name: 'Season actions' })
+  const brief = page.getByRole('region', { name: 'Challenge prize' })
+  const description = brief.getByText('The group can earn three payments by staying on the wall.')
+  const toggle = brief.getByLabel('More details about prize conditions')
+  await expect(brief.getByRole('heading', { name: 'Up to 1,000 Eyeros for the pot' })).toBeVisible()
+  await expect(toggle).toBeVisible()
+  await expect(description).toBeHidden()
+  await toggle.click()
+  await expect(description).toBeVisible()
+  await expect(brief.getByText(/35 seconds/)).toBeVisible()
+  await toggle.click()
+  await expect(description).toBeHidden()
+  await page.getByRole('button', { name: 'Start competition' }).click()
+  const wall = page.getByTestId('htw-wall')
+  await expect(wall).toBeVisible({ timeout: 12_000 })
+  // Release after taking an active grip and watch the field complete its real timers.
+  const handle = (await wall.locator('.htw-wall__hold-zone').boundingBox())!
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2)
+  await page.mouse.down()
+  await expect(wall).toHaveAttribute('aria-pressed', 'true')
+  await page.mouse.up()
+  await page.getByRole('button', { name: 'Fast-forward 5x' }).click()
+  const lastPlace = page.getByRole('dialog', { name: 'Last place', exact: true })
+  await expect(lastPlace).toBeVisible({ timeout: 45_000 })
+  await lastPlace.getByRole('button', { name: 'Keep this result', exact: true }).click()
+  const tv = page.getByRole('region', { name: 'Faux TV' })
+  const earned = tv.getByRole('status').filter({ hasText: /Eyeros earned for the season pot/ })
+  const results = page.getByRole('dialog', { name: 'Full Immunity' })
+  await expect(results).toBeVisible({ timeout: 45_000 })
+  await expect(earned).toHaveCount(0)
+  await page.reload()
+  await expect(results).toBeVisible()
+  await expect(earned).toHaveCount(0)
+  await results.getByRole('button', { name: 'Continue', exact: true }).click()
+  await expect(earned).toBeVisible()
+  await expect(results).toHaveCount(0)
+  await expect(tv.getByText('More details')).toHaveCount(0)
+  await expect(tv.getByText('Opening hold')).toHaveCount(0)
+  const message = await earned.innerText()
+  const amount = Number(message.replace(/[^0-9]/g, ''))
+  expect(amount).toBeGreaterThan(0)
+
+  const pot = page.locator('.betrayals-status__pot strong')
+  const readPot = async () => Number((await pot.innerText()).replace(/[^0-9]/g, ''))
+  const before = await readPot()
+  await page.reload()
+  await expect(earned).toHaveText(message)
+  expect(await readPot()).toBe(before)
+  const bank = dock.getByRole('button', { name: 'Play: bank the challenge prize' })
+  await bank.dblclick()
+  await expect(bank).toHaveCount(0, { timeout: 10_000 })
+  await expect.poll(readPot).toBe(before + amount)
+  await page.reload()
+  await expect(bank).toHaveCount(0)
+  await expect.poll(readPot).toBe(before + amount)
+  await expect(page.getByRole('region', { name: 'Faux TV' })).toContainText(/won Immunity/)
 })

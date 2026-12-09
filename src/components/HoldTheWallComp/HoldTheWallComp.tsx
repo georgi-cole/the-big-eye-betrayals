@@ -16,6 +16,11 @@ import { useEffect, useRef, useState, useCallback, useMemo, type CSSProperties }
 import type { ReactMinigameCompletion } from '../../minigames/competitionResult'
 import { useCompetitionResultCheckpoint } from '../../minigames/competitionResultContext'
 import { getVoxCompetitionTitle } from '../../features/twists/voxPopuli'
+import { useStore } from 'react-redux'
+import {
+  activeHoldTime,
+  holdTheWallPrizeMilestones,
+} from '../../features/holdTheWall/prizeEvidence'
 import { useAppDispatch, useAppSelector } from '../../store/hooks'
 import type { RootState } from '../../store/store'
 import {
@@ -171,6 +176,7 @@ export default function HoldTheWallComp({
   const bt = useBetrayalsGameplayText()
   const aiCapability = useSeasonAiCapability()
   const dispatch = useAppDispatch()
+  const store = useStore<RootState>()
   const htw = useAppSelector(
     (s: RootState) => (s as RootState & { holdTheWall: HoldTheWallState }).holdTheWall
   )
@@ -218,7 +224,8 @@ export default function HoldTheWallComp({
   // Track round start for the complete screen "last player standing after Xs" message
   const [roundStartKey, setRoundStartKey] = useState(0)
   const [narrativeMsg, setNarrativeMsg] = useState('Get ready to hold on for dear life…')
-  const startTimeRef = useRef<number | null>(null)
+  const holdClock = useRef({ updatedAt: 0, elapsed: 0, speed: 0 })
+  const [prizeMilestones, setPrizeMilestones] = useState<number[] | null>(null)
   const animFrameRef = useRef<number | null>(null)
   // Pointer-down and pointer-up can occur before React has committed the
   // isHolding state update. Keep the competition rule in a synchronous ref so
@@ -253,6 +260,35 @@ export default function HoldTheWallComp({
     Boolean(finalTwoAiId && humanId) &&
     !htw.dealOpportunityResolved
   const finalTwoDealWindowOpen = finalTwoDealEligible
+
+  const clockSpeed =
+    htw.status !== 'active' || finalTwoDealWindowOpen || finalTwoResumePending
+      ? 0
+      : fastForward && humanId && htw.droppedIds.includes(humanId)
+        ? SPECTATOR_FAST_FORWARD_SPEED
+        : 1
+  useEffect(() => {
+    const now = Date.now()
+    holdClock.current = {
+      updatedAt: now,
+      elapsed: activeHoldTime(holdClock.current, now),
+      speed: clockSpeed,
+    }
+  }, [clockSpeed])
+
+  // Record at the authoritative drop, even when React batches several eliminations into one render.
+  useEffect(() => {
+    const durations: number[] = []
+    return store.subscribe(() => {
+      const game = store.getState().holdTheWall
+      if (game.droppedIds.length <= durations.length) return
+      const time = activeHoldTime(holdClock.current, Date.now())
+      while (durations.length < game.droppedIds.length) durations.push(time)
+      if (game.status === 'complete') {
+        setPrizeMilestones(holdTheWallPrizeMilestones([...durations, time]))
+      }
+    })
+  }, [store])
 
   // ── Effects hook — subscribes to controller events ────────────────────────
   const { activeEffects, isAutoDropped } = useHoldTheWallEffects(controller, humanId)
@@ -315,7 +351,6 @@ export default function HoldTheWallComp({
   useEffect(() => {
     if (htw.status !== 'active') return
 
-    startTimeRef.current = Date.now()
     setFastForward(false)
     // Increment roundStartKey to restart the Hourglass animation on each new round
     setRoundStartKey((k) => k + 1)
@@ -368,14 +403,8 @@ export default function HoldTheWallComp({
   useEffect(() => {
     if (htw.status !== 'active') return
 
-    const startTime = startTimeRef.current ?? Date.now()
-    if (startTimeRef.current === null) {
-      startTimeRef.current = startTime
-    }
-
-    const elapsed = Date.now() - startTime
-    const humanDroppedForSpeed = humanId ? htw.droppedIds.includes(humanId) : false
-    const timerSpeed = fastForward && humanDroppedForSpeed ? SPECTATOR_FAST_FORWARD_SPEED : 1
+    if (!clockSpeed) return
+    const elapsed = activeHoldTime(holdClock.current, Date.now())
     const pressureSpeed =
       pressureTier === 'critical'
         ? 1.38
@@ -392,7 +421,7 @@ export default function HoldTheWallComp({
           () => {
             dispatch(dropPlayer(id))
           },
-          Math.max(0, (dropAtMs - elapsed) / (timerSpeed * pressureSpeed))
+          Math.max(0, (dropAtMs - elapsed) / (clockSpeed * pressureSpeed))
         )
       )
 
@@ -401,7 +430,7 @@ export default function HoldTheWallComp({
     }
   }, [
     dispatch,
-    fastForward,
+    clockSpeed,
     finalTwoAiId,
     htw.aiDropSchedule,
     htw.droppedIds,
@@ -502,9 +531,7 @@ export default function HoldTheWallComp({
     if (htw.status !== 'active') return
 
     const tick = () => {
-      if (startTimeRef.current !== null) {
-        setElapsedMs(Date.now() - startTimeRef.current)
-      }
+      setElapsedMs(activeHoldTime(holdClock.current, Date.now()))
       animFrameRef.current = requestAnimationFrame(tick)
     }
     animFrameRef.current = requestAnimationFrame(tick)
@@ -520,42 +547,30 @@ export default function HoldTheWallComp({
     dispatch(resolveHoldTheWallOutcome())
   }, [htw.status, htw.outcomeResolved, dispatch, onComplete])
 
-  // ── Notify parent after a short delay so the winner screen is visible ─────
-  useEffect(() => {
-    if (htw.status !== 'complete') return
-    const t = window.setTimeout(
-      () =>
-        onComplete?.({
-          authoritativeWinnerId: htw.winnerId,
-          authoritativeLastPlaceId: htw.droppedIds[0] ?? null,
-          rawValue: htw.winnerId ? 1 : 0,
-          lastPlaceType: 'survival',
-          authoritativeRankedIds: [htw.winnerId, ...htw.droppedIds.slice().reverse()].filter(
-            (id): id is string => Boolean(id)
-          ),
-          authoritativeTiedGroups: [],
-        }),
-      WINNER_SCREEN_DURATION_MS
-    )
-    return () => window.clearTimeout(t)
-  }, [htw.status, htw.winnerId, htw.droppedIds, onComplete])
-
+  const completion = useMemo<HoldTheWallCompletion | null>(() => {
+    if (htw.status !== 'complete' || !prizeMilestones) return null
+    return {
+      authoritativeWinnerId: htw.winnerId,
+      authoritativeLastPlaceId: htw.droppedIds[0] ?? null,
+      rawValue: htw.winnerId ? 1 : 0,
+      lastPlaceType: 'survival',
+      authoritativeRankedIds: [htw.winnerId, ...htw.droppedIds.slice().reverse()].filter(
+        (id): id is string => Boolean(id)
+      ),
+      authoritativeTiedGroups: [],
+      prizeEvidence: { milestones: prizeMilestones },
+    }
+  }, [htw.status, htw.winnerId, htw.droppedIds, prizeMilestones])
   useCompetitionResultCheckpoint(
-    htw.status === 'complete'
-      ? {
-          rawValue: htw.winnerId ? 1 : 0,
-          partial: false,
-          completion: {
-            authoritativeWinnerId: htw.winnerId,
-            authoritativeLastPlaceId: htw.droppedIds[0] ?? null,
-            lastPlaceType: 'survival',
-            authoritativeRankedIds: [htw.winnerId, ...htw.droppedIds.slice().reverse()].filter(
-              (id): id is string => Boolean(id)
-            ),
-          },
-        }
-      : null
+    completion && { rawValue: completion.rawValue ?? 0, partial: false, completion }
   )
+
+  // Keep the winner visible briefly before returning the same settled result to the host.
+  useEffect(() => {
+    if (!completion || !onComplete) return
+    const timer = window.setTimeout(() => onComplete(completion), WINNER_SCREEN_DURATION_MS)
+    return () => window.clearTimeout(timer)
+  }, [completion, onComplete])
 
   // ── Narration: start message + periodic holding updates ───────────────────
   useEffect(() => {

@@ -1216,3 +1216,131 @@ export function buildChainOfGreedStandings(
     authoritativeLastPlaceIds: groups.length > 1 ? groups[groups.length - 1] : [],
   }
 }
+
+interface SimulatedFinalAiRound {
+  chain: ChainOfGreedChainState
+  score: number
+  mistakes: number
+  correct: number
+  banks: number
+  recovered: number
+  lost: number
+  safetyAvailable: boolean
+  immunityEarned: boolean
+}
+
+export function simulateFinalAiWindow(
+  aiPlayer: ChainOfGreedPlayerState,
+  startChain: ChainOfGreedChainState,
+  startScore: number,
+  durationMs: number,
+  activePlayers: ChainOfGreedPlayerState[],
+  rng: () => number,
+  allowPawn: boolean,
+  aiCapability = 1
+): SimulatedFinalAiRound {
+  let chain = startChain
+  let score = startScore
+  let mistakes = 0
+  let correct = 0
+  let banks = 0
+  let recovered = 0
+  let lost = 0
+  let safetyAvailable = aiPlayer.safetyAvailable
+  let immunityEarned = false
+  let virtualTimeRemaining = durationMs
+  let bankAvailableForSim = true
+  let actionCount = 0
+
+  const actionLimit = allowPawn ? 27 : 20
+  while (virtualTimeRemaining > 0 && actionCount < actionLimit) {
+    const remainingDecisions = Math.max(1, Math.floor(virtualTimeRemaining / 3_600))
+    const soloMove: ReturnType<typeof decideSoloRushMove> | null = allowPawn
+      ? decideSoloRushMove(
+          aiPlayer,
+          chain,
+          score,
+          bankAvailableForSim,
+          virtualTimeRemaining / 1_000
+        )
+      : null
+    const choice: ChainAction =
+      soloMove?.choice ??
+      decideAiAction({
+        aiCapability,
+        player: aiPlayer,
+        chain,
+        remainingTurns: remainingDecisions,
+        phase: 'final',
+        activePlayers,
+        playerScore: score,
+        bankAvailable: bankAvailableForSim,
+      })
+    const pawnStake = soloMove?.pawnStake ?? 0
+    const useSafety =
+      pawnStake === 0 && safetyAvailable && shouldAiUseSafety(aiPlayer, chain, choice)
+    const resolution = resolveChainAction(choice, chain, rng, useSafety)
+    score =
+      pawnStake > 0
+        ? resolvePawnedRoundBank(
+            score,
+            pawnStake,
+            Boolean(resolution.wasCorrect),
+            resolution.individualDelta
+          )
+        : score + resolution.individualDelta
+    mistakes += resolution.wasCorrect === false ? 1 : 0
+    correct += resolution.wasCorrect === true ? 1 : 0
+    banks += choice === 'bank' ? 1 : 0
+    recovered += resolution.recoveredDelta
+    lost += resolution.lostAmount
+    safetyAvailable = resolution.safetyUsed ? false : safetyAvailable
+    chain = resolution.updatedChain
+    if (resolution.wasCorrect && resolution.updatedChain.step >= CHAIN_LADDER.length) {
+      immunityEarned = true
+    }
+    bankAvailableForSim = choice !== 'bank'
+    const thinkingTime =
+      choice === 'bank'
+        ? 650 + rng() * 650
+        : allowPawn
+          ? 1_450 + rng() * 1_600
+          : 1_800 + rng() * 2_400
+    virtualTimeRemaining -= thinkingTime
+    actionCount += 1
+  }
+
+  return {
+    chain,
+    score,
+    mistakes,
+    correct,
+    banks,
+    recovered,
+    lost,
+    safetyAvailable,
+    immunityEarned,
+  }
+}
+export function soloRoundPrizeFraction(banks: number[]) {
+  return Math.min(
+    1,
+    banks.reduce((sum, bank) => sum + Math.max(0, bank), 0) / (500 * (banks.length || 1))
+  )
+}
+
+export const STANDARD_ROUND_COUNT = 5
+const SHARED_CHAIN_TOTAL_DURATION_MS = 5 * 60 * 1000
+
+export function getSharedRoundDurationMs(startingPlayers: number, activePlayers: number) {
+  let expectedPlayers = startingPlayers
+  let plannedTurns = 0
+  for (let round = 1; round <= STANDARD_ROUND_COUNT && expectedPlayers > 2; round += 1) {
+    plannedTurns += getStandardRoundTurnCap(expectedPlayers)
+    expectedPlayers -= getStandardRoundEliminationCount(startingPlayers, round, expectedPlayers)
+  }
+  if (plannedTurns === 0) return SHARED_CHAIN_TOTAL_DURATION_MS
+  return Math.round(
+    (SHARED_CHAIN_TOTAL_DURATION_MS * getStandardRoundTurnCap(activePlayers)) / plannedTurns
+  )
+}

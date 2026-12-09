@@ -32,12 +32,16 @@ import {
   type HouseOfDarknessCharmId,
   type HouseOfDarknessCard,
 } from './houseOfDarknessUtils'
+import type { HouseOfDarknessAiDifficulty } from './houseOfDarknessAiBalance'
 import {
-  chooseHouseOfDarknessAiCharm,
-  getHouseOfDarknessAiAbility,
-  simulateHouseOfDarknessAiMemory,
-  type HouseOfDarknessAiDifficulty,
-} from './houseOfDarknessAiBalance'
+  fieldHealthFraction,
+  darknessPrizeFraction,
+  buildInitialContestants,
+  rankContestants,
+  simulateDarknessRound,
+  type ContestantState,
+  type RoundResult,
+} from './houseOfDarknessSimulation'
 import {
   buildPortraitPairBoard,
   type HouseOfCardsPortraitPlayer,
@@ -55,6 +59,7 @@ interface ParticipantProp {
 }
 
 interface CompletionPayload {
+  prizeEvidence?: { group: number }
   authoritativeWinnerId?: string | null
   authoritativeRankedIds?: string[]
   rawValue?: number
@@ -112,35 +117,6 @@ const DARKNESS_CHARM_GLYPHS: Record<HouseOfDarknessCharmId, string> = {
   'last-chance': '⟡',
 }
 
-interface ContestantState {
-  id: string
-  health: number
-  alive: boolean
-  eliminatedRound: number | null
-  completedRounds: number
-  totalMistakes: number
-  totalDamage: number
-  totalTimeMs: number
-  curseCharges: number
-}
-
-interface RoundResult {
-  id: string
-  startingHealth: number
-  healthAfterDamage: number
-  endingHealth: number
-  damage: number
-  recovered: number
-  mistakes: number
-  timeMs: number
-  died: boolean
-  charm: HouseOfDarknessCharmId
-  curseTargetId?: string
-  curseChargesAdded?: number
-  blockedDamage: number
-  lastChanceUsed: boolean
-}
-
 interface RoundSummary {
   round: number
   results: RoundResult[]
@@ -151,52 +127,6 @@ interface RoundSummary {
 
 function clampHealth(value: number): number {
   return Math.max(0, Math.min(HOUSE_OF_DARKNESS_STARTING_HEALTH, Math.round(value * 10) / 10))
-}
-
-function buildInitialContestants(ids: string[]): Record<string, ContestantState> {
-  return Object.fromEntries(
-    ids.map((id) => [
-      id,
-      {
-        id,
-        health: HOUSE_OF_DARKNESS_STARTING_HEALTH,
-        alive: true,
-        eliminatedRound: null,
-        completedRounds: 0,
-        totalMistakes: 0,
-        totalDamage: 0,
-        totalTimeMs: 0,
-        curseCharges: 0,
-      },
-    ])
-  )
-}
-
-function rankContestants(
-  states: Record<string, ContestantState>,
-  participantOrder: string[]
-): ContestantState[] {
-  return Object.values(states).sort((first, second) => {
-    if (first.alive !== second.alive) return first.alive ? -1 : 1
-    if (!first.alive && !second.alive) {
-      if (first.completedRounds !== second.completedRounds)
-        return second.completedRounds - first.completedRounds
-      if (first.eliminatedRound !== second.eliminatedRound)
-        return (second.eliminatedRound ?? 0) - (first.eliminatedRound ?? 0)
-      if (first.totalTimeMs !== second.totalTimeMs) return second.totalTimeMs - first.totalTimeMs
-      if (first.totalMistakes !== second.totalMistakes)
-        return first.totalMistakes - second.totalMistakes
-      return participantOrder.indexOf(first.id) - participantOrder.indexOf(second.id)
-    }
-    if (first.completedRounds !== second.completedRounds)
-      return second.completedRounds - first.completedRounds
-    if (first.health !== second.health) return second.health - first.health
-    if (first.totalDamage !== second.totalDamage) return first.totalDamage - second.totalDamage
-    if (first.totalMistakes !== second.totalMistakes)
-      return first.totalMistakes - second.totalMistakes
-    if (first.totalTimeMs !== second.totalTimeMs) return first.totalTimeMs - second.totalTimeMs
-    return participantOrder.indexOf(first.id) - participantOrder.indexOf(second.id)
-  })
 }
 
 function buildDarknessBoard(
@@ -304,6 +234,8 @@ export default function HouseOfDarknessComp({
   const [roundBlockedDamage, setRoundBlockedDamage] = useState(0)
   const [peekedIndex, setPeekedIndex] = useState<number | null>(null)
   const [roundSummary, setRoundSummary] = useState<RoundSummary | null>(null)
+  const boardHealth = useRef<number[]>([])
+  const [prizeFraction, setPrizeFraction] = useState(0)
   const [standings, setStandings] = useState<ContestantState[]>([])
   const [damageFlash, setDamageFlash] = useState<number | null>(null)
   const [roundTransition, setRoundTransition] = useState<RoundTransition>('bats')
@@ -421,6 +353,7 @@ export default function HouseOfDarknessComp({
 
   const finalizeTournament = useCallback(
     (nextStates: Record<string, ContestantState>, animate = true) => {
+      setPrizeFraction(darknessPrizeFraction(boardHealth.current, fieldHealthFraction(nextStates)))
       const ranked = rankContestants(nextStates, resolvedIds)
       setContestants(nextStates)
       setStandings(ranked)
@@ -439,125 +372,23 @@ export default function HouseOfDarknessComp({
   const simulateAiRound = useCallback(
     (
       player: ContestantState,
-      simulatedRound: number,
+      round: number,
       leaderId: string | undefined,
-      offerIds: HouseOfDarknessCharmId[],
-      roundStartStates: Record<string, ContestantState>
-    ): { next: ContestantState; result: RoundResult } => {
-      const simulatedPairCount = getHouseOfDarknessPairCount(simulatedRound)
-      const targetCandidates = Object.values(roundStartStates).filter(
-        (state) =>
-          state.alive &&
-          state.id !== player.id &&
-          state.curseCharges < HOUSE_OF_DARKNESS_MAX_CURSE_CHARGES
-      )
-      const selectedOmen = getHouseOfDarknessOmen(simulatedRound, sessionSeed)
-      const aiAbility = getHouseOfDarknessAiAbility({
-        baseAbility: aiProfiles[player.id]?.sessionAbility ?? 55,
-        round: simulatedRound,
-        health: player.health,
-        difficulty: roundAiDifficulty,
-      })
-      const choice = chooseHouseOfDarknessAiCharm({
-        playerId: player.id,
-        seed: sessionSeed,
-        offers: offerIds,
-        ability: aiAbility,
-        round: simulatedRound,
-        health: player.health,
-        averageRecentMistakes:
-          player.completedRounds > 0 ? player.totalMistakes / player.completedRounds : 1.4,
-        queuedCurseCharges: player.curseCharges,
-        omenDamageBonus: selectedOmen.damageBonus,
-        omenFirstMistakeBonus: selectedOmen.firstMistakeBonus,
-        aliveCount: Object.values(roundStartStates).filter((state) => state.alive).length,
+      offers: HouseOfDarknessCharmId[],
+      states: Record<string, ContestantState>
+    ) =>
+      simulateDarknessRound(
+        player,
+        round,
         leaderId,
-        strategicContext: { relationships, alliances },
-        potentialTargets: targetCandidates.map(({ id, health, curseCharges }) => ({
-          id,
-          health,
-          queuedCurseCharges: curseCharges,
-        })),
-      })
-      const charm = choice.charm
-      const targetId = charm === 'curse' ? choice.targetId : undefined
-      const performance = simulateHouseOfDarknessAiMemory({
-        playerId: player.id,
-        round: simulatedRound,
-        pairCount: simulatedPairCount,
-        tournamentSeed: sessionSeed,
-        sessionAbility: aiAbility,
-        charm,
-        difficulty: roundAiDifficulty,
-        recentMistakes:
-          player.completedRounds > 0 ? player.totalMistakes / player.completedRounds : undefined,
-      })
-      const damageResolution = applyHouseOfDarknessMistakes({
-        health: player.health,
+        offers,
+        states,
         sessionSeed,
-        playerId: player.id,
-        round: simulatedRound,
-        mistakeStartIndex: 0,
-        mistakeCount: performance.mistakes,
-        damageBonus: selectedOmen.damageBonus + (charm === 'bargain' ? 3 : 0),
-        firstMistakeBonus: selectedOmen.firstMistakeBonus,
-        curseCharges: charm === 'cleanse' ? 0 : player.curseCharges,
-        shieldBlocks: charm === 'shield' ? 2 : 0,
-        lastChanceAvailable: charm === 'last-chance',
-      })
-      const completedBoard = damageResolution.lethalMistakeIndex === null
-      const mistakesTaken =
-        damageResolution.lethalMistakeIndex === null
-          ? performance.mistakes
-          : damageResolution.lethalMistakeIndex + 1
-      const elapsedMs =
-        damageResolution.lethalMistakeIndex === null
-          ? performance.timeMs
-          : Math.max(
-              1,
-              Math.round((performance.timeMs * mistakesTaken) / Math.max(1, performance.mistakes))
-            )
-      const endingHealth = recoverHouseOfDarknessHealth(
-        damageResolution.health,
-        damageResolution.damage,
-        completedBoard,
-        (charm === 'heal' ? 8 : charm === 'bargain' ? 14 : 0) + selectedOmen.recoveryBonus,
-        !damageResolution.lastChanceUsed
-      )
-      const alive = completedBoard && endingHealth > 0
-      const next: ContestantState = {
-        ...player,
-        health: endingHealth,
-        alive,
-        eliminatedRound: alive ? null : simulatedRound,
-        completedRounds: player.completedRounds + (completedBoard ? 1 : 0),
-        totalMistakes: player.totalMistakes + mistakesTaken,
-        totalDamage: player.totalDamage + damageResolution.damage,
-        totalTimeMs: player.totalTimeMs + elapsedMs,
-        curseCharges:
-          charm === 'cleanse'
-            ? 0
-            : Math.max(0, player.curseCharges - damageResolution.curseChargesConsumed),
-      }
-      return {
-        next,
-        result: {
-          id: player.id,
-          startingHealth: player.health,
-          healthAfterDamage: damageResolution.health,
-          endingHealth,
-          damage: damageResolution.damage,
-          recovered: Math.max(0, Math.round((endingHealth - damageResolution.health) * 10) / 10),
-          mistakes: mistakesTaken,
-          timeMs: elapsedMs,
-          died: !alive,
-          charm,
-          curseTargetId: targetId,
-          blockedDamage: damageResolution.blockedDamage,
-          lastChanceUsed: damageResolution.lastChanceUsed,
-        },
-      }
-    },
+        aiProfiles[player.id]?.sessionAbility ?? 55,
+        roundAiDifficulty,
+        relationships,
+        alliances
+      ),
     [aiProfiles, alliances, relationships, roundAiDifficulty, sessionSeed]
   )
 
@@ -611,6 +442,8 @@ export default function HouseOfDarknessComp({
             }
         })
 
+        if (simulatedRound <= HOUSE_OF_DARKNESS_MAX_ROUNDS)
+          boardHealth.current[simulatedRound - 1] = fieldHealthFraction(nextStates)
         const survivors = resolvedIds.filter((id) => nextStates[id]?.alive)
         if (survivors.length <= 1) break
         if (simulatedRound % 8 === 0)
@@ -722,6 +555,8 @@ export default function HouseOfDarknessComp({
       return { ...result, curseChargesAdded: added }
     })
 
+    if (round <= HOUSE_OF_DARKNESS_MAX_ROUNDS)
+      boardHealth.current[round - 1] = fieldHealthFraction(nextStates)
     const livingIds = resolvedIds.filter((id) => nextStates[id]?.alive)
     if (gameMode === 'endless' && livingIds.length <= 2 && livingIds.length > 1)
       portraitStageRef.current = true
@@ -1105,12 +940,13 @@ export default function HouseOfDarknessComp({
       ])
     )
     return {
+      ...(reportLifespan && { prizeEvidence: { group: prizeFraction } }),
       authoritativeWinnerId: standings[0]?.id ?? null,
       authoritativeRankedIds: standings.map((state) => state.id),
       rawValue: rawResults[humanId] ?? 0,
       rawResults,
     }
-  }, [humanId, reportLifespan, standings])
+  }, [humanId, reportLifespan, standings, prizeFraction])
 
   const finish = useCallback(() => {
     if (completion) onFinish?.(completion.rawValue, undefined, completion)

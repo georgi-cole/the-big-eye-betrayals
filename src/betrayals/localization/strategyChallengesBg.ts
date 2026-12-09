@@ -682,8 +682,8 @@ export const betrayalsStrategyChallengesBg: Readonly<Record<string, string>> = {
   'After each round, vote out the weakest link. The last players face a final.':
     'След всеки кръг гласувате кой да отпадне. Последните участници стигат до финал.',
   'Start Shared Chain': 'Започни общата верига',
-  'Build your bank, risk it to double it, and survive four rounds.':
-    'Натрупай точки, рискувай да ги удвоиш и оцелей в четири кръга.',
+  'Build your bank, risk it to double it, and survive three rounds.':
+    'Натрупай точки, рискувай да ги удвоиш и оцелей в три кръга.',
   'contestant faces': 'участник е застрашен от',
   'contestants face': 'участници са застрашени от',
   'the vote after this round.': 'гласуването след този кръг.',

@@ -6,14 +6,55 @@ import MinigameRules from '../components/MinigameRules/MinigameRules'
 import MinigameUtilityDock from '../components/MinigameUtilityDock/MinigameUtilityDock'
 import type { GameRegistryEntry } from '../minigames/registryBase'
 import { BetrayalsChallengeAccessContext } from './challengeAccessContext'
+import { ChallengePrizeBrief } from './ChallengePrizeDisplay'
+import { getChallengePrizeRule, type ChallengePrizeRule } from './challengePrizes'
+import type { Phase } from './run'
 import { betrayalsChallengeRules } from './challengeExperience'
 import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import './betrayalsSkipButton.css'
 import './challengeTheme.css'
 
+export function SpectatorChallengeRules({
+  game,
+  rule,
+  premiumGames,
+}: {
+  game: GameRegistryEntry
+  rule: ChallengePrizeRule
+  premiumGames: boolean
+}) {
+  const { t } = useBetrayalsLanguage()
+  const [open, setOpen] = useState(false)
+  return (
+    <div data-minigame-theme="betrayals">
+      <button
+        type="button"
+        className="betrayals-ceremony-action--compact"
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
+        {t('Challenge rules')}
+      </button>
+      {open && (
+        <MinigameRules
+          modal
+          mode="reference"
+          game={betrayalsChallengeRules(game, premiumGames)}
+          prize={<ChallengePrizeBrief rule={rule} />}
+          localize={t}
+          confirmLabel={t('Close rules')}
+          onConfirm={() => setOpen(false)}
+        />
+      )}
+    </div>
+  )
+}
+
 type Props = {
   title: string
   game: GameRegistryEntry
+  prizePhase?: Phase
+  loyalSweep?: boolean
   premiumGames?: boolean
   recoveringResult?: boolean
   motion?: 'reduced'
@@ -26,6 +67,8 @@ export function BetrayalsChallengeStage({
   title,
   game,
   premiumGames = false,
+  prizePhase,
+  loyalSweep,
   recoveringResult = false,
   motion,
   onForfeit,
@@ -52,6 +95,9 @@ export function BetrayalsChallengeStage({
   )
   const overlayOpen = utilityView === 'rules' || utilityView === 'forfeit'
   const challengeAccess = committedAccess ?? premiumGames
+  const rule =
+    prizePhase && getChallengePrizeRule(game.key, prizePhase, loyalSweep, challengeAccess)
+  const prize = rule && <ChallengePrizeBrief rule={rule} />
   const rulesGame = betrayalsChallengeRules(game, challengeAccess)
 
   useEffect(() => {
@@ -75,6 +121,7 @@ export function BetrayalsChallengeStage({
       {phase === 'rules' && !overlayOpen && (
         <MinigameRules
           game={rulesGame}
+          prize={prize}
           localize={t}
           showMetadata={rulesGame.key !== 'majorityRules' && rulesGame.instructions.length <= 4}
           onConfirm={() => {
@@ -120,6 +167,7 @@ export function BetrayalsChallengeStage({
             {utilityView === 'rules' ? (
               <MinigameRules
                 game={rulesGame}
+                prize={prize}
                 localize={t}
                 mode="reference"
                 confirmLabel={t(phase === 'countdown' ? 'Return to countdown' : 'Return to game')}

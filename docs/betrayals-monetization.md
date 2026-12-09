@@ -126,22 +126,27 @@ convenience. The shield's restrictions below are part of its product contract.
 Eyeros use the existing profile wallet. The public label remains **Eyeros**;
 legacy internal `eyeoleans` identifiers remain compatible.
 
-| Event                           | Earned Eyeros | Limit                                         |
-| ------------------------------- | ------------: | --------------------------------------------- |
-| Completed social action         |            50 | First four qualifying actions per in-game day |
-| Completed challenge             |           150 | Once per challenge; forfeits do not earn it   |
-| Won immunity                    |           500 | Once for that day's immunity challenge        |
-| Earned a Safety shield          |           400 | Eligible top-two Safety result                |
-| Survived a night                |           400 | Once for that night                           |
-| Won the final challenge         |         1,000 | Once                                          |
-| Reached the Final Five          |         2,500 | Once per run                                  |
-| Reached the season result alive |         1,000 | Once per run                                  |
-| Won the season                  |        10,000 | Once per run                                  |
+| Event                           |     Earned Eyeros | Limit                                         |
+| ------------------------------- | ----------------: | --------------------------------------------- |
+| Completed social action         |                50 | First four qualifying actions per in-game day |
+| Completed challenge             |               150 | Once per challenge; forfeits do not earn it   |
+| Won immunity                    |               500 | Once for that day's immunity challenge        |
+| Earned a Safety shield          |               400 | Eligible top-two Safety result                |
+| Survived a night                |               400 | Once for that night                           |
+| Won the final challenge         |             1,000 | Once                                          |
+| Reached the Final Five          |             2,500 | Once per run                                  |
+| Reached the season result alive |             1,000 | Once per run                                  |
+| Won the season                  | Settled pot share | Once per run                                  |
 
 Awards have stable run/event identifiers. The profile keeps a permanent receipt
 ledger so repeated callbacks, reloads and season rewinds cannot award the same
 event twice. Spectator progression does not earn player participation/survival
-awards. The season pot and the profile's Eyeros balance are separate values.
+awards. Each minigame lists its prize after the rules, with the conditions under
+More details. After the challenge results, Continue reveals the earned amount
+on TV. Play adds that amount to the season pot. At settlement the Wallet
+credits the human winner’s exact share, including any remainder assigned by the
+season. A burned pot pays nobody. A season started before this change keeps
+its original challenge formula and 10,000-Eyeros victory reward.
 
 ### Night Shield
 

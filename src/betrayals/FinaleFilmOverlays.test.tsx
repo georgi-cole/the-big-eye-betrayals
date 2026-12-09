@@ -138,7 +138,7 @@ describe('the Dark Forest verdict', () => {
 
     expect(screen.getByRole('heading', { name: 'The Betrayers win' })).toBeInTheDocument()
     expect(screen.getByRole('list', { name: 'Betrayers revealed' })).toHaveTextContent('Rook')
-    expect(screen.getByRole('list', { name: 'Winners' })).toHaveTextContent('Vera80,005 points')
+    expect(screen.getByRole('list', { name: 'Winners' })).toHaveTextContent('Vera+80,005 Eyeros')
     expect(screen.getByText('The season ended automatically when 2 guests remained.')).toBeVisible()
     expect(screen.getByRole('button', { name: 'The End' })).toHaveFocus()
     expect(onReveal).toHaveBeenCalledTimes(1)
@@ -178,8 +178,8 @@ describe('the Dark Forest verdict', () => {
     const [veraResult, echoResult] = within(
       screen.getByRole('list', { name: 'Winners' })
     ).getAllByRole('listitem')
-    expect(veraResult).toHaveTextContent('Vera40,003 points')
-    expect(echoResult).toHaveTextContent('Echo40,002 points')
+    expect(veraResult).toHaveTextContent('Vera+40,003 Eyeros')
+    expect(echoResult).toHaveTextContent('Echo+40,002 Eyeros')
     expect(screen.getByRole('list', { name: 'Betrayers revealed' })).toHaveTextContent('Rook')
     expect(screen.queryByRole('button', { name: 'Skip to results' })).not.toBeInTheDocument()
     expect(onReveal).toHaveBeenCalledOnce()

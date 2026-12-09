@@ -1,5 +1,14 @@
+/** Game-owned observations used to settle the published prize rule. Fractions range from 0 to 1. */
+export interface ChallengePrizeEvidence {
+  group?: number
+  bonus?: number
+  milestones?: number[]
+  vip?: boolean
+}
+
 /** Serializable outcome shared by live games and campaign recovery. */
 export interface ReactMinigameCompletion {
+  prizeEvidence?: ChallengePrizeEvidence
   authoritativeWinnerId?: string | null
   authoritativeWinnerIds?: string[]
   /** Authoritative worst finisher when the minigame owns its full standings. */

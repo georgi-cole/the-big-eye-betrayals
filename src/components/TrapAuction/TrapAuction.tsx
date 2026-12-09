@@ -26,7 +26,7 @@ import { useCompetitionResultCheckpoint } from '../../minigames/competitionResul
 import { useReducer, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { trapAuctionReducer } from './trapAuctionReducer'
-import type { TrapAuctionState, TrapAuctionPlayer, TrapAuctionPrizeType } from './trapAuctionTypes'
+import type { TrapAuctionPlayer, TrapAuctionPrizeType } from './trapAuctionTypes'
 import {
   TRAP_AUCTION_CONFIG,
   PERSONALITY_DESCRIPTIONS,
@@ -34,7 +34,8 @@ import {
   PERSONALITY_ICONS,
 } from './trapAuctionTypes'
 import {
-  createInitialPlayers,
+  buildInitialState,
+  trapAuctionPrizeEvidence,
   getAllowedBidRange,
   MOCK_PARTICIPANTS,
   shouldRevealPlayerBank,
@@ -109,33 +110,6 @@ function AvatarImg({ player, className = '' }: AvatarImgProps) {
 }
 
 // ─── Initial state builder ────────────────────────────────────────────────────
-
-function buildInitialState(
-  participants: MinigameParticipant[],
-  seed: number,
-  prizeType: TrapAuctionPrizeType,
-  phase: 'intro' | 'bid'
-): TrapAuctionState {
-  const players = createInitialPlayers(participants, seed)
-  return {
-    phase,
-    round: 1,
-    players,
-    roundReveals: [],
-    revealIndex: 0,
-    lastEliminatedIds: [],
-    lastHighestBidderId: null,
-    winner: null,
-    humanEliminated: false,
-    spectating: false,
-    fastForward: false,
-    prizeType,
-    seed,
-    rematchCount: 0,
-  }
-}
-
-// ─── Component ────────────────────────────────────────────────────────────────
 
 export default function TrapAuction({
   participants,
@@ -272,6 +246,7 @@ export default function TrapAuction({
       const lastPlaceId = ordered[ordered.length - 1]?.id ?? null
       const playerCount = ordered.length
       onComplete({
+        prizeEvidence: trapAuctionPrizeEvidence(state.players),
         authoritativeWinnerId: state.winner.id,
         authoritativeLastPlaceId: lastPlaceId,
         rawResults: Object.fromEntries(
@@ -292,6 +267,7 @@ export default function TrapAuction({
           rawValue: 1,
           partial: false,
           completion: {
+            prizeEvidence: trapAuctionPrizeEvidence(state.players),
             authoritativeWinnerId: state.winner.id,
             authoritativeLastPlaceId: [...state.players]
               .sort(

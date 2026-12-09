@@ -7,6 +7,8 @@ import {
   choosePercentageDuelOrder,
   createPercentagePanic,
   percentageEliminations,
+  percentageSurveyShare,
+  percentagePanicPrizeEvidence,
   percentagePanicPlayerStyle,
   percentagePanicLastPlaceIds,
   percentagePanicRankedGroups,
@@ -309,4 +311,19 @@ describe('Percentage Panic rules', () => {
     expect(() => resolvePercentageRound(game, 101, 1000)).toThrow()
     expect(() => resolvePercentageRound(game, 20, -1)).toThrow()
   })
+})
+
+it('uses the survey accuracy bands and locks the duel bonus at five total guesses', () => {
+  expect(percentageSurveyShare([0, 5, 6, 10, 11].map((error) => ({ error })))).toBe(3 / 5)
+  const final = reachFinalOrder(createPercentagePanic(['a', 'b', 'c'], 'a', 43))
+  expect(percentagePanicPrizeEvidence(final).group).toBeCloseTo(final.surveyPrizeShares / 9)
+  const winner = { playerId: 'a', guess: 50, feedback: 'correct' as const }
+  const miss = { playerId: 'b', guess: 25, feedback: 'higher' as const }
+  expect(
+    percentagePanicPrizeEvidence({ ...final, duelGuesses: [...Array(4).fill(miss), winner] }).bonus
+  ).toBe(1)
+  expect(
+    percentagePanicPrizeEvidence({ ...final, duelGuesses: [...Array(5).fill(miss), winner] }).bonus
+  ).toBe(0)
+  expect(percentagePanicPrizeEvidence(final).bonus).toBe(0)
 })

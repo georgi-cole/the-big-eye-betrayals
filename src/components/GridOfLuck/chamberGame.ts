@@ -1122,3 +1122,53 @@ export function getChamberRelationshipLabel(
   if (edge.affinity <= -25 || edge.tags.includes('rivalry')) return 'Rival'
   return null
 }
+
+export function rankChamberPlayers(state: ChamberState): ChamberPlayer[] {
+  const finalRoundGain = new Map<string, number>()
+  state.players.forEach((player) => finalRoundGain.set(player.id, 0))
+  state.events
+    .filter((event) => event.round === CHAMBER_ROUNDS)
+    .forEach((event) => {
+      event.changes.forEach((change) => {
+        finalRoundGain.set(
+          change.playerId,
+          (finalRoundGain.get(change.playerId) ?? 0) + change.after - change.before
+        )
+      })
+    })
+  return [...state.players].sort((left, right) => {
+    if (left.id === state.winnerId) return -1
+    if (right.id === state.winnerId) return 1
+    if (left.eliminated !== right.eliminated) return left.eliminated ? 1 : -1
+    return (
+      right.power - left.power ||
+      (finalRoundGain.get(right.id) ?? 0) - (finalRoundGain.get(left.id) ?? 0)
+    )
+  })
+}
+
+export function simulateChamberFinish(
+  state: ChamberState,
+  rng: () => number,
+  relationships?: RelationshipsMap,
+  alliances?: StrategicAllianceSnapshot[],
+  capability = 1
+): ChamberState {
+  let simulatedState = state
+  let safety = simulatedState.players.length * CHAMBER_ROUNDS + 2
+  while (!isChamberFinished(simulatedState) && safety > 0) {
+    safety -= 1
+    const currentActor = getChamberActor(simulatedState)
+    if (currentActor.eliminated) {
+      simulatedState = skipEliminatedTurn(simulatedState, rng)
+      continue
+    }
+    const choice = chooseChamberAiAction(simulatedState, relationships, rng, alliances, capability)
+    simulatedState = resolveChamberAction(simulatedState, choice.action, choice.targetId, rng)
+    if (simulatedState.pendingBox) {
+      const target = chooseChamberExecutionTarget(simulatedState, relationships, alliances)
+      if (target) simulatedState = resolveChamberBoxTarget(simulatedState, target.id, rng)
+    }
+  }
+  return simulatedState
+}

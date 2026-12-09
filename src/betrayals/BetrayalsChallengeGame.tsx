@@ -27,6 +27,7 @@ import { challengeRelationships } from './challengeRelationships'
 import { BetrayalsChallengeAccessContext } from './challengeAccessContext'
 import { betrayalsChallengeExperience } from './challengeExperience'
 import { type ChallengeGame, challengePlayers, challengeSeed } from './challengeRotation'
+import { cwgoPrizeEvidence, bridgePrizeEvidence } from './challengePrizeSimulations'
 import {
   canReverseChallenge,
   challengeRewindKey,
@@ -216,17 +217,25 @@ function ChallengeAttempt({
     return onFinish(
       score,
       tieBreak,
-      score !== undefined && experience.quickTapVariant
-        ? { ...completion, betrayalsQuickTapVariant: experience.quickTapVariant }
+      score !== undefined && (game.key === 'quickTap' || game.key === 'quickTapSeasons')
+        ? {
+            ...completion,
+            betrayalsQuickTapVariant: experience.quickTapVariant,
+            prizeEvidence: {
+              ...completion?.prizeEvidence,
+              vip: Boolean(experience.quickTapVariant),
+            },
+          }
         : completion
     )
   }
 
   function finishField(completion?: ReactMinigameCompletion, score?: number) {
     if (game.reactComponentKey === 'GlassBridge') {
-      const { placements, progress } = store.getState().glassBridge
+      const { placements, progress, rowsCount } = store.getState().glassBridge
       completion = {
         ...completion,
+        prizeEvidence: bridgePrizeEvidence(rowsCount, Object.values(progress)),
         authoritativeRankedIds: placements,
         rawResults: Object.fromEntries(
           placements.map((id) => [id, progress[id]?.furthestRowReached ?? 0])
@@ -236,6 +245,7 @@ function ChallengeAttempt({
       const { aliveIds, eliminationOrder } = store.getState().cwgo
       completion = {
         ...completion,
+        prizeEvidence: cwgoPrizeEvidence(store.getState().cwgo.revealResults),
         authoritativeRankedIds: [...aliveIds, ...[...eliminationOrder].reverse()],
       }
     }
@@ -339,7 +349,11 @@ function ChallengeAttempt({
                 hazardHits: runDetails[id]?.hazardHits ?? 0,
               }))
             )
-            void finishField({ ...result, authoritativeRankedIds: ranked.map(({ id }) => id) })
+            void finishField({
+              ...result,
+              rawResults: finalScores,
+              authoritativeRankedIds: ranked.map(({ id }) => id),
+            })
           }}
         />
       )
@@ -408,6 +422,7 @@ function ChallengeAttempt({
           premiumPresentation={experience.premiumPresentation}
           vipQuickTap={Boolean(experience.quickTapVariant)}
           voteEffectsEnabled={false}
+          betrayalsPrizeRulesVersion={run.prizeRulesVersion}
           relationships={
             usesSocialChoices ? challengeRelationships(run, participantIds) : undefined
           }

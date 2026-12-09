@@ -8,6 +8,7 @@ import {
   getLastLightDieSides,
   getDonationTargets,
   initialFlames,
+  openingFlameShare,
   rankLastLight,
   resolveLastLightBallot,
   resolveLastLightDonations,
@@ -300,4 +301,20 @@ describe('The Last Light dice finale', () => {
       expect(Object.keys(result.rawResults).sort()).toEqual(participants)
     }
   )
+})
+
+it('counts original flames once and freezes the balance after the third ballot', () => {
+  const ballot = resolveLastLightBallot({
+    flames: initialFlames(['a', 'b', 'c', 'd']),
+    selections: { a: 'b', b: 'a', c: 'a', d: 'a' },
+    round: 3,
+  })
+  const preserved = openingFlameShare(ballot, 1)
+  expect(preserved).toBe(10 / 12)
+  expect(
+    openingFlameShare({ ...ballot, flames: { a: 1, b: 0, c: 0, d: 0 }, round: 4 }, preserved)
+  ).toBe(preserved)
+  expect(runLastLightSimulation({ participants: ['a', 'b'], seed: 1 }).prizeEvidence).toEqual({
+    group: 1,
+  })
 })

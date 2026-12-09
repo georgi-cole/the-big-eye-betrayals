@@ -8,8 +8,8 @@ import majorityRules, {
   rollFinalDuel,
 } from '../features/majorityRules/majorityRulesSlice'
 import { BETRAYALS_AI_POOL } from './cast'
+import { bankChallengePrize, resolveChallenge, safetyResultsFor } from './challenges'
 import { challengeGame, challengePlayers, challengeSeed, scoreField } from './challengeRotation'
-import { resolveChallenge, safetyResultsFor } from './challenges'
 import { restoreRun, saveRun } from './persistence'
 import { commandToken, startRun, viewFor, type Run } from './run'
 
@@ -49,10 +49,8 @@ it('rotates full-cast group and individual games before repeating', () => {
     const game = challengeGame(run)!
     expect(game.play).not.toBe('turn-based')
     played.push(game.key)
-    run = {
-      ...resolveChallenge(run, commandToken(run), scoreField(run, game), game.key),
-      phase: run.phase,
-    }
+    const resolved = resolveChallenge(run, commandToken(run), scoreField(run, game), game.key)
+    run = { ...bankChallengePrize(resolved, commandToken(resolved)), phase: run.phase }
   }
   expect(new Set(played).size).toBe(played.length)
   expect(played).toEqual(expect.arrayContaining(['majorityRules', 'cardClash', 'quickTapSeasons']))
@@ -426,3 +424,38 @@ it('honors a reported last place when a game omits the middle placements', () =>
   expect(resolved.private.nightShieldIds).toContain(winner.contestantId)
   expect(resolved.private.safetyStandings?.rows.at(-1)?.contestantId).toBe(last.contestantId)
 })
+
+it.each([3, 25])(
+  'uses the native Majority Rules dice winner for a skipped %i-person field',
+  (size) => {
+    const run = field(size)
+    const game = challengeGame(field(25), 'majorityRules')!
+    const players = challengePlayers(run, game).filter((player) => !player.isHuman)
+    let native = majorityRules(
+      undefined,
+      initMajorityRules({
+        participantIds: players.map((player) => player.id),
+        seed: challengeSeed(run),
+        competitionType: 'LOH',
+        humanPlayerId: null,
+        betrayalsRules: true,
+      })
+    )
+    native = majorityRules(native, advanceIntro())
+    while (native.phase === 'question' || native.phase === 'final_duel_roll') {
+      native =
+        native.phase === 'question'
+          ? majorityRules(majorityRules(native, lockRound()), advanceReveal())
+          : majorityRules(native, rollFinalDuel())
+    }
+    expect(native.phase).toBe('winner')
+    const scores = scoreField(run, game)
+    const winner = players.find((player) => player.id === native.winnerId)!
+    expect(scores.find((score) => score.contestantId === winner.contestantId)?.placement).toBe(1)
+    for (const player of players) {
+      expect(scores.find((score) => score.contestantId === player.contestantId)?.score).toBe(
+        native.majorityPicks?.[player.id] ?? 0
+      )
+    }
+  }
+)

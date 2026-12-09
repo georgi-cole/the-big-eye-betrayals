@@ -45,7 +45,10 @@ export function createBetrayalsWallet(
       if (!source.getState().profiles.profiles.some((profile) => profile.id === profileId))
         return false
       source.dispatch(recordBetrayalsRewards({ profileId, events: [...events] }))
-      return persist()
+      const updated = source.getState().profiles.profiles.find((entry) => entry.id === profileId)
+      const recorded = new Set(updated?.betrayalsWalletTransactionIds)
+      const saved = await persist()
+      return saved && events.every(({ id }) => recorded.has(id))
     },
     async spend(transactionId, amount, label) {
       const before = source.getState().profiles.profiles.find((profile) => profile.id === profileId)

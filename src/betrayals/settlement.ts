@@ -60,7 +60,7 @@ export function openLoyalSweep(run: Run): Run {
 }
 
 export function settleRun(run: Run, reason: Reason): Run {
-  if (run.result) return run
+  if (run.result || run.pendingChallengePrize) return run
   const active = fireVoterIds(run)
   const betrayers = activeBetrayerIds(run)
   const votes = run.fireVotes ?? []
@@ -129,7 +129,13 @@ export function fireBallots(run: Run, humanChoice: EndVote['choice']): EndVote[]
 }
 
 export function resolveEndVote(run: Run, token: CommandToken, votes: readonly EndVote[]): Run {
-  if (run.phase !== 'end-vote' || !isCurrentCommand(run, token) || run.result) return run
+  if (
+    run.pendingChallengePrize ||
+    run.phase !== 'end-vote' ||
+    !isCurrentCommand(run, token) ||
+    run.result
+  )
+    return run
   const rules = fireRulesFor(run)
   const voting = new Set(fireVoterIds(run))
   const minimum = rules === 'betrayers-only' ? FINAL_SURVIVOR_COUNT : FINAL_SURVIVOR_COUNT + 1

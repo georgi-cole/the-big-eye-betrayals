@@ -38,6 +38,8 @@ import { validSeasonCheckpoint, type SeasonRewards } from './seasonRewards.ts'
 import { CASTLE_PERIODS, CASTLE_SCENES } from './castleLifeBank.ts'
 import type { CastleSceneId } from './castleLifeBank.ts'
 import { MORNING_MOVES, SAFETY_MOVES, SHIELD_MOVES, VOTE_MOVES } from './dayFlowState.ts'
+import { challengePrizeId } from './challenges.ts'
+import { getChallengePrizeRule } from './challengePrizes.ts'
 import { validBetrayalsEconomy } from './economy.ts'
 import {
   LEGACY_RECRUITMENT_END_DAY,
@@ -1519,6 +1521,73 @@ function validEngagement(value: unknown, ids: Set<string>, day: number) {
   })
 }
 
+function validSeasonPotPayouts(run: Run): boolean {
+  // A new-season Wallet credit must be backed by an actual winner's share of the settled pot.
+  if (run.prizeRulesVersion !== 2) return true
+  if (run.phase !== 'settled') return run.result === undefined
+  const result = run.result
+  const payouts = asObject(result?.payouts)
+  if (!result || !payouts) return false
+  const entries = Object.entries(payouts)
+  if (result.winningRole === 'none')
+    return entries.length === 0 && result.reason === 'betrayers-only'
+  if (!entries.length || (result.winningRole !== 'loyal' && result.winningRole !== 'betrayer'))
+    return false
+  const base = Math.floor(run.pot / entries.length)
+  let extras = 0
+  for (const [id, amount] of entries) {
+    if (
+      !run.seats.some((seat) => seat.id === id && !seat.exit) ||
+      run.private.betrayers.includes(id) !== (result.winningRole === 'betrayer') ||
+      (amount !== base && amount !== base + 1)
+    )
+      return false
+    if (amount !== base) extras++
+  }
+  return extras === run.pot % entries.length
+}
+
+function validPendingPrize(run: Run): boolean {
+  if (run.prizeRulesVersion !== undefined && run.prizeRulesVersion !== 2) return false
+  const prize = run.pendingChallengePrize
+  if (prize === undefined) return true
+  if (
+    !prize ||
+    run.prizeRulesVersion !== 2 ||
+    prize.day !== run.day ||
+    prize.id !== challengePrizeId(run.id, run.day, prize.phase) ||
+    !(
+      (prize.phase === 'immunity' && run.phase === 'after-immunity') ||
+      (prize.phase === 'safety' && run.phase === 'shield-deals') ||
+      (prize.phase === 'final-challenge' && run.phase === 'end-vote')
+    ) ||
+    !Array.isArray(run.challengeHistory) ||
+    run.challengeHistory.at(-1) !== prize.gameKey
+  )
+    return false
+  const rule = getChallengePrizeRule(prize.gameKey, prize.phase, Boolean(run.loyalSweep))
+  return Boolean(
+    rule &&
+    prize.cap === rule.cap &&
+    Number.isSafeInteger(prize.amount) &&
+    prize.amount >= 0 &&
+    Number.isSafeInteger(run.pot + prize.amount) &&
+    (prize.cap === null || prize.amount <= prize.cap) &&
+    Array.isArray(prize.lines) &&
+    prize.lines.length > 0 &&
+    prize.lines.every(
+      (line) =>
+        line &&
+        typeof line.label === 'string' &&
+        line.label.trim() &&
+        (line.detail === undefined || typeof line.detail === 'string') &&
+        Number.isSafeInteger(line.amount) &&
+        line.amount >= 0
+    ) &&
+    prize.lines.reduce((sum, line) => sum + line.amount, 0) === prize.amount
+  )
+}
+
 function isRun(value: unknown): value is Run {
   const item = asObject(value)
   if (!item || item.edition !== 'betrayals' || item.version !== RULES_VERSION) return false
@@ -1561,7 +1630,9 @@ function isRun(value: unknown): value is Run {
     typeof item.humanId === 'string' &&
     ids.has(item.humanId) &&
     validDayFlow(item.dayFlow, ids, item.day, reports) &&
-    validBetrayalsEconomy(item.economy, item.id) &&
+    validPendingPrize(value as Run) &&
+    validSeasonPotPayouts(value as Run) &&
+    validBetrayalsEconomy(item.economy, value as Run) &&
     (item.pendingAdBreak === undefined ||
       (adBreak &&
         typeof adBreak.id === 'string' &&

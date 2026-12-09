@@ -1,3 +1,4 @@
+import { seasonVictoryAmount } from './economy'
 import type { CinematicSceneData } from './CinematicScene'
 import { hotelBedroomAngles, hotelNightSkies, type NightRoom } from './hotelBedroomArt'
 import { CASTLE_ROLE_CATALOG } from './castleRoles'
@@ -292,6 +293,8 @@ export function cinematicFor(
       }
     case 'shield':
       return { ...scene, subject: seat(run.immunityId) }
+    case 'shared-chain-results':
+      return { ...scene, teamBank: run.pendingChallengePrize?.amount }
     case 'death-letter': {
       const beforeDawn = run.phase === 'night-resolved'
       const subject = seat(beforeDawn ? run.private.pendingNight?.targetId : victim)
@@ -381,6 +384,11 @@ export function cinematicFor(
               ? 'The Loyals win'
               : 'The Betrayers win',
         winners: result ? guests(cast.filter(({ id }) => Object.hasOwn(result.payouts, id))) : [],
+        winnerPayouts:
+          result &&
+          Object.fromEntries(
+            Object.keys(result.payouts).map((id) => [id, seasonVictoryAmount(run, id)])
+          ),
         revealedBetrayers: result
           ? run.seats
               .filter(({ id }) => run.private.betrayers.includes(id))
