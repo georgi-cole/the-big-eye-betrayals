@@ -309,3 +309,25 @@
   height: 1px;
   background: #b78a53;
 }
+
+.betrayals-intro-live-shot {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.betrayals-intro-film[data-live] .betrayals-intro-shot {
+  isolation: auto;
+}
+
+.betrayals-intro-film[data-live] .betrayals-intro-jamb img {
+  filter: none;
+}
+
+.betrayals-intro-film[data-live] .betrayals-intro-jamb::after {
+  position: absolute;
+  inset: 0;
+  background: #09060566;
+  content: '';
+}

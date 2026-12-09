@@ -33,9 +33,18 @@ for (const viewport of [
     const intro = page.getByRole('main', { name: 'Season intro' })
     await expect(intro.locator('.betrayals-intro-film[data-cut="haunting"]')).toBeVisible()
     await expect(intro.getByText('Georgi', { exact: true })).toBeVisible({ timeout: 12000 })
-    const shadow = intro.locator('canvas.betrayals-intro-wall-shadow').first()
+    const shadow = intro.locator('canvas.betrayals-intro-live-shot[data-shadow]').first()
     await expect(shadow).toBeVisible({ timeout: 12000 })
     await expect(shadow).toHaveAttribute('width', '540')
+    await expect(shadow).toHaveAttribute('height', '960')
+    await expect(
+      intro.locator('canvas.betrayals-intro-live-shot[data-shattering]').first()
+    ).toBeVisible({ timeout: 12000 })
+    await expect(
+      intro.locator(
+        '.betrayals-intro-wall-shadow, .betrayals-fracture-piece, .betrayals-intro-vignette'
+      )
+    ).toHaveCount(0)
     const skip = intro.getByRole('button', { name: 'Skip season intro' })
     await expect(skip).toHaveCSS('background-image', /entrance-secondary-plaque\.png/)
     await skip.click()
