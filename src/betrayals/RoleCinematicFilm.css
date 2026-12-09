@@ -1,0 +1,862 @@
+.role-film {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  color: #f6e5cb;
+  background: #080b10;
+  color-scheme: dark;
+  --role-cut: 1.45s;
+  --role-runtime: 4.9s;
+  --role-glow: #d3a66d70;
+  --role-camera-x: -2.35%;
+  --role-camera-y: -0.75%;
+  --role-focus: 50% 49%;
+  --role-rim-light: #e2b58543;
+}
+
+[data-embedded].role-film {
+  position: absolute;
+}
+
+.role-film::backdrop {
+  background: #080b10;
+}
+
+.role-film__frame {
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 70dvh);
+  height: 100%;
+  margin-inline: auto;
+  overflow: hidden;
+  background: #102124;
+}
+
+.role-film__frame:focus {
+  outline: none;
+}
+
+.role-film__stage,
+.role-film__opening,
+.role-film__detail,
+.role-film__conclave,
+.role-film__plate,
+.role-film__grade,
+.role-film__effect {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.role-film__stage {
+  animation: role-film-exposure var(--role-runtime) ease both;
+}
+
+.role-film__opening .role-film__plate {
+  animation: role-film-establish 2.2s cubic-bezier(0.23, 0.54, 0.3, 1) both;
+}
+
+.role-film__detail {
+  overflow: hidden;
+  animation: role-film-dissolve 720ms ease both var(--role-cut);
+}
+
+.role-film__detail > .role-film__plate {
+  animation: role-film-approach 3.6s ease-out both var(--role-cut);
+}
+
+.role-film__plate {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform-origin: var(--role-focus);
+  user-select: none;
+}
+
+.role-film:not([data-still]) .role-film__stage::before,
+.role-film:not([data-still]) .role-film__stage::after {
+  position: absolute;
+  z-index: 1;
+  inset: -5%;
+  content: '';
+  pointer-events: none;
+}
+
+.role-film:not([data-still]) .role-film__stage::before {
+  background: radial-gradient(ellipse 42% 32% at 24% 40%, var(--role-rim-light), transparent 82%);
+  animation: role-film-light-track var(--role-runtime) ease-in-out both;
+}
+
+.role-film:not([data-still]) .role-film__stage::after {
+  background: radial-gradient(ellipse 70% 66% at 64% 44%, transparent 36%, #03070e65 97%);
+  animation: role-film-shade-track var(--role-runtime) ease-in-out both;
+}
+
+.role-film:is(
+  [data-role-cinematic='extrasense'],
+  [data-role-cinematic='columbus'],
+  [data-role-cinematic='medium'],
+  [data-role-cinematic='dark-angel']
+) {
+  --role-camera-x: 2.55%;
+  --role-camera-y: 1.1%;
+  --role-focus: 49% 44%;
+  --role-rim-light: #98cbe748;
+}
+
+.role-film:is(
+  [data-role-cinematic='secret-betrayer'],
+  [data-role-cinematic='alpha-betrayer'],
+  [data-role-cinematic='bad-witch'],
+  [data-role-cinematic='cursed'],
+  [data-role-cinematic='kamikaze']
+) {
+  --role-camera-x: -3.1%;
+  --role-camera-y: 1.8%;
+  --role-focus: 56% 55%;
+  --role-rim-light: #d89d713a;
+}
+
+.role-film__grade {
+  background:
+    linear-gradient(0deg, #080b10 1%, #080b10c7 12%, transparent 47%),
+    radial-gradient(ellipse at 50% 45%, transparent 34%, #080b1078 100%);
+}
+
+.role-film__controls {
+  position: absolute;
+  inset: auto max(var(--safe-right, 0px), 1rem) max(1.05rem, calc(var(--safe-bottom, 0px) + 0.6rem))
+    max(var(--safe-left, 0px), 1rem);
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+}
+
+.role-film__controls h2 {
+  margin: 0;
+  padding-inline: 0.35rem;
+  font:
+    400 clamp(1.65rem, 8vw, 2.7rem) / 1.02 Georgia,
+    serif;
+  text-align: center;
+  text-shadow: 0 2px 19px #000;
+  text-wrap: balance;
+}
+
+.role-film__controls button.betrayals-skip-button {
+  position: static;
+  transform: none;
+}
+
+.role-film__effect {
+  background: radial-gradient(ellipse 66% 32% at 50% 52%, var(--role-glow), transparent);
+  opacity: 0.28;
+  animation: role-film-bloom 2.4s ease both calc(var(--role-cut) + 130ms);
+}
+
+.role-film[data-role-cinematic='good-witch'] {
+  --role-runtime: 6.35s;
+  --role-cut: 1.66s;
+  --role-glow: #7bdac44a;
+  --role-camera-x: -2.75%;
+  --role-camera-y: 1%;
+  --role-focus: 57% 51%;
+  --role-rim-light: #b6dadd3c;
+}
+
+.role-film[data-role-cinematic='good-witch'] .role-film__detail {
+  animation:
+    role-film-dissolve 780ms ease both var(--role-cut),
+    role-film-conclave-camera 4.7s ease-out both var(--role-cut);
+}
+
+.role-film[data-role-cinematic='good-witch'] .role-film__detail > .role-film__plate {
+  animation: none;
+}
+
+.role-film[data-role-cinematic='good-witch'] .role-film__grade {
+  background:
+    radial-gradient(ellipse 32% 21% at -7% 36%, #d9924855, transparent),
+    linear-gradient(0deg, #080b10 1%, #080b10c7 12%, transparent 47%),
+    radial-gradient(ellipse at 60% 48%, transparent 25%, #080b10a8 100%);
+}
+
+.role-film__table {
+  /* The matching lower part of the room plate occludes the seated bodies. */
+  clip-path: polygon(0 63%, 24% 62%, 50% 61.5%, 77% 62%, 100% 63%, 100% 100%, 0 100%);
+}
+
+.role-film__seat {
+  position: absolute;
+  bottom: 10%;
+  left: 55%;
+  width: min(82%, 47dvh);
+  translate: -50% 0;
+}
+
+.role-film__hood {
+  display: block;
+  width: 100%;
+  filter: brightness(0.76) saturate(0.75) drop-shadow(0 6px 12px #08080bd0);
+  transform-origin: 50% 49%;
+  transform: translate(8%, 27%) rotate(18deg);
+  animation: role-film-slump 1.85s cubic-bezier(0.41, 0, 0.22, 1) both calc(var(--role-cut) + 580ms);
+}
+
+.role-film__spell {
+  position: absolute;
+  inset: 40% -36% 24%;
+  pointer-events: none;
+}
+
+.role-film__spell i {
+  position: absolute;
+  inset: 8% 0;
+  background:
+    radial-gradient(ellipse at 58% 47%, #c3fff4a8 0%, #7cebd38a 9%, transparent 48%),
+    radial-gradient(ellipse at 23% 60%, #8ecfc954, transparent 56%);
+  opacity: 0;
+  animation: role-film-spell 2.2s cubic-bezier(0.22, 0.5, 0.22, 1) both
+    calc(var(--role-cut) + 180ms);
+}
+
+.role-film__spell i:nth-child(2) {
+  inset: 30% 0 10%;
+  animation-delay: calc(var(--role-cut) + 480ms);
+}
+
+.role-film__spell i:nth-child(3) {
+  inset: 8% 0 36%;
+  animation-delay: calc(var(--role-cut) + 680ms);
+}
+
+.role-film[data-role-cinematic='bad-witch'] {
+  --role-glow: #9c51a671;
+  --role-cut: 1.71s;
+}
+
+.role-film[data-role-cinematic='bad-witch'] .role-film__opening::after,
+.role-film[data-role-cinematic='introvert'] .role-film__detail::after {
+  position: absolute;
+  content: '';
+  inset: 0;
+  background: linear-gradient(90deg, #06050c 11%, transparent 50%, #06050c 89%);
+  animation: role-film-close 1.6s ease-in both;
+}
+
+.role-film[data-role-cinematic='bad-witch'] .role-film__detail > .role-film__plate {
+  filter: brightness(0.72) saturate(0.73);
+}
+
+.role-film[data-role-cinematic='introvert'] .role-film__detail::after {
+  animation-delay: calc(var(--role-cut) + 400ms);
+}
+
+.role-film[data-role-cinematic='doctor'] {
+  --role-glow: #b6d59f58;
+}
+
+.role-film[data-role-cinematic='doctor'] .role-film__effect {
+  background: radial-gradient(
+    ellipse 38% 36% at 50% 57%,
+    transparent 68%,
+    #aedad67d 90%,
+    transparent
+  );
+}
+
+.role-film[data-role-cinematic='medium'] {
+  --role-glow: #c3e3edcc;
+}
+
+.role-film[data-role-cinematic='medium'] .role-film__effect {
+  background: linear-gradient(0deg, transparent, var(--role-glow) 34%, transparent 77%);
+  animation: role-film-rise 2.8s ease-out both calc(var(--role-cut) + 110ms);
+}
+
+.role-film[data-role-cinematic='medium'] .role-film__detail > .role-film__plate {
+  animation-name: role-film-release;
+}
+
+.role-film:is([data-role-cinematic='extrasense'], [data-role-cinematic='diva']) .role-film__effect {
+  background: linear-gradient(116deg, transparent 42%, var(--role-glow) 49%, transparent 54%);
+  animation: role-film-rake 2.3s ease-in-out both calc(var(--role-cut) + 210ms);
+}
+
+.role-film[data-role-cinematic='extrasense'] {
+  --role-glow: #b0f0d668;
+}
+
+.role-film[data-role-cinematic='diva'] {
+  --role-glow: #efb68b87;
+}
+
+.role-film[data-role-cinematic='cursed'] {
+  --role-glow: #a622386b;
+}
+
+.role-film[data-role-cinematic='cursed'] .role-film__effect {
+  background: radial-gradient(ellipse 50% 40% at 50% 52%, transparent 27%, #12040b60 78%, #12040b);
+  animation: role-film-shadow-swallow 2.9s ease both var(--role-cut);
+}
+
+.role-film[data-role-cinematic='change-of-heart'] .role-film__effect {
+  background:
+    radial-gradient(ellipse 47% 60% at 86% 45%, #99192499, transparent),
+    radial-gradient(ellipse 45% 60% at 18% 44%, #589f9959, transparent);
+  animation: role-film-heart-shift 3.3s ease both var(--role-cut);
+}
+
+.role-film__letter {
+  position: absolute;
+  top: 62%;
+  left: 50%;
+  width: min(58%, 40dvh);
+  translate: -50% -50%;
+  filter: brightness(0.82) drop-shadow(0 10px 20px #000c);
+  transform: rotate(-9deg);
+  animation: role-film-seal 2.7s ease-out both calc(var(--role-cut) + 180ms);
+}
+
+.role-film[data-role-cinematic='illusionist'] .role-film__letter {
+  top: 54%;
+  animation: role-film-divert 2.6s cubic-bezier(0.25, 0.1, 0.24, 1) both
+    calc(var(--role-cut) + 160ms);
+}
+
+.role-film__ballots {
+  position: absolute;
+  inset: 0;
+  perspective: 700px;
+}
+
+.role-film__ballots i {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 37%;
+  aspect-ratio: 1.55;
+  background:
+    repeating-linear-gradient(15deg, #89704414 0 2px, transparent 4px 8px),
+    radial-gradient(ellipse at 32% 26%, #dfc5a1, #a48764 74%, #785137);
+  box-shadow:
+    0 0 0 1px #e6b07d5c,
+    3px 12px 26px #120b07b0,
+    inset 0 0 18px #3d251b5c;
+  transform: translate(-72%, -51%) rotate(-12deg);
+  animation: role-film-ballot 1.7s both calc(var(--role-cut) + 200ms);
+}
+
+.role-film__ballots i::after {
+  position: absolute;
+  content: '';
+  inset: 13%;
+  border: 1px solid #6a452d73;
+  background: repeating-linear-gradient(0deg, transparent 0 18%, #6f4a332b 19% 23%) 45% 53% / 64%
+    46% no-repeat;
+}
+
+.role-film__ballots i:nth-child(2) {
+  transform: translate(-24%, -25%) rotate(9deg);
+  animation-delay: calc(var(--role-cut) + 610ms);
+}
+
+.role-film[data-role-cinematic='alpha-betrayer'] .role-film__ballots i {
+  filter: sepia(0.6) brightness(0.75);
+  animation-name: role-film-ballot-strike;
+}
+
+.role-film[data-role-cinematic='alpha-betrayer'] .role-film__ballots i::after {
+  border-color: #782430bc;
+  background: radial-gradient(circle, #701521 22%, #922c29 29%, transparent 31%);
+}
+
+.role-film[data-role-cinematic='politician'] .role-film__ballots i:nth-child(2) {
+  animation-name: role-film-ballot-steer;
+}
+
+.role-film__ink {
+  position: absolute;
+  inset: 42% 15% 28%;
+  transform: rotate(-13deg);
+  background: repeating-linear-gradient(
+    0deg,
+    transparent 0 16%,
+    #553025b0 17% 19%,
+    transparent 22%
+  );
+  mask-image: repeating-linear-gradient(90deg, #000 0 11%, transparent 12% 14%);
+  opacity: 0.48;
+  animation: role-film-ink 2s both calc(var(--role-cut) + 250ms);
+}
+
+.role-film__shadows {
+  position: absolute;
+  inset: 37% 0 0;
+}
+
+.role-film__shadows i {
+  position: absolute;
+  inset: 4% 42% 0 5%;
+  background: radial-gradient(ellipse 41% 55% at 44% 61%, #07060bec, transparent 94%);
+  transform-origin: 50% 100%;
+  animation: role-film-shadow-walk 2s ease-out both calc(var(--role-cut) + 170ms);
+}
+
+.role-film__shadows i::before {
+  position: absolute;
+  content: '';
+  inset: 9% 29% auto;
+  height: 28%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #08070cf2, transparent 72%);
+}
+
+.role-film__shadows i:nth-child(2) {
+  inset-inline: 43% 5%;
+  animation-delay: calc(var(--role-cut) + 520ms);
+}
+
+.role-film__stars {
+  position: absolute;
+  inset: 25% 14% 22%;
+}
+
+.role-film__stars i {
+  position: absolute;
+  width: 0.29rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fdecbb;
+  box-shadow: 0 0 0.65rem #f7d897;
+  animation: role-film-star 1.7s ease both calc(var(--role-cut) + var(--star-beat, 0s));
+}
+
+.role-film__stars i:nth-child(1) {
+  inset: 54% auto auto 10%;
+  --star-beat: 0.35s;
+}
+
+.role-film__stars i:nth-child(2) {
+  inset: 27% auto auto 28%;
+  --star-beat: 0.5s;
+}
+
+.role-film__stars i:nth-child(3) {
+  inset: 20% auto auto 50%;
+  --star-beat: 0.65s;
+}
+
+.role-film__stars i:nth-child(4) {
+  inset: 33% auto auto 73%;
+  --star-beat: 0.8s;
+}
+
+.role-film__stars i:nth-child(5) {
+  inset: 54% auto auto 87%;
+  --star-beat: 0.95s;
+}
+
+.role-film__trials {
+  position: absolute;
+  inset: 34% 10% auto;
+  height: 29%;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  align-items: center;
+  justify-items: center;
+}
+
+.role-film__trials img {
+  width: 68%;
+  max-height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 11px 14px #000d);
+  animation: role-film-trial-light 2s ease both calc(var(--role-cut) + 80ms);
+}
+
+.role-film__trials img:nth-child(2) {
+  animation-delay: calc(var(--role-cut) + 540ms);
+  animation-duration: 2.7s;
+}
+
+.role-film__wings {
+  position: absolute;
+  top: 44%;
+  left: 50%;
+  width: 88%;
+  max-width: 46dvh;
+  translate: -50% -50%;
+  filter: grayscale(0.77) brightness(0.67) drop-shadow(0 0 1.35rem #7fcbce9e);
+  animation: role-film-unfurl 2.4s ease-out both calc(var(--role-cut) + 100ms);
+}
+
+@keyframes role-film-exposure {
+  0% {
+    opacity: 0;
+  }
+  8%,
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.28;
+  }
+}
+
+@keyframes role-film-establish {
+  from {
+    transform: translate3d(0, 0, 0) scale(1.055);
+  }
+  to {
+    transform: translate3d(
+        calc(-0.74 * var(--role-camera-x)),
+        calc(-0.55 * var(--role-camera-y)),
+        0
+      )
+      scale(1.115);
+  }
+}
+
+@keyframes role-film-approach {
+  from {
+    transform: translate3d(calc(-0.28 * var(--role-camera-x)), 0, 0) scale(1.047);
+  }
+  to {
+    transform: translate3d(var(--role-camera-x), var(--role-camera-y), 0) scale(1.12);
+  }
+}
+
+@keyframes role-film-light-track {
+  0% {
+    opacity: 0.46;
+    transform: translate3d(-9%, 1%, 0);
+  }
+  31% {
+    opacity: 0.86;
+  }
+  53% {
+    opacity: 0.38;
+    transform: translate3d(1.5%, -2%, 0);
+  }
+  76% {
+    opacity: 0.72;
+  }
+  100% {
+    opacity: 0.48;
+    transform: translate3d(12%, 1%, 0);
+  }
+}
+
+@keyframes role-film-shade-track {
+  0% {
+    opacity: 0.64;
+    transform: translate3d(6%, 0, 0);
+  }
+  46% {
+    opacity: 0.86;
+  }
+  72% {
+    opacity: 0.51;
+  }
+  100% {
+    opacity: 0.77;
+    transform: translate3d(-4%, 0, 0);
+  }
+}
+
+@keyframes role-film-release {
+  from {
+    transform: scale(1.13) translateY(3%);
+  }
+  to {
+    transform: scale(1.02);
+  }
+}
+
+@keyframes role-film-dissolve {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes role-film-conclave-camera {
+  from {
+    transform: translate3d(-1.2%, -0.85%, 0) scale(1.105);
+  }
+  to {
+    transform: translate3d(-4.1%, 3.4%, 0) scale(1.265);
+  }
+}
+
+@keyframes role-film-slump {
+  0%,
+  16% {
+    transform: translateY(0) rotate(0);
+  }
+  38% {
+    transform: translate(1%, 7%) rotate(-5deg);
+  }
+  56% {
+    transform: translate(0, 8%) rotate(1deg);
+  }
+  85% {
+    transform: translate(9%, 30%) rotate(21deg);
+  }
+  100% {
+    transform: translate(8%, 27%) rotate(18deg);
+  }
+}
+
+@keyframes role-film-spell {
+  0% {
+    opacity: 0;
+    transform: translate(-37%, 7%) scale(0.74, 0.48) rotate(-8deg);
+  }
+  25% {
+    opacity: 0.62;
+  }
+  51% {
+    opacity: 0.56;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(21%, -8%) scale(1.35, 1.2) rotate(8deg);
+  }
+}
+
+@keyframes role-film-bloom {
+  0%,
+  100% {
+    opacity: 0.18;
+    transform: scale(0.87);
+  }
+  42% {
+    opacity: 0.69;
+    transform: scale(1.04);
+  }
+}
+
+@keyframes role-film-rise {
+  from {
+    opacity: 0.14;
+    transform: translateY(29%);
+  }
+  40% {
+    opacity: 0.74;
+  }
+  to {
+    opacity: 0.12;
+    transform: translateY(-47%);
+  }
+}
+
+@keyframes role-film-rake {
+  from {
+    opacity: 0;
+    transform: translateX(-58%);
+  }
+  45% {
+    opacity: 0.8;
+  }
+  to {
+    opacity: 0;
+    transform: translateX(58%);
+  }
+}
+
+@keyframes role-film-close {
+  from {
+    opacity: 0;
+    transform: scaleX(1.8);
+  }
+  to {
+    opacity: 0.86;
+    transform: scaleX(0.93);
+  }
+}
+
+@keyframes role-film-shadow-swallow {
+  from {
+    opacity: 0.08;
+    transform: scale(1.85);
+  }
+  to {
+    opacity: 0.86;
+    transform: scale(0.94);
+  }
+}
+
+@keyframes role-film-heart-shift {
+  from {
+    opacity: 0.16;
+    transform: translateX(-27%);
+  }
+  53% {
+    opacity: 0.64;
+    transform: translateX(11%);
+  }
+  to {
+    opacity: 0.4;
+    transform: translateX(-3%);
+  }
+}
+
+@keyframes role-film-seal {
+  from {
+    opacity: 0;
+    transform: translateY(16%) rotate(-19deg) scale(0.91);
+  }
+  46%,
+  to {
+    opacity: 1;
+    transform: rotate(-9deg);
+  }
+}
+
+@keyframes role-film-divert {
+  0% {
+    opacity: 0;
+    transform: translate(-41%, 78%) rotate(-22deg) scale(1.2);
+  }
+  21% {
+    opacity: 1;
+    transform: translate(-8%, 20%) rotate(-13deg);
+  }
+  44% {
+    opacity: 1;
+    transform: translate(4%, -17%) rotate(7deg) scale(0.71);
+  }
+  83%,
+  100% {
+    opacity: 0;
+    transform: translate(129%, -57%) rotate(41deg) scale(0.17);
+  }
+}
+
+@keyframes role-film-ballot {
+  from {
+    opacity: 0;
+    translate: 0 -43%;
+    rotate: x 26deg;
+  }
+  57%,
+  to {
+    opacity: 1;
+    translate: 0 0;
+    rotate: x 0deg;
+  }
+}
+
+@keyframes role-film-ballot-strike {
+  from {
+    opacity: 0;
+    scale: 1.55;
+  }
+  39% {
+    opacity: 1;
+    scale: 0.96;
+  }
+  65%,
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@keyframes role-film-ballot-steer {
+  from {
+    opacity: 0;
+    translate: 120% 18%;
+    rotate: 33deg;
+  }
+  20% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    rotate: 0deg;
+  }
+}
+
+@keyframes role-film-ink {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@keyframes role-film-shadow-walk {
+  from {
+    opacity: 0.18;
+    transform: skew(-17deg) translateY(28%) scale(1.54);
+  }
+  to {
+    opacity: 0.88;
+    transform: skew(-8deg) translateY(-8%) scale(0.7);
+  }
+}
+
+@keyframes role-film-star {
+  from {
+    opacity: 0;
+    scale: 0.45;
+  }
+  40% {
+    opacity: 0.95;
+    scale: 1.3;
+  }
+  to {
+    opacity: 0.65;
+    scale: 1;
+  }
+}
+
+@keyframes role-film-trial-light {
+  from {
+    opacity: 0.1;
+    scale: 0.89;
+  }
+  53% {
+    opacity: 1;
+    scale: 1.04;
+  }
+  to {
+    opacity: 0.72;
+    scale: 1;
+  }
+}
+
+@keyframes role-film-unfurl {
+  from {
+    opacity: 0;
+    transform: translateY(13%) scale(0.37, 0.74);
+  }
+  46% {
+    opacity: 0.81;
+  }
+  to {
+    opacity: 0.63;
+    transform: scale(1.05);
+  }
+}
+
+.role-film[data-still] .role-film__stage,
+.role-film[data-still] .role-film__stage *,
+.role-film[data-still] .role-film__stage ::after {
+  animation: none;
+}

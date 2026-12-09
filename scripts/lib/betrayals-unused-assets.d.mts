@@ -1,5 +1,5 @@
 export function excludeBetrayalsUnusedAssets(
   root: string,
   outputDirectory: string,
-  options?: { excludeFinaleFilm?: boolean }
+  options?: { excludeStreamedMedia?: boolean }
 ): Promise<{ excludedPaths: string[]; excludedBytes: number }>

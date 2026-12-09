@@ -18,6 +18,7 @@ type Preferences = {
   reducedMotion: boolean
   highContrast: boolean
   tutorialOn: boolean
+  roleCinematics: boolean
   lookId: BetrayalsLookId | null
   seasonDramaMode?: boolean
   seasonRealityMode?: RealityPreset
@@ -31,6 +32,7 @@ const DEFAULT_PREFERENCES: Preferences = {
   reducedMotion: false,
   highContrast: false,
   tutorialOn: true,
+  roleCinematics: true,
   lookId: null,
 }
 
@@ -76,6 +78,7 @@ function readPreferences(): Preferences {
       reducedMotion: saved.reducedMotion === true,
       highContrast: saved.highContrast === true,
       tutorialOn: saved.tutorialOn !== false,
+      roleCinematics: saved.roleCinematics !== false,
       lookId: saved.lookId && isBetrayalsLook(saved.lookId) ? saved.lookId : null,
       seasonDramaMode: saved.seasonDramaMode === true,
       seasonRealityMode: isSeasonRealityMode(saved.seasonRealityMode)

@@ -1,4 +1,5 @@
 import type { CinematicSceneData } from './CinematicScene'
+import { hotelBedroomAngles, hotelNightSkies, type NightRoom } from './hotelBedroomArt'
 import { CASTLE_ROLE_CATALOG } from './castleRoles'
 import { aiGoodWitch, conclaveGuests, describeConclaveVerdict, hasActiveBetrayer } from './night'
 import { ULTIMATUM_MIN_CAST, recruitmentAnswerFor, recruitmentFor } from './recruitment'
@@ -117,20 +118,13 @@ export function castleNightShot(run: Pick<Run, 'publicSeed'>, night: number): Ca
   return castleNightShots[((run.publicSeed >>> 0) + night - 1) % castleNightShots.length]
 }
 
-const nightSkies = ['crescent', 'quarter', 'gibbous', 'full', 'waning', 'storm'] as const
-const roomAngles = [undefined, 'overhead', 'footboard', 'pillow', 'bedside'] as const
-
-export type NightRoom = {
-  sky: (typeof nightSkies)[number]
-  silhouette: 'narrow' | 'broad'
-  angle?: (typeof roomAngles)[number]
-}
+const roomAngles = [undefined, ...hotelBedroomAngles]
 
 function hotelNight(run: Run, night: number) {
   const skyIndex = (run.publicSeed >>> 0) + night - 1
-  const skyCycle = Math.floor(skyIndex / nightSkies.length)
+  const skyCycle = Math.floor(skyIndex / hotelNightSkies.length)
   const nightRoom: NightRoom = {
-    sky: nightSkies[skyIndex % nightSkies.length],
+    sky: hotelNightSkies[skyIndex % hotelNightSkies.length],
     silhouette: (night + skyCycle) % 2 === 0 ? 'narrow' : 'broad',
     angle: roomAngles[skyIndex % roomAngles.length],
   }
