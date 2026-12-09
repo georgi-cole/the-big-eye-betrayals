@@ -23,8 +23,16 @@ import {
   waxEnvelope,
 } from './BanishmentIdent'
 import { sadBetrayalsPortrait } from './betrayalsAppearance'
-import type { CastleNightShot, CastleWeather, NightRoom } from './presentation'
+import type { CastleNightShot, CastleWeather } from './presentation'
+import { HotelBedroom } from './HotelBedroom'
 import { WeatherAtmosphere } from './WeatherAtmosphere'
+import {
+  hotelBedroomPath,
+  hotelBedroomWeather,
+  hotelCurtainPath,
+  hotelCurtainSides,
+  type NightRoom,
+} from './hotelBedroomArt'
 import { ConclaveFilm } from './ConclaveFilm'
 import { RecruitmentReplyShot, RecruitmentVisitor } from './RecruitmentCinematic'
 import { recruitmentDeclineLabel, type RecruitmentKind } from './recruitment'
@@ -406,13 +414,11 @@ function hotelShot(
   hasSubject = false,
   offer?: RecruitmentKind
 ) {
-  if (beat === 1) {
-    const { sky = 'full', silhouette = 'narrow' } = nightRoom ?? {}
+  if (beat === 1)
     return {
-      src: hotelArt + 'asleep-' + (nightRoom?.angle ?? silhouette + '-' + sky) + '.webp',
-      fallback: hotelArt + 'asleep-narrow-full.webp',
+      src: import.meta.env.BASE_URL + hotelBedroomPath(nightRoom),
+      fallback: import.meta.env.BASE_URL + hotelBedroomPath(),
     }
-  }
   if (offer === 'ultimatum' && beat === 2)
     return { src: sceneArt + 'hotel-door.webp', fallback: corridor }
   if (offer === 'invitation' && beat === 4)
@@ -455,19 +461,9 @@ function HotelCamera({
   const cutout = composeGuest && lookId && !cutoutFailed ? seatedCutout(lookId) : undefined
   const reader = composeGuest && (cutout?.src ?? portrait)
   const sleepingRoom = beat === 1 && current !== corridor
-  const isOriginalShot = current === shot.src
-  const sky = isOriginalShot ? (nightRoom?.sky ?? 'full') : 'full'
-  const outside = sky === 'storm' ? 'rain' : (weather ?? 'clear')
-  const backdrop = (
-    <img
-      className="betrayals-cine__backdrop"
-      src={current}
-      alt=""
-      onError={() => {
-        if (current !== corridor) setCurrent(current === shot.src ? shot.fallback : corridor)
-      }}
-    />
-  )
+  function recoverBackdrop() {
+    if (current !== corridor) setCurrent(current === shot.src ? shot.fallback : corridor)
+  }
   return (
     <div
       className="betrayals-hotel__camera"
@@ -480,19 +476,15 @@ function HotelCamera({
       aria-hidden="true"
     >
       {sleepingRoom ? (
-        <div
-          className="betrayals-hotel__bedroom"
-          data-sky={sky}
-          data-weather={outside}
-          data-angle={isOriginalShot ? nightRoom?.angle : undefined}
-        >
-          {backdrop}
-          <div className="betrayals-hotel__window">
-            <WeatherAtmosphere weather={outside} reducedMotion={reducedMotion} strength={1.45} />
-          </div>
-        </div>
+        <HotelBedroom
+          src={current}
+          nightRoom={current === shot.src ? nightRoom : undefined}
+          weather={weather}
+          reducedMotion={reducedMotion}
+          onError={recoverBackdrop}
+        />
       ) : (
-        backdrop
+        <img className="betrayals-cine__backdrop" src={current} alt="" onError={recoverBackdrop} />
       )}
       {offer === 'invitation' && beat === 4 && current === shot.src && (
         <div className="recruitment-letter__message">
@@ -928,6 +920,9 @@ export function CinematicScene({
     const hotelShots = hotelOfferKind === 'ultimatum' ? hotelArrivalBeats.length : beats.length
     for (let shot = 0; shot < hotelShots; shot++)
       void preloadImage(hotelShot(shot, hotelLook, scene.nightRoom, hasSubject, hotelOfferKind).src)
+    const outside = hotelBedroomWeather(scene.nightRoom, scene.weather)
+    for (const side of hotelCurtainSides(scene.nightRoom?.angle))
+      void preloadImage(import.meta.env.BASE_URL + hotelCurtainPath(side, false, outside))
     if (deathLetter) void preloadImage(murderedStamp)
     if (offer?.kind === 'ultimatum') {
       void preloadImage(sceneArt + 'conclave/hood-lift.webp')
@@ -944,6 +939,7 @@ export function CinematicScene({
     hotelOfferKind,
     offer,
     scene.nightRoom,
+    scene.weather,
   ])
 
   useEffect(() => {

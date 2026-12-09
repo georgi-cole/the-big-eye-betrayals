@@ -57,6 +57,9 @@ vi.mock('./BetrayalsSeasonOpening', () => ({
   ),
 }))
 
+const prepareRoleCinematicMedia = vi.hoisted(() => vi.fn())
+vi.mock('./roleCinematicPack', () => ({ prepareRoleCinematicMedia }))
+
 const recharge = vi.hoisted(() => ({ request: vi.fn(), dailyLimitReached: vi.fn() }))
 vi.mock('../services/ads/useRewardedAd', () => ({
   useRewardedAd: () => ({ ...recharge, pending: false }),
@@ -441,6 +444,8 @@ describe('Betrayals season review', () => {
   })
   beforeEach(() => {
     localStorage.clear()
+    localStorage.setItem('betrayals.preferences.v1', JSON.stringify({ roleCinematics: false }))
+    prepareRoleCinematicMedia.mockReset()
     recharge.request.mockReset()
     recharge.dailyLimitReached.mockReset().mockReturnValue(false)
     Object.assign(commerce, {
@@ -733,6 +738,65 @@ describe('Betrayals season review', () => {
     expect(broadcast.getByText('Doctor · Ready')).toBeVisible()
   })
 
+  it('keeps the Fatigued film queued until the challenge prize finishes banking', async () => {
+    localStorage.setItem('betrayals.preferences.v1', JSON.stringify({ roleCinematics: true }))
+    prepareRoleCinematicMedia.mockResolvedValue({
+      wide: '/armoury.webp',
+      detail: '/council.webp',
+      crown: '/crown.webp',
+      shield: '/shield.webp',
+    })
+    const start = startRun(
+      { id: 'human', name: 'Georgi' },
+      BETRAYALS_AI_POOL,
+      { realityMode: 'off', castleRoles: true },
+      { id: 'fatigued-prize', roleSeed: 32, publicSeed: 12, previewCastleRole: 'fatigued' }
+    )
+    const run = { ...start, phase: 'immunity' as const, pot: 150 }
+    render(<BetrayalsScreen playtestRun={run} playtestSetup={{ challengeKey: 'quickTap' }} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Play Quick Tap Race' }))
+    vi.useFakeTimers()
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Start competition' }))
+      act(() => vi.advanceTimersByTime(3600))
+    } finally {
+      vi.useRealTimers()
+    }
+    await clickAndSave(await screen.findByRole('button', { name: 'Finish challenge' }))
+    expect(
+      await screen.findByRole('dialog', { name: 'Full Immunity' }, { timeout: 2500 })
+    ).toBeVisible()
+    expect(prepareRoleCinematicMedia).not.toHaveBeenCalled()
+    const result = restoreRun(localStorage, run.id)
+    if (result.status !== 'ready') throw new Error('Challenge result was not saved')
+    const amount = result.run.pendingChallengePrize?.amount ?? 0
+    expect(amount).toBeGreaterThan(0)
+    expect(castleRoleFor(result.run, run.humanId)?.used).toMatchObject({
+      roleId: 'fatigued',
+      challenge: 'immunity',
+    })
+
+    await finishCinematic()
+    const message = amount.toLocaleString('en-US') + ' Eyeros earned for the season pot'
+    expect(screen.getByText(message)).toBeVisible()
+    expect(prepareRoleCinematicMedia).not.toHaveBeenCalled()
+    await clickAndSave(screen.getByRole('button', { name: 'Play: bank the challenge prize' }))
+    const bankedMessage = amount.toLocaleString('en-US') + ' Eyeros added to the season pot'
+    expect(screen.getByText(bankedMessage)).toBeVisible()
+    expect(prepareRoleCinematicMedia).not.toHaveBeenCalled()
+    const banked = restoreRun(localStorage, run.id)
+    if (banked.status !== 'ready') throw new Error('Banked challenge prize was not saved')
+    expect(banked.run.pot).toBe(run.pot + amount)
+    expect(banked.run.pendingChallengePrize).toBeUndefined()
+
+    const film = await screen.findByRole('dialog', { name: 'The Fatigued' }, { timeout: 2500 })
+    expect(film).toHaveAttribute('data-role-cinematic', 'fatigued')
+    expect(prepareRoleCinematicMedia.mock.calls).toEqual([['fatigued']])
+    expect(screen.queryByText(bankedMessage)).toBeNull()
+    fireEvent.click(within(film).getByRole('button', { name: 'Skip cinematic' }))
+    expect(screen.getByRole('region', { name: 'Faux TV' })).toHaveTextContent('won Immunity')
+  })
+
   it.each([
     ['loyal', 'Loyal'],
     ['betrayer', 'Betrayer'],
@@ -822,6 +886,66 @@ describe('Betrayals season review', () => {
     expect(screen.queryByRole('dialog', { name: 'The Conclave' })).toBeNull()
     expect(dock.getByRole('button', { name: 'Open Dawn' })).toBeEnabled()
   })
+
+  it('loads only the assigned role after the season opening and reveals it when offline', async () => {
+    localStorage.setItem('betrayals.preferences.v1', JSON.stringify({ roleCinematics: true }))
+    prepareRoleCinematicMedia.mockRejectedValue(new Error('Offline'))
+    render(<BetrayalsScreen />)
+    fireEvent.change(screen.getByRole('combobox', { name: 'Castle Roles playtest' }), {
+      target: { value: 'doctor' },
+    })
+    await clickAndSave(screen.getByRole('button', { name: 'Start season' }))
+    expect(prepareRoleCinematicMedia).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Skip season intro' }))
+    expect(screen.getByText('Loading cinematics', { exact: true })).toBeVisible()
+    expect(screen.queryByRole('region', { name: 'Faux TV' })).toBeNull()
+    expect(await screen.findByText(/Doctor.*Ready/)).toBeVisible()
+    expect(prepareRoleCinematicMedia.mock.calls).toEqual([['doctor']])
+  })
+
+  it('plays the Good Witch film after the spell commits and resumes the saved result', async () => {
+    startCastleRoleNight('good-witch')
+    localStorage.setItem('betrayals.preferences.v1', JSON.stringify({ roleCinematics: true }))
+    prepareRoleCinematicMedia.mockResolvedValue({
+      wide: '/opening.webp',
+      detail: '/room.webp',
+      front: '/front.webp',
+    })
+    render(<BetrayalsScreen />)
+    fireEvent.click(screen.getByRole('button', { name: 'Arm the spell' }))
+    expect(prepareRoleCinematicMedia).not.toHaveBeenCalled()
+    await clickAndSave(screen.getByRole('button', { name: 'Cast sleep spell' }))
+    const film = await screen.findByRole('dialog', { name: 'Good Witch' })
+    expect(film).toHaveAttribute('data-role-cinematic', 'good-witch')
+    expect(restoreRun(localStorage, 'edition-local')).toMatchObject({
+      status: 'ready',
+      run: {
+        phase: 'night-resolved',
+        private: { pendingNight: { castleEffect: { kind: 'good-witch' } } },
+      },
+    })
+    fireEvent.click(within(film).getByRole('button', { name: 'Skip cinematic' }))
+    expect(screen.getByText('Night 2. You stopped the Conclave.')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Open Dawn' })).toBeEnabled()
+    expect(prepareRoleCinematicMedia.mock.calls).toEqual([['good-witch']])
+  })
+
+  it.each(['no entitlement', 'reduced motion'])(
+    'keeps the spell playable with %s',
+    async (mode) => {
+      startCastleRoleNight('good-witch')
+      commerce.dramaMode = mode !== 'no entitlement'
+      localStorage.setItem(
+        'betrayals.preferences.v1',
+        JSON.stringify({ roleCinematics: true, reducedMotion: mode === 'reduced motion' })
+      )
+      render(<BetrayalsScreen />)
+      fireEvent.click(screen.getByRole('button', { name: 'Arm the spell' }))
+      await clickAndSave(screen.getByRole('button', { name: 'Cast sleep spell' }))
+      expect(screen.getByText('Night 2. You stopped the Conclave.')).toBeVisible()
+      expect(prepareRoleCinematicMedia).not.toHaveBeenCalled()
+    }
+  )
 
   it('uses Play to skip the Illusionist while keeping the decoy available', async () => {
     const run = startCastleRoleNight('illusionist')

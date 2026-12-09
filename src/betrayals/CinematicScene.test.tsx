@@ -8,6 +8,7 @@ import { BETRAYALS_AI_POOL } from './cast'
 import { BriefRosterExit, CinematicScene } from './CinematicScene'
 import { betrayalRevealCut } from './betrayalRevealDirection'
 import { conclaveOpeningBeats, conclaveRevealed, conclaveTableHold } from './conclaveDirection'
+import { HotelBedroom } from './HotelBedroom'
 import { cinematicFor, dawnBroadcast, presentationAfter } from './presentation'
 import { startRun, viewFor } from './run'
 
@@ -797,8 +798,56 @@ describe('Betrayals cinematic scenes', () => {
       expect(
         bedroom?.querySelector('.betrayals-hotel__window [data-weather-particles="rain"]')
       ).toBeInTheDocument()
+      const curtains = Array.from(bedroom?.querySelectorAll('[data-curtain-side]') ?? [])
+      expect(curtains.map((curtain) => curtain.getAttribute('data-curtain-side'))).toEqual(
+        angle === 'pillow' ? ['right'] : ['left', 'right']
+      )
+      expect(
+        curtains.every((curtain) => curtain.getAttribute('src')?.endsWith('-breeze.webp'))
+      ).toBe(true)
+      expect(bedroom?.querySelector('.betrayals-hotel__room-light')?.nextElementSibling).toBe(
+        curtains[0]
+      )
     }
   )
+
+  it('uses the gentle fabric motion for mist and stronger wind for rain and storms', () => {
+    const { container, rerender } = render(
+      <HotelBedroom src="/bedroom.webp" weather="mist" reducedMotion={false} />
+    )
+    const bedroom = () => container.querySelector('.betrayals-hotel__bedroom')
+    const curtain = () => bedroom()?.querySelector('[data-curtain-side="left"]')
+    expect(bedroom()).toHaveAttribute('data-weather', 'mist')
+    expect(curtain()).toHaveAttribute('src', expect.stringContaining('/curtains/left-still.webp'))
+
+    rerender(<HotelBedroom src="/bedroom.webp" weather="snow" reducedMotion={false} />)
+    expect(bedroom()).toHaveAttribute('data-weather', 'snow')
+    expect(curtain()).toHaveAttribute('src', expect.stringContaining('/curtains/left-breeze.webp'))
+
+    rerender(
+      <HotelBedroom
+        src="/bedroom.webp"
+        weather="clear"
+        nightRoom={{ sky: 'storm', silhouette: 'narrow' }}
+        reducedMotion={false}
+      />
+    )
+    expect(bedroom()).toHaveAttribute('data-weather', 'rain')
+    expect(bedroom()).toHaveAttribute('data-sky', 'storm')
+    expect(bedroom()?.lastElementChild).toHaveClass('betrayals-hotel__room-shadow')
+    expect(curtain()).toHaveAttribute('src', expect.stringContaining('/curtains/left-breeze.webp'))
+  })
+
+  it('uses the embroidered still curtains when the bedroom motion is reduced', () => {
+    const { container } = render(<HotelBedroom src="/bedroom.webp" weather="rain" reducedMotion />)
+    const bedroom = container.querySelector('.betrayals-hotel__bedroom')
+    expect(bedroom).toHaveAttribute('data-motion', 'off')
+    expect(bedroom?.querySelector('[data-curtain-side="left"]')).toHaveAttribute(
+      'src',
+      expect.stringContaining('/curtains/left-still.webp')
+    )
+    expect(bedroom?.querySelector('[data-weather-particles]')).toBeNull()
+  })
 
   it('skips the castle transition without waiting when motion is reduced', () => {
     vi.useFakeTimers()
@@ -843,11 +892,13 @@ describe('Betrayals cinematic scenes', () => {
       expect.stringContaining('hotel-night/asleep-broad-storm.webp')
     )
     expect(screen.getByRole('heading', { name: 'Asleep inside' })).toBeVisible()
+    expect(container.querySelectorAll('[data-curtain-side]')).toHaveLength(2)
     expect(container.querySelector('[data-weather-particles="rain"]')).toBeInTheDocument()
     expect(container.querySelector('.betrayals-nightfall__cap')).toBeNull()
     expect(screen.queryByText(/Ash/)).not.toBeInTheDocument()
     act(() => vi.advanceTimersByTime(2450))
     expect(backdrop()).toHaveAttribute('src', expect.stringContaining('hotel-night/executor.webp'))
+    expect(container.querySelector('[data-curtain-side]')).toBeNull()
     act(() => vi.advanceTimersByTime(2650))
     expect(backdrop()).toHaveAttribute(
       'src',

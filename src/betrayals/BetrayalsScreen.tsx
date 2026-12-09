@@ -60,6 +60,8 @@ import { useRewardedAd } from '../services/ads/useRewardedAd'
 import { BetrayalsBroadcast, type BroadcastNotice } from './BetrayalsBroadcast'
 import { SoundManager } from '../services/sound/SoundManager'
 import BetrayalsSeasonOpening from './BetrayalsSeasonOpening'
+import { RoleCinematicGate } from './RoleCinematicGate'
+import { roleCinematicsAfter } from './roleCinematicEvents'
 import {
   prepareSeasonOpeningAudio,
   shouldUseCompactSeasonOpening,
@@ -87,6 +89,7 @@ import {
   castleRoleFor,
   eligibleCastleRole,
   introvertDay,
+  type CastleRoleId,
 } from './castleRoles'
 import {
   askSpecialRole,
@@ -363,7 +366,10 @@ export default function BetrayalsScreen({
   const [pulse, setPulse] = useState<PulseLocation>()
   const [homeOpen, setHomeOpen] = useState(false)
   const [seasonIntro, setSeasonIntro] = useState<{ id: string; audio?: SeasonOpeningAudio }>()
-  const finishSeasonIntro = useCallback(() => setSeasonIntro(undefined), [])
+  const [rolePrefetch, setRolePrefetch] = useState<{ runId: string; roleId: CastleRoleId }>()
+  const [roleFilms, setRoleFilms] = useState<
+    { runId: string; revision: number; roleId: CastleRoleId }[]
+  >([])
   useEffect(() => () => seasonIntro?.audio?.pause(), [seasonIntro])
   const [revealedFinaleId, setRevealedFinaleId] = useState<string>()
   const [departureWalkId, setDepartureWalkId] = useState<string>()
@@ -458,6 +464,31 @@ export default function BetrayalsScreen({
     const timer = window.setTimeout(() => setBanking(undefined), playNightFilm ? 650 : 0)
     return () => window.clearTimeout(timer)
   }, [prizeBanked, playNightFilm])
+  const roleFilmsEnabled =
+    playNightFilm &&
+    utilities.preferences.roleCinematics &&
+    Boolean(run?.options.castleRoles) &&
+    (commerce.dramaMode ||
+      IS_BETRAYALS_QA_BUILD ||
+      (import.meta.env.DEV && castleRolesPreview !== 'off'))
+  const openingRole = roleFilmsEnabled && run ? castleRoleFor(run, run.humanId)?.roleId : undefined
+  const playingRolePrefetch =
+    roleFilmsEnabled && revealingInitialRole && rolePrefetch?.runId === run.id
+  const pendingRoleFilm = roleFilms[0]
+  const playingRoleFilm =
+    roleFilmsEnabled &&
+    !homeOpen &&
+    !firstCue &&
+    !prize &&
+    !adBreak.active &&
+    !run?.pendingAdBreak &&
+    pendingRoleFilm?.runId === run?.id &&
+    pendingRoleFilm
+  const finishSeasonIntro = useCallback(() => {
+    setSeasonIntro(undefined)
+    if (openingRole && runId) setRolePrefetch({ runId, roleId: openingRole })
+  }, [openingRole, runId])
+  const closeRolePrefetch = useCallback(() => setRolePrefetch(undefined), [])
   const prepareNightfall =
     playNightFilm && (run?.phase === 'table-reveal' || run?.phase === 'cocktail')
   const upcomingExterior = prepareNightfall && run ? castleNightShot(run, run.day) : undefined
@@ -571,13 +602,14 @@ export default function BetrayalsScreen({
     if (
       showHome ||
       playingIntro ||
+      playingRolePrefetch ||
       run.phase !== 'role-reveal' ||
       pendingRoleReveal.current !== run.id
     )
       return
     pendingRoleReveal.current = undefined
     playInitialRole(run)
-  }, [run, showHome, playingIntro])
+  }, [run, showHome, playingIntro, playingRolePrefetch])
 
   function openIncoming() {
     if (run?.phase === 'round-table') return
@@ -652,6 +684,18 @@ export default function BetrayalsScreen({
     if (!mounted.current || current.current !== next) return saved
     if (!claimLegacy && !rewinding && next.phase === 'role-reveal' && before?.id !== next.id) {
       pendingRoleReveal.current = next.id
+    }
+    if (rewinding || before?.id !== next.id) {
+      setRoleFilms([])
+      setRolePrefetch(undefined)
+    } else if (roleFilmsEnabled && before) {
+      const films = roleCinematicsAfter(before, next)
+      if (films.length) {
+        setRoleFilms((queue) => [
+          ...queue,
+          ...films.map((roleId) => ({ runId: next.id, revision: next.revision, roleId })),
+        ])
+      }
     }
     setRun(next)
     const bankedPrize = before?.pendingChallengePrize
@@ -1080,6 +1124,30 @@ export default function BetrayalsScreen({
           volume={utilities.preferences.musicOn ? utilities.preferences.musicVolume : 0}
           preparedAudio={seasonIntro?.audio}
           onComplete={finishSeasonIntro}
+        />
+        <PortraitOrientationGuard />
+      </>
+    )
+  }
+
+  if (playingRolePrefetch && rolePrefetch) {
+    return (
+      <>
+        <RoleCinematicGate roleId={rolePrefetch.roleId} prefetch onContinue={closeRolePrefetch} />
+        <PortraitOrientationGuard />
+      </>
+    )
+  }
+
+  if (playingRoleFilm) {
+    return (
+      <>
+        <RoleCinematicGate
+          key={playingRoleFilm.revision + ':' + playingRoleFilm.roleId}
+          roleId={playingRoleFilm.roleId}
+          onContinue={() =>
+            setRoleFilms((queue) => (queue[0] === playingRoleFilm ? queue.slice(1) : queue))
+          }
         />
         <PortraitOrientationGuard />
       </>

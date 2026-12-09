@@ -78,7 +78,7 @@ export default defineConfig(({ mode }) => ({
         const output = resolve(options.dir ?? 'dist')
         if (isBetrayalsBuild(mode)) {
           const unused = await excludeBetrayalsUnusedAssets(root, output, {
-            excludeFinaleFilm: isNativeBuild(mode),
+            excludeStreamedMedia: isNativeBuild(mode),
           })
           console.log(
             `Betrayals media: excluded ${unused.excludedPaths.length} unused files (${unused.excludedBytes} bytes).`
