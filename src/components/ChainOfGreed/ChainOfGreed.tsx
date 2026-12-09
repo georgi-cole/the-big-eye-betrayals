@@ -1,3 +1,4 @@
+import { IS_BETRAYALS_QA_BUILD } from '../../betrayals/qaBuild'
 import { useBetrayalsLanguage } from '../../betrayals/localization/useBetrayalsLanguage'
 import { useSeasonAiCapability } from '../../ai/competition/SeasonAiContext'
 import type { CompetitionResult } from '../../minigames/competitionResult'
@@ -37,6 +38,7 @@ import {
   resolveVoteElimination,
   SEMIFINAL_TURNS_PER_PLAYER,
   SOLO_RUSH_DURATION_MS,
+  SOLO_RUSH_ROUND_COUNT,
   shouldAiUseSafety,
   summarizeRound,
   type ChainAction,
@@ -65,7 +67,6 @@ type Phase =
 
 type TurnPhaseKind = 'standard' | 'semifinal' | 'final'
 type GameMode = 'shared' | 'solo'
-const SOLO_RUSH_ROUND_COUNT = 4
 type TurnPipelineStage =
   | 'decision'
   | 'reveal'
@@ -475,10 +476,16 @@ function buildInitialState(props: GenericMinigameProps): ChainOfGreedState {
 }
 
 export default function ChainOfGreed(
-  props: GenericMinigameProps & { soloRushOnly?: boolean; finaleTeamRound?: boolean }
+  props: GenericMinigameProps & {
+    soloRushOnly?: boolean
+    finaleTeamRound?: boolean
+    playtestRoundMs?: number
+  }
 ) {
   const { t: localize } = useBetrayalsLanguage()
   const aiCapability = useSeasonAiCapability()
+  const soloRoundMs =
+    (IS_BETRAYALS_QA_BUILD ? props.playtestRoundMs : undefined) ?? SOLO_RUSH_DURATION_MS
   const t = useTranslate()
   const [state, setState] = useState<ChainOfGreedState>(() => buildInitialState(props))
   const [selectedModePreview, setSelectedModePreview] = useState<GameMode | null>(null)
@@ -650,7 +657,7 @@ export default function ChainOfGreed(
       finalChains: chains,
       finalTieBreak: null,
       winnerId: null,
-      finalTimerExpiry: firstPlayer?.isHuman ? Date.now() + SOLO_RUSH_DURATION_MS : null,
+      finalTimerExpiry: firstPlayer?.isHuman ? Date.now() + soloRoundMs : null,
       finalTimerPausedRemaining: null,
       revealedNumber: chains[ids[0] ?? '']?.referenceNumber ?? null,
       eliminatedThisStep: [],
@@ -923,6 +930,7 @@ export default function ChainOfGreed(
         const reachedFinalStep =
           turn.kind === 'final' &&
           previous.gameMode === 'solo' &&
+          previous.roundNumber < SOLO_RUSH_ROUND_COUNT &&
           turn.resolution.wasCorrect === true &&
           turn.resolution.updatedChain.step >= CHAIN_LADDER.length
         const nextSoloImmunityIds = reachedFinalStep
@@ -977,9 +985,7 @@ export default function ChainOfGreed(
                   finalTimerExpiry: getPlayer(nextPlayers, turn.actorId)?.isHuman
                     ? Date.now() +
                       (previous.finalTimerPausedRemaining ??
-                        (previous.gameMode === 'solo'
-                          ? SOLO_RUSH_DURATION_MS
-                          : FINAL_ROUND_DURATION_MS))
+                        (previous.gameMode === 'solo' ? soloRoundMs : FINAL_ROUND_DURATION_MS))
                     : previous.finalTimerExpiry,
                   finalTimerPausedRemaining: getPlayer(nextPlayers, turn.actorId)?.isHuman
                     ? null
@@ -1001,7 +1007,7 @@ export default function ChainOfGreed(
             finalTimerExpiry: getPlayer(nextPlayers, turn.actorId)?.isHuman
               ? Date.now() +
                 (previous.finalTimerPausedRemaining ??
-                  (previous.gameMode === 'solo' ? SOLO_RUSH_DURATION_MS : FINAL_ROUND_DURATION_MS))
+                  (previous.gameMode === 'solo' ? soloRoundMs : FINAL_ROUND_DURATION_MS))
               : previous.finalTimerExpiry,
             finalTimerPausedRemaining: getPlayer(nextPlayers, turn.actorId)?.isHuman
               ? null
@@ -1064,7 +1070,7 @@ export default function ChainOfGreed(
         }
       })
     },
-    [nextHelper]
+    [nextHelper, soloRoundMs]
   )
 
   const resolveStandardAction = useCallback(
@@ -1292,14 +1298,15 @@ export default function ChainOfGreed(
         aiPlayer,
         nextChains[aiPlayer.id] ?? createInitialChainState(rngRef.current.rng),
         nextScores[aiPlayer.id] ?? 0,
-        SOLO_RUSH_DURATION_MS,
+        soloRoundMs,
         nextPlayers.filter((player) => !player.isEliminated),
         rngRef.current.rng,
         true
       )
       nextScores = { ...nextScores, [aiPlayer.id]: simulated.score }
       nextChains = { ...nextChains, [aiPlayer.id]: simulated.chain }
-      if (simulated.immunityEarned) nextImmuneIds.add(aiPlayer.id)
+      if (state.roundNumber < SOLO_RUSH_ROUND_COUNT && simulated.immunityEarned)
+        nextImmuneIds.add(aiPlayer.id)
       nextPlayers = nextPlayers.map((player) =>
         player.id === aiPlayer.id
           ? {
@@ -1317,12 +1324,17 @@ export default function ChainOfGreed(
       )
     }
 
-    const ranking = rankSoloRushPlayers(nextScores, nextPlayers, state.roundNumber, [
-      ...nextImmuneIds,
-    ])
+    const ranking = rankSoloRushPlayers(
+      nextScores,
+      nextPlayers,
+      state.roundNumber,
+      [...nextImmuneIds],
+      rngRef.current.seed
+    )
     const eliminatedIds = ranking.eliminatedIds
-    if (state.roundNumber === SOLO_RUSH_ROUND_COUNT) {
-      if (eliminatedIds.length > 0) emitSoundCue('winner-stinger')
+    const isFinalRound = state.roundNumber === SOLO_RUSH_ROUND_COUNT
+    if (isFinalRound) {
+      if (ranking.winnerIds.length > 0) emitSoundCue('winner-stinger')
     } else if (eliminatedIds.length > 0) {
       emitSoundCue('elimination-sting')
     }
@@ -1330,32 +1342,10 @@ export default function ChainOfGreed(
     nextPlayers = nextPlayers.map((player) =>
       eliminatedIdSet.has(player.id) ? { ...player, isEliminated: true } : player
     )
-    const eliminatedNames = ranking.ordered
-      .filter((player) => eliminatedIdSet.has(player.id))
-      .map((player) => player.name)
-    const eliminationMessage =
-      eliminatedNames.length > 0
-        ? `${eliminatedNames.join(' and ')} ${eliminatedNames.length === 1 ? 'has' : 'have'} the lowest final rank and ${eliminatedNames.length === 1 ? 'is' : 'are'} out.`
-        : state.roundNumber === 3
-          ? 'The top two advance to the final round.'
-          : nextImmuneIds.size > 0
-            ? 'Everyone earned immunity. No one is out.'
-            : 'The Solo Rush round could not be ranked.'
-    const remainingFinalists = nextPlayers.filter((player) => !player.isEliminated)
-    const soloWinnerIds =
-      state.roundNumber === SOLO_RUSH_ROUND_COUNT
-        ? [...nextImmuneIds].filter((id) => remainingFinalists.some((player) => player.id === id))
-        : []
-    const finalWinnerIds =
-      state.roundNumber === SOLO_RUSH_ROUND_COUNT
-        ? soloWinnerIds.length > 0
-          ? soloWinnerIds
-          : remainingFinalists.map((player) => player.id)
-        : []
-    const soloWinner = nextPlayers.find((player) => player.id === finalWinnerIds[0]) ?? null
+    const soloWinner = getPlayer(nextPlayers, ranking.winnerIds[0] ?? null)
     const roundResult: Partial<ChainOfGreedState> = {
       players: nextPlayers,
-      phase: state.roundNumber === SOLO_RUSH_ROUND_COUNT ? 'finalResult' : 'eliminationReveal',
+      phase: isFinalRound ? 'finalResult' : 'eliminationReveal',
       finalScores: nextScores,
       finalChains: nextChains,
       soloPrizeRounds: [
@@ -1363,30 +1353,15 @@ export default function ChainOfGreed(
         soloRoundPrizeFraction(state.finalOrder.map((id) => nextScores[id] ?? 0)),
       ],
       soloImmunityIds: [...nextImmuneIds],
-      winnerIds: finalWinnerIds,
+      winnerIds: ranking.winnerIds,
       eliminatedThisStep: eliminatedIds,
-      eliminationGroups: [
-        ...(state.eliminationGroups ?? []),
-        ...(eliminatedIds.length ? [eliminatedIds] : []),
-      ],
+      eliminationGroups: [...(state.eliminationGroups ?? []), ...ranking.eliminationGroups],
       winnerId: soloWinner?.id ?? null,
       tieBreaks: [],
       finalTimerExpiry: null,
       finalTimerPausedRemaining: null,
-      statusText:
-        state.roundNumber === SOLO_RUSH_ROUND_COUNT
-          ? soloWinner
-            ? `${soloWinner.name} wins Solo Rush.`
-            : 'Every player shared the lowest final rank. Solo Rush ends in a tie.'
-          : eliminationMessage,
-      helperText:
-        state.roundNumber === SOLO_RUSH_ROUND_COUNT
-          ? soloWinner
-            ? 'The highest Round Bank in the final round wins.'
-            : 'All tied finalists are eliminated by the Round Bank tie-break rules.'
-          : state.roundNumber === 3
-            ? 'The top two advance to Round 4. Equal banks rank by fewer correct calls, then more misses.'
-            : 'Lowest bank ranks last; ties use fewer correct calls, then more misses.',
+      statusText: isFinalRound ? 'Finalist scores' : 'Round Bank ranking',
+      helperText: '',
     }
 
     setPendingTurn(null)
@@ -1405,7 +1380,7 @@ export default function ChainOfGreed(
         return previous
       return { ...previous, ...roundResult }
     })
-  }, [state])
+  }, [soloRoundMs, state])
 
   const advanceFinalPlayer = useCallback(() => {
     if (state.gameMode === 'solo') {
@@ -1565,7 +1540,8 @@ export default function ChainOfGreed(
           state.players,
           state.finalScores,
           winnerIds.length ? winnerIds : winnerId ? [winnerId] : [],
-          state.eliminationGroups ?? []
+          state.eliminationGroups ?? [],
+          state.gameMode
         ),
         authoritativeWinnerId: winnerId,
         ...(props.soloRushOnly
@@ -2008,23 +1984,15 @@ export default function ChainOfGreed(
   )
     .map((id) => getPlayer(state.players, id))
     .filter((player): player is ChainOfGreedPlayerState => Boolean(player))
-  const soloFinalStandings = state.finalOrder
-    .map((id) => getPlayer(state.players, id))
-    .filter((player): player is ChainOfGreedPlayerState => Boolean(player))
-    .sort((left, right) => {
-      const bankDelta = (state.finalScores[right.id] ?? 0) - (state.finalScores[left.id] ?? 0)
-      if (bankDelta !== 0) return bankDelta
-      const correctDelta = right.finalCorrectGuesses - left.finalCorrectGuesses
-      if (correctDelta !== 0) return correctDelta
-      return left.finalWrongGuesses - right.finalWrongGuesses
-    })
   const soloRoundRanking =
-    state.gameMode === 'solo'
+    state.gameMode === 'solo' &&
+    (state.phase === 'eliminationReveal' || state.phase === 'finalResult')
       ? rankSoloRushPlayers(
           state.finalScores,
           state.players,
           state.roundNumber,
-          state.soloImmunityIds
+          state.soloImmunityIds,
+          rngRef.current.seed
         ).ordered
       : []
   const standardTurnLabels = state.phase === 'playerTurn' && currentTurnPlayer?.isHuman
@@ -2325,6 +2293,11 @@ export default function ChainOfGreed(
                 'Build your own bank in one minute per round. Risk it to double it on a correct guess.'
               ) + ' '}
             </p>
+            <p>
+              {localize(
+                'Up to three guests leave after each of the first two rounds. At least two play the final.'
+              )}
+            </p>
             <button
               type="button"
               className="chain-of-greed__continue"
@@ -2436,7 +2409,7 @@ export default function ChainOfGreed(
                   <span className="chain-of-greed__mode-option-index">02</span>
                   <strong>{localize('Solo Rush')}</strong>
                   <small>
-                    {localize('Build your bank, risk it to double it, and survive four rounds.')}
+                    {localize('Build your bank, risk it to double it, and survive three rounds.')}
                   </small>
                   <span className="chain-of-greed__mode-option-cta">
                     {selectedModePreview === 'solo'
@@ -2459,17 +2432,17 @@ export default function ChainOfGreed(
                       </li>
                       <li>
                         {localize(
-                          'Rounds 1–2: lowest bank is out. Round 3: top two advance. Round 4: highest bank wins.'
+                          'Up to three guests leave after each of the first two rounds. At least two play the final.'
                         ) + ' '}
                       </li>
                       <li>
                         {localize(
-                          'Reach the last step with a correct guess to earn immunity. In the final, immune players share the win.'
+                          'A correct guess on the last step grants immunity from elimination in the opening rounds. The highest final round bank wins.'
                         ) + ' '}
                       </li>
                       <li>
                         {localize(
-                          'Tied banks: fewer correct guesses ranks lower, then more misses. A full tie sends everyone tied out.'
+                          'Tied banks rank by correct guesses, then fewer misses. A draw breaks exact ties at the cut.'
                         ) + ' '}
                       </li>
                     </ul>
@@ -3419,7 +3392,7 @@ export default function ChainOfGreed(
               <li>
                 {state.gameMode === 'solo'
                   ? localize(
-                      'Reach the last step with a correct guess to earn immunity. Rounds 1–2 eliminate the lowest bank; Round 3 keeps the top two; Round 4 decides the winner. Tied banks: fewer correct guesses ranks lower, then more misses.'
+                      'A correct guess on the last step grants immunity from elimination in the opening rounds. The highest final round bank wins.'
                     )
                   : localize(
                       'The shared chain draws from a public shoe containing two copies of numbers 1–100. Every reveal changes the exact Higher / Equal / Lower odds shown on your turn; review earlier calls to read what remains.'
@@ -3751,6 +3724,7 @@ export default function ChainOfGreed(
                         <button
                           type="button"
                           className="chain-of-greed__continue chain-of-greed__continue--secondary"
+                          data-skip-button
                           onClick={() => {
                             setIsPlaybackPaused(false)
                             setState((previous) => ({ ...previous, spectatorMode: 'skipping' }))
@@ -3796,19 +3770,15 @@ export default function ChainOfGreed(
                 ? localize(`Solo Rush · Round ${state.roundNumber} of ${SOLO_RUSH_ROUND_COUNT}`)
                 : localize('Elimination')}
             </div>
-            <h2>
-              {state.gameMode === 'solo' && state.eliminatedThisStep.length === 0
-                ? state.soloImmunityIds.length > 0
-                  ? localize('Everyone is safe.')
-                  : state.roundNumber === 3
-                    ? localize('Top two advance.')
-                    : localize('No one is out.')
-                : localize(
-                    `${state.eliminatedThisStep
-                      .map((id) => getPlayer(state.players, id)?.name ?? id)
-                      .join(' and ')} ${state.eliminatedThisStep.length === 1 ? 'is' : 'are'} out.`
-                  )}
-            </h2>
+            {state.gameMode !== 'solo' && (
+              <h2>
+                {localize(
+                  `${state.eliminatedThisStep
+                    .map((id) => getPlayer(state.players, id)?.name ?? id)
+                    .join(' and ')} ${state.eliminatedThisStep.length === 1 ? 'is' : 'are'} out.`
+                )}
+              </h2>
+            )}
             {state.gameMode === 'solo' && (
               <div
                 className="chain-of-greed__solo-ranking"
@@ -3834,7 +3804,9 @@ export default function ChainOfGreed(
                       <strong>
                         {player.name}
                         {state.soloImmunityIds.includes(player.id) && (
-                          <small className="chain-of-greed__immune-tag">{localize('SAFE')}</small>
+                          <small className="chain-of-greed__immune-tag">
+                            {localize('Immune · step {step}', { step: CHAIN_LADDER.length })}
+                          </small>
                         )}
                         {eliminated && <small>{localize('OUT')}</small>}
                       </strong>
@@ -3845,17 +3817,10 @@ export default function ChainOfGreed(
                   )
                 })}
                 <p className="chain-of-greed__solo-ranking-rules">
-                  {state.soloImmunityIds.length > 0
-                    ? localize(
-                        'SAFE players cannot be eliminated. Tied banks: fewer correct guesses ranks lower, then more misses.'
-                      )
-                    : state.roundNumber === 3
-                      ? localize(
-                          'Top two advance. Tied banks: fewer correct guesses ranks lower, then more misses.'
-                        )
-                      : localize(
-                          'Lowest bank is out. Tied banks: fewer correct guesses ranks lower, then more misses.'
-                        )}
+                  {state.eliminatedThisStep.length === 0 && `${localize('No one is out.')} `}
+                  {localize(
+                    'Last-step immunity protects against elimination. Tied banks rank by correct guesses, then fewer misses. A draw breaks exact ties at the cut.'
+                  )}
                 </p>
               </div>
             )}
@@ -3890,6 +3855,7 @@ export default function ChainOfGreed(
                     <button
                       type="button"
                       className="chain-of-greed__continue chain-of-greed__continue--secondary"
+                      data-skip-button
                       onClick={() => {
                         setIsPlaybackPaused(false)
                         setState((previous) => ({ ...previous, spectatorMode: 'skipping' }))
@@ -4035,12 +4001,10 @@ export default function ChainOfGreed(
               {state.gameMode === 'solo'
                 ? soloWinners.length > 1
                   ? localize(
-                      'You all reached the final step and earned immunity. The LOH is shared.'
+                      'The leading finalists tied on bank, correct guesses and misses. They share the win.'
                     )
                   : soloWinners.length === 1
-                    ? state.soloImmunityIds.includes(soloWinners[0].id)
-                      ? localize('Final-step immunity secured the win.')
-                      : localize('The highest Round Bank in Round 4 wins.')
+                    ? localize('The highest Round Bank in the final round wins.')
                     : localize(
                         'Everyone tied at the lowest Round Bank, mistakes, and correct calls, so the match ends in a tie.'
                       )
@@ -4056,12 +4020,10 @@ export default function ChainOfGreed(
             )}
             <div
               className="chain-of-greed__summary-grid chain-of-greed__winner-scores"
-              aria-label={
-                state.gameMode === 'solo' ? localize('Round 4 finalist scores') : undefined
-              }
+              aria-label={state.gameMode === 'solo' ? localize('Finalist scores') : undefined}
             >
               {(state.gameMode === 'solo'
-                ? soloFinalStandings.map(
+                ? soloRoundRanking.map(
                     (player) => [player.id, state.finalScores[player.id] ?? 0] as [string, number]
                   )
                 : Object.entries(state.finalScores).sort((left, right) => right[1] - left[1])

@@ -141,7 +141,7 @@ export default function MinigameRules({
             {primaryLabel}
           </button>
           {onSkip && (
-            <button className="minigame-rules-btn-skip" onClick={onSkip}>
+            <button className="minigame-rules-btn-skip" data-skip-button onClick={onSkip}>
               {localize('Skip rules')}
             </button>
           )}

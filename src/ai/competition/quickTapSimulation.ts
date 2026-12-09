@@ -96,6 +96,7 @@ export interface SimulateQuickTapAiScoreArgs {
   /** Defaults to 30 seconds. */
   timeLimitSeconds?: number;
   tuning?: QuickTapAiTuningVersion;
+  multiTouch?: boolean;
 }
 
 /**
@@ -126,6 +127,7 @@ export function simulateQuickTapAiScore({
   profile,
   timeLimitSeconds = 30,
   tuning,
+  multiTouch = false,
 }: SimulateQuickTapAiScoreArgs): number {
   const config = minigameAiBalance.quickTap;
   const bands: ScoreBand[] = config.scoreBands;
@@ -182,6 +184,15 @@ export function simulateQuickTapAiScore({
     const penaltyMin = config.slumpPenaltyMin ?? 0;
     const penaltyMax = config.slumpPenaltyMax ?? penaltyMin;
     baseScore -= penaltyMin + Math.round(streakRng() * (penaltyMax - penaltyMin));
+  }
+
+  if (multiTouch) {
+    const techniqueRng = mulberry32(((seed >>> 0) ^ identity ^ 0x7e813d36) >>> 0);
+    const technique = techniqueRng();
+    // Some rivals use two or three fingers in short bursts.
+    const extraFingers = technique < 0.13 ? 2 : technique < 0.45 ? 1 : 0;
+    const multiTouchShare = 0.25 + techniqueRng() * 0.22;
+    baseScore = Math.round(baseScore * (1 + extraFingers * multiTouchShare));
   }
 
   baseScore = Math.max(0, baseScore);

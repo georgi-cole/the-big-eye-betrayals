@@ -4,8 +4,8 @@
 
 import type { Houseguest } from '../types/houseguest'
 import type { CompetitionSkillProfile } from '../ai/competition/types'
-import { BELLA_PROFILE } from './specialHouseguestProfiles'
-import { RESERVE_HOUSEGUESTS } from './reserveHouseguests'
+import { BELLA_PROFILE } from './specialHouseguestProfiles.ts'
+import { RESERVE_HOUSEGUESTS } from './reserveHouseguests.ts'
 
 const DEFAULT_COMPETITION_PROFILE: CompetitionSkillProfile = {
   overall: 50,

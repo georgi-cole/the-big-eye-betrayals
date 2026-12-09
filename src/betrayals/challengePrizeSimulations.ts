@@ -1,6 +1,6 @@
 import type { CompetitionSkillProfile } from '../ai/competition/types'
 import { simulateCapitalization } from '../components/Capitalization/capitalizationUtils'
-import { computeAiScore } from '../components/CodeBreakerComp/codeBreakerLogic'
+import { computeAiSolveProfile } from '../components/CodeBreakerComp/codeBreakerLogic'
 import {
   createChainOfGreedPlayers,
   createInitialChainState,
@@ -10,6 +10,7 @@ import {
   simulateFinalAiWindow,
   soloRoundPrizeFraction,
   SOLO_RUSH_DURATION_MS,
+  SOLO_RUSH_ROUND_COUNT,
   shouldAiUseSafety,
   CHAIN_TURN_PIPELINE_DURATIONS,
   getSharedRoundDurationMs,
@@ -181,13 +182,9 @@ function simulateChain(players: Player[], seed: number, shared: boolean): Offlin
   }
   let group = 0
   const out: string[] = []
-  for (
-    let round = 1;
-    round <= 4 && (field.length > 1 || (round === 1 && field.length === 1));
-    round++
-  ) {
+  const immuneIds = new Set<string>()
+  for (let round = 1; round <= SOLO_RUSH_ROUND_COUNT && field.length > 0; round++) {
     const scores: Record<string, number> = {}
-    const immuneIds: string[] = []
     for (const player of field) {
       const result = simulateFinalAiWindow(
         player,
@@ -202,12 +199,13 @@ function simulateChain(players: Player[], seed: number, shared: boolean): Offlin
       player.finalCorrectGuesses = result.correct
       player.finalWrongGuesses = result.mistakes
       player.safetyAvailable = result.safetyAvailable
-      if (result.immunityEarned) immuneIds.push(player.id)
+      if (round < SOLO_RUSH_ROUND_COUNT && result.immunityEarned) immuneIds.add(player.id)
     }
-    group += soloRoundPrizeFraction(Object.values(scores)) / 4
-    const ranking = rankSoloRushPlayers(scores, field, round, immuneIds)
-    out.unshift(...ranking.eliminatedIds)
-    field = ranking.ordered.filter((p) => !ranking.eliminatedIds.includes(p.id))
+    group += soloRoundPrizeFraction(Object.values(scores)) / SOLO_RUSH_ROUND_COUNT
+    const ranking = rankSoloRushPlayers(scores, field, round, [...immuneIds], seed)
+    const eliminated = new Set<string>(ranking.eliminatedIds)
+    out.unshift(...ranking.ordered.filter((p) => eliminated.has(p.id)).map((p) => p.id))
+    field = ranking.ordered.filter((p) => !eliminated.has(p.id))
   }
   return {
     rankedIds: [...field.map((p) => p.id), ...out],
@@ -248,8 +246,10 @@ export function simulatePrizeOutcome(
         },
       }
     }
-    case 'capitalization':
-      return simulateCapitalization(players, seed)
+    case 'capitalization': {
+      const result = simulateCapitalization(players, seed, undefined, false)
+      return { ...result, prizeEvidence: originalFieldShare(result.prizeEvidence.group) }
+    }
     case 'percentagePanic':
       return ids.length >= 2 ? simulatePercentagePanic(ids, seed) : {}
     case 'rockPaperScissors': {
@@ -317,7 +317,11 @@ export function simulatePrizeOutcome(
       }
     }
     case 'logicLocks':
-      return { rawResults: Object.fromEntries(ids.map((id) => [id, computeAiScore(seed, id)])) }
+      return {
+        rawResults: Object.fromEntries(
+          ids.map((id) => [id, computeAiSolveProfile(seed, id, undefined, 1, 'castle').score])
+        ),
+      }
     case 'quickTap':
     case 'quickTapSeasons':
       return vip

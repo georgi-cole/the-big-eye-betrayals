@@ -45,8 +45,48 @@ test('a guest confides after a genuine exchange and recalls it in a later scene'
       { day: 3, scene: 'burnt-toast', contactId: 'echo' },
     ],
   }
-  assert.equal(castleSocialMoment(later).callback, 'Echo remembers that you made time to listen.')
+  assert.equal(
+    castleSocialMoment(later).callback,
+    'Echo remembers that you made time to listen to her.'
+  )
   assert.equal(castleSocialMoment(later).personalDetail, undefined)
+})
+
+test('a guest remembers their ballot without proposing to vote for someone who has left', () => {
+  const start = startRun(
+    { id: 'human', name: 'Human' },
+    [
+      { id: 'lux', name: 'Lux' },
+      { id: 'kai', name: 'Kai' },
+      ...Array.from({ length: 22 }, (_, i) => ({ id: 'guest-' + i, name: 'Guest ' + i })),
+    ],
+    { realityMode: 'off' },
+    { id: 'cocktail-debrief', roleSeed: 11, publicSeed: 17 }
+  )
+  const cocktail = {
+    ...start,
+    phase: 'cocktail',
+    social: [{ day: 1, actorId: 'human', recipientId: 'lux', kind: 'debrief', suspectId: 'kai' }],
+    castleMoments: [
+      {
+        day: 1,
+        scene: 'back-of-the-room',
+        contactId: 'lux',
+        response: { choice: 'debrief', result: 'shared' },
+      },
+    ],
+  }
+  assert.match(castleSocialMoment(cocktail).reply, /carry that vote into tomorrow/)
+  const afterBanishment = {
+    ...cocktail,
+    seats: cocktail.seats.map((seat) =>
+      seat.id === 'kai' ? { ...seat, exit: { day: 1, cause: 'banished' } } : seat
+    ),
+  }
+  assert.equal(
+    castleSocialMoment(afterBanishment).reply,
+    'I wrote Kai. Now I want to hear how the others see the guests who are still here.'
+  )
 })
 
 test('authored characters respond to different social pressures', () => {

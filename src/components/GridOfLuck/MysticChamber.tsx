@@ -976,7 +976,12 @@ export default function MysticChamber(props: GenericMinigameProps) {
               <button type="button" onClick={continueAsSpectator}>
                 {t('Watch the rest')}
               </button>
-              <button type="button" className="is-secondary" onClick={skipToResults}>
+              <button
+                type="button"
+                className="is-secondary"
+                data-skip-button
+                onClick={skipToResults}
+              >
                 {t('Skip to results')}
               </button>
             </div>

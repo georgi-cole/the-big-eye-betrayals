@@ -1,13 +1,15 @@
 import { expect, it } from 'vitest'
+import { simulateMinigameAiScore } from '../ai/competition'
 import majorityRules, {
   advanceIntro,
   advanceReveal,
   initMajorityRules,
   lockRound,
+  rollFinalDuel,
 } from '../features/majorityRules/majorityRulesSlice'
 import { BETRAYALS_AI_POOL } from './cast'
-import { challengeGame, challengePlayers, scoreField } from './challengeRotation'
 import { bankChallengePrize, resolveChallenge, safetyResultsFor } from './challenges'
+import { challengeGame, challengePlayers, challengeSeed, scoreField } from './challengeRotation'
 import { restoreRun, saveRun } from './persistence'
 import { commandToken, startRun, viewFor, type Run } from './run'
 
@@ -55,10 +57,10 @@ it('rotates full-cast group and individual games before repeating', () => {
   expect(challengeGame(run)?.key).toBe(played[0])
 })
 
-it('opens with a public Wall challenge and keeps fresh games in their preferred roles', () => {
+it('opens with public Majority Rules and keeps fresh games in their preferred roles', () => {
   const immunity = field(25)
   const safety = field(25, 'safety')
-  expect(challengeGame(immunity)?.key).toBe('holdWall')
+  expect(challengeGame(immunity)?.key).toBe('majorityRules')
   expect(challengeGame(safety)?.key).toBe('quickTap')
   for (const [run, publicResults] of [
     [immunity, true],
@@ -73,10 +75,32 @@ it('opens with a public Wall challenge and keeps fresh games in their preferred 
   }
 })
 
+it.each(['immunity', 'safety'] as const)(
+  'keeps Hold the Wall out of early %s challenges',
+  (phase) => {
+    const run = field(25, phase)
+    for (const day of [1, 2, 3]) {
+      const early = { ...run, day }
+      const games = availableGames(early)
+      expect(games.has('holdWall')).toBe(false)
+      expect(challengeGame(early, 'holdWall')?.key).not.toBe('holdWall')
+      const exhausted = { ...early, challengeHistory: [...games.keys()] }
+      expect(challengeGame(exhausted)?.key).not.toBe('holdWall')
+    }
+    const dayFour = { ...run, day: 4 }
+    expect(availableGames(dayFour).has('holdWall')).toBe(true)
+    expect(challengeGame(dayFour, 'holdWall')?.key).toBe('holdWall')
+
+    // A completed Wall challenge from an older save still counts as played.
+    const returning = { ...dayFour, challengeHistory: ['holdWall'] }
+    expect(challengeGame(returning)?.key).not.toBe('holdWall')
+  }
+)
+
 it('honors a QA game override only when the live challenge can host it', () => {
   const fullCast = field(25)
   expect(challengeGame(fullCast, 'quickTap')?.key).toBe('quickTap')
-  expect(challengeGame(fullCast, 'gridOfLuck')?.key).toBe('holdWall')
+  expect(challengeGame(fullCast, 'gridOfLuck')?.key).toBe('majorityRules')
   const smallCast = field(6, 'safety')
   expect(challengeGame(smallCast, 'gridOfLuck')?.key).toBe('gridOfLuck')
   const finale = field(5, 'final-challenge')
@@ -102,7 +126,7 @@ it('uses the surviving cast for the turn gate and the actual field for game capa
 })
 
 it('can schedule all 30 games and includes the expanded no-wait pool for a full cast', () => {
-  const large = availableGames(field(25))
+  const large = availableGames({ ...field(25), day: 4 })
   expect([...large.keys()]).toEqual(
     expect.arrayContaining([
       'timingBar',
@@ -122,7 +146,7 @@ it('can schedule all 30 games and includes the expanded no-wait pool for a full 
   )
   expect(large.has('chainOfGreed')).toBe(false)
   const fullRotation = new Set(
-    [25, 16, 8, 7, 6, 5].flatMap((count) => [...availableGames(field(count)).keys()])
+    [25, 16, 8, 7, 6, 5].flatMap((count) => [...availableGames({ ...field(count), day: 4 }).keys()])
   )
   expect(fullRotation.size).toBe(30)
   const chain = availableGames(field(16)).get('chainOfGreed')
@@ -257,7 +281,7 @@ it('preserves Pressure Plank stability order for the shield cut after resuming',
 })
 
 it('uses real contestants and publishes named standings for a public Safety fallback', () => {
-  const run = field(12, 'safety')
+  const run = { ...field(12, 'safety'), day: 4 }
   const games = [...availableGames(run).values()]
   const wallIndex = games.findIndex(({ key }) => key === 'holdWall')
   const fallback = { ...run, challengeHistory: games.slice(0, wallIndex).map(({ key }) => key) }
@@ -279,30 +303,22 @@ it('uses real contestants and publishes named standings for a public Safety fall
   )
 })
 
-it('settles Betrayals Majority Rules by ballots even with two players', () => {
+it('opens Majority Rules with the original dice duel for two players in both editions', () => {
   const config = {
     participantIds: ['a', 'b'],
     competitionType: 'LOH' as const,
     seed: 28,
-    humanPlayerId: null,
+    humanPlayerId: 'a',
   }
-  const standard = majorityRules(undefined, initMajorityRules(config))
-  expect(majorityRules(standard, advanceIntro()).phase).toMatch(/^final_duel_/)
-
-  let parallel = majorityRules(
-    undefined,
-    initMajorityRules({ ...config, simultaneousFinish: true })
-  )
-  parallel = majorityRules(parallel, advanceIntro())
-  expect(parallel.phase).toBe('question')
-  parallel = majorityRules(parallel, lockRound())
-  parallel = majorityRules(parallel, advanceReveal())
-  expect(parallel.phase).toBe('winner')
-  expect(parallel.activeIds[0]).toBe(parallel.winnerId)
-  expect(parallel.finalDuel).toBeNull()
+  for (const betrayalsRules of [false, true]) {
+    const game = majorityRules(undefined, initMajorityRules({ ...config, betrayalsRules }))
+    const opening = majorityRules(game, advanceIntro())
+    expect(opening.phase).toBe('final_duel_pick')
+    expect(opening.finalDuel?.finalists).toEqual(config.participantIds)
+  }
 })
 
-it('ends Betrayals Majority Rules by the eighth ballot even across repeated ties', () => {
+it('keeps resolving Majority Rules ballots after eight rounds and settles the finale by dice', () => {
   const participantIds = ['a', 'b', 'c']
   let game = majorityRules(
     undefined,
@@ -311,7 +327,7 @@ it('ends Betrayals Majority Rules by the eighth ballot even across repeated ties
       competitionType: 'LOH',
       seed: 28,
       humanPlayerId: null,
-      simultaneousFinish: true,
+      betrayalsRules: true,
     })
   )
   game = majorityRules(game, advanceIntro())
@@ -332,11 +348,64 @@ it('ends Betrayals Majority Rules by the eighth ballot even across repeated ties
     )
   }
 
+  expect(game.phase).toBe('question')
+  expect(game.roundNumber).toBe(9)
+  expect(game.winnerId).toBeNull()
+  expect(game.activeIds).toEqual(participantIds)
+
+  game = majorityRules(game, lockRound())
+  const { result, revoteNumber } = game.revealState!
+  game = majorityRules(
+    {
+      ...game,
+      revealState: {
+        revoteNumber,
+        result: { ...result, kind: 'elimination', eliminatedIds: ['a'] },
+      },
+    },
+    advanceReveal()
+  )
+  expect(game.phase).toBe('final_duel_roll')
+  expect(game.finalDuel?.finalists).toEqual(['b', 'c'])
+  expect(game.winnerId).toBeNull()
+
+  for (let roll = 0; roll < 40 && game.phase === 'final_duel_roll'; roll++) {
+    game = majorityRules(game, rollFinalDuel())
+  }
   expect(game.phase).toBe('winner')
-  expect(game.roundNumber).toBe(8)
-  expect(game.activeIds[0]).toBe(game.winnerId)
-  expect(game.activeIds).toHaveLength(participantIds.length)
-  expect(game.finalDuel).toBeNull()
+  expect(game.winnerId).toBe(game.finalDuel?.lastRoll?.winnerId)
+})
+
+it('gives some standard Quick Tap rivals a multi-finger pace while keeping a mixed field', () => {
+  const run = field(25, 'safety')
+  const game = challengeGame(run, 'quickTap')!
+  const players = challengePlayers(run, game)
+  const { gained, singleTap } = players.reduce(
+    (counts, player, index) => {
+      if (player.isHuman) return counts
+      const oneFinger = simulateMinigameAiScore({
+        gameKey: game.key,
+        seed: challengeSeed(run),
+        playerId: player.contestantId,
+        participantIndex: index,
+        profile: player.competitionProfile,
+        timeLimitMs: game.timeLimitMs,
+      })
+      expect(player.precomputedScore).toBeGreaterThanOrEqual(oneFinger)
+      if (player.precomputedScore > oneFinger) counts.gained += 1
+      else counts.singleTap += 1
+      return counts
+    },
+    { gained: 0, singleTap: 0 }
+  )
+  expect(gained).toBeGreaterThan(0)
+  expect(singleTap).toBeGreaterThan(0)
+  const scores = scoreField(run, game, { score: 427 })
+  for (const player of players) {
+    expect(scores.find((entry) => entry.contestantId === player.contestantId)?.score).toBe(
+      player.isHuman ? 427 : player.precomputedScore
+    )
+  }
 })
 
 it('honors a reported last place when a game omits the middle placements', () => {
@@ -355,3 +424,38 @@ it('honors a reported last place when a game omits the middle placements', () =>
   expect(resolved.private.nightShieldIds).toContain(winner.contestantId)
   expect(resolved.private.safetyStandings?.rows.at(-1)?.contestantId).toBe(last.contestantId)
 })
+
+it.each([3, 25])(
+  'uses the native Majority Rules dice winner for a skipped %i-person field',
+  (size) => {
+    const run = field(size)
+    const game = challengeGame(field(25), 'majorityRules')!
+    const players = challengePlayers(run, game).filter((player) => !player.isHuman)
+    let native = majorityRules(
+      undefined,
+      initMajorityRules({
+        participantIds: players.map((player) => player.id),
+        seed: challengeSeed(run),
+        competitionType: 'LOH',
+        humanPlayerId: null,
+        betrayalsRules: true,
+      })
+    )
+    native = majorityRules(native, advanceIntro())
+    while (native.phase === 'question' || native.phase === 'final_duel_roll') {
+      native =
+        native.phase === 'question'
+          ? majorityRules(majorityRules(native, lockRound()), advanceReveal())
+          : majorityRules(native, rollFinalDuel())
+    }
+    expect(native.phase).toBe('winner')
+    const scores = scoreField(run, game)
+    const winner = players.find((player) => player.id === native.winnerId)!
+    expect(scores.find((score) => score.contestantId === winner.contestantId)?.placement).toBe(1)
+    for (const player of players) {
+      expect(scores.find((score) => score.contestantId === player.contestantId)?.score).toBe(
+        native.majorityPicks?.[player.id] ?? 0
+      )
+    }
+  }
+)

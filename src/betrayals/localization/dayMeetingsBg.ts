@@ -113,6 +113,8 @@ export const dayMeetingsBg: Readonly<Record<string, string>> = {
   'Compare what the group heard at breakfast.': 'Сравнете какво сте чули на закуска.',
   'Hear how the group wants to approach Immunity.':
     'Чуй как съюзниците ти искат да подходят към предизвикателството за Имунитет.',
+  'Compare who the alliance is considering for the next Round Table.':
+    'Обсъдете за кого може да гласува съюзът на следващата Кръгла маса.',
   'Privately compare the cases the group is considering.':
     'Обсъдете насаме кого обмисля да посочи групата.',
   'Talk through how the group wants to approach the Night Shield trial.':

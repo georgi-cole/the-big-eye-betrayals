@@ -197,7 +197,7 @@ export default function QuickTapSeasons({
   )
 
   return (
-    <main className={`qts qts--${season}`}>
+    <main className={`qts qts--${season}${phase === 'playing' ? ' qts--playing' : ''}`}>
       <div className="qts__weather" aria-hidden="true">
         {season === 'winter'
           ? '❄️ ✦ ❄️'

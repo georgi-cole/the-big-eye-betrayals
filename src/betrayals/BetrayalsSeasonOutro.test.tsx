@@ -129,7 +129,8 @@ it('offers a tap to start when muted autoplay is blocked', async () => {
   render(<BetrayalsSeasonOutro clip="promo" volume={0} onComplete={complete} />)
 
   expect(screen.getByRole('button', { name: 'Skip kolequant games promo' })).toHaveClass(
-    'cinematic-skip-button'
+    'cinematic-skip-button',
+    'betrayals-skip-button'
   )
   fireEvent.click(await screen.findByRole('button', { name: 'Play video' }))
   expect(play).toHaveBeenCalledTimes(2)

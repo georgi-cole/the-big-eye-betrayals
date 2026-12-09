@@ -1,4 +1,50 @@
 export const betrayalsSocialBg: Readonly<Record<string, string>> = {
+  '{name}’s alliance {number}': 'Съюзът на {name} {number}',
+  '{name}’s Conclave alliance {number}': 'Съюзът на {name} в Конклава {number}',
+  'You told {person} that your survey found at least one Betrayer.':
+    'Каза на {person}, че проверката ти е открила поне един Предател.',
+  'You told {person} that your survey found no Betrayers.':
+    'Каза на {person}, че проверката ти не е открила Предатели.',
+  'Your survey found at least one Betrayer in the group.':
+    'Проверката ти откри поне един Предател в групата.',
+  'Your survey found no Betrayers in the group.': 'Проверката ти не откри Предатели в групата.',
+  'You made this pledge to {person}.': 'Даде това обещание на {person}.',
+  'You declined the plan suggested by {person}.': 'Отказа предложението на {person}.',
+  'You discussed this plan with {person}.': 'Обсъди този план с {person}.',
+  'The plan concerns {guest}.': 'Планът се отнася до {guest}.',
+  'Pledge kept on Day {day}.': 'Обещанието е изпълнено на ден {day}.',
+  'For {guest}': 'За {guest}',
+  'You countered this vote plan in Social.': 'Предложи друг план за гласуване в разговорите.',
+  'Answer Extrasense question': 'Отговори за проверката',
+  'Share Extrasense reading': 'Сподели проверка на Ясновидеца',
+  'Choose a guest you checked and tell this contact what you found.':
+    'Избери гост от проверките си и сподели какво показа проверката.',
+  'Reading to share': 'Коя проверка да споделиш',
+  Reply: 'Отговор',
+  '{contact} suggests checking {guest} next Night.':
+    '{contact} предлага да провериш {guest} следващата нощ.',
+  '{contact} asks whether you have checked {guest}.':
+    '{contact} пита дали вече си проверил(а) {guest}.',
+  'Has a Castle Role': 'Има специална роля',
+  'No Castle Role detected': 'Няма следа от специална роля',
+  "I haven't checked": 'Още не съм проверил(а)',
+  'Keep it in mind': 'Ще го имам предвид',
+  'Extrasense readings': 'Проверки на Ясновидеца',
+  '{contact} claimed to be the Doctor. They decide whom to protect.':
+    '{contact} твърди, че е Лекаря. Решението кого да защити е негово.',
+  'Protection target': 'Кого да защити',
+  'Ask for protection': 'Поискай защита',
+  'You asked {contact} to protect {guest} tonight.': 'Помоли {contact} да защити {guest} тази нощ.',
+  'You shared your Night {day} reading on {subject} with {person}. {result}.':
+    'Сподели с {person} проверката си на {subject} от нощ {day}. {result}.',
+  "You told {person} you haven't checked {subject}.":
+    'Каза на {person}, че още не си проверил(а) {subject}.',
+  'You told {person} you would consider checking {subject}.':
+    'Каза на {person}, че ще обмислиш дали да провериш {subject}.',
+  'You kept your reading private with {person}.': 'Запази проверката си в тайна от {person}.',
+  'Private Castle Role records': 'Лични записки за специалните роли',
+  'Day {day} · {guest} claimed {role}. (Unverified)':
+    'Ден {day} · Според {guest} ролята е {role}. (Непотвърдено)',
   'You finished the conversation.': 'Приключихте разговора.',
   '{name} went over their ballot for {target} with you.':
     '{name} обсъди с теб гласа си за {target}.',
@@ -47,6 +93,8 @@ export const betrayalsSocialBg: Readonly<Record<string, string>> = {
   'Plan a banishment': 'Планирай прогонване',
   'Plan a banishment, coordinate public cover, or compare night options in private.':
     'Планирайте прогонване, уговорете се как да се защитите пред останалите или обсъдете целите за нощта насаме.',
+  'Guests who accept form the alliance. Known teammates accept. One Energy per invite (minimum two).':
+    'Съюзът се създава с гостите, които приемат. Познатите съотборници приемат. Една енергия за покана, минимум две.',
   'Invite guests to form an alliance. Known teammates will accept.':
     'Покани гости да сформирате съюз. Познатите ти съучастници ще приемат.',
   'Invite a teammate': 'Покани съучастник',
@@ -225,6 +273,8 @@ export const betrayalsSocialBg: Readonly<Record<string, string>> = {
   'Listen for a private conversation. You might catch a useful lead.':
     'Подслушай разговор насаме. Може да доловиш нещо полезно.',
   'Found an alliance': 'Създай съюз',
+  'Invite at least two guests. Only those who agree join. One Energy per invite.':
+    'Покани поне двама гости. Присъединяват се само съгласните. Една енергия за покана.',
   'Invite at least two guests. Everyone must agree before the alliance forms.':
     'Покани поне двама гости. Съюзът се създава, ако всички са съгласни.',
   'Consult Alliance': 'Посъветвай се със съюза',
@@ -383,6 +433,7 @@ export const betrayalsSocialBg: Readonly<Record<string, string>> = {
   'No guests available.': 'Няма достъпни гости.',
   'Pact with {name}': 'Пакт с {name}',
   '{count} active': '{count} в играта',
+  'Already used this phase.': 'Вече е използвано през тази фаза.',
   'Already used today.': 'Вече е използвано днес.',
   'You need at least two guests.': 'Трябват ти поне двама гости.',
   'You already belong to two alliances.': 'Вече членуваш в два съюза.',
@@ -588,6 +639,8 @@ export const betrayalsSocialBg: Readonly<Record<string, string>> = {
   'You heard fragments, but no clear lead. +{info} Info.':
     'Дочу откъслечни реплики без ясна следа. +{info} информация.',
   'The group agreed to form {alliance}.': 'Групата се съгласи да създаде „{alliance}“.',
+  '{alliance} formed. {guests} declined the invitation.':
+    '{alliance} е създаден. Отказ от {guests}.',
   '{guests} declined. The alliance did not form.': 'Отказ от {guests}. Съюзът пропадна.',
   'An invitee': 'един от поканените',
   '{person} says they trust {subject}.': '{person} казва, че има доверие на {subject}.',

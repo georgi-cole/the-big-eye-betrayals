@@ -126,6 +126,15 @@ it('translates the heading, claim, provenance and save action in My Pulse', () =
               sourceId: 'ivy',
               claim: { day: 3, behavior: 'lobbied', topicId: 'ash' },
             },
+            {
+              id: 'alternate-account',
+              day: 3,
+              guestId: 'remy',
+              method: 'ask',
+              access: 'firsthand',
+              speakerId: 'ivy',
+              claim: { day: 3, behavior: 'lobbied', topicId: 'blue' },
+            },
           ],
           saved: ['account'],
           watches: [],
@@ -145,6 +154,15 @@ it('translates the heading, claim, provenance and save action in My Pulse', () =
   expect(screen.getByText('Реми предложи на друг гост да гласува срещу Аш.')).toBeVisible()
   expect(screen.getByText('Блу, чрез Айви')).toBeVisible()
   expect(screen.getByRole('button', { name: 'Запазено' })).toBeVisible()
+  const first = screen.getAllByRole('button', { name: 'Сравни' })[0]
+  fireEvent.click(first)
+  expect(first).toHaveAttribute('aria-pressed', 'true')
+  expect(document.querySelector('.pulse-comparison')).not.toBeInTheDocument()
+  fireEvent.click(screen.getAllByRole('button', { name: 'Сравни' })[1])
+  const tray = document.querySelector('.pulse-comparison')!
+  expect(tray.querySelectorAll('.investigation-account')).toHaveLength(2)
+  expect(screen.getAllByRole('button', { name: 'Премахни от сравнението' })).toHaveLength(2)
+  expect(document.querySelector('.pulse-accounts .investigation-account')).not.toBeInTheDocument()
 })
 
 it('localizes a generated alliance name from an older season and preserves a chosen name', () => {

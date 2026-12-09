@@ -8,11 +8,18 @@
   background: #090605;
 }
 
-.betrayals-season-opening > button {
+.betrayals-season-opening > .cinematic-skip-button {
   position: absolute;
   z-index: 4;
   top: max(0.75rem, env(safe-area-inset-top));
   right: max(0.75rem, env(safe-area-inset-right));
+}
+
+.betrayals-season-opening > .betrayals-season-opening__sound {
+  position: absolute;
+  z-index: 4;
+  right: max(0.75rem, env(safe-area-inset-right));
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
   min-height: 2.75rem;
   padding: 0.45rem 0.9rem;
   border: 1px solid #c59f6266;
@@ -22,13 +29,7 @@
   font: inherit;
 }
 
-.betrayals-season-opening > .betrayals-season-opening__sound {
-  top: auto;
-  right: max(0.75rem, env(safe-area-inset-right));
-  bottom: max(0.75rem, env(safe-area-inset-bottom));
-}
-
-.betrayals-season-opening > button:focus-visible {
+.betrayals-season-opening > .betrayals-season-opening__sound:focus-visible {
   outline: 2px solid #f6c382;
   outline-offset: 2px;
 }

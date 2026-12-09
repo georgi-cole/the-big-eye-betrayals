@@ -48,14 +48,13 @@
   line-height: 1;
 }
 
-.cinematic-skip-button:hover,
-.cinematic-skip-button:focus-visible {
+.cinematic-skip-button:where(:hover, :focus-visible) {
   border-color: rgba(255, 255, 255, 0.54);
   color: #fff;
   background: rgba(16, 17, 30, 0.76);
 }
 
-.cinematic-skip-button:focus-visible {
+.cinematic-skip-button:where(:focus-visible) {
   outline: 2px solid rgba(235, 213, 159, 0.85);
   outline-offset: 3px;
 }

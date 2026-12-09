@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import { CASTLE_ROLE_CATALOG, ROLE_IMPACT_MIN_CAST, type CastleRoleId } from './castleRoles'
+import { HOLD_WALL_FIRST_DAY } from './challengeRotation'
 import { FINALE_CAST_SIZE, FINAL_SURVIVOR_COUNT, MIN_BETRAYERS } from './seasonPhases'
 import { ULTIMATUM_MIN_CAST } from './recruitment'
 import { BETRAYALS_RESOURCE_HELP } from './socialResourcePresentation'
@@ -50,6 +51,8 @@ const roleGroups = [
 ] as const satisfies readonly { title: string; roles: readonly CastleRoleId[] }[]
 
 const roleNotes: Partial<Record<CastleRoleId, string>> = {
+  medium:
+    'When a publicly confirmed Loyal returns, they can be recruited only after a Betrayer is banished or killed.',
   doctor: 'The ward lasts one night and works independently of shields.',
   'good-witch': 'If the Conclave is recruiting, the spell does not spend its charge.',
   illusionist:
@@ -124,6 +127,31 @@ function HandbookSpecials() {
             'In Social, you can privately ask each guest once about their role. They may bluff or keep quiet.'
           )}
         </p>
+        <p>
+          {t(
+            'After you share an active role, look for private planning cards in Social and requests in the Inbox. You can compare targets, keep a suggestion in mind or make a promise. Promises leave the choice with you when your power becomes available.'
+          )}
+        </p>
+        <p>
+          {t(
+            'A guest may back a friend, question a claim, or change their mind after a public vote. Read their answer in Castle Wire or the Inbox before deciding whether to rely on them.'
+          )}
+        </p>
+        <p>
+          {t(
+            'The Medium can ask a guest whom to bring back or offer to revive an ally if they are murdered. An ally in danger can ask the Illusionist to redirect the letter. The castle chooses the new target, and shields still apply.'
+          )}
+        </p>
+        <p>
+          {t(
+            'When you reveal that you are the Extrasense, that guest can ask about a reading or suggest whom to check next. Share a reading privately in Social and find your dated readings in My Pulse under Intel. A reading tells you whether a Castle Role was present that night. You can check the same guest again.'
+          )}
+        </p>
+        <p>
+          {t(
+            'If a guest claims to be the Doctor, ask them in Social to protect you or another guest. They decide whom to protect. Intel records what the guest claimed.'
+          )}
+        </p>
       </section>
       <section className="betrayals-rules__section">
         <h4>{t('Reality Mode and My Pulse')}</h4>
@@ -147,7 +175,17 @@ function HandbookSpecials() {
         </p>
         <p>
           {t(
-            'An invitation needs the group’s approval and the guest’s consent. The leader breaks tied admission votes. Consult Alliance lets each member share a private view of the current phase.'
+            'Inviting a guest into an existing alliance needs the group’s approval and the guest’s consent. The leader breaks tied admission votes.'
+          )}
+        </p>
+        <p>
+          {t(
+            'To found an alliance, invite at least two guests. The group forms with the guests who agree. Each invite costs Energy and you can found a second group.'
+          )}
+        </p>
+        <p>
+          {t(
+            'Consult Alliance lets members share who they are considering for the next Round Table. You can consult once per Social phase.'
           )}
         </p>
         <p>
@@ -187,6 +225,11 @@ function HandbookSpecials() {
         <p>{t('A guest who gives you a Night Shield will not ask you for one that evening.')}</p>
         <p>
           {t(
+            'Living Loyals can buy a Night Shield after the Round Table reveals its banishment, until the Conclave resolves. At least six players must remain in the castle.'
+          )}
+        </p>
+        <p>
+          {t(
             'Pressure Plank lasts up to 150 seconds. If guests survive equally long, compare remaining stability, then time in the green zone. If those also match, draw lots.'
           )}
         </p>
@@ -206,6 +249,11 @@ function HandbookSpecials() {
         <p>
           {t('Energy pays for most Social actions and some Inbox replies.')}{' '}
           {t(BETRAYALS_RESOURCE_HELP.energy)}
+        </p>
+        <p>
+          {t(
+            'When a guest proposes a vote in the Inbox, use Counter in Social to make a different proposal. Sending your counter answers the original offer.'
+          )}
         </p>
         <p>
           {t(BETRAYALS_RESOURCE_HELP.influence)}{' '}
@@ -233,6 +281,11 @@ function HandbookSpecials() {
         <p>
           {t(
             'If the game offers Rewind after elimination, watch an ad to try again from the last checkpoint. When the start of the day is available, you can try the challenges again. You can also leave the castle or open advertising privacy settings.'
+          )}
+        </p>
+        <p>
+          {t(
+            'If you finish last in a completed Immunity or Safety Challenge and Reverse Time is offered, watch an ad to replay the challenge once with a fresh setup. Choose Keep this result to continue with your original score.'
           )}
         </p>
         <p>
@@ -345,6 +398,25 @@ function HandbookChapter({ chapter }: { chapter: (typeof chapters)[number]['key'
             'Immunity can protect you from banishment and the Conclave. Safety awards Night Shields. Before the challenge, open More details under the prize to see how the cast earns Eyeros. After the results, press Continue to reveal the prize on TV, then Play to add it to the pot.'
           )}
         </p>
+        <p>
+          {t(
+            'Day 1 opens with Majority Rules for Immunity and Quick Tap Race for Safety. Hold the Wall can appear from Day {day} onward.',
+            { day: HOLD_WALL_FIRST_DAY }
+          )}
+        </p>
+        <p>
+          {t(
+            'Majority Rules continues until one guest survives. If two guests remain, a final dice duel decides the winner.'
+          )}
+        </p>
+        <p>
+          {t('In Capitalization, all guests answer nine questions. The highest total score wins.')}
+        </p>
+        <p>
+          {t(
+            'Solo Rush immunity protects through the early cuts. The highest bank in the final round wins.'
+          )}
+        </p>
       </section>
       <section className="betrayals-rules__feature">
         <h4>{t('Reply required')}</h4>
@@ -393,7 +465,12 @@ function HandbookChapter({ chapter }: { chapter: (typeof chapters)[number]['key'
         </p>
         <p>
           {t(
-            'Select The End after the winner reveal to play the credits and Kolequant Games promo. You can revisit the result from the Intro Hub and replay the credits.'
+            'The final result names every Betrayer. The final roster marks each guest’s allegiance.'
+          )}
+        </p>
+        <p>
+          {t(
+            'Review the prize split and revealed Betrayers after the winner announcement. Select The End to play the credits and the Kolequant Games promo, then return to Home.'
           )}
         </p>
       </section>

@@ -50,8 +50,9 @@ import {
   roleTableOpen,
   unsealSecretBetrayer,
 } from './castleRoleEvents.ts'
-import { shieldRoll } from './nightShields.ts'
+import { aiBadWitchDelay, aiMayorDouble } from './castleRoleDecisions.ts'
 import { rememberOpenBallot, rememberTableSpeech } from './tableConsequences.ts'
+import { fulfillRoleStrategy } from './roleStrategyEffects.ts'
 
 export type { Ballot } from './run.ts'
 
@@ -135,11 +136,9 @@ function prepareMayorBallot(run: Run, ballots: readonly Ballot[]): Run {
   )
   if (!mayor) return run
   const { voterId, targetId } = mayor
-  const previousVotes = run.lastTable?.tally[targetId] ?? 0
-  const activeGuests = run.seats.filter(({ exit }) => !exit).length
-  const chance = activeGuests <= 11 ? 0.8 : Math.min(0.55, 0.07 + previousVotes * 0.06)
-  const roll = mulberry32(run.publicSeed ^ hashId(voterId) ^ Math.imul(run.day, 17011))()
-  return roll < chance ? spendCastleRole(run, voterId, { roleId: 'mayor' }) : run
+  return aiMayorDouble(run, voterId, targetId)
+    ? spendCastleRole(run, voterId, { roleId: 'mayor' })
+    : run
 }
 
 function tallyBallots(ballots: readonly Ballot[]) {
@@ -605,13 +604,13 @@ export function resolveTable(run: Run, token: CommandToken, ballots: readonly Ba
   if (
     witch &&
     witch.guestId !== run.humanId &&
-    shieldRoll(run, witch.guestId, 5249) <
-      Math.min(0.8, 0.08 + (run.lastTable?.tally[witch.guestId] ?? 0) * 0.18)
+    eligibleCastleRole(run, witch.guestId, 'bad-witch') &&
+    aiBadWitchDelay(run, witch.guestId)
   ) {
     const cancelled = cancelTable(run, witch.guestId)
     if (cancelled !== run) return cancelled
   }
-  const votingRun = prepareMayorBallot(run, ballots)
+  let votingRun = prepareMayorBallot(run, ballots)
   const countedBallots = ballots.map(({ voterId, targetId }): Ballot => {
     const use = mayorBallotOpen(votingRun) ? castleRoleFor(votingRun, voterId)?.used : undefined
     return use?.roleId === 'mayor' && use.day === run.day
@@ -622,6 +621,25 @@ export function resolveTable(run: Run, token: CommandToken, ballots: readonly Ba
   const topCount = Math.max(0, ...tallied.values())
   const tied = [...tallied.keys()].filter((id) => tallied.get(id) === topCount).sort()
   if (tied.length === 0) return run
+
+  const boosted = countedBallots.find(({ voterId, weight }) => voterId === run.humanId && weight)
+  if (boosted)
+    votingRun = fulfillRoleStrategy(votingRun, run.humanId, {
+      kind: 'mayor-ballot',
+      targetId: boosted.targetId,
+    })
+  const order = castleRoleFor(run, run.humanId)?.used
+  if (
+    order?.roleId === 'politician' &&
+    politicianOrder(run, order.voterId) === order &&
+    countedBallots.some(
+      ({ voterId, targetId }) => voterId === order.voterId && targetId === order.targetId
+    )
+  )
+    votingRun = fulfillRoleStrategy(votingRun, run.humanId, {
+      kind: 'politician-direct',
+      targetId: order.voterId,
+    })
 
   const tableArguments = argumentsAtTable(run)
   const revision = votingRun.revision + 1

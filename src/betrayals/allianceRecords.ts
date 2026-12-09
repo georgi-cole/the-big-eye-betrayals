@@ -45,7 +45,7 @@ export function defaultAllianceFounder(
 ) {
   const founder = /^(.+)'s alliance$/.exec(name)?.[1]
   if (!founder) return
-  const created = entries.some(
+  const created = entries.findIndex(
     (entry) =>
       entry.kind === 'found-alliance' &&
       entry.accepted &&
@@ -58,7 +58,26 @@ export function defaultAllianceFounder(
       entry.alliance?.id === id &&
       (entry.allianceChange === 'rename' || entry.allianceChange === 'suggest-rename')
   )
-  return created && !renamed ? founder : undefined
+  if (created < 0 || renamed) return
+  const createdBy = entries[created].actorId
+  const number =
+    entries
+      .slice(0, created)
+      .filter(
+        ({ actorId, accepted, kind }) =>
+          actorId === createdBy && accepted && kind === 'found-alliance'
+      ).length + 1
+  return { name: founder, number }
+}
+
+export function castleAllianceTitle(
+  { name, conclave }: Pick<CastleAlliance, 'name' | 'conclave'>,
+  founder: ReturnType<typeof defaultAllianceFounder>,
+  t: (key: string, values: { name: string; number: number }) => string
+) {
+  if (!founder) return name
+  const title = conclave ? "{name}'s Conclave alliance" : "{name}'s alliance"
+  return t(founder.number > 1 ? title + ' {number}' : title, founder)
 }
 
 export function activeCastleAlliances(

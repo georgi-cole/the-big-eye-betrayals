@@ -7,6 +7,10 @@ import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import CodeBreakerComp from '../../../src/components/CodeBreakerComp/CodeBreakerComp'
 import {
+  CompetitionResultContext,
+  HostResultsContext,
+} from '../../../src/minigames/competitionResultContext'
+import {
   computeAllAiSolveProfiles,
   computeSolvedScore,
   generateSecretCode,
@@ -43,6 +47,7 @@ function makeSnapshot(
     lastGuess: null,
     guessHistory: [],
     pressure: 0.06,
+    validationMessage: null,
     ...overrides,
   }
 }
@@ -183,17 +188,35 @@ function makeStore() {
   })
 }
 
-function renderCodeBreaker(props: Partial<ComponentProps<typeof CodeBreakerComp>> = {}) {
+function renderCodeBreaker(
+  props: Partial<ComponentProps<typeof CodeBreakerComp>> = {},
+  saveCheckpoint?: React.ContextType<typeof CompetitionResultContext>
+) {
   const store = makeStore()
   const onFinish = vi.fn()
 
   const view = render(
     <Provider store={store}>
-      <CodeBreakerComp seed={42} onFinish={onFinish} {...props} />
+      <CompetitionResultContext.Provider value={saveCheckpoint ?? null}>
+        <HostResultsContext.Provider value={Boolean(saveCheckpoint)}>
+          <CodeBreakerComp seed={42} onFinish={onFinish} {...props} />
+        </HostResultsContext.Provider>
+      </CompetitionResultContext.Provider>
     </Provider>
   )
 
   return { ...view, onFinish }
+}
+
+async function finishOpening() {
+  act(() => {
+    getMockEngines()[0].emitProgress(
+      makeSnapshot({ attempts: 2, elapsedMs: 15_000, phase: 'completed' })
+    )
+  })
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(300)
+  })
 }
 
 function makeParticipants() {
@@ -303,9 +326,7 @@ describe('CodeBreakerComp', () => {
     // Results screen is not yet visible — still in 'solved' transition phase
     expect(onFinish).not.toHaveBeenCalled()
 
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(1_800)
-    })
+    await finishOpening()
 
     // Results screen must appear before onFinish is called
     expect(onFinish).not.toHaveBeenCalled()
@@ -334,8 +355,8 @@ describe('CodeBreakerComp', () => {
         ...makeSnapshot({ attempts: 2, elapsedMs: 15_000, phase: 'successAnimating' }),
         secretCode: generateSecretCode(42),
       })
-      await vi.advanceTimersByTimeAsync(1_800)
     })
+    await finishOpening()
     await act(async () => {
       screen.getByRole('button', { name: /continue/i }).click()
     })
@@ -366,9 +387,7 @@ describe('CodeBreakerComp', () => {
       })
     })
 
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(1_800)
-    })
+    await finishOpening()
 
     expect(onComplete).not.toHaveBeenCalled()
     expect(screen.getByText('🔓 Vault Cracked!')).toBeInTheDocument()
@@ -400,6 +419,47 @@ describe('CodeBreakerComp', () => {
     })
 
     expect(onComplete).toHaveBeenCalledTimes(1)
+  })
+
+  it('lets the vault finish opening before the host receives the results', async () => {
+    const participants = makeParticipants()
+    const saveCheckpoint = vi.fn(async () => true)
+    renderCodeBreaker(
+      { participantIds: participants.map(({ id }) => id), participants, reportStandings: true },
+      saveCheckpoint
+    )
+    act(() => {
+      getMockEngines()[0].emitWin({
+        ...makeSnapshot({ attempts: 2, elapsedMs: 15_000, phase: 'successAnimating' }),
+        secretCode: generateSecretCode(42),
+      })
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2_000)
+    })
+
+    expect(screen.getByTestId('vault-cracker-canvas')).toBeInTheDocument()
+    expect(saveCheckpoint).not.toHaveBeenCalled()
+
+    await finishOpening()
+
+    expect(saveCheckpoint).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ rawValue: computeSolvedScore(2, 15_000), partial: false })
+    )
+    expect(screen.queryByTestId('vault-cracker-canvas')).not.toBeInTheDocument()
+  })
+
+  it('keeps a six-guess Vault Cracker solve competitive against a full castle cast', () => {
+    const contestantIds = Array.from({ length: 24 }, (_, index) => `ai-${index}`)
+    const humanScore = computeSolvedScore(6, 90_000)
+    const wins = Array.from({ length: 128 }, (_, seed) =>
+      Object.values(
+        computeAllAiSolveProfiles(seed, contestantIds, null, undefined, 1, 'castle')
+      ).every(({ score }) => score < humanScore)
+    ).filter(Boolean).length
+
+    expect(wins).toBeGreaterThan(64)
+    expect(wins).toBeLessThan(128)
   })
 
   it('shows a scrollable attempt history for all guesses during gameplay', async () => {

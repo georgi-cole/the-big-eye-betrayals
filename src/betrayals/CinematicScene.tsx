@@ -2,8 +2,9 @@ import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } f
 import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import type { CSSProperties } from 'react'
 import { appearanceFromAssetUrl } from '../appearance/catalog'
+import { ANTIQUE_PORTRAIT_FRAME_URL } from '../appearance/portraitFraming'
 import FullSizeCutoutImage from '../components/FullSizeCutoutImage/FullSizeCutoutImage'
-import CinematicSkipButton from '../components/CinematicSkipButton/CinematicSkipButton'
+import BetrayalsCinematicSkipButton from './BetrayalsCinematicSkipButton'
 import walkManifest from '../cinematic/ceremonies/walk-manifest.json'
 import { usePresentationReducedMotion } from '../services/presentation/usePresentationReducedMotion'
 import { preloadImage } from '../utils/preload'
@@ -11,6 +12,7 @@ import { cinematicLookId, seatedCutout } from './cinematicCast'
 import { RoundTableShot } from './RoundTableShot'
 import { SleepMask } from './SleepMask'
 import { BanishmentExitFilm } from './BanishmentExitFilm'
+import type { Run } from './run'
 import { BetrayalsFinale, finaleBackdrop } from './BetrayalsFinale'
 import { betrayalsRoleRevealCue } from './betrayalsSoundtrack'
 import { betrayalRevealCut, betrayalRevealCuts } from './betrayalRevealDirection'
@@ -90,6 +92,8 @@ export type CinematicSceneData = {
   winners?: readonly CinematicCastMember[]
   revealedBetrayers?: readonly Pick<CinematicCastMember, 'id' | 'name'>[]
   verdict?: 'loyal' | 'betrayer'
+  finaleResult?: Run['result']
+  loyalSweep?: boolean
   recruitment?: {
     kind: RecruitmentKind
     recruiter?: CinematicCastMember
@@ -120,7 +124,7 @@ const halo = assetBase + 'ceremonies/vfx/champagne-halo-v1.webp'
 const thornHalo = sceneArt + 'betrayer-thorn-halo.webp'
 const betrayerHood = sceneArt + 'conclave/hood-front.webp'
 const curtain = sceneArt + 'closed-stage-curtain.jpg'
-const betrayerRevealHold = 4200
+const betrayerRevealHold = 4850
 const hotelArt = sceneArt + 'hotel-night/'
 const hotelChair = sceneArt + 'hotel-chair.webp'
 const hotelOpening = [['arrival', 'hotel-knock'], undefined, ['executor', 'hotel-door']] as const
@@ -520,17 +524,40 @@ function HotelCamera({
   )
 }
 
-function PortraitVerdict({ subject, stamp }: { subject: CinematicCastMember; stamp: boolean }) {
+export function CinematicPortraitVerdict({
+  subject,
+  stamp,
+  showName = true,
+}: {
+  subject: CinematicCastMember
+  stamp?: 'murdered' | 'banished'
+  showName?: boolean
+}) {
   const { language, t } = useBetrayalsLanguage()
   return (
-    <div className="betrayals-cine__verdict" data-stamp={stamp || undefined}>
+    <div className="betrayals-cine__verdict" data-stamp={stamp}>
       <div className="betrayals-cine__verdict-photo" aria-hidden="true">
         <Portrait member={subject} />
       </div>
-      <div className="betrayals-cine__verdict-copy">
-        <strong>{subject.name}</strong>
-      </div>
-      {stamp &&
+      {stamp === 'banished' && (
+        <img
+          className="betrayals-cine__verdict-frame"
+          src={ANTIQUE_PORTRAIT_FRAME_URL}
+          alt=""
+          draggable={false}
+        />
+      )}
+      {showName && (
+        <div className="betrayals-cine__verdict-copy">
+          <strong>{subject.name}</strong>
+        </div>
+      )}
+      {stamp === 'banished' && (
+        <span className="betrayals-cine__verdict-stamp betrayals-cine__verdict-stamp--text">
+          {t('Banished')}
+        </span>
+      )}
+      {stamp === 'murdered' &&
         (language === 'bg' ? (
           <span className="betrayals-cine__verdict-stamp betrayals-cine__verdict-stamp--text">
             Убийство
@@ -593,7 +620,9 @@ function Stage({
         </div>
       )
     case 'death-letter':
-      return beat === 5 && subject && <PortraitVerdict subject={subject} stamp />
+      return (
+        beat === 5 && subject && <CinematicPortraitVerdict subject={subject} stamp="murdered" />
+      )
     case 'round-table':
       return (
         <RoundTableShot
@@ -614,7 +643,11 @@ function Stage({
         />
       ) : null
     case 'elimination':
-      return subject && <PortraitVerdict subject={subject} stamp={beat > 0} />
+      return (
+        subject && (
+          <CinematicPortraitVerdict subject={subject} stamp={beat > 0 ? 'murdered' : undefined} />
+        )
+      )
     case 'finale':
     case 'recruitment-offer':
     case 'recruitment-answer':
@@ -651,6 +684,7 @@ export function CinematicScene({
 }) {
   const { t, language } = useBetrayalsLanguage()
   const dialog = useRef<HTMLDialogElement>(null)
+  const frame = useRef<HTMLDivElement>(null)
   const lastCue = useRef('')
   const finished = useRef(false)
   const departureWalkStarted = useRef(false)
@@ -745,6 +779,9 @@ export function CinematicScene({
   const revealRole =
     reveal && stageBeat === 1 && (!betrayal || betrayalPhase === 'verdict') ? scene.role : undefined
   const exitIdent = departure && stageBeat === 3
+  const showCaption = !departure || reveal
+  const showContinue = !finale && complete && !exitIdent && !timedScene && !recruitmentChoice
+  const showSkip = !finale && !exitIdent && (!complete || (timedScene && !motionReduced))
   const roleCue = betrayalsRoleRevealCue(
     scene.role === 'Loyal' ? 'loyal' : scene.role === 'Betrayer' ? 'betrayer' : null
   )
@@ -837,7 +874,7 @@ export function CinematicScene({
   function skipScene() {
     if (offer) {
       if (!complete) goToBeat(beats.length - 1)
-    } else if (finale || (conclaveSeal && !complete)) goToBeat(beats.length - 1)
+    } else if (conclaveSeal && !complete) goToBeat(beats.length - 1)
     else finish('skipped')
   }
 
@@ -921,6 +958,7 @@ export function CinematicScene({
     if (!element) return
     element.showModal?.()
     if (!element.open) element.setAttribute('open', '')
+    frame.current?.focus({ preventScroll: true })
     return () => {
       element.close?.()
       element.removeAttribute('open')
@@ -1022,7 +1060,8 @@ export function CinematicScene({
     <dialog
       ref={dialog}
       className="betrayals-cine"
-      aria-labelledby={titleId}
+      aria-labelledby={showCaption ? titleId : undefined}
+      aria-label={showCaption ? undefined : t('The Big Eye')}
       data-scene={scene.kind}
       data-recruitment-kind={scene.recruitment?.kind}
       data-recruitment-choice={recruitmentChoice || undefined}
@@ -1049,15 +1088,17 @@ export function CinematicScene({
       data-betrayal-hood={betrayalPhase === 'hood' || undefined}
       onCancel={(event) => {
         event.preventDefault()
-        skipScene()
+        if (showSkip) skipScene()
       }}
     >
-      <div className="betrayals-cine__frame">
+      <div ref={frame} className="betrayals-cine__frame" tabIndex={-1}>
         {finale ? (
           <BetrayalsFinale
             title={title}
             titleId={titleId}
             verdict={scene.verdict}
+            result={scene.finaleResult}
+            loyalSweep={scene.loyalSweep}
             winners={scene.winners}
             winnerPayouts={scene.winnerPayouts}
             revealedBetrayers={scene.revealedBetrayers}
@@ -1165,22 +1206,24 @@ export function CinematicScene({
         {!finale && (
           <>
             <div className="betrayals-cine__edge" aria-hidden="true" />
-            <div className="betrayals-cine__caption" aria-live="polite" aria-atomic="true">
-              <div key={title + ':' + (caption || '')} className="betrayals-cine__caption-beat">
-                <h2 id={titleId} hidden={!title}>
-                  {title || t('The Conclave')}
-                </h2>
-                {betrayalPhase === 'verdict' && (
-                  <strong className="betrayals-cine__betrayer-verdict">{t('Betrayer')}</strong>
-                )}
-                {scene.teamBank !== undefined && (
-                  <p>
-                    {t('Round banked')} · {scene.teamBank.toLocaleString(language)}
-                  </p>
-                )}
-                {caption && <p>{caption}</p>}
+            {showCaption && (
+              <div className="betrayals-cine__caption" aria-live="polite" aria-atomic="true">
+                <div key={title + ':' + (caption || '')} className="betrayals-cine__caption-beat">
+                  <h2 id={titleId} hidden={!title}>
+                    {title || t('The Conclave')}
+                  </h2>
+                  {betrayalPhase === 'verdict' && (
+                    <strong className="betrayals-cine__betrayer-verdict">{t('Betrayer')}</strong>
+                  )}
+                  {scene.teamBank !== undefined && (
+                    <p>
+                      {t('Round banked')} · {scene.teamBank.toLocaleString(language)}
+                    </p>
+                  )}
+                  {caption && <p>{caption}</p>}
+                </div>
               </div>
-            </div>
+            )}
             <div className="betrayals-cine__controls">
               {recruitmentChoice && offer ? (
                 <>
@@ -1200,9 +1243,7 @@ export function CinematicScene({
                   </button>
                 </>
               ) : (
-                complete &&
-                !exitIdent &&
-                !timedScene && (
+                showContinue && (
                   <button
                     type="button"
                     className="betrayals-ceremony-action--primary"
@@ -1235,11 +1276,11 @@ export function CinematicScene({
             } as CSSProperties
           }
         >
-          <PortraitVerdict subject={subject} stamp />
+          <CinematicPortraitVerdict subject={subject} stamp="murdered" />
         </div>
       )}
-      {(!complete || exitIdent || ((deathLetter || timedScene) && !motionReduced)) && (
-        <CinematicSkipButton
+      {showSkip && (
+        <BetrayalsCinematicSkipButton
           ariaLabel={t(offer ? 'Skip to decision' : 'Skip cinematic')}
           label={t('Skip')}
           onClick={skipScene}
@@ -1308,7 +1349,11 @@ export function BriefRosterExit({
         })}
         {scene.role ? ' · ' + t(scene.role) : ''}
       </strong>
-      <CinematicSkipButton ariaLabel={t('Skip elimination')} label={t('Skip')} onClick={finish} />
+      <BetrayalsCinematicSkipButton
+        ariaLabel={t('Skip elimination')}
+        label={t('Skip')}
+        onClick={finish}
+      />
     </dialog>
   )
 }

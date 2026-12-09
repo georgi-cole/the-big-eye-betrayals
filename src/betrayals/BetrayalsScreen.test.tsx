@@ -14,7 +14,7 @@ import { challengeContestantIds, resolveChallenge } from './challenges'
 import { investigationFor } from './investigationRecords'
 import { getConclaveView, resolveNightCastleRole } from './night'
 import { restoreRun, saveRun } from './persistence'
-import { presentationAfter } from './presentation'
+import { nightBroadcast, presentationAfter } from './presentation'
 import { recruitmentPlaytestNight } from './recruitmentPlaytest'
 import { commandToken, startRun } from './run'
 import { resolveEndVote, settleRun } from './settlement'
@@ -123,6 +123,20 @@ vi.mock('../components/HoldTheWallComp/HoldTheWallComp', () => ({
         Finish challenge
       </button>
     </>
+  ),
+}))
+
+vi.mock('../components/MajorityRulesComp/MajorityRulesComp', () => ({
+  default: ({
+    participantIds,
+    onComplete,
+  }: {
+    participantIds: string[]
+    onComplete: (result: { authoritativeRankedIds: string[] }) => void
+  }) => (
+    <button onClick={() => onComplete({ authoritativeRankedIds: participantIds })}>
+      Finish challenge
+    </button>
   ),
 }))
 
@@ -353,9 +367,10 @@ describe('Betrayals season review', () => {
     )
     saveRun(localStorage, 'edition-local', run)
     render(<BetrayalsScreen />)
-    await clickAndSave(screen.getByRole('button', { name: 'Open Castle QA' }))
+    fireEvent.keyDown(window, { code: 'KeyD', ctrlKey: true, shiftKey: true })
     const qa = within(await screen.findByRole('dialog', { name: 'Castle QA' }))
     await clickAndSave(qa.getByRole('button', { name: 'Replay winner reveal, credits and promo' }))
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-scene', 'finale')
     const replay = restoreRun(localStorage, 'edition-local')
     expect(replay).toMatchObject({
       status: 'ready',
@@ -770,6 +785,8 @@ describe('Betrayals season review', () => {
     await clickAndSave(screen.getByRole('button', { name: 'Check for a Castle Role' }))
     const result = hasRole ? 'held a Castle Role' : 'held no Castle Role'
     expect(broadcast.getByText(`Night 2. ${target.name} ${result}.`)).toBeVisible()
+    expect(broadcast.getByRole('heading', { name: 'Extrasense' })).toBeVisible()
+    expect(broadcast.queryByText(nightBroadcast(run))).not.toBeInTheDocument()
     firstView.unmount()
     const sameNight = render(<BetrayalsScreen />)
     expect(screen.queryByRole('button', { name: 'Skip Extrasense and advance' })).toBeNull()
@@ -1143,7 +1160,7 @@ describe('Betrayals season review', () => {
     await spot('Play for Full Immunity')
     const immunityTip = screen.getByRole('complementary', { name: 'Season tutorial' })
     expect(immunityTip).toHaveTextContent('The winner is safe at the Round Table and at night.')
-    fireEvent.click(screen.getByRole('button', { name: 'Play Hold the Wall' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Play Majority Rules' }))
     await spot('Read the challenge rules')
     expect(restoreRun(localStorage, 'edition-local')).toMatchObject({
       status: 'ready',
@@ -1673,59 +1690,110 @@ describe('Betrayals season review', () => {
     expect(restored.getByText('You observed')).toBeVisible()
   })
 
-  it('shows private Safety standings before the Faux TV prize and banks once across reloads', async () => {
-    const start = startRun(
-      { id: 'human', name: 'Georgi' },
-      BETRAYALS_AI_POOL,
-      { realityMode: 'off' },
-      { id: 'pending-safety-prize', roleSeed: 32, publicSeed: 12 }
-    )
-    const run = { ...start, phase: 'safety' as const, pot: 150 }
-    const result = resolveChallenge(
-      run,
-      commandToken(run),
-      challengeContestantIds(run).map((contestantId) => ({
-        contestantId,
-        score: 300,
-        potContribution: 0,
-      })),
-      'quickTap',
-      false
-    )
-    saveRun(localStorage, 'edition-local', { ...result, presentation: ['safety-results'] })
-    const app = render(<BetrayalsScreen />)
-    const standings = within(screen.getByRole('dialog', { name: 'Safety Challenge results' }))
-    expect(standings.getAllByLabelText('Hidden').length).toBeGreaterThan(1)
-    expect(screen.queryByText('1,000 Eyeros earned for the season pot')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Play: bank the challenge prize' })).toBeNull()
-    await clickAndSave(standings.getByRole('button', { name: 'Continue' }))
-    const tv = within(screen.getByRole('region', { name: 'Faux TV' }))
-    expect(tv.getByText('1,000 Eyeros earned for the season pot')).toBeVisible()
-    expect(screen.queryByRole('dialog', { name: 'Safety Challenge results' })).toBeNull()
-    expect(tv.queryByText('More details')).toBeNull()
-    expect(tv.queryByText('Field tap progress')).toBeNull()
-    for (const guest of run.seats) expect(tv.queryByText(guest.name)).toBeNull()
-    expect(restoreRun(localStorage, 'edition-local')).toMatchObject({
-      status: 'ready',
-      run: { pot: 150, pendingChallengePrize: { amount: 1000 } },
-    })
-    app.unmount()
-    const restored = render(<BetrayalsScreen />)
-    const bank = screen.getByRole('button', { name: 'Play: bank the challenge prize' })
-    await act(async () => {
-      fireEvent.click(bank)
-      fireEvent.click(bank)
-    })
-    expect(restoreRun(localStorage, 'edition-local')).toMatchObject({
-      status: 'ready',
-      run: { pot: 1150 },
-    })
-    restored.unmount()
-    render(<BetrayalsScreen />)
-    expect(screen.queryByRole('button', { name: 'Play: bank the challenge prize' })).toBeNull()
-    expect(screen.queryByRole('dialog', { name: 'Safety Challenge results' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Continue to Round Table' })).toBeVisible()
-  })
+  it.each([
+    {
+      mode: 'normal motion',
+      reducedMotion: false,
+      soundOn: true,
+      score: 300,
+      amount: 1000,
+      soundCalls: 1,
+    },
+    {
+      mode: 'reduced motion',
+      reducedMotion: true,
+      soundOn: true,
+      score: 300,
+      amount: 1000,
+      soundCalls: 1,
+    },
+    {
+      mode: 'muted sound',
+      reducedMotion: false,
+      soundOn: false,
+      score: 300,
+      amount: 1000,
+      soundCalls: 0,
+    },
+    { mode: 'zero prize', reducedMotion: false, soundOn: true, score: 0, amount: 0, soundCalls: 0 },
+  ])(
+    'shows private Safety standings before banking the prize once with $mode',
+    async ({ reducedMotion, soundOn, score, amount, soundCalls }) => {
+      localStorage.setItem('betrayals.preferences.v1', JSON.stringify({ reducedMotion, soundOn }))
+      vi.mocked(SoundManager.play).mockClear()
+      const bankSounds = () =>
+        vi
+          .mocked(SoundManager.play)
+          .mock.calls.filter(([key]) => key === 'ui:risk_wheel_stop_and_bank')
+      const start = startRun(
+        { id: 'human', name: 'Georgi' },
+        BETRAYALS_AI_POOL,
+        { realityMode: 'off' },
+        { id: 'pending-safety-prize', roleSeed: 32, publicSeed: 12 }
+      )
+      const run = { ...start, phase: 'safety' as const, pot: 150 }
+      const result = resolveChallenge(
+        run,
+        commandToken(run),
+        challengeContestantIds(run).map((contestantId) => ({
+          contestantId,
+          score,
+          potContribution: 0,
+        })),
+        'quickTap',
+        false
+      )
+      const prizeMessage = amount.toLocaleString('en-US') + ' Eyeros earned for the season pot'
+      saveRun(localStorage, 'edition-local', { ...result, presentation: ['safety-results'] })
+      const app = render(<BetrayalsScreen />)
+      const standings = within(screen.getByRole('dialog', { name: 'Safety Challenge results' }))
+      expect(standings.getAllByLabelText('Hidden').length).toBeGreaterThan(1)
+      expect(screen.queryByText(prizeMessage)).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Play: bank the challenge prize' })).toBeNull()
+      await clickAndSave(standings.getByRole('button', { name: 'Continue' }))
+      const tv = within(screen.getByRole('region', { name: 'Faux TV' }))
+      expect(tv.getByText(prizeMessage)).toBeVisible()
+      expect(screen.queryByRole('dialog', { name: 'Safety Challenge results' })).toBeNull()
+      expect(tv.queryByText('More details')).toBeNull()
+      expect(tv.queryByText('Field tap progress')).toBeNull()
+      for (const guest of run.seats) expect(tv.queryByText(guest.name)).toBeNull()
+      expect(restoreRun(localStorage, 'edition-local')).toMatchObject({
+        status: 'ready',
+        run: { pot: 150, pendingChallengePrize: { amount } },
+      })
+      expect(bankSounds()).toHaveLength(0)
+      app.unmount()
+      const restored = render(<BetrayalsScreen />)
+      const bank = screen.getByRole('button', { name: 'Play: bank the challenge prize' })
+      expect(bankSounds()).toHaveLength(0)
+      let finishSave: (saved: boolean) => void = () => {}
+      vi.spyOn(durablePersistence, 'flushDurablePersistence').mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishSave = resolve
+        })
+      )
+      await act(async () => {
+        fireEvent.click(bank)
+        fireEvent.click(bank)
+      })
+      expect(bankSounds()).toHaveLength(0)
+      expect(screen.getByRole('group', { name: 'Season status' })).toHaveTextContent('150 pot')
+      await act(async () => finishSave(true))
+      expect(restoreRun(localStorage, 'edition-local')).toMatchObject({
+        status: 'ready',
+        run: { pot: 150 + amount },
+      })
+      expect(bankSounds()).toHaveLength(soundCalls)
+      if (soundCalls)
+        expect(bankSounds()[0]).toEqual(['ui:risk_wheel_stop_and_bank', { volume: 0.72 }])
+      restored.unmount()
+      render(<BetrayalsScreen />)
+      expect(screen.queryByRole('button', { name: 'Play: bank the challenge prize' })).toBeNull()
+      expect(screen.queryByRole('dialog', { name: 'Safety Challenge results' })).toBeNull()
+      expect(screen.getByRole('button', { name: 'Continue to Round Table' })).toBeVisible()
+      expect(bankSounds()).toHaveLength(soundCalls)
+    }
+  )
 
   it.each([
     ['forfeited Shared Chain', 'chainOfGreed', false, 425],
@@ -1857,7 +1925,7 @@ describe('Betrayals season review', () => {
     const run = {
       ...initial,
       phase: 'safety' as const,
-      day: 2,
+      day: 4,
       immunityId: immune.id,
       challengeHistory: [] as string[],
     }
@@ -1923,7 +1991,7 @@ describe('Betrayals season review', () => {
   })
 
   it.each([
-    ['immunity', 'Hold the Wall', /Press and HOLD the wall panel/],
+    ['immunity', 'Majority Rules', /You get three hints/],
     ['safety', 'Quick Tap Race', /Wait for the start signal/],
   ] as const)('offers the shared Eye controls during %s', async (phase, game, rule) => {
     const run = startRun(
@@ -2044,6 +2112,11 @@ describe('Betrayals season review', () => {
 
     const app = render(<BetrayalsScreen />)
     expect(screen.getByRole('dialog')).toHaveAttribute('data-scene', 'finale')
+    expect(screen.getByText('Every remaining guest voted to end the season.')).toBeVisible()
+    const revealed = screen.getByRole('list', { name: 'Betrayers revealed' })
+    for (const { id, name } of settled.seats) {
+      if (settled.private.betrayers.includes(id)) expect(revealed).toHaveTextContent(name)
+    }
     expect(screen.queryByLabelText('Season credits', { selector: 'video' })).not.toBeInTheDocument()
     await clickAndSave(screen.getByRole('button', { name: 'The End' }))
     const credits = await screen.findByLabelText('Season credits', { selector: 'video' })
@@ -2065,26 +2138,29 @@ describe('Betrayals season review', () => {
     expect(promo).toHaveAttribute('src', expect.stringMatching(/kolequant-promo\.mp4$/))
     expect(videoPlays()).toHaveLength(3)
     app.unmount()
-    render(<BetrayalsScreen />)
+    const reloaded = render(<BetrayalsScreen />)
     const resumed = await screen.findByLabelText('Kolequant Games promo', { selector: 'video' })
     expect(screen.queryByLabelText('Season credits', { selector: 'video' })).not.toBeInTheDocument()
     await act(async () => fireEvent.ended(resumed))
 
-    const result = await screen.findByRole('button', { name: 'View season result' })
+    expect(await screen.findByRole('button', { name: 'Start season' })).toBeVisible()
     expect(
       screen.queryByLabelText('Kolequant Games promo', { selector: 'video' })
     ).not.toBeInTheDocument()
-    await clickAndSave(result)
-    expect(screen.getByText('The Betrayers win.')).toBeVisible()
-    expect(screen.queryByLabelText('Season credits', { selector: 'video' })).not.toBeInTheDocument()
-    await clickAndSave(screen.getByRole('button', { name: 'Replay credits' }))
-    expect(await screen.findByLabelText('Season credits', { selector: 'video' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'View season result' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Replay credits' })).not.toBeInTheDocument()
+    expect(recharge.request).not.toHaveBeenCalled()
+    reloaded.unmount()
+    render(<BetrayalsScreen />)
+    expect(await screen.findByRole('button', { name: 'Start season' })).toBeVisible()
+    expect(screen.getByLabelText('Your name')).toHaveValue('Georgi')
+    expect(screen.queryByRole('region', { name: 'Faux TV' })).not.toBeInTheDocument()
   })
 
-  it('starts credits on the Betrayers score cue and keeps playing the final two seconds', async () => {
+  it('keeps the result available when the Betrayers score reaches the credits cue', async () => {
     vi.mocked(SoundManager.claimExternalMusic).mockClear()
     vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined)
-    const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
     const active = startRun(
       { id: 'human', name: 'Georgi' },
       BETRAYALS_AI_POOL,
@@ -2110,15 +2186,12 @@ describe('Betrayals season review', () => {
 
     score!.currentTime = 20
     await act(async () => fireEvent.timeUpdate(score!))
-    expect(screen.getByLabelText('Season credits', { selector: 'video' })).toBeVisible()
-    expect(pause.mock.contexts).not.toContain(score)
+    expect(screen.queryByLabelText('Season credits', { selector: 'video' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'The End' })).toBeVisible()
     expect(restoreRun(localStorage, 'edition-local')).toMatchObject({
       status: 'ready',
-      run: { presentation: ['credits', 'promo'] },
+      run: { presentation: ['finale', 'credits', 'promo'] },
     })
-
-    fireEvent.ended(score!)
-    expect(pause.mock.contexts).toContain(score)
   })
 
   it('keeps the final-two exile sealed and shows all Betrayers before the complete outro', async () => {
@@ -2181,7 +2254,10 @@ describe('Betrayals season review', () => {
 
     const end = screen.getByRole('button', { name: 'The End' })
     expect(end).toHaveClass('betrayals-ceremony-action--primary')
-    const revealed = broadcast.getByText(/Betrayers revealed/)
+    const finale = within(screen.getByRole('dialog', { name: 'Dark Forest finale' }))
+    expect(finale.getByText('The season ended automatically when 2 guests remained.')).toBeVisible()
+    expect(finale.getByRole('list', { name: 'Winners' })).toHaveTextContent('+1,250 Eyeros')
+    const revealed = finale.getByRole('list', { name: 'Betrayers revealed' })
     for (const { id, name } of settled.seats) {
       if (settled.private.betrayers.includes(id)) expect(revealed).toHaveTextContent(name)
     }
@@ -2203,7 +2279,8 @@ describe('Betrayals season review', () => {
     await act(async () => fireEvent.ended(credits))
     const promo = await screen.findByLabelText('Kolequant Games promo', { selector: 'video' })
     await act(async () => fireEvent.ended(promo))
-    expect(await screen.findByRole('button', { name: 'View season result' })).toBeVisible()
+    expect(await screen.findByRole('button', { name: 'Start season' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'View season result' })).not.toBeInTheDocument()
   })
 
   it('offers offline Dark Forest voting and continues the sealed banishment on the castle TV', async () => {
@@ -2291,23 +2368,23 @@ describe('Betrayals season review', () => {
     })
     app.unmount()
 
-    saveRun(
-      localStorage,
-      'edition-local',
-      settleRun(
-        {
-          ...endVote,
-          seats: endVote.seats.map((seat) =>
-            seat.id === finalists[2].id
-              ? { ...seat, exit: { cause: 'banished' as const, day: 1 } }
-              : seat
-          ),
-        },
-        'final-two'
-      )
+    const settled = settleRun(
+      {
+        ...endVote,
+        seats: endVote.seats.map((seat) =>
+          seat.id === finalists[2].id
+            ? { ...seat, exit: { cause: 'banished' as const, day: 1 } }
+            : seat
+        ),
+      },
+      'final-two'
     )
+    saveRun(localStorage, 'edition-local', {
+      ...settled,
+      presentation: presentationAfter(endVote, settled),
+    })
     render(<BetrayalsScreen />)
-    expect(screen.getByText('The Loyals win.')).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'The Loyals win' })).toBeVisible()
     expect(screen.getByText('The season ended automatically when 2 guests remained.')).toBeVisible()
     expect(screen.getByText('Only Loyals remained, so they split the pot.')).toBeVisible()
   })
@@ -2346,7 +2423,7 @@ describe('Betrayals season review', () => {
     fireEvent.click(within(conversations).getByRole('button', { name: 'Close social panel' }))
     expect(screen.queryByRole('dialog', { name: 'Social' })).not.toBeInTheDocument()
     await clickAndSave(screen.getByRole('button', { name: 'Go to Immunity Challenge' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Play Hold the Wall' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Play Majority Rules' }))
     vi.useFakeTimers()
     try {
       fireEvent.click(screen.getByRole('button', { name: 'Start competition' }))
@@ -2731,6 +2808,12 @@ describe('Betrayals season review', () => {
   })
 
   it('keeps the revealed contestant in their original seat after a banishment', async () => {
+    const play = vi.mocked(SoundManager.play)
+    const release = vi.mocked(SoundManager.releaseExternalMusic)
+    play.mockClear()
+    release.mockClear()
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined)
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined)
     const run = startRun(
       { id: 'human', name: 'Georgi' },
       BETRAYALS_AI_POOL,
@@ -2768,6 +2851,18 @@ describe('Betrayals season review', () => {
     expect(tv.getByText('The ballots are sealed.')).toBeVisible()
     await clickAndSave(screen.getByRole('button', { name: 'Reveal result' }))
     expect(screen.getByRole('dialog')).toHaveAttribute('data-scene', 'departure')
+    await waitFor(
+      () => expect(play).toHaveBeenCalledWith('tv:betrayals_role_loyal', { volume: 0.82 }),
+      { timeout: 3500 }
+    )
+    const loyal = play.mock.calls.findIndex(([key]) => key === 'tv:betrayals_role_loyal')
+    const tableMusic = release.mock.calls.findIndex(([, audio]) =>
+      audio.src.includes('the-round-table')
+    )
+    expect(tableMusic).toBeGreaterThanOrEqual(0)
+    expect(release.mock.invocationCallOrder[tableMusic]).toBeLessThan(
+      play.mock.invocationCallOrder[loyal]
+    )
     await finishCinematic()
     expect(screen.getByRole('dialog')).toHaveAttribute('data-scene', 'nightfall')
     await finishCinematic()

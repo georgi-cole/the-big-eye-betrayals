@@ -38,6 +38,8 @@ import majorityRules, {
   advanceReveal,
   initMajorityRules,
   lockRound,
+  rollFinalDuel,
+  rollThreeWayDuel,
 } from '../features/majorityRules/majorityRulesSlice'
 import famousFigures, {
   startFamousFigures,
@@ -273,15 +275,25 @@ export function simulateChallengeScoreOutcome(
           seed,
           competitionType: 'LOH',
           humanPlayerId: null,
-          simultaneousFinish: true,
+          betrayalsRules: true,
         })
       )
       game = majorityRules(game, advanceIntro())
-      while (game.phase === 'question')
-        game = majorityRules(majorityRules(game, lockRound()), advanceReveal())
+      while (game.phase !== 'winner' && game.phase !== 'complete') {
+        if (game.phase === 'question')
+          game = majorityRules(majorityRules(game, lockRound()), advanceReveal())
+        else if (game.phase === 'three_way_duel_roll')
+          game = majorityRules(game, rollThreeWayDuel())
+        else if (game.phase === 'final_duel_roll') game = majorityRules(game, rollFinalDuel())
+        else break
+      }
       return {
         rawResults: game.majorityPicks ?? {},
-        rankedIds: [...game.activeIds, ...[...game.eliminatedIds].reverse()],
+        rankedIds: [
+          ...(game.winnerId ? [game.winnerId] : []),
+          ...game.activeIds.filter((id) => id !== game.winnerId),
+          ...[...game.eliminatedIds].reverse(),
+        ],
       }
     }
     case 'timingBar': {

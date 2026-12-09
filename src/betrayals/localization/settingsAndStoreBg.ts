@@ -136,13 +136,8 @@ export const settingsAndStoreBg: Readonly<Record<string, string>> = {
   'Night Shield': 'Нощен щит',
   'Protect yourself from murder for one night. Banishment votes still count.':
     'Предпази се от убийство за една нощ. Останалите могат да гласуват за прогонването ти.',
-  'Available with 6 or more guests alive, before tonight’s Conclave resolves.':
-    'Достъпен преди края на Конклава, ако остават поне шестима живи участници.',
-  'Available during an eligible season, after banishment.':
-    'Достъпен след прогонването, когато сезонът го позволява.',
   'Protected tonight': 'Защитен тази нощ',
   'Saving shield…': 'Запазване на щита…',
-  'Play a season': 'Започни сезон',
   'Purchases & support': 'Покупки и поддръжка',
   'Checking purchases…': 'Проверка на покупките…',
   'Restore purchases': 'Възстанови покупките',
@@ -196,12 +191,20 @@ export const settingsAndStoreBg: Readonly<Record<string, string>> = {
     'Все още няма операции. Тук ще виждаш спечелените ейроси, зарежданията и покупките си.',
   'Show less activity': 'Покажи по-малко',
   'Show more activity': 'Покажи още',
-  'Available to living players during the night.': 'Достъпен през нощта за живите участници.',
+  'Start a season to buy a Night Shield.': 'Започни сезон, за да купиш Нощен щит.',
+  'Only living players can buy a Night Shield.': 'Само живите участници могат да купят Нощен щит.',
   'Betrayers cannot be murdered by the Conclave.': 'Конклавът не може да убие Предател.',
   'Night Shields are available while at least 6 players remain.':
     'Нощните щитове са достъпни, ако остават поне шестима участници.',
-  "Available after banishment, before tonight's Conclave resolves.":
-    'Достъпен след прогонването и преди края на Конклава тази нощ.',
+  'Come back after today’s Round Table ends.': 'Върни се след края на днешната Кръгла маса.',
+  'Tonight’s Conclave has already resolved.': 'Конклавът за тази нощ вече приключи.',
+  'Available until tonight’s Conclave resolves.': 'Достъпен до края на Конклава тази нощ.',
+  'Answer the recruitment offer first.': 'Първо отговори на предложението за вербуване.',
+  'Finish the current scene to buy a Night Shield.':
+    'Изчакай края на сцената, за да купиш Нощен щит.',
+  Unavailable: 'Недостъпен',
+  'Copy this link to share the game.': 'Копирай връзката, за да споделиш играта.',
+  'Game link': 'Връзка към играта',
   'Finishing your Night Shield purchase.': 'Завършване на покупката на Нощен щит…',
   'Your purchased Night Shield is active tonight.': 'Купеният Нощен щит е активен тази нощ.',
   "You already have protection from tonight's murder.":

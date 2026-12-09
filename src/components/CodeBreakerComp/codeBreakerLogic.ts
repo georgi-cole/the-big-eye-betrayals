@@ -114,6 +114,8 @@ export interface AiSolveProfile {
   score: number;
 }
 
+export type VaultCrackerAiDifficulty = 'standard' | 'castle';
+
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 /** Deterministic per-player RNG derived from master seed + player ID. */
@@ -232,29 +234,38 @@ export function computeSolvedScore(
  * AI players always eventually solve the code, with attempt efficiency and
  * elapsed-time profiles derived from (masterSeed, playerId).
  *
- * Weighted attempt distribution: 4: 5%; 5–6: 13%; 7–8: 22%; 9: 18%;
- * 10: 18%; 11–15: 20%; 16–20: 4%.
+ * Castle contestants rarely solve in six guesses or fewer. Even a small
+ * per-player outlier rate becomes common across a full cast.
  */
 export function computeAiSolveProfile(
   masterSeed: number,
   playerId: string,
   elapsedScoreCapMs = DEFAULT_ELAPSED_SCORE_CAP_MS,
   capability = 1,
+  difficulty: VaultCrackerAiDifficulty = 'standard',
 ): AiSolveProfile {
   const rng = playerRng(masterSeed, playerId);
   const roll = rng();
+  const isCastle = difficulty === 'castle';
   let attempts: number;
-  if (roll < 0.05) attempts = 4;
+  if (isCastle) {
+    if (roll < 0.004) attempts = 4;
+    else if (roll < 0.01) attempts = 5;
+    else if (roll < 0.028) attempts = 6;
+    else if (roll < 0.2) attempts = 7 + Math.floor(rng() * 2);
+    else if (roll < 0.78) attempts = 9 + Math.floor(rng() * 4);
+    else attempts = 13 + Math.floor(rng() * 7);
+  } else if (roll < 0.05) attempts = 4;
   else if (roll < 0.18) attempts = 5 + Math.floor(rng() * 2);
   else if (roll < 0.40) attempts = 7 + Math.floor(rng() * 2);
   else if (roll < 0.58) attempts = 9;
   else if (roll < 0.76) attempts = 10;
   else if (roll < 0.96) attempts = 11 + Math.floor(rng() * 5);
   else attempts = 16 + Math.floor(rng() * 5);
-  const elapsedMs = Math.min(
-    elapsedScoreCapMs,
-    (12_000 + attempts * 4_000 + Math.round(rng() * 20_000)) / capability,
-  );
+  const solveTimeMs = isCastle
+    ? 32_000 + attempts * 7_000 + Math.round(rng() * 30_000)
+    : 12_000 + attempts * 4_000 + Math.round(rng() * 20_000);
+  const elapsedMs = Math.min(elapsedScoreCapMs, solveTimeMs / capability);
   return {
     attempts,
     elapsedMs,
@@ -286,11 +297,12 @@ export function computeAllAiSolveProfiles(
   humanId: string | null,
   elapsedScoreCapMs = DEFAULT_ELAPSED_SCORE_CAP_MS,
   capability = 1,
+  difficulty: VaultCrackerAiDifficulty = 'standard',
 ): Record<string, AiSolveProfile> {
   const profiles: Record<string, AiSolveProfile> = {};
   for (const id of participantIds) {
     if (id !== humanId) {
-      profiles[id] = computeAiSolveProfile(masterSeed, id, elapsedScoreCapMs, capability);
+      profiles[id] = computeAiSolveProfile(masterSeed, id, elapsedScoreCapMs, capability, difficulty);
     }
   }
   return profiles;

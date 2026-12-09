@@ -75,11 +75,7 @@ export default function RiskWheelAbyss(props: GenericMinigameProps) {
   const name = (id: string) => playerById.get(id)?.name ?? id
   const playing = Boolean(human && game.active.includes(human))
   const humanPlayoff = Boolean(human && game.playoff.includes(human))
-  const timed =
-    playing &&
-    (game.phase === 'spin' ||
-      game.phase === 'handoff' ||
-      (game.phase === 'playoff' && humanPlayoff))
+  const timed = playing && (game.phase === 'spin' || game.phase === 'handoff')
   const time = clock?.game === game ? clock.seconds : CHOICE_MS / 1000
 
   const settleSpin = useCallback(() => {
@@ -94,8 +90,9 @@ export default function RiskWheelAbyss(props: GenericMinigameProps) {
 
   const spin = useCallback(
     (current: Abyss) => {
-      if (pendingSpin.current || current.phase !== 'spin') return
-      const next = spinAbyss(current)
+      if (pendingSpin.current) return
+      const next = current.phase === 'playoff' ? spinPlayoff(current) : spinAbyss(current)
+      if (next === current) return
       const angle = -((next.landed?.sector ?? 0) + 0.5) * SECTOR_ANGLE
       setRotation((previous) => angle + 360 * Math.ceil((previous + 720 - angle) / 360))
       if (document.hidden || appPaused.current) {
@@ -143,7 +140,7 @@ export default function RiskWheelAbyss(props: GenericMinigameProps) {
   useEffect(() => {
     if (spinning) return
     const deadline = Date.now() + (timed ? CHOICE_MS : 900)
-    if (!timed && game.phase !== 'spin' && game.phase !== 'playoff') return
+    if (!timed && game.phase !== 'spin') return
     const tick = timed
       ? window.setInterval(() => {
           setClock({ game, seconds: Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) })
@@ -159,7 +156,7 @@ export default function RiskWheelAbyss(props: GenericMinigameProps) {
           if (current !== game) return current
           if (current.phase === 'spin') return finishSpins(current)
           if (current.phase === 'handoff') return settleHandoffs(current, preference)
-          return spinPlayoff(current)
+          return current
         })
       },
       timed ? CHOICE_MS : 900
@@ -187,8 +184,16 @@ export default function RiskWheelAbyss(props: GenericMinigameProps) {
   useCompetitionResultCheckpoint(result)
 
   const standings = game.phase === 'results' ? abyssStandings(game) : game.active
-  const spinLabel = spinning ? t('Spinning…') : game.spins ? t('Spin again') : t('Spin the wheel')
+  const spinLabel = spinning
+    ? t('Spinning…')
+    : game.phase === 'playoff'
+      ? t('Spin playoff')
+      : game.spins
+        ? t('Spin again')
+        : t('Spin the wheel')
   const spinCaption = !spinning && game.spins === 0 ? t('Tap the eye to spin') : spinLabel
+  const showWheel = game.phase === 'spin' || (game.phase === 'playoff' && humanPlayoff)
+  const playoffScored = Object.keys(game.playoffScores).length > 0
   return (
     <ChallengeStage
       game="abyss"
@@ -201,164 +206,191 @@ export default function RiskWheelAbyss(props: GenericMinigameProps) {
       background={presentation.artwork.wheel}
       cinematic={presentation.cinematic}
     >
-      {timed && (
-        <p className="abyss-clock" role="timer" aria-label={t('Seconds remaining')}>
-          {time}
-          {t('s')}
-        </p>
-      )}
-      {game.phase === 'spin' && (
-        <div className="abyss-spin">
-          <AbyssWheel
-            rotation={rotation}
-            duration={SPIN_MS}
-            spinning={spinning}
-            landedSector={game.landed?.sector}
-            canSpin={playing && !spinning}
-            spinLabel={spinLabel}
-            onSpin={() => spin(game)}
-          />
-          {playing && (
-            <>
-              <p>
-                {MAX_SPINS_PER_TURN - game.spins} {' ' + t('spins left · Balance')}{' '}
-                {format.format(game.roundScores[human!])}
-              </p>
-              <div className="abyss-actions">
-                <p aria-hidden="true">{spinCaption}</p>
-                {game.spins > 0 && (
-                  <button
-                    type="button"
-                    disabled={spinning}
-                    onClick={() => setGame(finishSpins(game))}
-                  >
-                    {t('Bank balance')}
-                  </button>
-                )}
-              </div>
-            </>
-          )}
-        </div>
-      )}
-      {game.phase === 'handoff' && (
-        <>
-          <h3>{t('Pass your balance')}</h3>
-          <p>{t('You can pass a gain or a debt. All handoffs are revealed together.')}</p>
-          {playing && (
-            <p>
-              {t('Your balance') + ' '} {format.format(game.roundScores[human!])}
-            </p>
-          )}
-        </>
-      )}
-      {game.phase === 'playoff' && (
-        <>
-          <h3>{t('Playoff')}</h3>
-          <p>
-            {game.playoff.map(name).join(', ')}{' '}
-            {' ' +
-              t('spin once each. Lowest spin goes out. VOID scores 0. Negative spins score lower.')}
+      <div className="abyss-layout" data-phase={game.phase}>
+        {timed && (
+          <p className="abyss-clock" role="timer" aria-label={t('Seconds remaining')}>
+            {time}
+            {t('s')}
           </p>
-          {humanPlayoff && (
-            <button type="button" onClick={() => setGame(spinPlayoff(game))}>
-              {t('Spin playoff')}
-            </button>
-          )}
-        </>
-      )}
-      {game.phase === 'verdict' && (
-        <>
-          <h3>
-            {game.out ? t('{p1} is out', { p1: name(game.out) }) : t('The lowest score is tied')}
-          </h3>
-          {Object.keys(game.playoffScores).length > 0 ? (
-            <ul className="abyss-tally" aria-label={t('Playoff scores')}>
-              {Object.entries(game.playoffScores).map(([id, score]) => (
-                <li key={id}>
-                  {name(id)} · {format.format(score)}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <ul className="abyss-tally" aria-label={t('Balance handoffs')}>
-              {game.transfers.map(({ from, to, amount }) => (
-                <li key={from}>
-                  {name(from)} {' ' + t('sent') + ' '} {format.format(amount)} {' ' + t('to') + ' '}{' '}
-                  {name(to)}
-                </li>
-              ))}
-            </ul>
-          )}
-          <button
-            type="button"
-            onClick={() => {
-              setSelected(undefined)
-              setGame(advanceVerdict(game))
-            }}
-          >
-            {game.out ? t('Continue') : t('Start playoff')}
-          </button>
-        </>
-      )}
-      {result && (
-        <h3>
-          {name(standings[0])} {' ' + t('wins')}
-        </h3>
-      )}
-      <ul className="abyss-roster" aria-label={result ? 'Final standings' : t('Contestants')}>
-        {standings.map((id, index) => {
-          const player = playerById.get(id)!
-          const tone = id === game.out || game.eliminated.includes(id) ? 'out' : 'neutral'
-          const portrait = (
-            <ChallengePortrait player={player} tone={tone}>
-              <span>
-                {result ? `${index + 1}. ` : ''}
-                {format.format((result ? game.finalScores : game.roundScores)[id] ?? 0)}
-              </span>
-            </ChallengePortrait>
-          )
-          return (
-            <li key={id}>
-              {game.phase === 'handoff' && playing && id !== human ? (
+        )}
+        {game.phase === 'playoff' && (
+          <div className="abyss-playoff">
+            <h3>{t('Playoff')}</h3>
+            <p className="abyss-playoff__guests">{game.playoff.map(name).join(', ')}</p>
+            <p>
+              {t(
+                'Only the guests tied for the lowest score spin once each. The lowest spin is out. If they tie again, only the tied guests spin again.'
+              )}
+            </p>
+            <p>
+              {humanPlayoff
+                ? t(
+                    'Tap the eye for your playoff spin. VOID and STOP score zero. Negative spins score lower.'
+                  )
+                : t('VOID and STOP score zero. Negative spins score lower.')}
+            </p>
+          </div>
+        )}
+        {showWheel && (
+          <div className="abyss-wheel-area">
+            <AbyssWheel
+              rotation={rotation}
+              duration={SPIN_MS}
+              spinning={spinning}
+              landedSector={game.landed?.sector}
+              canSpin={(playing || humanPlayoff) && !spinning}
+              spinLabel={spinLabel}
+              onSpin={() => spin(game)}
+            />
+          </div>
+        )}
+        {game.phase === 'spin' && playing && (
+          <>
+            <p>
+              {MAX_SPINS_PER_TURN - game.spins} {' ' + t('spins left · Balance')}{' '}
+              {format.format(game.roundScores[human!])}
+            </p>
+            <div className="abyss-actions">
+              <p aria-hidden="true">{spinCaption}</p>
+              {game.spins > 0 && (
                 <button
                   type="button"
-                  aria-pressed={selected === id}
-                  onClick={() => setSelected(id)}
+                  disabled={spinning}
+                  onClick={() => setGame(finishSpins(game))}
                 >
-                  {portrait}
+                  {t('Bank balance')}
                 </button>
-              ) : (
-                portrait
               )}
-            </li>
-          )
-        })}
-      </ul>
-      {game.phase === 'handoff' && (
-        <button
-          type="button"
-          disabled={playing && !selected}
-          onClick={() => {
-            setGame(settleHandoffs(game, preference, selected))
-            sound('link')
-          }}
-        >
-          {playing ? t('Seal handoff') : t('Reveal handoffs')}
-        </button>
-      )}
-      {!result && (!playing || game.out === human) && (
-        <button type="button" onClick={() => setGame(simulateAbyss(game, preference))}>
-          {t('Skip to results')}
-        </button>
-      )}
-      {result && (
-        <button
-          type="button"
-          onClick={() => props.onFinish?.(result.rawValue, undefined, result.completion)}
-        >
-          {t('Continue')}
-        </button>
-      )}
+            </div>
+          </>
+        )}
+        {game.phase === 'handoff' && (
+          <>
+            <h3>{t('Pass your balance')}</h3>
+            <p>{t('You can pass a gain or a debt. All handoffs are revealed together.')}</p>
+            {playing && (
+              <p>
+                {t('Your balance') + ' '} {format.format(game.roundScores[human!])}
+              </p>
+            )}
+          </>
+        )}
+        {game.phase === 'verdict' && (
+          <>
+            <h3>
+              {game.out ? t('{p1} is out', { p1: name(game.out) }) : t('The lowest score is tied')}
+            </h3>
+            {playoffScored ? (
+              <ul className="abyss-tally" aria-label={t('Playoff scores')} tabIndex={0}>
+                {Object.entries(game.playoffScores).map(([id, score]) => (
+                  <li key={id}>
+                    {name(id)} · {format.format(score)}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <ul className="abyss-tally" aria-label={t('Balance handoffs')} tabIndex={0}>
+                {game.transfers.map(({ from, to, amount }) => (
+                  <li key={from}>
+                    {name(from)} {' ' + t('sent') + ' '} {format.format(amount)}{' '}
+                    {' ' + t('to') + ' '} {name(to)}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {!game.out && (
+              <p>
+                {t(
+                  playoffScored
+                    ? 'Those still tied spin again.'
+                    : 'The guests tied for last place must spin to stay in.'
+                )}
+              </p>
+            )}
+          </>
+        )}
+        {result && (
+          <h3>
+            {name(standings[0])} {' ' + t('wins')}
+          </h3>
+        )}
+        <ul className="abyss-roster" aria-label={t(result ? 'Final standings' : 'Contestants')}>
+          {standings.map((id, index) => {
+            const player = playerById.get(id)!
+            const tone = id === game.out || game.eliminated.includes(id) ? 'out' : 'neutral'
+            const portrait = (
+              <ChallengePortrait player={player} tone={tone}>
+                <span>
+                  {result ? `${index + 1}. ` : ''}
+                  {format.format((result ? game.finalScores : game.roundScores)[id] ?? 0)}
+                </span>
+              </ChallengePortrait>
+            )
+            return (
+              <li key={id}>
+                {game.phase === 'handoff' && playing && id !== human ? (
+                  <button
+                    type="button"
+                    aria-pressed={selected === id}
+                    onClick={() => setSelected(id)}
+                  >
+                    {portrait}
+                  </button>
+                ) : (
+                  portrait
+                )}
+              </li>
+            )
+          })}
+        </ul>
+        <div className="abyss-actions abyss-actions--footer">
+          {game.phase === 'verdict' && (
+            <button
+              type="button"
+              onClick={() => {
+                setSelected(undefined)
+                setGame(advanceVerdict(game))
+              }}
+            >
+              {game.out ? t('Continue') : t('Start playoff')}
+            </button>
+          )}
+          {game.phase === 'playoff' && !humanPlayoff && (
+            <button type="button" onClick={() => setGame(spinPlayoff(game))}>
+              {t('Reveal playoff spins')}
+            </button>
+          )}
+          {game.phase === 'handoff' && (
+            <button
+              type="button"
+              disabled={playing && !selected}
+              onClick={() => {
+                setGame(settleHandoffs(game, preference, selected))
+                sound('link')
+              }}
+            >
+              {playing ? t('Seal handoff') : t('Reveal handoffs')}
+            </button>
+          )}
+          {!result && (!playing || game.out === human) && (
+            <button
+              type="button"
+              data-skip-button
+              onClick={() => setGame(simulateAbyss(game, preference))}
+            >
+              {t('Skip to results')}
+            </button>
+          )}
+          {result && (
+            <button
+              type="button"
+              onClick={() => props.onFinish?.(result.rawValue, undefined, result.completion)}
+            >
+              {t('Continue')}
+            </button>
+          )}
+        </div>
+      </div>
     </ChallengeStage>
   )
 }

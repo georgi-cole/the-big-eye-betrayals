@@ -1,3 +1,4 @@
+import { getById } from '../data/houseguests.ts'
 import { getCastleCharacter, getCastlePersonality } from './characterPersonality.ts'
 import { mulberry32 } from '../store/rng.ts'
 import { CASTLE_SCENES } from './castleLifeBank.ts'
@@ -570,7 +571,9 @@ function castleReply(
       return line('I’m still sore about how that vote went. Give me until breakfast.')
     if (entry?.suspectId)
       return line(
-        'I wrote {subject}. I want to hear where everyone else stood before I carry that vote into tomorrow.'
+        isActiveGuest(run, entry.suspectId)
+          ? 'I wrote {subject}. I want to hear where everyone else stood before I carry that vote into tomorrow.'
+          : 'I wrote {subject}. Now I want to hear how the others see the guests who are still here.'
       )
     if (reaction === 'wary')
       return line(
@@ -612,16 +615,16 @@ export function castleSocialMoment(run: Run, t?: CastleMomentTranslate) {
   const moment = visibleMoment(run)
   if (!moment || !isActiveGuest(run, run.humanId) || !isActiveGuest(run, moment.contactId)) return
   const scene = CASTLE_SCENES[moment.scene]
-  const previous = run.castleMoments?.at((run.castleMoments?.indexOf(moment) ?? 0) - 1)
-  const prior =
-    previous &&
-    previous !== moment &&
-    previous.day >= run.day - 1 &&
-    previous.response?.choice &&
-    previous.response.result !== 'guarded' &&
-    isActiveGuest(run, previous.contactId)
-      ? previous
-      : undefined
+  const prior = [...(run.castleMoments ?? [])]
+    .reverse()
+    .find(
+      (entry) =>
+        entry !== moment &&
+        entry.contactId === moment.contactId &&
+        entry.day >= run.day - 1 &&
+        entry.response?.choice &&
+        entry.response.result !== 'guarded'
+    )
   const priorChoice =
     prior &&
     CASTLE_SCENES[prior.scene].choices.find(({ action }) => action === prior.response?.choice)
@@ -653,6 +656,13 @@ export function castleSocialMoment(run: Run, t?: CastleMomentTranslate) {
   )
   const privatePreface = 'We can speak freely about the Conclave here.'
   const reply = castleReply(run, moment, t)
+  const contactSex = getById(moment.contactId)?.sex?.trim().toLowerCase()
+  const personalCallback =
+    contactSex === 'female'
+      ? '{guest} remembers that you made time to listen to her.'
+      : contactSex === 'male'
+        ? '{guest} remembers that you made time to listen to him.'
+        : '{guest} remembers that you made time to listen.'
   return {
     id: `${moment.day}:castle:${moment.scene}`,
     required: scene.context === 'meeting' && run.dayFlow?.breakfast?.guestId !== moment.contactId,
@@ -663,7 +673,7 @@ export function castleSocialMoment(run: Run, t?: CastleMomentTranslate) {
         ? `${t?.(privatePreface) ?? privatePreface} ${opening}`
         : opening,
     callback: personalPrior
-      ? copyFor(run, moment, '{guest} remembers that you made time to listen.', t)
+      ? copyFor(run, moment, personalCallback, t)
       : prior && priorChoice
         ? copyFor(run, prior, priorChoice.remembered, t)
         : undefined,

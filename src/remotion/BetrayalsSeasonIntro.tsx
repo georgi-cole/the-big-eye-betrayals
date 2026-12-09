@@ -1,3 +1,4 @@
+import { memo, useEffect, useMemo } from 'react'
 import {
   AbsoluteFill,
   Easing,
@@ -5,10 +6,10 @@ import {
   Img,
   Sequence,
   interpolate,
-  random,
   useCurrentFrame,
   useVideoConfig,
 } from 'remotion'
+import { preloadImages } from '../utils/preloadImages'
 import {
   SEASON_INTRO_SCORE_FILES,
   SEASON_INTRO_SHORT_TOUR,
@@ -20,6 +21,7 @@ import {
   type TourShot,
 } from './betrayalsSeasonIntroTiming'
 import {
+  portraitAspectRatio,
   portraitFractureFrame,
   roomHauntings,
   roomPortraits,
@@ -29,51 +31,38 @@ import {
 } from './betrayalsIntroHaunting'
 import { BetrayalsPortraitArtwork } from './BetrayalsPortraitFracture'
 import { BetrayalsWallShadow } from './BetrayalsWallShadow'
+import { BetrayalsLiveIntroShot } from './BetrayalsLiveIntroShot'
+import { introDust, introRain } from './betrayalsIntroAtmosphere'
 import './betrayals-season-intro.css'
 
 const portraitsPerRoom = 5
 
 const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const
-const rain = Array.from({ length: 27 }, (_, index) => ({
-  x: random(`rain-x-${index}`) * 1130,
-  y: random(`rain-y-${index}`) * 2240,
-  speed: 13 + random(`rain-speed-${index}`) * 12,
-  height: 28 + random(`rain-height-${index}`) * 60,
-  opacity: 0.08 + random(`rain-opacity-${index}`) * 0.21,
-}))
-const dust = Array.from({ length: 19 }, (_, index) => ({
-  x: random(`dust-x-${index}`) * 1056,
-  y: random(`dust-y-${index}`) * 1800,
-  opacity: 0.16 + random(`dust-opacity-${index}`) * 0.32,
-}))
-
 function Atmosphere({ outside }: { outside: boolean }) {
   const frame = useCurrentFrame()
   return (
     <AbsoluteFill className="betrayals-intro-atmosphere">
       {outside
-        ? rain.map((drop, index) => {
+        ? introRain.map((drop, index) => {
             const y = ((drop.y + frame * drop.speed) % 2240) - 120
             return (
               <i
                 key={index}
                 className="betrayals-intro-rain"
                 style={{
-                  left: drop.x - y * 0.065,
-                  top: y,
+                  transform: `translate(${drop.x - y * 0.065}px, ${y}px) rotate(8deg)`,
                   height: drop.height,
                   opacity: drop.opacity,
                 }}
               />
             )
           })
-        : dust.map((mote, index) => (
+        : introDust.map((mote, index) => (
             <i
               key={index}
               className="betrayals-intro-dust"
               style={{
-                left: mote.x + Math.sin(frame * 0.033 + index) * 16,
-                top: mote.y - frame * (0.28 + (index % 3) * 0.16),
+                transform: `translate(${mote.x + Math.sin(frame * 0.033 + index) * 16}px, ${mote.y - frame * (0.28 + (index % 3) * 0.16)}px)`,
                 opacity: mote.opacity * (0.65 + Math.sin(frame * 0.05 + index) * 0.35),
               }}
             />
@@ -136,11 +125,17 @@ function Shot({
   const entryOpacity = transition === 'doorway' ? 1 : Easing.inOut(Easing.quad)(entering)
   const isTitle = plate === 'seal'
   const roomStart = (room ?? 0) * portraitsPerRoom
-  const roomCast = room === undefined ? [] : cast.slice(roomStart, roomStart + portraitsPerRoom)
-  const shadowCues =
-    haunted && room !== undefined
-      ? roomHauntings[room].cues.filter(({ slot }) => roomCast[slot]?.portrait)
-      : []
+  const roomCast = useMemo(
+    () => (room === undefined ? [] : cast.slice(roomStart, roomStart + portraitsPerRoom)),
+    [cast, room, roomStart]
+  )
+  const shadowCues = useMemo(
+    () =>
+      haunted && room !== undefined
+        ? roomHauntings[room].cues.filter(({ slot }) => roomCast[slot]?.portrait)
+        : [],
+    [haunted, room, roomCast]
+  )
   const shadowWindow = wallShadowWindow(shot, short)
   const shadowProgress =
     (frame - shadowWindow.start) / (shadowWindow.travelEnd - shadowWindow.start)
@@ -167,6 +162,21 @@ function Shot({
           clipPath: throughDoor ? `inset(0 0 0 ${edge}px)` : undefined,
         }}
       >
+        {livePlayback && (
+          <BetrayalsLiveIntroShot
+            assetBase={assetBase}
+            shot={shot}
+            frame={frame}
+            cast={roomCast}
+            cues={shadowCues}
+            short={short}
+            camera={[x, y, cameraScale + cameraPush]}
+            shadow={shadowActive ? shadowProgress : 0}
+            lightLoss={lightLoss}
+            glow={glow}
+            onSceneError={onSceneError}
+          />
+        )}
         <AbsoluteFill
           className="betrayals-intro-world"
           style={{
@@ -174,25 +184,27 @@ function Shot({
             transformOrigin: haunted && room !== undefined ? '50% 42%' : undefined,
           }}
         >
-          <Img
-            className="betrayals-intro-plate"
-            src={assetBase + plate + '.webp'}
-            alt=""
-            pauseWhenLoading={Boolean(onSceneError)}
-            onError={onSceneError}
-          />
-          {room !== undefined && shadowActive && (
-            <BetrayalsWallShadow
-              room={room}
-              cues={shadowCues}
-              progress={shadowProgress}
-              livePlayback={livePlayback}
+          {!livePlayback && (
+            <Img
+              className="betrayals-intro-plate"
+              src={assetBase + plate + '.webp'}
+              alt=""
+              pauseWhenLoading={Boolean(onSceneError)}
+              onError={onSceneError}
             />
+          )}
+          {!livePlayback && room !== undefined && shadowActive && (
+            <BetrayalsWallShadow room={room} cues={shadowCues} progress={shadowProgress} />
           )}
           {room !== undefined &&
             roomPortraits[room].map((slot, index) => {
               const guest = roomCast[index]
-              const cue = shadowCues.find((entry) => entry.slot === index)
+              const cue = livePlayback
+                ? undefined
+                : shadowCues.find((entry) => entry.slot === index)
+              const age = cue
+                ? (frame - portraitFractureFrame(shot, cue, short)) * (short ? 1.7 : 1)
+                : -1
               return (
                 guest && (
                   <Portrait
@@ -206,17 +218,14 @@ function Shot({
                         : undefined
                     }
                     fracture={cue}
-                    fractureAge={
-                      cue
-                        ? (frame - portraitFractureFrame(shot, cue, short)) * (short ? 1.7 : 1)
-                        : -1
-                    }
+                    fractureAge={age}
+                    livePlayback={livePlayback}
                   />
                 )
               )
             })}
           {isTitle && <Title seasonNumber={seasonNumber} short={short} />}
-          {lightLoss > 0 && (
+          {!livePlayback && lightLoss > 0 && (
             <AbsoluteFill
               aria-hidden="true"
               className="betrayals-intro-light-loss"
@@ -224,9 +233,13 @@ function Shot({
             />
           )}
         </AbsoluteFill>
-        <Atmosphere outside={plate === 'approach'} />
-        <AbsoluteFill className="betrayals-intro-warm-light" style={{ opacity: glow }} />
-        <AbsoluteFill className="betrayals-intro-vignette" />
+        {!livePlayback && <Atmosphere outside={plate === 'approach'} />}
+        {!livePlayback && (
+          <>
+            <AbsoluteFill className="betrayals-intro-warm-light" style={{ opacity: glow }} />
+            <AbsoluteFill className="betrayals-intro-vignette" />
+          </>
+        )}
       </AbsoluteFill>
       {throughDoor && (
         <div className="betrayals-intro-jamb" style={{ transform: `translateX(${jamb - 143}px)` }}>
@@ -237,13 +250,14 @@ function Shot({
   )
 }
 
-function Portrait({
+const Portrait = memo(function Portrait({
   assetBase,
   guest,
   slot: [left, top, width],
   captionOpacity,
   fracture,
   fractureAge,
+  livePlayback,
 }: {
   assetBase: string
   guest: IntroPortrait
@@ -251,15 +265,20 @@ function Portrait({
   captionOpacity?: number
   fracture?: PortraitFractureCue
   fractureAge: number
+  livePlayback: boolean
 }) {
   return (
     <figure className="betrayals-intro-portrait" style={{ left, top, width }}>
-      <BetrayalsPortraitArtwork
-        assetBase={assetBase}
-        cue={fracture}
-        age={fractureAge}
-        portrait={guest.portrait}
-      />
+      {livePlayback ? (
+        <div style={{ aspectRatio: portraitAspectRatio }} aria-hidden="true" />
+      ) : (
+        <BetrayalsPortraitArtwork
+          assetBase={assetBase}
+          cue={fracture}
+          age={fractureAge}
+          portrait={guest.portrait}
+        />
+      )}
       <figcaption
         className={captionOpacity === undefined ? undefined : 'betrayals-intro-engraving'}
         style={{
@@ -271,7 +290,7 @@ function Portrait({
       </figcaption>
     </figure>
   )
-}
+})
 
 function Title({ seasonNumber, short }: { seasonNumber: number; short: boolean }) {
   const frame = useCurrentFrame()
@@ -303,8 +322,23 @@ export function BetrayalsSeasonIntro({
   const { durationInFrames } = useVideoConfig()
   const tour = cut === 'short' ? SEASON_INTRO_SHORT_TOUR : SEASON_INTRO_TOUR
   const scoreFade = cut === 'short' ? 24 : 36
+
+  useEffect(() => {
+    if (!livePlayback || cut === 'castle-tour') return
+    // Load the small shared overlays before the first portrait is struck.
+    const glass = new Set(roomHauntings.flatMap(({ cues }) => cues.map((cue) => cue.glass)))
+    preloadImages(
+      Array.from(glass, (pattern) => assetBase + `glass-${pattern}.webp`),
+      'low'
+    )
+  }, [assetBase, cut, livePlayback])
+
   return (
-    <AbsoluteFill className="betrayals-intro-film" data-cut={cut}>
+    <AbsoluteFill
+      className="betrayals-intro-film"
+      data-cut={cut}
+      data-live={livePlayback || undefined}
+    >
       {!livePlayback && (
         <Html5Audio
           src={assetBase + SEASON_INTRO_SCORE_FILES[cut]}

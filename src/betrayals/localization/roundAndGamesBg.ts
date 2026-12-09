@@ -378,8 +378,8 @@ export const betrayalsRoundAndGamesBg: Readonly<Record<string, string>> = {
     'Имаш три подсказки, всяка за еднократна употреба.',
   'Only answers with votes count. A single last-place group goes out if it gets over 20% fewer votes than the leading answer.':
     'Броят се само отговорите с гласове. Най-малката група отпада, ако е единствена на последно място и има над 20% по-малко гласове от водещия отговор.',
-  'At two survivors or after 8 rounds, the survivor with the most majority picks wins. A draw breaks ties.':
-    'Когато останат двама или след 8 кръга, печели оцелелият с най-много познати водещи отговори. При равенство решава жребий.',
+  'When two players remain, a final dice duel decides the winner.':
+    'Когато останат двама играчи, финален дуел със зарове определя победителя.',
   'Pressure Plank': 'Дъска под напрежение',
   'Tied times are ranked by stability, then time in the green zone, then a draw.':
     'При равно време решават устойчивостта, времето в зелената зона и накрая жребий.',
@@ -564,8 +564,8 @@ export const betrayalsRoundAndGamesBg: Readonly<Record<string, string>> = {
     'В индивидуалния спринт всеки получава отделна верига и една минута да натрупа запас.',
   'Call higher, equal, or lower. Risk your whole bank before a guess to double it on a hit or lose it on a miss.':
     'Избери „по-високо“, „равно“ или „по-ниско“. Ако рискуваш целия запас преди отговора, при успех го удвояваш, а при грешка го губиш.',
-  'Survive the cut after each round. The final round ranks the survivors by their banks and immunity.':
-    'Избягвай отпадане след всеки кръг. Последният кръг подрежда оцелелите според техния запас и имунитет.',
+  'The lowest three unprotected banks can be cut in each of the first two rounds. At least two guests play the third and final round.':
+    'Във всеки от първите два кръга могат да отпаднат до трима гости с най-ниски банки без имунитет. Поне двама играят в третия, финален кръг.',
   'Battery Low': 'Слаб заряд',
   'Choose a reserve battery, open the rack, and decide whether to take the bank offer.':
     'Избери резервна батерия, отвори останалите и реши дали да приемеш предложението на Банката.',

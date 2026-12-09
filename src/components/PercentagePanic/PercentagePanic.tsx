@@ -300,7 +300,8 @@ export default function PercentagePanic({
         }
       : null
   useCompetitionResultCheckpoint(
-    completion && { rawValue: completion.rawValue, partial: false, completion }
+    completion && { rawValue: completion.rawValue, partial: false, completion },
+    { waitForEnding: true }
   )
   const finish = () => {
     if (completionRef.current || !completion) return

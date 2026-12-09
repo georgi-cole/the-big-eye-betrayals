@@ -20,6 +20,7 @@ export const SOCIAL_RECHARGE_ENERGY = calibration.rewardedRechargeEnergy
 export const INBOX_RECHARGE_ENERGY = 5
 
 const shieldConversationCost = { energy: 1, influence: 0, info: 0 }
+const freeConversation = { cost: { energy: 0, influence: 0, info: 0 } }
 const actionEconomy: Record<
   SocialEntry['kind'],
   { resourceAction?: Pick<SocialActionDefinition, 'id' | 'kind'>; cost: SocialResources }
@@ -80,8 +81,12 @@ const actionEconomy: Record<
   'broker-shield': { cost: { energy: 0, influence: 0, info: 0 } },
   'arrange-breakfast': { cost: { energy: 0, influence: 0, info: 0 } },
   'leave-account': { cost: { energy: 0, influence: 0, info: 0 } },
-  'ask-special-role': { cost: { energy: 0, influence: 0, info: 0 } },
-  'reveal-castle-role': { cost: { energy: 0, influence: 0, info: 0 } },
+  'ask-special-role': freeConversation,
+  'reveal-castle-role': freeConversation,
+  'share-extrasense-reading': freeConversation,
+  'answer-extrasense-question': freeConversation,
+  'request-doctor-ward': freeConversation,
+  'castle-role-strategy': freeConversation,
   'table-pressure': { cost: { energy: 0, influence: 0, info: 0 } },
   'castle-role-rumor': { cost: { energy: 0, influence: 0, info: 0 } },
   'group-chat': { cost: { energy: 2, influence: 0, info: 0 } },
@@ -122,6 +127,7 @@ export function socialMoveCost(
 ): SocialResources {
   const { cost } = actionEconomy[kind]
   if (kind === 'group-chat') return { ...cost, energy: guestCount }
+  if (kind === 'found-alliance') return { ...cost, energy: Math.max(cost.energy, guestCount) }
   return reality !== 'off' && (kind === 'question' || kind === 'vote-plan')
     ? { ...cost, energy: cost.energy + 1 }
     : cost

@@ -1900,7 +1900,8 @@ export default function GridOfLuck(props: GenericMinigameProps) {
     }
   }, [ranking, state.gamePhase])
   useCompetitionResultCheckpoint(
-    completion && { rawValue: completion.rawValue, partial: false, completion }
+    completion && { rawValue: completion.rawValue, partial: false, completion },
+    { waitForEnding: true }
   )
 
   const finishMinigame = useCallback(() => {
@@ -2260,7 +2261,12 @@ export default function GridOfLuck(props: GenericMinigameProps) {
                 <button type="button" onClick={handleContinueSpectating}>
                   {t('Stay as Spectator')}
                 </button>
-                <button type="button" className="is-danger" onClick={handleSkipToResults}>
+                <button
+                  type="button"
+                  className="is-danger"
+                  data-skip-button
+                  onClick={handleSkipToResults}
+                >
                   {t('Skip to Results')}
                 </button>
               </div>

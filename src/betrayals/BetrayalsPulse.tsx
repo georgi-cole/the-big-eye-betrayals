@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { castleAllianceTitle } from './allianceRecords'
 import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import HubmateChoiceChip from '../components/SocialPanelV2/HubmateChoiceChip'
 import GameBackButton from '../components/ui/GameBackButton/GameBackButton'
@@ -12,6 +13,9 @@ import { InvestigationButton } from './BetrayalsInvestigationOptions'
 import type { InvestigationControls } from './socialInvestigation'
 import { isVoteClaim, witnessReply } from './investigationRecords'
 import type { pulseView } from './pulseView'
+import { CASTLE_ROLE_CATALOG } from './castleRoles'
+import type { privateRoleIntel } from './roleCoordination'
+import type { Contestant } from './run'
 import './betrayals-pulse.css'
 
 const tabs = ['Today', 'Intel', 'Commitments'] as const
@@ -71,13 +75,7 @@ function Commitments({
     <ul className="pulse-commitments">
       {alliances.map(({ id, name, memberIds, defaultFounder, conclave }) => (
         <li key={id}>
-          <strong>
-            {defaultFounder
-              ? t(conclave ? "{name}'s Conclave alliance" : "{name}'s alliance", {
-                  name: defaultFounder,
-                })
-              : name}
-          </strong>
+          <strong>{castleAllianceTitle({ name, conclave }, defaultFounder, t)}</strong>
           <span>
             {memberIds
               .map((member) =>
@@ -160,6 +158,8 @@ export function BetrayalsPulse({
   humanId,
   entries,
   view,
+  roleIntel,
+  roleIntelGuests,
   initial,
   onClose,
   onUnlock,
@@ -170,6 +170,8 @@ export function BetrayalsPulse({
   humanId: string
   entries: readonly GameLogEntry[]
   view?: View
+  roleIntel?: ReturnType<typeof privateRoleIntel>
+  roleIntelGuests?: readonly Contestant[]
   initial: PulseLocation
   onClose: () => void
   onUnlock: () => void
@@ -184,7 +186,37 @@ export function BetrayalsPulse({
   const [compareIds, setCompareIds] = useState<string[]>([])
   const activeTab = view ? tab : 'Today'
   const name = (id: string) =>
-    id === humanId ? t('You') : (view?.guests.find((guest) => guest.id === id)?.name ?? t('Guest'))
+    id === humanId
+      ? t('You')
+      : ((view?.guests ?? roleIntelGuests)?.find((guest) => guest.id === id)?.name ?? t('Guest'))
+  const readings = roleIntel?.readings.filter(({ targetId }) => !guestId || guestId === targetId)
+  const claims = roleIntel?.claims.filter(({ guestId: speaker }) => !guestId || guestId === speaker)
+  const roleRecords = Boolean(readings?.length || claims?.length) && (
+    <details className="pulse-ballots" open>
+      <summary>{t('Private Castle Role records')}</summary>
+      <ul>
+        {readings?.map(({ day, targetId, hasRole }) => (
+          <li key={'reading:' + day}>
+            {t(
+              hasRole
+                ? 'Night {day}. {target} held a Castle Role.'
+                : 'Night {day}. {target} held no Castle Role.',
+              { day, target: name(targetId) }
+            )}
+          </li>
+        ))}
+        {claims?.map(({ day, guestId: speaker, claim }) => (
+          <li key={'claim:' + day + ':' + speaker}>
+            {t('Day {day} · {guest} claimed {role}. (Unverified)', {
+              day,
+              guest: name(speaker),
+              role: t(claim === 'loyal' ? 'Loyal' : CASTLE_ROLE_CATALOG[claim].title),
+            })}
+          </li>
+        ))}
+      </ul>
+    </details>
+  )
   const accounts =
     view?.accounts.filter(
       (account) =>
@@ -213,6 +245,50 @@ export function BetrayalsPulse({
   function chooseForComparison(id: string) {
     setCompareIds((current) =>
       current.includes(id) ? current.filter((item) => item !== id) : [...current.slice(-1), id]
+    )
+  }
+
+  function renderAccount(account: (typeof accounts)[number], comparing: boolean) {
+    const request = view?.witnesses.find(
+      ({ day: askedDay, reportId }) => askedDay === day && reportId === account.id
+    )
+    const witness =
+      account.access === 'firsthand' &&
+      account.speakerId &&
+      isVoteClaim(account.claim) &&
+      !account.claim.denies
+    return (
+      <InvestigationAccountCard key={account.id} account={account} name={name} inPulse>
+        <button
+          type="button"
+          aria-pressed={view?.saved.includes(account.id)}
+          onClick={() => onAction({ kind: 'save', reportId: account.id })}
+        >
+          {t(view?.saved.includes(account.id) ? 'Saved' : 'Save')}
+        </button>
+        {account.claim && (
+          <button
+            type="button"
+            aria-pressed={compareIds.includes(account.id)}
+            onClick={() => chooseForComparison(account.id)}
+          >
+            {t(comparing ? 'Remove from comparison' : 'Compare')}
+          </button>
+        )}
+        {witness &&
+          (request ? (
+            <small>{t(witnessReply(request))}</small>
+          ) : (
+            investigation?.open && (
+              <InvestigationButton
+                investigation={investigation}
+                action={{ kind: 'witness', reportId: account.id }}
+              >
+                {t('Ask to testify')}
+              </InvestigationButton>
+            )
+          ))}
+      </InvestigationAccountCard>
     )
   }
 
@@ -253,6 +329,7 @@ export function BetrayalsPulse({
       <div className="betrayals-pulse__content" key={activeTab}>
         {activeTab === 'Today' && (
           <>
+            {!view && roleRecords}
             {recent && recent.length > 0 && (
               <section className="pulse-new" aria-label={t('New intel today')}>
                 <header>
@@ -323,6 +400,7 @@ export function BetrayalsPulse({
                 ))}
               </div>
             </div>
+            {!savedOnly && roleRecords}
             {!savedOnly && (
               <BetrayalsIntelConnections
                 connections={view.connections.filter(
@@ -334,7 +412,8 @@ export function BetrayalsPulse({
                 investigation={investigation}
               />
             )}
-            {selected.length > 0 && (
+            {selected.length === 1 && <p role="status">{t('Choose another account.')}</p>}
+            {selected.length === 2 && (
               <section className="pulse-comparison" aria-label={t('Compare accounts')}>
                 <header>
                   <h3>{t('Compare accounts')}</h3>
@@ -342,21 +421,8 @@ export function BetrayalsPulse({
                     {t('Clear')}
                   </button>
                 </header>
-                <div>
-                  {selected.map((account) => (
-                    <InvestigationAccountCard
-                      key={account.id}
-                      account={account}
-                      name={name}
-                      inPulse
-                    />
-                  ))}
-                </div>
-                <p role="status">
-                  {selected.length === 2
-                    ? t(compareReportAccounts(selected[0], selected[1]))
-                    : t('Choose another account.')}
-                </p>
+                <div>{selected.map((account) => renderAccount(account, true))}</div>
+                <p role="status">{t(compareReportAccounts(selected[0], selected[1]))}</p>
               </section>
             )}
             {notes.length > 0 && (
@@ -396,49 +462,9 @@ export function BetrayalsPulse({
               </details>
             )}
             <div className="pulse-accounts">
-              {accounts.map((account) => {
-                const request = view.witnesses.find(
-                  ({ day: askedDay, reportId }) => askedDay === day && reportId === account.id
-                )
-                const witness =
-                  account.access === 'firsthand' &&
-                  account.speakerId &&
-                  isVoteClaim(account.claim) &&
-                  !account.claim.denies
-                return (
-                  <InvestigationAccountCard key={account.id} account={account} name={name} inPulse>
-                    <button
-                      type="button"
-                      aria-pressed={view.saved.includes(account.id)}
-                      onClick={() => onAction({ kind: 'save', reportId: account.id })}
-                    >
-                      {t(view.saved.includes(account.id) ? 'Saved' : 'Save')}
-                    </button>
-                    {account.claim && (
-                      <button
-                        type="button"
-                        aria-pressed={compareIds.includes(account.id)}
-                        onClick={() => chooseForComparison(account.id)}
-                      >
-                        {t('Compare')}
-                      </button>
-                    )}
-                    {witness &&
-                      (request ? (
-                        <small>{t(witnessReply(request))}</small>
-                      ) : (
-                        investigation?.open && (
-                          <InvestigationButton
-                            investigation={investigation}
-                            action={{ kind: 'witness', reportId: account.id }}
-                          >
-                            {t('Ask to testify')}
-                          </InvestigationButton>
-                        )
-                      ))}
-                  </InvestigationAccountCard>
-                )
-              })}
+              {accounts
+                .filter(({ id }) => selected.length !== 2 || !compareIds.includes(id))
+                .map((account) => renderAccount(account, false))}
               {!accounts.length && (
                 <p className="pulse-empty">
                   {t(

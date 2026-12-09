@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { GenericMinigameProps } from '../../../minigames/reactComponents'
+import { SoundManager } from '../../../services/sound/SoundManager'
 import { mulberry32 } from '../../../store/rng'
 import GatesOfTheEye from '../GatesOfTheEye'
 import {
@@ -10,17 +11,48 @@ import {
   getShuffledProfiles,
 } from '../gatesOfTheEyeLogic'
 
-vi.mock('../../../hooks/useGlassBridgeAudio', () => ({
-  useGlassBridgeAudio: () => ({ playDeath: vi.fn() }),
-}))
+beforeEach(() => {
+  vi.spyOn(SoundManager, 'play').mockResolvedValue(undefined)
+})
 
 afterEach(() => {
   vi.useRealTimers()
+  vi.restoreAllMocks()
 })
 
 type OnFinish = NonNullable<GenericMinigameProps['onFinish']>
 
 describe('Gates of the Eye', () => {
+  it.each([
+    [false, 'tv:ceremony_impact'],
+    [true, 'minigame:gb_death'],
+  ])('plays the opening and collapse cues (human loses a life: %s)', async (losesLife, impact) => {
+    vi.useFakeTimers()
+    const seed = 0
+    const profile = getProfileForRound(getShuffledProfiles(seed), 1)
+    const collapsedDoor = drawCollapsingDoor(
+      profile,
+      mulberry32(chooseRoundSeed(seed, 1, 'shared-collapse'))
+    )
+    const doorIndex = profile.doors.findIndex(({ id }) => (id === collapsedDoor) === losesLife)
+    render(<GatesOfTheEye seed={seed} />)
+    const sounds = vi.mocked(SoundManager.play)
+
+    fireEvent.click(screen.getAllByRole('radio')[doorIndex]!)
+    fireEvent.click(screen.getByRole('button', { name: /^Seal Door/ }))
+    expect(sounds.mock.calls.map(([key]) => key)).toEqual(['ui:navigate', 'tv:ceremony_door'])
+
+    await act(() => vi.advanceTimersByTimeAsync(1150))
+    expect(sounds).toHaveBeenLastCalledWith(impact)
+    await act(() => vi.advanceTimersByTimeAsync(1500))
+    expect(sounds.mock.calls.map(([key]) => key)).toEqual([
+      'ui:navigate',
+      'tv:ceremony_door',
+      impact,
+      ...(!losesLife ? ['minigame:gb_safe_step'] : []),
+    ])
+  })
+
   it('lets eliminated players skip to the same results they would see by watching', async () => {
     vi.useFakeTimers()
     const seed = 0
@@ -56,6 +88,7 @@ describe('Gates of the Eye', () => {
     const skipFinish = vi.fn<OnFinish>()
     const skipGame = await playUntilEliminated(skipFinish)
     fireEvent.click(screen.getByRole('button', { name: 'Skip to results' }))
+    expect(SoundManager.play).toHaveBeenLastCalledWith('minigame:gb_winner')
     expect(screen.getByRole('list', { name: 'Final standings' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
     expect(skipFinish).toHaveBeenCalledOnce()

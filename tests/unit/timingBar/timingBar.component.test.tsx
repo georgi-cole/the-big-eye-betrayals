@@ -4,6 +4,10 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import TimingBar from '../../../src/components/TimingBar/TimingBar'
+import {
+  CompetitionResultContext,
+  HostResultsContext,
+} from '../../../src/minigames/competitionResultContext'
 import type { MinigameSession, Player } from '../../../src/types'
 
 vi.mock('../../../src/components/TimingBar/TimingBar.css', () => ({}))
@@ -139,6 +143,53 @@ describe('TimingBar', () => {
     ).not.toBeInTheDocument()
     expect(screen.getByText(/Surveyeval Winner/)).toBeInTheDocument()
     expect(screen.getAllByText('Nico').length).toBeGreaterThan(0)
+  })
+
+  it('shows the winning round before the host receives the results', async () => {
+    vi.useFakeTimers()
+    let frame: FrameRequestCallback | undefined
+    vi.stubGlobal(
+      'requestAnimationFrame',
+      vi.fn((callback: FrameRequestCallback) => {
+        frame = callback
+        return 1
+      })
+    )
+    vi.stubGlobal('cancelAnimationFrame', vi.fn())
+    const players: Player[] = [
+      { id: 'human', name: 'You', avatar: '', status: 'active', isUser: true },
+      { id: 'opponent', name: 'Nico', avatar: '', status: 'active', isUser: false },
+    ]
+    const store = configureStore({ reducer: { game: () => ({ players }) } })
+    const saveCheckpoint = vi.fn(async () => true)
+    const onFinish = vi.fn()
+    render(
+      <Provider store={store}>
+        <CompetitionResultContext.Provider value={saveCheckpoint}>
+          <HostResultsContext.Provider value>
+            <TimingBar autoStart participantIds={['human', 'opponent']} onFinish={onFinish} />
+          </HostResultsContext.Provider>
+        </CompetitionResultContext.Provider>
+      </Provider>
+    )
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0)
+    })
+    frame?.(0)
+    frame?.(940)
+    fireEvent.click(screen.getByRole('button', { name: /Lock in this position/ }))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_400)
+    })
+
+    expect(screen.getByRole('heading', { name: /You.*Last Player Standing/ })).toBeInTheDocument()
+    expect(saveCheckpoint).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: /See Final Results/ }))
+    expect(onFinish).toHaveBeenCalledExactlyOnceWith(
+      100,
+      undefined,
+      expect.objectContaining({ authoritativeWinnerId: 'human' })
+    )
   })
 
   it('uses hosted participantIds for the authoritative winner flow', async () => {

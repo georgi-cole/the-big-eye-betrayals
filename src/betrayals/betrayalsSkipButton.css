@@ -1,0 +1,41 @@
+button.betrayals-skip-button,
+[data-minigame-theme='betrayals']
+  :is(.betrayals-challenge-game, .minigame-rules-actions)
+  button[data-skip-button] {
+  min-height: 2.75rem;
+  padding: var(--betrayals-skip-padding, 0.45rem 1.15rem);
+  border: 0;
+  border-radius: 0.3rem;
+  background: #21140f url('/assets/betrayals/entrance-secondary-plaque.png') center / 100% 100%
+    no-repeat;
+  color: #f7deba;
+  backdrop-filter: none;
+  font:
+    700 0.94rem/1 Georgia,
+    serif;
+  letter-spacing: normal;
+  text-transform: none;
+  cursor: pointer;
+}
+
+.betrayals-skip-button.cinematic-skip-button span {
+  width: auto;
+  height: auto;
+  background: none;
+}
+
+button.betrayals-skip-button:enabled:hover,
+[data-minigame-theme='betrayals'] button[data-skip-button]:enabled:hover {
+  filter: brightness(1.14);
+}
+
+button.betrayals-skip-button:focus-visible,
+[data-minigame-theme='betrayals'] button[data-skip-button]:focus-visible {
+  outline: 2px solid #f6c382;
+  outline-offset: 3px;
+}
+
+button.betrayals-skip-button:disabled,
+[data-minigame-theme='betrayals'] button[data-skip-button]:disabled {
+  cursor: default;
+}

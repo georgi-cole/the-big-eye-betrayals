@@ -1,4 +1,5 @@
 import { seededPick } from '../store/rng.ts'
+import { fulfillRoleStrategy } from './roleStrategyEffects.ts'
 import type { Role, Run } from './run.ts'
 import { FINALE_CAST_SIZE } from './seasonPhases.ts'
 
@@ -27,7 +28,8 @@ export const CASTLE_ROLE_CATALOG = {
   },
   medium: {
     title: 'Medium',
-    description: 'At dawn, speak to one murdered guest and bring them back once per season.',
+    description:
+      'Once per season at dawn, bring back a murdered guest or a banished guest whose Loyal allegiance was revealed.',
     faction: 'loyal',
   },
   extrasense: {
@@ -132,7 +134,14 @@ export type CastleRoleUse =
   | { roleId: 'mayor' | 'cursed' | NightPower; day: number }
   | { roleId: 'secret-betrayer' | 'alpha-betrayer' | 'bad-witch' | 'change-of-heart'; day: number }
   | { roleId: 'fatigued'; day: number; challenge: 'immunity' | 'safety' }
-  | { roleId: 'medium'; day: number; targetId: string; rememberedVote?: string }
+  | {
+      roleId: 'medium'
+      day: number
+      targetId: string
+      rememberedVote?: string
+      publicLoyal?: true
+      laterBetrayerExit?: 'hidden' | 'public'
+    }
   | { roleId: 'dark-angel'; day: number; targetId: string }
   | { roleId: 'politician'; day: number; voterId: string; targetId: string }
   | {
@@ -161,11 +170,19 @@ export type CastleRoleCard = {
   guestId: string
   status: 'ready' | 'used' | 'retired'
   used?: CastleRoleUse
+  extrasenseReadings?: readonly ExtrasenseReading[]
   passedDay?: number
   selfWardUsed?: true
   mayorUses?: number
   influenceUses?: number
   boundBetrayerId?: string
+}
+
+type ExtrasenseReading = Extract<CastleRoleUse, { roleId: 'extrasense' }>
+
+export function extrasenseReadingsFor(card?: CastleRoleCard): readonly ExtrasenseReading[] {
+  if (card?.roleId !== 'extrasense') return []
+  return card.extrasenseReadings ?? (card.used?.roleId === 'extrasense' ? [card.used] : [])
 }
 
 const CASTLE_ROLE_COUNT = 3
@@ -257,6 +274,12 @@ export function dealCastleRoles(
 
 export function castleRoleFor(run: Run, actorId: string | null): CastleRoleCard | undefined {
   return run.private.castleRoles?.find(({ guestId }) => guestId === actorId)
+}
+
+export function publicLoyalReturn(run: Run, guestId: string) {
+  for (const { used } of run.private.castleRoles ?? []) {
+    if (used?.roleId === 'medium' && used.publicLoyal && used.targetId === guestId) return used
+  }
 }
 
 export function isConcealedSecretBetrayer(run: Run, actorId: string): boolean {
@@ -430,12 +453,15 @@ export function spendCastleRole(run: Run, actorId: string, choice: CastleRoleCho
     }
   } else used = { roleId: choice.roleId, day }
 
-  return replaceCastleRole(
+  const spent = replaceCastleRole(
     { ...run, revision: run.revision + 1 },
     {
       ...card,
       status: 'used',
       used,
+      ...(used.roleId === 'extrasense'
+        ? { extrasenseReadings: [used, ...extrasenseReadingsFor(card)] }
+        : {}),
       ...(used.roleId === 'mayor'
         ? { mayorUses: MAYOR_MAX_USES - mayorUsesRemaining(card) + 1 }
         : {}),
@@ -444,6 +470,14 @@ export function spendCastleRole(run: Run, actorId: string, choice: CastleRoleCho
         : {}),
     }
   )
+  if (used.roleId === 'extrasense')
+    return fulfillRoleStrategy(spent, actorId, {
+      kind: 'extrasense-check',
+      targetId: used.targetId,
+    })
+  if (used.roleId === 'doctor')
+    return fulfillRoleStrategy(spent, actorId, { kind: 'doctor-ward', targetId: used.targetId })
+  return spent
 }
 
 export function passCastleRole(run: Run, actorId: string): Run {

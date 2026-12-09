@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import './BetrayalsDock.css'
+import './betrayalsSkipButton.css'
 
 type DockTarget = 'home' | 'social' | 'incoming' | 'settings'
 
@@ -30,7 +31,7 @@ export interface BetrayalsDockProps {
   utility?: ReactNode
 }
 
-function Glyph({ target }: { target: DockTarget | 'play' }) {
+function Glyph({ target }: { target: DockTarget | 'play' | 'skip' }) {
   return (
     <svg viewBox="0 0 32 32" aria-hidden="true">
       {target === 'home' && (
@@ -64,26 +65,34 @@ function Glyph({ target }: { target: DockTarget | 'play' }) {
           <path d="m13 10 9 6-9 6z" className="betrayals-dock__metal-inlay" />
         </>
       )}
+      {target === 'skip' && (
+        <>
+          <path d="M12 4 6 10v12l6 6m8-24 6 6v12l-6 6M16 3v2m0 22v2M21 11v10" />
+          <path d="m11 10 8 6-8 6z" className="betrayals-dock__metal-inlay" />
+        </>
+      )}
     </svg>
   )
 }
 
 export function BetrayalsPlayButton({ label, actionText, onClick, disabled }: PlayAction) {
   const { t } = useBetrayalsLanguage()
+  const skip = actionText === 'Skip'
+  const visibleLabel = !skip && actionText
   return (
     <button
-      className="betrayals-dock__play"
+      className={skip ? 'betrayals-dock__play betrayals-skip-button' : 'betrayals-dock__play'}
       type="button"
       onClick={onClick}
       aria-label={t(label)}
       title={t(label)}
       disabled={disabled}
-      data-labeled={actionText ? true : undefined}
+      data-labeled={visibleLabel ? true : undefined}
     >
       <span className="betrayals-dock__play-glyph">
-        <Glyph target="play" />
+        <Glyph target={skip ? 'skip' : 'play'} />
       </span>
-      {actionText && <span className="betrayals-dock__play-label">{t(actionText)}</span>}
+      {visibleLabel && <span className="betrayals-dock__play-label">{t(visibleLabel)}</span>}
     </button>
   )
 }

@@ -55,33 +55,23 @@
   margin-block-start: 0.3rem;
 }
 
-.betrayals-tutorial__actions button {
+.betrayals-tutorial__dismiss {
   appearance: none;
   min-height: 36px;
   padding: 0.2rem 0.65rem;
-  border: 1px solid transparent;
+  border: 1px solid #e6be83;
   border-radius: 0.3rem;
-  background: transparent;
+  color: #2a1a0e;
+  background: #e6be83;
   font:
     700 0.74rem/1.24 system-ui,
     sans-serif;
   cursor: pointer;
 }
 
-.betrayals-tutorial__actions button:focus-visible {
+.betrayals-tutorial__dismiss:focus-visible {
   outline: 2px solid #fff0cf;
   outline-offset: 2px;
-}
-
-.betrayals-tutorial__actions .betrayals-tutorial__skip {
-  padding-inline-start: 0;
-  color: #e7cda9;
-}
-
-.betrayals-tutorial__actions .betrayals-tutorial__dismiss {
-  border-color: #e6be83;
-  color: #2a1a0e;
-  background: #e6be83;
 }
 
 .betrayals-high-contrast .betrayals-tutorial__card {

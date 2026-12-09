@@ -44,11 +44,33 @@ export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
     'Когато можеш да използваш способността си, избери портретите или подготви хода на екрана, после потвърди с „Играй“. Докосни избран портрет отново, за да го отмаркираш. Ако ходът е по избор, натисни „Играй“ без селекция, за да го пропуснеш. Иконата на ролята отваря картата ти.',
   'Most guests with a Loyal Castle Role can tell a guest privately using Reveal role in Social. That guest may tell others. The Diva’s role stays secret.':
     'Повечето лоялни със специална роля могат да я разкрият насаме на друг гост чрез „Разкрий ролята си“ в „Общуване“. Той може да сподели наученото. Ролята на Дивата остава в тайна.',
+  'After you share an active role, look for private planning cards in Social and requests in the Inbox. You can compare targets, keep a suggestion in mind or make a promise. Promises leave the choice with you when your power becomes available.':
+    'След като разкриеш активната си роля, потърси карти за тайни уговорки в „Общуване“ и молби във входящите. Можеш да обсъдиш кого да избереш, да обмислиш предложение или да дадеш обещание. Когато способността ти стане достъпна, изборът остава твой.',
+  'A guest may back a friend, question a claim, or change their mind after a public vote. Read their answer in Castle Wire or the Inbox before deciding whether to rely on them.':
+    'Гост може да подкрепи приятел, да оспори твърдение или да промени мнението си след публичен вот. Прочети отговора в „Замъкът говори“ или във входящите, преди да решиш дали да разчиташ на него.',
+  'The Medium can ask a guest whom to bring back or offer to revive an ally if they are murdered. An ally in danger can ask the Illusionist to redirect the letter. The castle chooses the new target, and shields still apply.':
+    'Медиумът може да попита гост кого да върне или да обещае на съюзник да го върне, ако бъде убит. Съюзник в опасност може да помоли Илюзиониста да пренасочи писмото. Замъкът избира новия получател, а щитовете продължават да действат.',
+  'When you reveal that you are the Extrasense, that guest can ask about a reading or suggest whom to check next. Share a reading privately in Social and find your dated readings in My Pulse under Intel. A reading tells you whether a Castle Role was present that night. You can check the same guest again.':
+    'Когато разкриеш, че имаш Шесто чувство, този гост може да те попита за проверка или да ти предложи кого да провериш следващия път. Можеш да споделиш резултат насаме в „Общуване“. Резултатите по дати са в „Информация“ в „Моят пулс“. Проверката показва дали гостът е имал специална роля през тази нощ. Можеш да провериш същия гост отново.',
+  'If a guest claims to be the Doctor, ask them in Social to protect you or another guest. They decide whom to protect. Intel records what the guest claimed.':
+    'Ако гост твърди, че е Докторът, в „Общуване“ можеш да го помолиш да защити теб или друг гост. Той решава кого да защити. В „Информация“ се записва какво е заявил гостът.',
   'Reality Mode and My Pulse': 'Режим „Риалити“ и „Моят пулс“',
   'In Reality Mode, choose a guest in Social to observe them, ask around or set a lookout. My Pulse keeps your accounts, commitments and votes together.':
     'В режим „Риалити“ избери гост в „Общуване“, за да го наблюдаваш, да разпиташ за него или да поставиш наблюдател. В „Моят пулс“ са събрани сведенията, уговорките и гласовете ти.',
   'By Day 2, you will have a first impression of each guest. What you see, who you talk to and what guests say at the Round Table can change it.':
     'До Ден 2 ще имаш първо впечатление за всеки гост. То може да се промени от наблюденията ти, разговорите с гостите и казаното на Кръглата маса.',
+  'To found an alliance, invite at least two guests. The group forms with the guests who agree. Each invite costs Energy and you can found a second group.':
+    'За да основеш съюз, покани поне двама гости. Групата се създава с гостите, които приемат. Всяка покана струва Енергия и можеш да създадеш втори съюз.',
+  'Consult Alliance lets members share who they are considering for the next Round Table. You can consult once per Social phase.':
+    '„Посъветвай се със съюза“ показва кого обмислят членовете за следващата Кръгла маса. Можеш да се посъветваш веднъж във всяка фаза с общуване.',
+  'Living Loyals can buy a Night Shield after the Round Table reveals its banishment, until the Conclave resolves. At least six players must remain in the castle.':
+    'Живите Лоялни могат да купят Нощен щит след обявяването на прогонения на Кръглата маса и преди решението на Конклава. В замъка трябва да са останали поне шестима играчи.',
+  'Majority Rules continues until one guest survives. If two guests remain, a final dice duel decides the winner.':
+    '„Мнозинството решава“ продължава, докато остане един гост. Ако останат двама, победителят се решава в дуел със зарове.',
+  'In Capitalization, all guests answer nine questions. The highest total score wins.':
+    'В „Столици“ всички гости отговарят на девет въпроса. Печели този с най-много точки общо.',
+  'Solo Rush immunity protects through the early cuts. The highest bank in the final round wins.':
+    'Имунитетът в соло рунда предпазва при ранните отпадания. Печели гостът с най-голяма банка във финалния рунд.',
   'Alliances and discussion': 'Съюзи и обсъждане',
   'Choose an alliance in Social, then tap a member to see their available actions. The leader can rename or dissolve the group and offer leadership roles. Officers can remove members. Regular members can suggest a removal, and anyone other than the leader can suggest a name.':
     'Избери съюз в меню „Общуване“ и докосни негов член, за да видиш възможните действия. Водачът може да преименува или разпусне съюза и да предлага ръководни роли. Водачът и заместникът му могат да отстраняват членове. Редовните членове могат да предлагат отстраняване, а всеки освен водача може да предложи име.',
@@ -58,8 +80,8 @@ export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
     'Всички чуват обсъждането на Кръглата маса. Уговори свидетелите, посъветвай се със съюзниците си и размени Нощни щитове преди началото. По време на публичното обсъждане можеш да повикаш предварително уговорен свидетел.',
   'Pressure Plank lasts up to 150 seconds. If guests survive equally long, compare remaining stability, then time in the green zone. If those also match, draw lots.':
     '„Дъска под напрежение“ продължава до 150 секунди. При равно време решава оставащата стабилност, а после времето в зелената зона. При пълно равенство се тегли жребий.',
-  'An invitation needs the group’s approval and the guest’s consent. The leader breaks tied admission votes. Consult Alliance lets each member share a private view of the current phase.':
-    'За покана са нужни одобрението на съюза и съгласието на госта. При равенство решава лидерът. При консултация всеки съюзник може да сподели насаме мнението си за текущия етап.',
+  'Inviting a guest into an existing alliance needs the group’s approval and the guest’s consent. The leader breaks tied admission votes.':
+    'За да поканиш гост в съществуващ съюз, трябва да получиш съгласието на групата и на госта. При равенство решава водачът.',
   ...Object.fromEntries([
     [
       'You can share a warning, coordinate cover and compare night options once each per day. Banishment and votes against a teammate share {count} plans per day. Each new plan needs a different target and replaces the last one. If your latest target becomes ineligible, you can make one extra plan before the Round Table.',
@@ -82,6 +104,8 @@ export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
   'Social resources': 'Ресурси за общуване',
   'Social and the Inbox share one set of balances. Check the cost icons on a card or reply before you spend. You can vote even when all three balances are empty.':
     'В „Общуване“ и „Входящи“ използваш едни и същи ресурси. Преди да избереш действие или отговор, провери цената до иконите. Можеш да гласуваш дори когато и трите ресурса са изчерпани.',
+  'When a guest proposes a vote in the Inbox, use Counter in Social to make a different proposal. Sending your counter answers the original offer.':
+    'Когато гост предложи за кого да гласувате във „Входящи“, избери „Предложи друго в Общуване“, за да предложиш друг участник. Изпращането на предложението ти отговаря на първоначалната оферта.',
   'Energy pays for most Social actions and some Inbox replies.':
     'Харчиш енергия за повечето действия в „Общуване“ и за някои отговори във „Входящи“.',
   'Winning a challenge also earns Influence. Spend it on moves like Defend a player and on certain replies.':
@@ -105,6 +129,8 @@ export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
   'Rewind, rewards and saving': 'Връщане в играта, награди и запазване',
   'If the game offers Rewind after elimination, watch an ad to try again from the last checkpoint. When the start of the day is available, you can try the challenges again. You can also leave the castle or open advertising privacy settings.':
     'Ако след отпадане можеш да се върнеш в играта, гледай реклама, за да опиташ пак от последния запазен момент. Ако се върнеш в началото на деня, можеш да повториш изпитанията. Можеш също да напуснеш замъка или да отвориш настройките за поверителност на рекламите.',
+  'If you finish last in a completed Immunity or Safety Challenge and Reverse Time is offered, watch an ad to replay the challenge once with a fresh setup. Choose Keep this result to continue with your original score.':
+    'Ако завършиш на последно място в изпитание за имунитет или защита и получиш предложение да върнеш времето, гледай реклама, за да повториш изпитанието веднъж с ново начало. Избери „Запази този резултат“, за да продължиш с първоначалния си резултат.',
   'Winning a new season credits your share of the pot to your Wallet in Eyeros. Challenge and survival rewards are paid separately. On Home, choose Save for later to resume or Abandon the castle to end your season.':
     'При победа в нов сезон твоят дял от наградния фонд постъпва в портфейла ти в Eyeros. Наградите за изпитания и оцеляване се плащат отделно. На началния екран избери „Запази за по-късно“, за да продължиш сезона, или „Напусни замъка“, за да го прекратиш.',
   'You know your own role. The other guests must earn your trust. Listen in Social, compare stories and decide whose actions match their words.':
@@ -124,6 +150,8 @@ export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
     'На закуска разбери кой се е върнал и провери входящите си съобщения. Участвай в изпитанието за имунитет, поговори с другите на обяд, а следобед сравнявай сведения, води лични разговори или търси защита преди изпитанието за щит.',
   'Immunity can protect you from banishment and the Conclave. Safety awards Night Shields. Before the challenge, open More details under the prize to see how the cast earns Eyeros. After the results, press Continue to reveal the prize on TV, then Play to add it to the pot.':
     'Имунитетът може да те предпази от изгнание и от Конклава. В изпитанието за защита се печелят нощни щитове. Преди изпитанието отвори „Подробности“ под наградата, за да видиш как участниците печелят ейроси. След резултатите натисни „Продължи“, за да видиш наградата по телевизора, а после натисни бутона за пускане, за да я добавиш във фонда.',
+  'Day 1 opens with Majority Rules for Immunity and Quick Tap Race for Safety. Hold the Wall can appear from Day {day} onward.':
+    'През Ден 1 „Мнозинството решава“ е изпитанието за имунитет, а „Спринт с докосвания“ е изпитанието за щит. „Задръж се на стената“ може да се появи от Ден {day} нататък.',
   'Reply required': 'Изисква отговор',
   'Messages marked Reply required pause the day until you answer or decline. Other guests can carry on ordinary conversations while you spend your time elsewhere.':
     'Съобщенията с надпис „Изисква отговор“ спират деня, докато отговориш или откажеш. Обикновените разговори между другите гости продължават, докато ти се занимаваш с друго.',
@@ -377,6 +405,15 @@ export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
   Revive: 'Върни в играта',
   'Ask privately': 'Попитай насаме',
   'Join the Betrayers': 'Присъедини се към предателите',
+  'Select a guest to bring back.': 'Избери кого да върнеш.',
+  'Once per season at dawn, bring back a murdered guest or a banished guest whose Loyal allegiance was revealed.':
+    'Веднъж на сезон, на разсъмване, можеш да върнеш убит гост или прогонен гост, за когото е разкрито, че е Лоялен.',
+  'When a publicly confirmed Loyal returns, they can be recruited only after a Betrayer is banished or killed.':
+    'Ако се върне гост, за когото е разкрито, че е Лоялен, Предателите могат да го привлекат едва след като Предател бъде прогонен или убит.',
+  'At dawn, select a murdered guest or a banished guest publicly revealed as Loyal. They return with the same allegiance. A publicly confirmed Loyal can be recruited only after another Betrayer leaves.':
+    'На разсъмване избери убит гост или прогонен гост, за когото е разкрито, че е Лоялен. Гостът запазва своята страна. Ако всички са научили, че е Лоялен, Предателите могат да го привлекат едва след като Предател напусне.',
+  'At dawn, a Medium used a once-per-season power to bring a guest back.':
+    'На разсъмване Медиум използва еднократната си сила, за да върне гост.',
   'Select a murdered guest to bring back.': 'Избери убит гост, когото да върнеш в играта.',
   'Select a guest to ask for a truthful answer.':
     'Избери гост, от когото да поискаш откровен отговор.',
@@ -424,6 +461,8 @@ export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
     'Ако останат само Предатели и всички излеят вода, те поделят наградния фонд. Ако само част от тях излеят бензин, те вземат наградата. Ако всички излеят бензин, целият фонд изгаря.',
   'The cinematic finale loads when you enter the forest. You can follow the votes, banishments and winner reveal on the castle TV while offline.':
     'Финалната сцена се зарежда, когато влезеш в гората. Без интернет можеш да проследиш гласуванията, прогонванията и обявяването на победителите на телевизора в замъка.',
-  'Select The End after the winner reveal to play the credits and Kolequant Games promo. You can revisit the result from the Intro Hub and replay the credits.':
-    'След обявяването на победителите избери „Край“, за да видиш финалните надписи и рекламния клип на Kolequant Games. От началния екран можеш да прегледаш резултата отново и да пуснеш надписите.',
+  'The final result names every Betrayer. The final roster marks each guest’s allegiance.':
+    'Финалният резултат разкрива имената на всички Предатели. В списъка с гости е отбелязана страната на всеки участник.',
+  'Review the prize split and revealed Betrayers after the winner announcement. Select The End to play the credits and the Kolequant Games promo, then return to Home.':
+    'След обявяването на победителите виж как е поделена наградата и кои са Предателите. Избери „Край“, за да видиш надписите и клипа на Kolequant Games и да се върнеш в началото.',
 }

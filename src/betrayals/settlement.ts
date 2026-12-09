@@ -11,7 +11,7 @@ type Reason = NonNullable<Run['result']>['reason']
 
 export function intendsToEnd(run: Run, voterId: string): boolean {
   const roll = mulberry32(run.publicSeed ^ hashId(voterId) ^ (run.day * 97))()
-  const tally = run.lastTable?.tally ?? {}
+  const tally = run.lastTable?.blind === false ? run.lastTable.tally : {}
   const danger = Math.min(1, (tally[voterId] ?? 0) / 4)
   if (run.private.betrayers.includes(voterId)) return roll >= 0.1 - danger * 0.08
   const revealed = run.seats.filter(({ exit }) => exit?.revealedRole === 'betrayer').length

@@ -3,6 +3,7 @@ import { initializeSocialWallets } from './socialResources.ts'
 import type { SocialWallet } from './socialResources.ts'
 import { hasPaidNightShield } from './economy.ts'
 import { MAX_BETRAYERS, MIN_BETRAYERS, NIGHT_SHIELD_COUNT } from './seasonPhases.ts'
+import { rewindOffer } from './seasonRewards.ts'
 import {
   CASTLE_ROLE_CATALOG,
   CASTLE_ROLE_PLAYTEST,
@@ -10,6 +11,7 @@ import {
   dealCastleRoles,
   isCastleRoleId,
   isConcealedSecretBetrayer,
+  publicLoyalReturn,
 } from './castleRoles.ts'
 import type { CastleRoleCard, CastleRoleId, CastleRolePreview } from './castleRoles.ts'
 
@@ -52,6 +54,7 @@ export type Seat = Contestant & {
 export type RunOptions = { realityMode: RealityPreset; castleRoles?: boolean }
 export const INCOMING_ANSWERS = ['engage', 'listen', 'dismiss'] as const
 export type IncomingAnswer = (typeof INCOMING_ANSWERS)[number]
+export type IncomingResponse = IncomingAnswer | 'countered'
 export const NIGHT_SHIELD_MOVES = [
   'shield-gift',
   'shield-claim',
@@ -119,6 +122,10 @@ export type SocialEntry = {
     | 'leave-account'
     | 'reveal-castle-role'
     | 'ask-special-role'
+    | 'share-extrasense-reading'
+    | 'answer-extrasense-question'
+    | 'request-doctor-ward'
+    | 'castle-role-strategy'
     | 'castle-role-rumor'
     | 'table-pressure'
     | (typeof BETRAYER_SOCIAL_MOVES)[number]
@@ -126,6 +133,15 @@ export type SocialEntry = {
   suspectId?: string
   tablePressure?: import('./tableConsequences.ts').TablePressure
   roleClaim?: CastleRoleId | 'loyal' | 'withheld'
+  roleReadingNight?: number
+  roleReadingHasRole?: boolean
+  roleQuestionReply?: 'unchecked' | 'pass' | 'consider'
+  roleStrategyId?: import('./roleStrategyRules.ts').RoleStrategyId
+  roleStrategyReply?: 'consider' | 'promise' | 'decline'
+  roleStrategyFulfilledDay?: number
+  roleStrategySurveyBetrayer?: boolean
+  roleStrategyJudgment?: import('./roleJudgment.ts').RoleAdvice
+  roleStrategyReturnReason?: import('./mediumReturnOpinion.ts').MediumReturnReason
   disclosedRole?: CastleRoleId
   witnessReportId?: string
   shieldReply?: NightShieldClaim | 'private'
@@ -285,7 +301,7 @@ export type Run = {
   witnessLead?: import('./intel.ts').WitnessLead
   socialWallets?: Record<string, SocialWallet>
   engagement?: import('./engagement.ts').EngagementNote[]
-  incomingResponses?: Record<string, IncomingAnswer>
+  incomingResponses?: Record<string, IncomingResponse>
   presentation?: PresentationCue[]
   immunityId?: string
   votePlans?: import('./votePlans.ts').VotePlans
@@ -327,6 +343,11 @@ export function eligibleBanishmentTargets(run: Run, voterId: string): string[] {
         (!run.runoffIds || run.runoffIds.includes(id))
     )
     .map(({ id }) => id)
+    .filter((id) => {
+      if (voterId === run.humanId) return true
+      const returned = publicLoyalReturn(run, id)
+      return !returned || returned.laterBetrayerExit === 'public'
+    })
 }
 
 export function commandToken(run: Run): CommandToken {
@@ -528,6 +549,9 @@ export function viewFor(run: Run, actorId: string | null) {
   if (activeActor && (nightShieldCount || purchasedNightShieldActive))
     knownNightShieldIds.add(actor.id)
 
+  const revealFinaleRoles =
+    run.phase === 'settled' && run.result && !run.presentation?.length && !rewindOffer(run)
+
   return {
     phase: run.phase,
     day: run.day,
@@ -549,12 +573,11 @@ export function viewFor(run: Run, actorId: string | null) {
             cause: exit.cause === 'ultimatum' && id !== actorId ? ('night' as const) : exit.cause,
           }
         : undefined,
-      finaleRole:
-        run.result && run.seasonRewards?.finaleRevealed
-          ? run.private.betrayers.includes(id)
-            ? 'betrayer'
-            : 'loyal'
-          : undefined,
+      finaleRole: revealFinaleRoles
+        ? run.private.betrayers.includes(id)
+          ? 'betrayer'
+          : 'loyal'
+        : undefined,
       fullImmunity: !exit && id === run.immunityId,
     })),
   }

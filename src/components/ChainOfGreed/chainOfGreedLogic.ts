@@ -13,6 +13,7 @@ export const SEMIFINAL_TURNS_PER_PLAYER = 3
 export const FINAL_TURNS_PER_PLAYER = 4
 export const FINAL_ROUND_DURATION_MS = 30000
 export const SOLO_RUSH_DURATION_MS = 60000
+export const SOLO_RUSH_ROUND_COUNT = 3
 export const CHAIN_SHOE_COPIES_PER_NUMBER = 2
 export const CHAIN_SHOE_TOTAL_CARDS = 100 * CHAIN_SHOE_COPIES_PER_NUMBER
 export const CHAIN_TURN_PIPELINE_DURATIONS = {
@@ -332,7 +333,14 @@ export function getNextNumberOdds(chain: ChainOfGreedChainState) {
     },
     { lower: 0, equal: 0, higher: 0 }
   )
-  const denominator = Math.max(1, totals.lower + totals.equal + totals.higher)
+  const denominator = totals.lower + totals.equal + totals.higher
+  if (denominator === 0) {
+    return {
+      lower: (chain.referenceNumber - 1) / 100,
+      equal: 1 / 100,
+      higher: (100 - chain.referenceNumber) / 100,
+    }
+  }
   return {
     lower: totals.lower / denominator,
     equal: totals.equal / denominator,
@@ -598,15 +606,17 @@ export function decideAiAction(options: {
   }
 
   const odds = getNextNumberOdds(chain)
-  const volatilitySwing = (player.personality.volatility - 0.5) * 0.18
-  const pressureBias = comebackDrive * 0.2 - safetyBias * 0.07
-  const bias =
-    player.personality.aggression -
-    player.personality.caution * 0.2 +
-    volatilitySwing +
-    pressureBias
-  const higherScore = odds.higher + bias / (options.aiCapability ?? 1)
-  const lowerScore = odds.lower - bias / (options.aiCapability ?? 1)
+  const { aggression, caution, volatility } = player.personality
+  const preference =
+    aggression -
+    0.5 -
+    (caution - 0.5) * 0.4 +
+    (volatility - 0.5) * 0.35 +
+    (comebackDrive - 0.5) * 0.25
+  // Personality can sway a close call by up to 2.5 percentage points in each direction.
+  const bias = clamp((preference * 0.06) / Math.max(0.75, options.aiCapability ?? 1), -0.025, 0.025)
+  const higherScore = odds.higher + bias
+  const lowerScore = odds.lower - bias
   if (odds.equal > Math.max(higherScore, lowerScore)) return 'equal'
   return higherScore >= lowerScore ? 'higher' : 'lower'
 }
@@ -654,11 +664,12 @@ export function decideSoloRushMove(
   }
 
   const pawnThreshold = clamp(
-    0.58 + player.personality.caution * 0.15 - player.personality.aggression * 0.1,
-    0.45,
-    0.78
+    0.84 + player.personality.caution * 0.1 - player.personality.aggression * 0.08,
+    0.78,
+    0.92
   )
-  const pawnStake = roundBank > 0 && best.probability >= pawnThreshold ? roundBank : 0
+  const pawnStake =
+    roundBank > 0 && secondsRemaining > 8 && best.probability >= pawnThreshold ? roundBank : 0
   return { choice: best.choice, pawnStake }
 }
 
@@ -1019,65 +1030,69 @@ export function rankPlayersByScore(
   }
 }
 
+function compareSoloRushBank(
+  left: ChainOfGreedPlayerState,
+  right: ChainOfGreedPlayerState,
+  scores: Record<string, number>
+) {
+  return (
+    (scores[right.id] ?? 0) - (scores[left.id] ?? 0) ||
+    right.finalCorrectGuesses - left.finalCorrectGuesses ||
+    left.finalWrongGuesses - right.finalWrongGuesses
+  )
+}
+
 export function rankSoloRushPlayers(
   scores: Record<string, number>,
   players: ChainOfGreedPlayerState[],
   roundNumber = 1,
-  immuneIds: string[] = []
+  immuneIds: string[] = [],
+  seed = 0
 ) {
-  const immune = new Set(immuneIds)
   const roundPlayers = players.filter((player) => Object.hasOwn(scores, player.id))
-  const ordered = [...roundPlayers].sort((left, right) => {
-    const bankDelta = (scores[right.id] ?? 0) - (scores[left.id] ?? 0)
-    if (bankDelta !== 0) return bankDelta
-    const correctDelta = right.finalCorrectGuesses - left.finalCorrectGuesses
-    if (correctDelta !== 0) return correctDelta
-    return left.finalWrongGuesses - right.finalWrongGuesses
-  })
-  if (roundNumber === 3) {
-    const safeCount = Math.max(2, immune.size)
-    const advancing = new Set([
-      ...immune,
-      ...ordered
-        .filter((player) => !immune.has(player.id))
-        .slice(0, Math.max(0, safeCount - immune.size))
-        .map((player) => player.id),
-    ])
+  const draws = new Map(
+    roundPlayers.map(({ id }) => [id, createPairRng(seed + roundNumber, 'solo-rush', id)()])
+  )
+  const ordered = [...roundPlayers].sort(
+    (left, right) =>
+      compareSoloRushBank(left, right, scores) ||
+      draws.get(left.id)! - draws.get(right.id)! ||
+      left.id.localeCompare(right.id)
+  )
+  if (roundNumber >= SOLO_RUSH_ROUND_COUNT) {
+    const winners = ordered.filter(
+      (player) => compareSoloRushBank(player, ordered[0], scores) === 0
+    )
     return {
       ordered,
-      eliminatedIds: ordered
-        .filter((player) => !advancing.has(player.id))
-        .map((player) => player.id),
+      eliminatedIds: [],
+      eliminationGroups: [],
+      winnerIds: winners.map(({ id }) => id),
     }
   }
 
-  if (roundNumber === 4 && immune.size > 0) {
-    return {
-      ordered,
-      eliminatedIds: ordered.filter((player) => !immune.has(player.id)).map((player) => player.id),
+  const immune = new Set(immuneIds)
+  const minimumRemaining = roundNumber === SOLO_RUSH_ROUND_COUNT - 1 ? 2 : 3
+  const cut = Math.max(0, Math.min(3, ordered.length - minimumRemaining))
+  const eliminated = ordered
+    .filter(({ id }) => !immune.has(id))
+    .reverse()
+    .slice(0, cut)
+  const eliminationGroups: string[][] = []
+  for (const [index, player] of eliminated.entries()) {
+    const previous = eliminated[index - 1]
+    if (previous && compareSoloRushBank(previous, player, scores) === 0) {
+      eliminationGroups.at(-1)!.push(player.id)
+    } else {
+      eliminationGroups.push([player.id])
     }
   }
-
-  const eligible = ordered.filter((player) => !immune.has(player.id))
-  if (eligible.length === 0) return { ordered, eliminatedIds: [] as string[] }
-
-  const lowestBank = eligible.at(-1)
-  if (!lowestBank) return { ordered, eliminatedIds: [] as string[] }
-
-  const lowestBankScore = scores[lowestBank.id] ?? 0
-  const tiedForLowestBank = eligible.filter(
-    (player) => (scores[player.id] ?? 0) === lowestBankScore
-  )
-  const fewestCorrect = Math.min(...tiedForLowestBank.map((player) => player.finalCorrectGuesses))
-  const tiedForFewestCorrect = tiedForLowestBank.filter(
-    (player) => player.finalCorrectGuesses === fewestCorrect
-  )
-  const mostMistakes = Math.max(...tiedForFewestCorrect.map((player) => player.finalWrongGuesses))
-  const eliminatedIds = tiedForFewestCorrect
-    .filter((player) => player.finalWrongGuesses === mostMistakes)
-    .map((player) => player.id)
-
-  return { ordered, eliminatedIds }
+  return {
+    ordered,
+    eliminatedIds: eliminated.map(({ id }) => id),
+    eliminationGroups,
+    winnerIds: [],
+  }
 }
 
 export function rankFinalPlayersByScore(
@@ -1162,7 +1177,8 @@ export function buildChainOfGreedStandings(
   players: ChainOfGreedPlayerState[],
   scores: Record<string, number>,
   winnerIds: string[],
-  eliminationGroups: string[][]
+  eliminationGroups: string[][],
+  mode: 'shared' | 'solo' = 'shared'
 ) {
   const knownIds = new Set(players.map((player) => player.id))
   const winners = [...new Set(winnerIds)].filter((id) => knownIds.has(id))
@@ -1173,9 +1189,11 @@ export function buildChainOfGreedStandings(
     return { authoritativeLastPlaceIds: [] as string[] }
 
   const compare = (left: ChainOfGreedPlayerState, right: ChainOfGreedPlayerState) =>
-    (scores[right.id] ?? 0) - (scores[left.id] ?? 0) ||
-    left.finalWrongGuesses - right.finalWrongGuesses ||
-    left.finalBanks - right.finalBanks
+    mode === 'solo'
+      ? compareSoloRushBank(left, right, scores)
+      : (scores[right.id] ?? 0) - (scores[left.id] ?? 0) ||
+        left.finalWrongGuesses - right.finalWrongGuesses ||
+        left.finalBanks - right.finalBanks
   const finalists = players
     .filter((player) => !eliminated.has(player.id) && !winners.includes(player.id))
     .sort(compare)
@@ -1234,7 +1252,8 @@ export function simulateFinalAiWindow(
   let bankAvailableForSim = true
   let actionCount = 0
 
-  while (virtualTimeRemaining > 0 && actionCount < 20) {
+  const actionLimit = allowPawn ? 27 : 20
+  while (virtualTimeRemaining > 0 && actionCount < actionLimit) {
     const remainingDecisions = Math.max(1, Math.floor(virtualTimeRemaining / 3_600))
     const soloMove: ReturnType<typeof decideSoloRushMove> | null = allowPawn
       ? decideSoloRushMove(
@@ -1281,7 +1300,12 @@ export function simulateFinalAiWindow(
       immunityEarned = true
     }
     bankAvailableForSim = choice !== 'bank'
-    const thinkingTime = choice === 'bank' ? 650 + rng() * 650 : 1_800 + rng() * 2_400
+    const thinkingTime =
+      choice === 'bank'
+        ? 650 + rng() * 650
+        : allowPawn
+          ? 1_450 + rng() * 1_600
+          : 1_800 + rng() * 2_400
     virtualTimeRemaining -= thinkingTime
     actionCount += 1
   }

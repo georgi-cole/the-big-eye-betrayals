@@ -9,6 +9,7 @@ import {
   introvertDay,
 } from '../src/betrayals/castleRoles.ts'
 import {
+  afterCastleDeparture,
   dayCastleRole,
   resolveDayCastleRole,
   resolveDeparturePower,
@@ -22,9 +23,10 @@ import {
 } from '../src/betrayals/challenges.ts'
 import { getConclaveView, resolveConclave, revealDawn } from '../src/betrayals/night.ts'
 import { restoreRun, saveRun } from '../src/betrayals/persistence.ts'
+import { recruitmentFor } from '../src/betrayals/recruitment.ts'
 import { revealableCastleRole } from '../src/betrayals/roleDisclosure.ts'
 import { recordSeasonCheckpoints } from '../src/betrayals/seasonRewards.ts'
-import { commandToken, startRun, viewFor } from '../src/betrayals/run.ts'
+import { commandToken, eligibleBanishmentTargets, startRun, viewFor } from '../src/betrayals/run.ts'
 import { NIGHT_SHIELD_COUNT } from '../src/betrayals/seasonPhases.ts'
 import { applySocialMove } from '../src/betrayals/social.ts'
 import {
@@ -298,6 +300,56 @@ test('Medium revives a murder victim and remembers their last known vote', () =>
   const revived = reload(resolveDayCastleRole(run, commandToken(run), 'medium', guest.id))
   assert.equal(revived.seats.find(({ id }) => id === guest.id).exit, undefined)
   assert.equal(castleRoleFor(revived, 'human').used.rememberedVote, target.id)
+})
+
+test('a publicly revealed Loyal returns and is cleared until a later Betrayer departure', () => {
+  const run = fixture('medium', 'dawn')
+  const [recruiter, earlier, later] = run.private.betrayers
+  run.private.betrayers = [recruiter, earlier, later]
+  const [nova, sealed] = run.seats.filter(
+    ({ id }) => id !== 'human' && !run.private.betrayers.includes(id)
+  )
+  const earlierExit = run.day - 1
+  nova.exit = { cause: 'banished', day: earlierExit, revealedRole: 'loyal' }
+  sealed.exit = { cause: 'banished', day: earlierExit }
+  run.seats.find(({ id }) => id === earlier).exit = {
+    cause: 'banished',
+    day: earlierExit,
+    revealedRole: 'betrayer',
+  }
+  assert.deepEqual(dayCastleRole(run, 'human').targets, [nova.id])
+  const returned = reload(resolveDayCastleRole(run, commandToken(run), 'medium', nova.id))
+  const night = { ...returned, humanId: recruiter, phase: 'night' }
+  assert.ok(!recruitmentFor(night, recruiter).targetIds.includes(sealed.id))
+  assert.ok(!recruitmentFor(night, recruiter).targetIds.includes(nova.id))
+  const table = { ...returned, phase: 'round-table', tableSway: null }
+  assert.ok(eligibleBanishmentTargets(table, 'human').includes(nova.id))
+  assert.ok(!eligibleBanishmentTargets(table, recruiter).includes(nova.id))
+  assert.ok(buildTableBallots(table).every(({ targetId }) => targetId !== nova.id))
+
+  for (const published of [false, true]) {
+    const departed = reload(
+      afterCastleDeparture(
+        night,
+        {
+          ...night,
+          seats: night.seats.map((seat) =>
+            seat.id === later
+              ? {
+                  ...seat,
+                  exit: published
+                    ? { cause: 'banished', day: night.day, revealedRole: 'betrayer' }
+                    : { cause: 'night', day: night.day - 1 },
+                }
+              : seat
+          ),
+        },
+        later
+      )
+    )
+    assert.ok(recruitmentFor(departed, recruiter).targetIds.includes(nova.id))
+    assert.equal(eligibleBanishmentTargets(departed, returned.humanId).includes(nova.id), published)
+  }
 })
 
 test('Last Will and Kamikaze survive a reload between leaving and choosing a guest', () => {

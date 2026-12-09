@@ -11,6 +11,7 @@ import { getChallengePrizeRule, type ChallengePrizeRule } from './challengePrize
 import type { Phase } from './run'
 import { betrayalsChallengeRules } from './challengeExperience'
 import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
+import './betrayalsSkipButton.css'
 import './challengeTheme.css'
 
 export function SpectatorChallengeRules({
@@ -55,6 +56,7 @@ type Props = {
   prizePhase?: Phase
   loyalSweep?: boolean
   premiumGames?: boolean
+  recoveringResult?: boolean
   motion?: 'reduced'
   onForfeit: () => void
   tutorial?: ReactNode
@@ -67,13 +69,16 @@ export function BetrayalsChallengeStage({
   premiumGames = false,
   prizePhase,
   loyalSweep,
+  recoveringResult = false,
   motion,
   onForfeit,
   tutorial,
   children,
 }: Props) {
   const { t } = useBetrayalsLanguage()
-  const [phase, setPhase] = useState<'rules' | 'countdown' | 'playing'>('rules')
+  const [phase, setPhase] = useState<'rules' | 'countdown' | 'playing'>(
+    recoveringResult ? 'playing' : 'rules'
+  )
   const [committedAccess, setCommittedAccess] = useState<boolean | null>(null)
   const [utilityView, setUtilityView] = useState<'menu' | 'rules' | 'forfeit' | null>(null)
   const [portalTarget] = useState(() => {

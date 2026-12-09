@@ -323,3 +323,8 @@
 [data-betrayals-motion='reduced'] .betrayals-roster__seal {
   animation: none;
 }
+.betrayals-roster__seat[data-hold-profile] {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-touch-callout: none;
+}

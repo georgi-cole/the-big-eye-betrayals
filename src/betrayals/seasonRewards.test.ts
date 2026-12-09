@@ -104,19 +104,22 @@ it('rewinds a murder to the dawn before it happened, including after the announc
   expect(rewindOffer({ ...eliminated, seasonRewards: undefined })).toBeUndefined()
 })
 
-it('reveals the full finale roster only after the reward has been earned', () => {
+it('reveals the full roster as part of the finished finale', () => {
   const final = settleRun(start(), 'unanimous')
-  expect(viewFor(final, null).seats.every(({ finaleRole }) => finaleRole === undefined)).toBe(true)
-  const rewarded = { ...final, seasonRewards: { finaleRevealed: true } }
   expect(
-    viewFor(reload(rewarded), null)
+    viewFor({ ...final, presentation: ['departure', 'finale'] }, null).seats.every(
+      ({ finaleRole }) => finaleRole === undefined
+    )
+  ).toBe(true)
+  expect(
+    viewFor(reload(final), null)
       .seats.filter(({ finaleRole }) => finaleRole === 'betrayer')
       .map(({ id }) => id)
       .sort()
   ).toEqual([...final.private.betrayers].sort())
 })
 
-it('cannot reveal the hidden roles and then return to a saved competition', () => {
+it('keeps the final roster sealed for a pending rewind and honors legacy reveal receipts', () => {
   const run = start()
   const dawn = recordSeasonCheckpoints(run, acknowledgeRole(run, commandToken(run)))
   const eliminated: Run = {
@@ -127,10 +130,21 @@ it('cannot reveal the hidden roles and then return to a saved competition', () =
   }
   const settled = settleRun(eliminated, 'unanimous')
   expect(rewindOffer(settled)).toBeDefined()
+  expect(viewFor(settled, null).seats.every(({ finaleRole }) => finaleRole === undefined)).toBe(
+    true
+  )
+  const completed = reload({
+    ...settled,
+    seasonRewards: { ...settled.seasonRewards, rewindDeclined: true },
+  })
+  expect(rewindSeason(completed)).toBeUndefined()
+  expect(viewFor(completed, null).seats.every(({ finaleRole }) => Boolean(finaleRole))).toBe(true)
+
   const revealed = reload({
     ...settled,
     seasonRewards: { ...settled.seasonRewards, finaleRevealed: true },
   })
   expect(rewindOffer(revealed)).toBeUndefined()
   expect(rewindSeason(revealed)).toBeUndefined()
+  expect(viewFor(revealed, null).seats.every(({ finaleRole }) => Boolean(finaleRole))).toBe(true)
 })

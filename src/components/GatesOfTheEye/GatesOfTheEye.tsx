@@ -3,7 +3,7 @@ import { useSeasonAiCapability } from '../../ai/competition/SeasonAiContext'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { GenericMinigameProps } from '../../minigames/reactComponents'
 import MinigameCompleteWrapper from '../MinigameHost/MinigameCompleteWrapper'
-import { useGlassBridgeAudio } from '../../hooks/useGlassBridgeAudio'
+import { SoundManager } from '../../services/sound/SoundManager'
 import {
   createInitialParticipants,
   GATES_OF_THE_EYE_LIVES,
@@ -110,9 +110,7 @@ export default function GatesOfTheEye({
   const [winnerId, setWinnerId] = useState<string | null>(null)
   const [showHowTo, setShowHowTo] = useState(false)
   const [resultSent, setResultSent] = useState(false)
-  const { playDeath } = useGlassBridgeAudio(false)
   const resultSentRef = useRef(false)
-  const deathCueRoundRef = useRef<number | null>(null)
   const gameRootRef = useRef<HTMLDivElement>(null)
   const onFinishRef = useRef(onFinish)
   const isMountedRef = useRef(true)
@@ -152,10 +150,8 @@ export default function GatesOfTheEye({
   }, [onFinish])
 
   useEffect(() => {
-    if (!humanHitAtCollapse || deathCueRoundRef.current === roundOrdinal) return
-    deathCueRoundRef.current = roundOrdinal
-    playDeath()
-  }, [humanHitAtCollapse, playDeath, roundOrdinal])
+    if (phase === 'final' && winnerId) void SoundManager.play('minigame:gb_winner')
+  }, [phase, winnerId])
 
   useEffect(() => {
     isMountedRef.current = true
@@ -169,6 +165,9 @@ export default function GatesOfTheEye({
     if (phase !== 'reveal') return
     roundTimerRef.current = setTimeout(() => {
       setRevealBeat('collapse')
+      void SoundManager.play(
+        human && choices[human.id] === collapsedDoorId ? 'minigame:gb_death' : 'tv:ceremony_impact'
+      )
       roundTimerRef.current = setTimeout(() => {
         const roundProfile = getProfileForRound(profiles, roundOrdinal)
         const resolution = resolveGateRound({
@@ -180,6 +179,10 @@ export default function GatesOfTheEye({
           isOvertime: roundOrdinal > GATES_OF_THE_EYE_ROUNDS,
         })
         if (!isMountedRef.current) return
+        const safeCrossing = resolution.crossings.some(
+          ({ participantId, collapsed }) => participantId === human?.id && !collapsed
+        )
+        if (safeCrossing && !resolution.winnerId) void SoundManager.play('minigame:gb_safe_step')
         setPlayers(resolution.participants)
         setLastResolution(resolution)
         setWinnerId(resolution.winnerId)
@@ -190,7 +193,7 @@ export default function GatesOfTheEye({
       if (roundTimerRef.current) clearTimeout(roundTimerRef.current)
       roundTimerRef.current = null
     }
-  }, [choices, collapsedDoorId, phase, players, profiles, roundOrdinal])
+  }, [choices, collapsedDoorId, human, phase, players, profiles, roundOrdinal])
 
   const beginRound = useCallback(
     (humanDoorId?: string) => {
@@ -208,6 +211,7 @@ export default function GatesOfTheEye({
       setCollapsedDoorId(round.collapsedDoorId)
       setRevealBeat('opening')
       setPhase('reveal')
+      void SoundManager.play('tv:ceremony_door')
     },
     [aiCapability, gameSeed, humanIsActive, players, profile, roundOrdinal]
   )
@@ -265,7 +269,9 @@ export default function GatesOfTheEye({
 
   const handleSelectDoor = (doorId: string) => {
     if (phase !== 'choice' || !humanIsActive) return
-    setSelectedDoorId((current) => (current === doorId ? null : doorId))
+    const nextDoorId = selectedDoorId === doorId ? null : doorId
+    setSelectedDoorId(nextDoorId)
+    if (nextDoorId) void SoundManager.play('ui:navigate')
   }
 
   const collapsedDoorIndex = collapsedDoorId ? getDoorIndex(profile, collapsedDoorId) : -1
@@ -597,7 +603,12 @@ export default function GatesOfTheEye({
                   <button type="button" className="gate-primary" onClick={() => beginRound()}>
                     {t('Watch this round')}
                   </button>
-                  <button type="button" className="gate-secondary" onClick={handleSkipSpectating}>
+                  <button
+                    type="button"
+                    className="gate-secondary"
+                    data-skip-button
+                    onClick={handleSkipSpectating}
+                  >
                     {t('Skip to results')}
                   </button>
                 </div>
@@ -751,7 +762,12 @@ export default function GatesOfTheEye({
                 {t('Round') + ' '} {roundOrdinal + 1}
               </button>
               {!humanIsActive && (
-                <button type="button" className="gate-secondary" onClick={handleSkipSpectating}>
+                <button
+                  type="button"
+                  className="gate-secondary"
+                  data-skip-button
+                  onClick={handleSkipSpectating}
+                >
                   {t('Skip to results')}
                 </button>
               )}

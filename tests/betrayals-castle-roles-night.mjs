@@ -16,8 +16,9 @@ import {
 } from '../src/betrayals/night.ts'
 import { restoreRun, saveRun } from '../src/betrayals/persistence.ts'
 import { answerRecruitment, recruitmentFor } from '../src/betrayals/recruitment.ts'
+import { applyRoleCoordinationMove } from '../src/betrayals/roleCoordination.ts'
 import { commandToken, startRun, viewFor } from '../src/betrayals/run.ts'
-import { rankedTargets, resolutionPerspective } from '../src/betrayals/strategy.ts'
+import { resolutionPerspective } from '../src/betrayals/strategy.ts'
 
 const cast = Array.from({ length: 24 }, (_, index) => ({
   id: `ai-${index}`,
@@ -141,6 +142,53 @@ test('the Doctor can ward again on another night, with self-protection once per 
   const next = { ...warded, day: 5, dayFlow: { day: 5, castleDay: true } }
   assert.ok(!nightCastleRoleFor(next, run.humanId)?.targetIds.includes(run.humanId))
   assert.equal(reload(resolveNightCastleRole(next, commandToken(next))).day, 5)
+})
+
+test('a trusted Doctor can protect a requested guest at night', () => {
+  const nightRun = night('loyal')
+  const doctorId = 'ai-3'
+  const targetId = 'ai-6'
+  const day = nightRun.day
+  const social = {
+    ...nightRun,
+    phase: 'social',
+    social: [
+      {
+        kind: 'ask-special-role',
+        day,
+        actorId: nightRun.humanId,
+        recipientId: doctorId,
+        roleClaim: 'doctor',
+      },
+      {
+        kind: 'alliance',
+        day,
+        actorId: nightRun.humanId,
+        recipientId: doctorId,
+        accepted: true,
+      },
+      ...Array.from({ length: 5 }, () => ({
+        kind: 'rapport',
+        day,
+        actorId: nightRun.humanId,
+        recipientId: doctorId,
+      })),
+    ],
+  }
+  const requested = applyRoleCoordinationMove(
+    social,
+    commandToken(social),
+    doctorId,
+    {
+      kind: 'request-ward',
+      targetId,
+    },
+    true
+  )
+  const next = reload({ ...requested, phase: 'night' })
+  const resolved = resolveNight(next, commandToken(next), ballotsFor(next, targetId))
+  assert.equal(castleRoleFor(resolved, doctorId)?.used?.targetId, targetId)
+  assert.equal(resolved.private.pendingNight.blocked, true)
 })
 
 test('Extrasense pass survives reload and a later inspection spends that night’s use', () => {
@@ -446,12 +494,33 @@ test('Columbus requires five distinct other guests and keeps the saved answer pr
 })
 
 test('AI Columbus uses private evidence', () => {
-  const run = informationNight('none')
+  const initial = informationNight('none')
+  const run = {
+    ...initial,
+    lastTable: {
+      blind: false,
+      tally: {},
+      banishedId: 'ai-4',
+      tiedByDraw: false,
+      witnesses: [{ speakerId: 'ai-2', targetId: 'ai-8' }],
+    },
+    social: [
+      ...initial.social,
+      {
+        kind: 'alliance',
+        day: initial.day - 1,
+        actorId: 'ai-3',
+        recipientId: 'ai-14',
+        accepted: true,
+      },
+    ],
+  }
   const targets = run.seats.filter(({ id }) => id !== 'ai-3').map(({ id }) => id)
-  const ranking = rankedTargets(resolutionPerspective(run, 'ai-3', targets), 'case')
   const resolved = resolveNight(run, commandToken(run), ballotsFor(run, 'ai-12'))
   const group = castleRoleFor(resolved, 'ai-3').used
-  assert.deepEqual(group.guestIds, [ranking[0], ...ranking.slice(-4)])
+  assert.equal(group.guestIds[0], 'ai-8')
+  assert.ok(group.guestIds.includes('ai-14'))
+  assert.equal(new Set(group.guestIds).size, 5)
   const dawn = revealDawn(resolved, commandToken(resolved))
   const noReadings = { ...dawn, private: { ...dawn.private, castleRoles: undefined } }
   const col = resolutionPerspective(dawn, 'ai-3', targets).evidence

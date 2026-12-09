@@ -20,6 +20,7 @@ import {
   CAPITALIZATION_TOTAL_CONTINENTS,
   CAPITALIZATION_TOTAL_QUESTIONS,
   capitalizationPrizeEvidence,
+  buildCapitalizationHintOptions,
   buildCapitalizationQuestionSet,
   buildCapitalizationRawResults,
   createCapitalizationStandings,
@@ -179,9 +180,8 @@ export default function Capitalization({
   const currentContinentIndex =
     Math.floor(questionIndex / CAPITALIZATION_QUESTIONS_PER_CONTINENT) + 1
   const humanStanding = standings.find((standing) => standing.participantId === humanId) ?? null
-  const humanEliminated = Boolean(
-    context !== 'battleBack' && humanStanding?.eliminatedAfterQuestion != null
-  )
+  const playFullField = context !== 'loh'
+  const humanEliminated = !playFullField && humanStanding?.eliminatedAfterQuestion != null
   const rankedStandings = useMemo(() => rankCapitalizationStandings(standings), [standings])
   const activeCount = standings.filter(
     (standing) => standing.eliminatedAfterQuestion === null
@@ -221,6 +221,12 @@ export default function Capitalization({
 
       onFinish(humanRawValue, undefined, {
         authoritativeWinnerId: winner?.participantId ?? null,
+        ...(context === 'challenge'
+          ? {
+              authoritativeLastPlaceId: ranked.at(-1)?.participantId ?? null,
+              authoritativeRankedIds: ranked.map((entry) => entry.participantId),
+            }
+          : {}),
         rawValue: humanRawValue,
         rawResults,
         authoritativeRankedIds: ranked.map((standing) => standing.participantId),
@@ -228,7 +234,7 @@ export default function Capitalization({
         prizeEvidence: capitalizationPrizeEvidence(finalStandings),
       })
     },
-    [humanId, onFinish]
+    [context, humanId, onFinish]
   )
 
   const checkpointStandings = scoreboard?.final
@@ -265,7 +271,7 @@ export default function Capitalization({
         runSeed,
         aiCapability,
         { id: humanId, performance: humanPerformance },
-        context !== 'battleBack'
+        !playFullField
       )
       const ranked = rankCapitalizationStandings(nextStandings)
       const final = currentQuestion.questionNumber >= CAPITALIZATION_TOTAL_QUESTIONS
@@ -290,10 +296,10 @@ export default function Capitalization({
     },
     [
       aiCapability,
-      context,
       currentQuestion,
       humanId,
       phase,
+      playFullField,
       resolvedParticipants,
       runSeed,
       standings,
@@ -360,27 +366,11 @@ export default function Capitalization({
 
   const requestHint = useCallback(() => {
     if (!currentQuestion || phase !== 'question' || hintUsed) return
-    const distractors = Array.from(
-      new Set(
-        questionSet.questions
-          .map((question) => question.capital)
-          .filter((capital) => capital !== currentQuestion.capital)
-      )
-    )
-    const start = (runSeed + currentQuestion.questionNumber) % Math.max(1, distractors.length)
-    const picked = [
-      distractors[start],
-      distractors[(start + 3) % Math.max(1, distractors.length)],
-    ].filter((value): value is string => Boolean(value))
-    const options = Array.from(new Set([currentQuestion.capital, ...picked])).slice(0, 3)
-    const correctPosition = (runSeed ^ currentQuestion.questionNumber) % options.length
-    const correct = options.shift()
-    if (correct) options.splice(correctPosition, 0, correct)
-    setHintOptions(options)
+    setHintOptions(buildCapitalizationHintOptions(currentQuestion, runSeed))
     setHintUsed(true)
     setAutoAdvanceReview(false)
     setFeedback('Hint used — choose once. A wrong choice scores 0 and ends the question.')
-  }, [currentQuestion, hintUsed, phase, questionSet.questions, runSeed])
+  }, [currentQuestion, hintUsed, phase, runSeed])
 
   const skipQuestion = useCallback(() => {
     if (!currentQuestion || phase !== 'question') return
@@ -634,7 +624,12 @@ export default function Capitalization({
                         <button type="submit" disabled={inputDisabled}>
                           {t('common.submit')}
                         </button>
-                        <button type="button" disabled={inputDisabled} onClick={skipQuestion}>
+                        <button
+                          type="button"
+                          data-skip-button
+                          disabled={inputDisabled}
+                          onClick={skipQuestion}
+                        >
                           {t('common.skip')}
                         </button>
                         <button
@@ -768,11 +763,12 @@ function Scoreboard({
     )
     .join(', ')
   const isBattleBackContext = context === 'battleBack'
-  const winnerName = winner?.participantName ?? 'A player'
+  const playFullField = context !== 'loh'
+  const winnerName = winner?.participantName ?? localize('A player')
   const finalWinnerSummary = isBattleBackContext
     ? `${winnerName} has won the right to return to the game.`
     : context === 'challenge'
-      ? `${winnerName} wins the challenge.`
+      ? localize('{name} wins the challenge.', { name: winnerName })
       : `${winnerName} is ready to be crowned LOH.`
 
   return (
@@ -802,7 +798,7 @@ function Scoreboard({
         <p>
           {scoreboard.final
             ? finalWinnerSummary
-            : isBattleBackContext
+            : playFullField
               ? localize('All contestants remain in play. Scores carry into the next continent.')
               : eliminatedNames
                 ? localize(`Eliminated before the next continent: ${eliminatedNames}.`)
@@ -816,12 +812,12 @@ function Scoreboard({
           const eliminated = standing.eliminatedAfterQuestion !== null
           const status =
             scoreboard.final && index === 0
-              ? isBattleBackContext
+              ? playFullField
                 ? 'Winner'
                 : 'LOH'
-              : scoreboard.final && isBattleBackContext
+              : scoreboard.final && playFullField
                 ? 'Finalist'
-                : !scoreboard.final && isBattleBackContext
+                : !scoreboard.final && playFullField
                   ? 'In play'
                   : eliminatedNow
                     ? 'Eliminated'
@@ -858,7 +854,7 @@ function Scoreboard({
               <div className="capitalization__standing-score">
                 <strong>{standing.cumulativeScore}</strong>
                 <span>
-                  {status} ·{' '}
+                  {localize(status)} ·{' '}
                   {localize(standing.hintsUsed === 1 ? '{count} hint' : '{count} hints', {
                     count: standing.hintsUsed,
                   })}
@@ -875,7 +871,7 @@ function Scoreboard({
             ? isBattleBackContext
               ? localize(`${winner?.participantName ?? 'Winner'} tops the final board.`)
               : localize(`${winner?.participantName ?? 'Winner'} leads the final board.`)
-            : isBattleBackContext
+            : playFullField
               ? localize('Everyone continues. The next globe spin starts when you continue.')
               : localize('Next globe spin starts when you continue.')}
         </span>

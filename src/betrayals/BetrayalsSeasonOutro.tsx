@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import CinematicSkipButton from '../components/CinematicSkipButton/CinematicSkipButton'
+import BetrayalsCinematicSkipButton from './BetrayalsCinematicSkipButton'
 import {
   hasNativeOutro,
   loadBetrayalsOutro,
@@ -218,7 +218,7 @@ function WebSeasonOutro({ clip, volume, onComplete }: OutroProps) {
           </button>
         </div>
       )}
-      <CinematicSkipButton ariaLabel={'Skip ' + label.toLowerCase()} onClick={finish} />
+      <BetrayalsCinematicSkipButton ariaLabel={'Skip ' + label.toLowerCase()} onClick={finish} />
     </main>
   )
 }

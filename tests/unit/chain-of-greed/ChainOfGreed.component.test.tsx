@@ -179,8 +179,8 @@ describe('ChainOfGreed component', () => {
       within(screen.getByRole('banner')).queryByTestId('chain-header-timer')
     ).not.toBeInTheDocument()
     expect(screen.getByRole('banner')).toHaveTextContent('SOLO RUSH')
-    expect(screen.getByRole('banner')).toHaveTextContent('ROUND 1/4')
-    expect(screen.getByRole('banner')).toHaveTextContent(/SOLO RUSH · ROUND 1\/4/)
+    expect(screen.getByRole('banner')).toHaveTextContent('ROUND 1/3')
+    expect(screen.getByRole('banner')).toHaveTextContent(/SOLO RUSH · ROUND 1\/3/)
     expect(screen.getByRole('banner')).not.toHaveTextContent('Your Bank 0')
     expect(screen.getByRole('button', { name: 'Higher' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Pawn Round Bank/ })).not.toBeInTheDocument()
@@ -245,7 +245,9 @@ describe('ChainOfGreed component', () => {
     expect(ranking).toHaveTextContent('You')
     expect(ranking).toHaveTextContent('Mira')
     expect(ranking.querySelectorAll('.chain-of-greed__solo-ranking-row')).toHaveLength(8)
-    expect(screen.getByText(/Tied banks: fewer correct guesses ranks lower/i)).toBeInTheDocument()
+    expect(ranking.querySelectorAll('.chain-of-greed__solo-ranking-row--out')).toHaveLength(3)
+    expect(screen.queryByRole('heading', { name: /are out/ })).not.toBeInTheDocument()
+    expect(screen.getByText(/Tied banks rank by correct guesses/i)).toBeInTheDocument()
   })
 
   it('allows the player to dismiss the round intro by tapping outside its card', () => {

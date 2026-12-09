@@ -6,6 +6,7 @@ type Checkpoint = Omit<Run, 'seasonRewards'>
 export type SeasonRewards = {
   day?: Checkpoint
   table?: Checkpoint
+  /** Older saves may contain this receipt. Those results remain ineligible for rewind. */
   finaleRevealed?: boolean
   rewindDeclined?: boolean
 }

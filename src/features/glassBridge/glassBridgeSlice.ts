@@ -55,8 +55,10 @@ export interface GlassBridgePlayerProgress {
   /** Elapsed ms since firstStepAtMs when the player finished.
    *  Only set when the player has successfully crossed all rows. */
   finishTimeMs?: number
-  /** Cumulative penalty in ms added for hint usage (30 000 ms per hint). */
+  /** Cumulative time added to the player's finish for using hints. */
   hintPenaltyMs: number
+  /** Absent in older saved runs, which recorded only the cumulative penalty. */
+  hintsUsed?: number
   /** Tile currently occupied after the player's latest safe step. */
   currentSide?: TileSide
   /** Start of the current decision window; waiting in the queue does not count. */
@@ -133,10 +135,20 @@ export interface GlassBridgeState {
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const DEFAULT_ROWS_COUNT = 16
-/** Penalty applied to finish time for each hint used by a player (30 seconds). */
-export const HINT_PENALTY_MS = 30_000
+/** Penalty applied to finish time for each hint used by a player (10 seconds). */
+export const HINT_PENALTY_MS = 10_000
 /** Maximum number of hints a player may use in a single run. */
 export const MAX_HINTS_PER_RUN = 3
+
+const LEGACY_HINT_PENALTY_MS = 30_000
+
+export function getGlassBridgeHintUses(progress?: GlassBridgePlayerProgress): number {
+  if (!progress) return 0
+  return Math.min(
+    MAX_HINTS_PER_RUN,
+    progress.hintsUsed ?? Math.floor((progress.hintPenaltyMs ?? 0) / LEGACY_HINT_PENALTY_MS)
+  )
+}
 
 export const MOVE_TIME_LIMIT_MS = 12_000
 
@@ -378,6 +390,7 @@ const glassBridgeSlice = createSlice({
           timeReachedFurthestRowMs: 0,
           eliminated: false,
           hintPenaltyMs: 0,
+          hintsUsed: 0,
           currentSide: undefined,
         }
       }
@@ -664,15 +677,16 @@ const glassBridgeSlice = createSlice({
 
     /**
      * Record that a player used a hint.
-     * Adds HINT_PENALTY_MS (30 000) to the player's hintPenaltyMs.
+     * Adds HINT_PENALTY_MS to the player's hintPenaltyMs.
      * No-ops when called for a non-existent player or when the player has
      * already used MAX_HINTS_PER_RUN hints (enforced at the state level).
      */
     recordHintUsed(state, action: PayloadAction<{ playerId: string }>) {
       const p = state.progress[action.payload.playerId]
       if (p) {
-        const hintsAlreadyUsed = Math.floor((p.hintPenaltyMs ?? 0) / HINT_PENALTY_MS)
+        const hintsAlreadyUsed = getGlassBridgeHintUses(p)
         if (hintsAlreadyUsed >= MAX_HINTS_PER_RUN) return
+        p.hintsUsed = hintsAlreadyUsed + 1
         p.hintPenaltyMs = (p.hintPenaltyMs ?? 0) + HINT_PENALTY_MS
       }
     },

@@ -1,4 +1,8 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
+import * as chainOfGreed from '../components/ChainOfGreed/chainOfGreedLogic'
+import { simulateCapitalization } from '../components/Capitalization/capitalizationUtils'
+import { computeAiSolveProfile } from '../components/CodeBreakerComp/codeBreakerLogic'
+import { simulatePrizeOutcome } from './challengePrizeSimulations'
 import { BETRAYALS_AI_POOL } from './cast'
 import {
   calculateChallengePrize,
@@ -6,6 +10,8 @@ import {
   getChallengePrizeRule,
 } from './challengePrizes'
 import {
+  challengePlayers,
+  challengeSeed,
   collectChallengePrizeEvidence,
   eligibleChallengeGames,
   scoreField,
@@ -21,6 +27,7 @@ const run = {
     { id: 'prizes', publicSeed: 42, roleSeed: 19 }
   ),
   phase: 'immunity' as const,
+  day: 4,
 }
 function field(size: number): Run {
   return {
@@ -135,4 +142,58 @@ it('honors the uncapped shared team bank and doubles the Loyal sweep race budget
   expect(simulateSharedChainBank(finale, game)).toBe(simulateSharedChainBank({ ...finale }, game))
   const sweep: Run = { ...field(7), phase: 'final-challenge', loyalSweep: {} }
   expect(calculateChallengePrize(sweep, 'quickTap', rows(300, 150, 0))?.amount).toBe(1300)
+})
+
+it('simulates all nine Capitalization questions with the seeded castle field and a zero forfeit share', () => {
+  const { run: r, game } = scheduled.get('capitalization')!
+  const players = challengePlayers(r, game).filter((player) => !player.isHuman)
+  const seed = challengeSeed(r)
+  const fullField = simulateCapitalization(players, seed, undefined, false)
+  const withCuts = simulateCapitalization(players, seed)
+  const result = simulatePrizeOutcome(game.key, players, seed, () => 0, false, false, 1)
+
+  expect(result.rawResults).toEqual(fullField.rawResults)
+  expect(result.rawResults).not.toEqual(withCuts.rawResults)
+  expect(result.rankedIds).toEqual(fullField.rankedIds)
+  expect(result.prizeEvidence?.group).toBeCloseTo(
+    (fullField.prizeEvidence.group * players.length) / (players.length + 1)
+  )
+})
+
+it('settles Solo Rush over three rounds and keeps stronger eliminated banks above weaker ones', () => {
+  const game = scheduled.get('chainOfGreed')!.game
+  const players = challengePlayers(field(9), game).filter((player) => !player.isHuman)
+  const banks = Object.fromEntries(players.map((player, index) => [player.id, 500 + index * 10]))
+  const simulate = vi
+    .spyOn(chainOfGreed, 'simulateFinalAiWindow')
+    .mockImplementation((player, chain) => ({
+      chain,
+      score: banks[player.id],
+      mistakes: 0,
+      correct: 1,
+      banks: 1,
+      recovered: 0,
+      lost: 0,
+      safetyAvailable: true,
+      immunityEarned: false,
+    }))
+  try {
+    const result = simulatePrizeOutcome(game.key, players, 42, () => 0, false, false, 0)
+    expect(simulate).toHaveBeenCalledTimes(8 + 5 + 2)
+    expect(result.rankedIds).toEqual(players.map((player) => player.id).reverse())
+    expect(result.prizeEvidence?.group).toBe(1)
+    expect(getChallengePrizeRule(game.key, 'immunity')?.details[0]).toContain('three rounds')
+  } finally {
+    simulate.mockRestore()
+  }
+})
+
+it('uses Vault Cracker castle difficulty for skipped challenge scores', () => {
+  const { run: r, game } = scheduled.get('logicLocks')!
+  const scores = scoreField(r, game)
+  for (const player of challengePlayers(r, game).filter((player) => !player.isHuman)) {
+    expect(scores.find((entry) => entry.contestantId === player.contestantId)?.score).toBe(
+      computeAiSolveProfile(challengeSeed(r), player.id, undefined, 1, 'castle').score
+    )
+  }
 })

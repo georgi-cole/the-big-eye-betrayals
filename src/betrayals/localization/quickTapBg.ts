@@ -56,7 +56,7 @@ export const quickTapBg = {
     'В момента натискането на Окото отнема точки или прекратява Покоя.',
   'Tap the Eye to score points': 'Натискай Окото, за да трупаш точки',
   STOP: 'СТОП',
-  TAP: 'НАТИСКАЙ',
+  TAP: 'ТАП',
   'Stay still for the bonus': 'Не натискай, за да вземеш бонуса',
   'Grab mystery box. May contain a reward or handicap.':
     'Вземи кутията изненада. Може да крие награда или наказание.',

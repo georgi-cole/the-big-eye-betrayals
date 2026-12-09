@@ -1,5 +1,5 @@
 import { Player, type PlayerRef } from '@remotion/player'
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { BetrayalsSeasonIntro } from '../remotion/BetrayalsSeasonIntro'
 import {
   SEASON_INTRO_DURATION,
@@ -17,18 +17,53 @@ export type SeasonOpeningFilmProps = {
   cast: IntroPortrait[]
   seasonNumber: number
   cut: 'haunting' | 'short'
+  initialFrame?: number
   onComplete: () => void
   onFailure: () => void
+  onFrame?: (seconds: number) => void
+  onPause?: () => void
 }
 
 export default function BetrayalsSeasonOpeningFilm({
   cast,
   seasonNumber,
   cut,
+  initialFrame,
   onComplete,
   onFailure,
+  onFrame,
+  onPause,
 }: SeasonOpeningFilmProps) {
   const player = useRef<PlayerRef>(null)
+
+  useLayoutEffect(() => {
+    const playback = player.current
+    if (!playback || !onFrame || !onPause) return
+
+    let buffering = false
+    const frameUpdate = ({ detail }: { detail: { frame: number } }) => {
+      if (!buffering && playback.isPlaying() && detail.frame > 0) {
+        onFrame(detail.frame / SEASON_INTRO_FPS)
+      }
+    }
+    const wait = () => {
+      buffering = true
+      onPause()
+    }
+    const resume = () => {
+      buffering = false
+    }
+    playback.addEventListener('frameupdate', frameUpdate)
+    playback.addEventListener('waiting', wait)
+    playback.addEventListener('resume', resume)
+    playback.addEventListener('pause', onPause)
+    return () => {
+      playback.removeEventListener('frameupdate', frameUpdate)
+      playback.removeEventListener('waiting', wait)
+      playback.removeEventListener('resume', resume)
+      playback.removeEventListener('pause', onPause)
+    }
+  }, [onFrame, onPause])
 
   useEffect(() => {
     const playback = player.current
@@ -70,6 +105,8 @@ export default function BetrayalsSeasonOpeningFilm({
       fps={SEASON_INTRO_FPS}
       durationInFrames={cut === 'haunting' ? SEASON_INTRO_DURATION : SEASON_INTRO_SHORT_DURATION}
       autoPlay
+      initiallyMuted={Boolean(onFrame)}
+      initialFrame={initialFrame}
       acknowledgeRemotionLicense
       errorFallback={() => null}
       moveToBeginningWhenEnded={false}

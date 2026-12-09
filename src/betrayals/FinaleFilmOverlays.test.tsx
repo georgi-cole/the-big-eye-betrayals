@@ -1,9 +1,15 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ForestVictory } from './FinaleFilmOverlays'
+import { ANTIQUE_PORTRAIT_FRAME_URL } from '../appearance/portraitFraming'
+import { FOREST_EXILE_MS } from './DarkForestExile'
+import { ForestExile, ForestVictory } from './FinaleFilmOverlays'
 import type { ForestOutcome } from './finaleFilmMedia'
 
 vi.mock('./DarkForestFilm', () => ({ DarkForestFilm: () => null }))
+vi.mock('./DarkForestExile', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./DarkForestExile')>()),
+  DarkForestExile: () => null,
+}))
 
 const echo = { id: 'echo', name: 'Echo' }
 const rook = {
@@ -27,6 +33,33 @@ describe('the Dark Forest verdict', () => {
   afterEach(() => {
     cleanup()
     vi.useRealTimers()
+  })
+
+  it('stamps the framed Gallery portrait after exile while keeping the guest role sealed', () => {
+    vi.useFakeTimers()
+    const onContinue = vi.fn()
+    const portrait = '/portraits/rook.webp'
+    render(<ForestExile guest={{ ...rook, portrait }} images={new Map()} onContinue={onContinue} />)
+
+    expect(screen.queryByText('Banished')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument()
+    act(() => vi.advanceTimersByTime(FOREST_EXILE_MS))
+
+    const stamp = screen.getByText('Banished', { exact: true })
+    const verdict = stamp.closest('[data-stamp="banished"]')
+    expect(verdict?.querySelector('.betrayals-cine__verdict-photo img')).toHaveAttribute(
+      'src',
+      portrait
+    )
+    expect(verdict?.querySelector('.betrayals-cine__verdict-frame')).toHaveAttribute(
+      'src',
+      ANTIQUE_PORTRAIT_FRAME_URL
+    )
+    expect(screen.getByRole('heading', { name: 'Rook is banished' })).toBeVisible()
+    expect(screen.getByText('Their role stays sealed until the final reveal.')).toBeVisible()
+    expect(screen.queryByText('Betrayer')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(onContinue).toHaveBeenCalledOnce()
   })
 
   it('reveals the outcome, names every Betrayer in order and leaves the end action to the player', () => {
@@ -79,7 +112,7 @@ describe('the Dark Forest verdict', () => {
     expect(onEnd).toHaveBeenCalledTimes(1)
   })
 
-  it('skips the Betrayer ending to a complete accessible summary without opening credits', () => {
+  it('plays the Betrayer reveal before its accessible summary and waits for The End', () => {
     vi.useFakeTimers()
     const onReveal = vi.fn()
     const onEnd = vi.fn()
@@ -95,13 +128,18 @@ describe('the Dark Forest verdict', () => {
     expect(screen.getByRole('dialog', { name: 'The Betrayers win' })).toBeInTheDocument()
     expect(screen.queryByText('Vera')).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'The Betrayers win' })).not.toBeInTheDocument()
-    const skip = screen.getByRole('button', { name: 'Skip to results' })
-    expect(skip).toHaveClass('cinematic-skip-button')
-    fireEvent.click(skip)
+    const dialog = screen.getByRole('dialog', { name: 'The Betrayers win' })
+    expect(screen.queryByRole('button', { name: 'Skip to results' })).not.toBeInTheDocument()
+    fireEvent(dialog, new Event('cancel', { cancelable: true }))
+    expect(screen.queryByRole('list', { name: 'Winners' })).not.toBeInTheDocument()
+    advanceBeat()
+    expect(screen.getByRole('heading', { name: 'Vera' })).toBeVisible()
+    advanceBeat()
 
     expect(screen.getByRole('heading', { name: 'The Betrayers win' })).toBeInTheDocument()
     expect(screen.getByRole('list', { name: 'Betrayers revealed' })).toHaveTextContent('Rook')
-    expect(screen.getByRole('list', { name: 'Winners' })).toHaveTextContent('Vera')
+    expect(screen.getByRole('list', { name: 'Winners' })).toHaveTextContent('Vera+80,005 Eyeros')
+    expect(screen.getByText('The season ended automatically when 2 guests remained.')).toBeVisible()
     expect(screen.getByRole('button', { name: 'The End' })).toHaveFocus()
     expect(onReveal).toHaveBeenCalledTimes(1)
     expect(onEnd).not.toHaveBeenCalled()

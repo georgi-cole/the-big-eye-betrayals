@@ -71,7 +71,7 @@ interface Props {
   seed?: number
   /** Selects the VIP-only presentation and content variant for this session. */
   premiumPresentation?: boolean
-  simultaneousFinish?: boolean
+  betrayalsRules?: boolean
   onComplete?: (completion?: ReactMinigameCompletion) => void
 }
 
@@ -448,7 +448,7 @@ export default function MajorityRulesComp({
   prizeType,
   seed,
   premiumPresentation = false,
-  simultaneousFinish = false,
+  betrayalsRules = false,
   onComplete,
 }: Props) {
   const aiCapability = useSeasonAiCapability()
@@ -471,7 +471,7 @@ export default function MajorityRulesComp({
     humanPlayerId: string | null
     aiIdentities: Record<string, AiGameIdentity | undefined>
     vipExperience: boolean
-    simultaneousFinish: boolean
+    betrayalsRules: boolean
   }>(() => ({
     participantIds: [...participantIds],
     competitionType: prizeType,
@@ -481,7 +481,7 @@ export default function MajorityRulesComp({
     seed: seed !== undefined && seed !== 0 ? seed : cryptoSeed(),
     humanPlayerId: participants?.find((participant) => participant.isHuman)?.id ?? null,
     vipExperience: premiumPresentation,
-    simultaneousFinish,
+    betrayalsRules,
     aiIdentities: Object.fromEntries(
       gamePlayers
         .filter((player) => participantIds.includes(player.id) && player.aiGameIdentity)
@@ -651,29 +651,41 @@ export default function MajorityRulesComp({
     return () => window.clearTimeout(timeout)
   }, [dispatch, game.phase, spectatorMode])
 
+  const survivalRanking = useMemo(
+    () =>
+      game.majorityPicks && game.winnerId
+        ? [
+            game.winnerId,
+            ...game.activeIds.filter((id) => id !== game.winnerId),
+            ...[...game.eliminatedIds].reverse(),
+          ]
+        : undefined,
+    [game.activeIds, game.eliminatedIds, game.majorityPicks, game.winnerId]
+  )
+
   useEffect(() => {
     if (game.phase !== 'complete' || completedRef.current) return
     completedRef.current = true
     if (onComplete) {
-      const ranked = game.majorityPicks
-        ? [...game.activeIds, ...[...game.eliminatedIds].reverse()]
-        : undefined
       onComplete({
         authoritativeWinnerId: game.winnerId,
         authoritativeLastPlaceId: game.eliminatedIds[0] ?? null,
-        ...(ranked ? { authoritativeRankedIds: ranked, rawResults: game.majorityPicks } : {}),
+        lastPlaceType: 'survival',
+        rawValue: 1,
+        authoritativeRankedIds: survivalRanking,
+        rawResults: game.majorityPicks,
       })
     } else {
       dispatch(resolveMajorityRulesOutcome())
     }
   }, [
     dispatch,
-    game.activeIds,
     game.eliminatedIds,
     game.majorityPicks,
     game.phase,
     game.winnerId,
     onComplete,
+    survivalRanking,
   ])
 
   useCompetitionResultCheckpoint(
@@ -685,15 +697,12 @@ export default function MajorityRulesComp({
             authoritativeWinnerId: game.winnerId,
             authoritativeLastPlaceId: game.eliminatedIds[0] ?? null,
             lastPlaceType: 'survival',
-            ...(game.majorityPicks
-              ? {
-                  authoritativeRankedIds: [...game.activeIds, ...[...game.eliminatedIds].reverse()],
-                  rawResults: game.majorityPicks,
-                }
-              : {}),
+            authoritativeRankedIds: survivalRanking,
+            rawResults: game.majorityPicks,
           },
         }
-      : null
+      : null,
+    { waitForEnding: true }
   )
 
   const activeHumanId =
@@ -1015,7 +1024,7 @@ export default function MajorityRulesComp({
     const lowestCount = populatedCounts.length > 0 ? Math.min(...populatedCounts) : 0
     const minorityLimit = majorityRulesMinorityLimit(game.activeIds.length)
     const oversizedMinority = Boolean(
-      !simultaneousFinish && reveal?.result.minorityOptionId && lowestCount > minorityLimit
+      !betrayalsRules && reveal?.result.minorityOptionId && lowestCount > minorityLimit
     )
     const noEliminationReason =
       reveal?.result.kind === 'unanimous'
@@ -1761,19 +1770,10 @@ export default function MajorityRulesComp({
           {t('The final verdict')}
         </span>
         <h2 className="majority-rules-question">
-          {t(
-            simultaneousFinish
-              ? '{name} wins Majority Rules.'
-              : '{name} is the last player standing.',
-            { name: winner.name || t('Someone') }
-          )}
+          {t('{name} is the last player standing.', { name: winner.name || t('Someone') })}
         </h2>
         <p className="majority-rules-copy">
-          {simultaneousFinish
-            ? t('They led the remaining players in majority picks.')
-            : t(
-                'They read the room, survived the minority, and held their nerve in the dice duel.'
-              )}
+          {t('They read the room, survived the minority, and held their nerve in the dice duel.')}
         </p>
         <button
           type="button"
@@ -1810,9 +1810,7 @@ export default function MajorityRulesComp({
             <div className="majority-rules-glow majority-rules-glow--intro" aria-hidden="true" />
             <span className="majority-rules-badge">{t('Majority Rules')}</span>
             <h2 className="majority-rules-question">
-              {simultaneousFinish
-                ? t('Read the room. Back the majority.')
-                : t('Read the room. Avoid the minority. Survive to the duel.')}
+              {t('Read the room. Avoid the minority. Survive to the duel.')}
             </h2>
             <p className="majority-rules-copy">
               {t('The safest answer is whatever most people believe everyone else will pick.')}
@@ -1873,6 +1871,7 @@ export default function MajorityRulesComp({
               <button
                 type="button"
                 className="majority-rules-secondary"
+                data-skip-button
                 onClick={() => setSpectatorMode('skipping')}
               >
                 {t('Skip to results')}

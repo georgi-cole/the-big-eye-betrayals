@@ -224,6 +224,12 @@
   text-align: center;
 }
 
+.betrayals-dock__play.betrayals-skip-button {
+  height: 44px;
+  min-height: 44px;
+  --betrayals-skip-padding: 0 1px;
+}
+
 .betrayals-dock .betrayals-dock__side[aria-expanded='true'] .betrayals-dock__icon-frame svg,
 .betrayals-dock .betrayals-dock__side:enabled:hover .betrayals-dock__icon-frame svg {
   stroke: #f1d9b1;

@@ -1,3 +1,4 @@
+import { publicLoyalReturn } from './castleRoles.ts'
 import { getSocialPersonality } from '../social/socialPersonalityBank.ts'
 import { mulberry32 } from '../store/rng.ts'
 import { hasPaidNightShield, pendingPaidNightShieldPurchase } from './economy.ts'
@@ -49,7 +50,10 @@ function livingLoyals(run: Run) {
 
 function eligibleLoyals(run: Run) {
   const tried = run.private.recruitment?.invitedIds ?? []
-  return livingLoyals(run).filter((id) => !tried.includes(id))
+  return livingLoyals(run).filter((id) => {
+    const returned = publicLoyalReturn(run, id)
+    return !tried.includes(id) && (!returned || Boolean(returned.laterBetrayerExit))
+  })
 }
 
 export function recruitmentPending(run: Run) {
@@ -175,8 +179,9 @@ function roll(run: Run, actorId: string, targetId: string, salt: number) {
 
 function chooseRecruit(run: Run, recruiterId: string, targets: readonly string[], salt = 0) {
   const conversations = getSocialView(run, recruiterId)
+  const publicTable = run.lastTable?.blind === false ? run.lastTable : undefined
   const ballots = new Map(
-    run.lastTable?.revealedBallots?.map(({ voterId, targetId }) => [voterId, targetId])
+    publicTable?.revealedBallots?.map(({ voterId, targetId }) => [voterId, targetId])
   )
   const recruiterVote = ballots.get(recruiterId)
   const weighted = targets.map((id) => {
@@ -184,7 +189,7 @@ function chooseRecruit(run: Run, recruiterId: string, targets: readonly string[]
     const vote = ballots.get(id)
     const alignment =
       vote === recruiterId ? -0.15 : recruiterVote && vote === recruiterVote ? 0.2 : 0
-    const suspicion = Math.min(0.06, (run.lastTable?.tally[id] ?? 0) * 0.012)
+    const suspicion = Math.min(0.06, (publicTable?.tally[id] ?? 0) * 0.012)
     return { id, weight: 1 + bond * 0.9 + reliability * 0.6 + alignment - suspicion }
   })
   let draw =
@@ -199,7 +204,8 @@ function chooseRecruit(run: Run, recruiterId: string, targets: readonly string[]
 function supportsInvitation(run: Run, actorId: string, targetId: string) {
   const { bond, reliability } = relationship(getSocialView(run, actorId), actorId, targetId)
   const { strategicCalculation, riskTolerance } = getSocialPersonality(actorId)
-  const pressure = Math.min(0.2, (run.lastTable?.tally[actorId] ?? 0) * 0.045)
+  const votes = run.lastTable?.blind === false ? run.lastTable.tally[actorId] : undefined
+  const pressure = Math.min(0.2, (votes ?? 0) * 0.045)
   const likelihood =
     0.41 +
     bond * 0.3 +
@@ -221,7 +227,8 @@ function acceptsOffer(run: Run, offer: RecruitmentOffer) {
       day >= run.day - 3 &&
       accepted
   )
-  const pressure = Math.min(0.16, (run.lastTable?.tally[targetId] ?? 0) * 0.04)
+  const votes = run.lastTable?.blind === false ? run.lastTable.tally[targetId] : undefined
+  const pressure = Math.min(0.16, (votes ?? 0) * 0.04)
   let chance =
     0.5 +
     (0.5 - loyalty) * 0.65 +

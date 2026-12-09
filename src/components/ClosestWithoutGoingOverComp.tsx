@@ -1043,6 +1043,7 @@ export default function ClosestWithoutGoingOverComp({
               </button>
               <button
                 className="cwgo-btn cwgo-btn--secondary cwgo-btn--lg"
+                data-skip-button
                 type="button"
                 onClick={() => setSpectatorMode('skipping')}
               >

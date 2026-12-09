@@ -44,8 +44,8 @@ export const MYSTERY_MAX_GAP = 6;
 export const VISIBLE_ROW_WINDOW = 8;
 
 /** Turn pacing. */
-export const SAFE_STEP_MS = 420;
-export const WRONG_STEP_MS = 720;
+export const SAFE_STEP_MS = 240;
+export const WRONG_STEP_MS = 360;
 /** Extended only for a lethal SP loss so the full bridge collapse has room to land. */
 export const CATASTROPHE_STEP_MS = 1_600;
 export const MYSTERY_REVEAL_MS = 2_400;
@@ -351,6 +351,7 @@ export function simulateAiRun(
     elapsedMs += AI_MIN_THINK_MS + Math.floor(rng() * (AI_MAX_THINK_MS - AI_MIN_THINK_MS));
 
     if (row.hasMystery && aiShouldTakeMystery(personality, state.sp, rng)) {
+      elapsedMs += MYSTERY_REVEAL_MS;
       const mystery = applyMysteryEffect(rollMysteryEffect(rng), elapsedMs);
       state.sp = Math.max(0, state.sp + mystery.spDelta);
       state.hints = Math.max(0, state.hints + mystery.hintDelta);
@@ -362,12 +363,11 @@ export function simulateAiRun(
           playerId: state.id,
           playerName: state.name,
           row: row.index + 1,
-          atMs: elapsedMs + MYSTERY_REVEAL_MS,
+          atMs: elapsedMs,
           message: `${state.name} cracked at row ${row.index + 1} after a mystery tile backfired.`,
         });
         break;
       }
-      elapsedMs += MYSTERY_REVEAL_MS;
       if (mystery.spDelta >= 20) {
         feed.push({
           playerId: state.id,

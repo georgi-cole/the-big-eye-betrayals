@@ -6,14 +6,18 @@ interface CinematicSkipButtonProps {
   onClick: () => void
   label?: string
   indicator?: 'close' | 'forward'
+  className?: string
 }
 
 const CinematicSkipButton = forwardRef<HTMLButtonElement, CinematicSkipButtonProps>(
-  function CinematicSkipButton({ ariaLabel, onClick, label = 'Skip', indicator = 'close' }, ref) {
+  function CinematicSkipButton(
+    { ariaLabel, onClick, label = 'Skip', indicator = 'close', className },
+    ref
+  ) {
     return (
       <button
         ref={ref}
-        className="cinematic-skip-button"
+        className={className ? `cinematic-skip-button ${className}` : 'cinematic-skip-button'}
         type="button"
         onClick={onClick}
         aria-label={ariaLabel}

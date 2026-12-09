@@ -6,7 +6,7 @@
   --camera-exit: translate(0%, -1.5%) scale(1.14);
   --light-x: 68%;
   --light-y: 34%;
-  --light-drift: -7%;
+  --light-drift: -8.4cqw;
   position: absolute;
   inset: 0;
   overflow: hidden;
@@ -32,7 +32,7 @@
   --camera-exit: translate(3%, -2.5%) scale(1.14);
   --light-x: 24%;
   --light-y: 38%;
-  --light-drift: 15%;
+  --light-drift: 18cqw;
 }
 
 .betrayals-nightfall[data-shot='east-wing'] {
@@ -40,7 +40,7 @@
   --camera-exit: translate(-2%, 1.5%) scale(1.08);
   --light-x: 82%;
   --light-y: 45%;
-  --light-drift: -15%;
+  --light-drift: -18cqw;
 }
 
 .betrayals-nightfall[data-shot='ridge'] {
@@ -48,7 +48,7 @@
   --camera-exit: translate(1%, -0.5%) scale(1.19);
   --light-x: 17%;
   --light-y: 26%;
-  --light-drift: 17%;
+  --light-drift: 20.4cqw;
 }
 
 .betrayals-nightfall[data-shot='gate'] {
@@ -56,7 +56,7 @@
   --camera-exit: translate(-1%, 4%) scale(1.15);
   --light-x: 88%;
   --light-y: 25%;
-  --light-drift: -22%;
+  --light-drift: -26.4cqw;
 }
 
 .betrayals-nightfall[data-morning] {
@@ -240,7 +240,8 @@
 
 .betrayals-nightfall__sky-light {
   position: absolute;
-  inset: -10%;
+  /* The moving glow must keep covering the viewport at either end of the pan. */
+  inset: -10% -30%;
   background: radial-gradient(
     ellipse at var(--light-x) var(--light-y),
     #8fa9c24c,

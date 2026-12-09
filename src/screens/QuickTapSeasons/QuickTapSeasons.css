@@ -184,7 +184,7 @@
   user-select: none;
 }
 .qts__tap:active {
-  transform: scale(0.96);
+  filter: brightness(1.12);
 }
 .qts__tap span {
   font-size: 2.2rem;
@@ -257,4 +257,79 @@
     width: 170px;
     height: 170px;
   }
+}
+
+:is(.betrayals-challenge-game, .minigame-host-playing):has(> .qts--playing) {
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+}
+
+.qts.qts--playing {
+  height: 100dvh;
+  min-height: 0;
+  padding: 8px;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+  user-select: none;
+}
+
+:is(.betrayals-challenge-game, .minigame-host-playing) > .qts--playing {
+  height: 100%;
+}
+
+.qts--playing .qts__weather {
+  display: none;
+}
+
+.qts--playing > .qts__card {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto auto 6px minmax(0, 1fr) auto;
+  gap: 8px;
+  padding: 10px;
+}
+
+.qts--playing > .qts__card h1 {
+  margin: 0;
+  font-size: clamp(1.05rem, 5vw, 1.5rem);
+  line-height: 1.1;
+}
+
+.qts--playing > .qts__card .qts__hud,
+.qts--playing .qts__progress,
+.qts--playing .qts__raw {
+  margin: 0;
+}
+
+.qts--playing .qts__hud > div {
+  padding: 4px;
+}
+
+.qts--playing > .qts__card .qts__arena {
+  min-height: 0;
+  container-type: size;
+  grid-template-rows: 44px minmax(0, 1fr);
+}
+
+.qts--playing .qts__arena button {
+  touch-action: none;
+}
+
+.qts--playing .qts__arena .qts__tap {
+  grid-row: 2;
+  width: min(170px, 72cqw, max(0px, calc(100cqh - 52px)));
+  height: min(170px, 72cqw, max(0px, calc(100cqh - 52px)));
+  padding: 0;
+  font-size: clamp(1.2rem, 13cqh, 2.3rem) !important;
+}
+
+.qts--playing .qts__tap span {
+  font-size: 0.9em;
+}
+
+.qts--playing .qts__mystery {
+  top: 4px;
+  padding: 6px 12px;
 }

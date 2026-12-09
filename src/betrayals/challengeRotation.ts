@@ -1,9 +1,7 @@
-import {
-  BETRAYALS_MAJORITY_MINORITY_GAP_PERCENT,
-  BETRAYALS_MAJORITY_ROUND_LIMIT,
-} from '../features/majorityRules/majorityRulesRules'
+import { BETRAYALS_MAJORITY_MINORITY_GAP_PERCENT } from '../features/majorityRules/majorityRulesRules'
 import { simulateMinigameAiScore } from '../ai/competition'
 import { simulateColorMatchAiRoundScore } from '../components/ColorMatchComp/colorMatchUtils'
+import { competitionAttemptSeed } from '../components/MinigameHost/competitionAttemptSeed'
 import {
   PRESSURE_PLANK_ROUND_SECONDS,
   rankPressurePlankResults,
@@ -30,11 +28,13 @@ import { CAST_SIZE, type Run } from './run'
 import { FINALE_CAST_SIZE } from './seasonPhases'
 
 const TURN_BASED_CAST_LIMIT = 8
+export const HOLD_WALL_FIRST_DAY = 4
 
 export type ChallengeGame = GameRegistryEntry & {
   play: 'solo' | 'parallel' | 'simultaneous' | 'turn-based'
   publicResults: boolean
   potTarget: number | 'placement'
+  firstDay?: number
   maxCastSize?: number
   lowerScoreWins?: boolean
   potOffset?: number
@@ -48,7 +48,13 @@ function sharedGame(
   overrides?: Partial<
     Pick<
       ChallengeGame,
-      'maxCastSize' | 'lowerScoreWins' | 'potOffset' | 'minPlayers' | 'maxPlayers' | 'publicResults'
+      | 'firstDay'
+      | 'maxCastSize'
+      | 'lowerScoreWins'
+      | 'potOffset'
+      | 'minPlayers'
+      | 'maxPlayers'
+      | 'publicResults'
     >
   >
 ): ChallengeGame {
@@ -81,11 +87,17 @@ const rotation = [
     'Submit your mix before time runs out. A timeout scores zero for that round.',
     'You can use up to two hints. Each hint takes 5% off your final average score.',
   ]),
-  sharedGame('majorityRules', 'simultaneous', 6, [
-    'You get three hints, with one use per hint.',
-    `Only answers with votes count. A single last-place group goes out if it gets over ${BETRAYALS_MAJORITY_MINORITY_GAP_PERCENT}% fewer votes than the leading answer.`,
-    `At two survivors or after ${BETRAYALS_MAJORITY_ROUND_LIMIT} rounds, the survivor with the most majority picks wins. A draw breaks ties.`,
-  ]),
+  sharedGame(
+    'majorityRules',
+    'simultaneous',
+    6,
+    [
+      'You get three hints, with one use per hint.',
+      `Only answers with votes count. A single last-place group goes out if it gets over ${BETRAYALS_MAJORITY_MINORITY_GAP_PERCENT}% fewer votes than the leading answer.`,
+      'When two players remain, a final dice duel decides the winner.',
+    ],
+    { minPlayers: 2 }
+  ),
   sharedGame('cardClash', 'parallel', 3900, [
     'Race on your own memory board across four rounds, from 8 to 20 tiles.',
     'Choose one of the three tools on offer before each round.',
@@ -99,13 +111,28 @@ const rotation = [
   sharedGame('quickTapSeasons', 'solo', 360),
   sharedGame('timingBar', 'parallel', 100),
   sharedGame('estimationGame', 'solo', 100),
-  sharedGame('holdWall', 'simultaneous', 'placement'),
+  sharedGame('holdWall', 'simultaneous', 'placement', undefined, {
+    firstDay: HOLD_WALL_FIRST_DAY,
+  }),
   sharedGame('famousFigures', 'simultaneous', 600),
   sharedGame('pressurePlank', 'parallel', PRESSURE_PLANK_ROUND_SECONDS),
   sharedGame('logicLocks', 'parallel', 1000),
   sharedGame('tiltLabyrinth', 'parallel', 120_000, undefined, { lowerScoreWins: true }),
   sharedGame('threeDigitsQuiz', 'simultaneous', 5000),
-  sharedGame('capitalization', 'parallel', 900, undefined, { publicResults: true }),
+  sharedGame(
+    'capitalization',
+    'parallel',
+    900,
+    [
+      'The globe spins to reveal which of the three continents you will play.',
+      'Answer the capital city for three countries on that continent.',
+      'You have unlimited attempts, but faster first-try answers score much higher.',
+      'You may skip any country for zero points.',
+      'Everyone stays in the challenge through Question 9.',
+      'Your scores carry across all three continents. The highest final score wins.',
+    ],
+    { publicResults: true }
+  ),
   sharedGame('dontGoOver', 'simultaneous', 'placement'),
   sharedGame('crystal_path_shattered', 'parallel', 'placement'),
   sharedGame('trapAuction', 'simultaneous', 'placement'),
@@ -116,7 +143,7 @@ const rotation = [
     [
       'Solo Rush gives each contestant a private chain and one minute to build a bank.',
       'Call higher, equal, or lower. Risk your whole bank before a guess to double it on a hit or lose it on a miss.',
-      'Survive the cut after each round. The final round ranks the survivors by their banks and immunity.',
+      'The lowest three unprotected banks can be cut in each of the first two rounds. At least two guests play the third and final round.',
     ],
     { maxPlayers: 16 }
   ),
@@ -143,6 +170,7 @@ export function eligibleChallengeGames(run: Run): ChallengeGame[] {
   return rotation.filter(
     (game) =>
       supportsPlayerCount(game, fieldSize) &&
+      run.day >= (game.firstDay ?? 1) &&
       castSize <= (game.maxCastSize ?? Infinity) &&
       (game.play !== 'turn-based' || (castSize <= TURN_BASED_CAST_LIMIT && fieldSize >= 2))
   )
@@ -159,7 +187,7 @@ export function challengeGame(run: Run, overrideKey?: string): ChallengeGame | u
   const history = run.challengeHistory ?? []
   if (run.day === 1 && castSize === CAST_SIZE) {
     const opening =
-      run.phase === 'immunity' ? 'holdWall' : run.phase === 'safety' ? 'quickTap' : undefined
+      run.phase === 'immunity' ? 'majorityRules' : run.phase === 'safety' ? 'quickTap' : undefined
     const game = eligible.find(({ key }) => key === opening && !history.includes(key))
     if (game) return game
   }
@@ -196,13 +224,15 @@ export function challengeSeed(run: Run): number {
 export function challengePlayers(
   run: Run,
   game: ChallengeGame,
-  anonymousName = (alias: number) => `Guest ${alias}`
+  anonymousName = (alias: number) => `Guest ${alias}`,
+  attempt = 0
 ) {
   const field = challengeContestantIds(run)
-  const seed = challengeSeed(run)
+  const baseSeed = challengeSeed(run)
+  const seed = competitionAttemptSeed(baseSeed, attempt)
   const seats = new Map(run.seats.map((seat) => [seat.id, seat]))
   const blind = run.phase === 'safety' && !game.publicResults
-  const order = blind ? seededPickN(mulberry32(seed), field, field.length) : field
+  const order = blind ? seededPickN(mulberry32(baseSeed), field, field.length) : field
   return order.map((contestantId, index) => {
     const seat = seats.get(contestantId)!
     const isHuman = contestantId === run.humanId
@@ -228,6 +258,7 @@ export function challengePlayers(
             playerId: contestantId,
             participantIndex: index,
             profile: competitionProfile,
+            quickTapMultiTouch: game.key === 'quickTap',
             timeLimitMs: game.lowerScoreWins ? 120_000 : game.timeLimitMs,
           })
     return {
@@ -246,11 +277,11 @@ export function challengePlayers(
 // Scoring and settlement share the same seeded field outcome when nobody plays the round.
 const simulatedByRun = new WeakMap<Run, Map<string, ReturnType<typeof simulatePrizeOutcome>>>()
 
-function offlineOutcome(run: Run, game: ChallengeGame, vip = false) {
+function offlineOutcome(run: Run, game: ChallengeGame, vip = false, attempt = 0) {
   const entries = simulatedByRun.get(run) ?? new Map()
-  const key = game.key + (vip ? ':vip' : '')
+  const key = game.key + ':' + attempt + (vip ? ':vip' : '')
   if (!entries.has(key)) {
-    const players = challengePlayers(run, game)
+    const players = challengePlayers(run, game, undefined, attempt)
     const field = players.filter((p) => !p.isHuman)
     const social = {
       relationships: challengeRelationships(
@@ -263,7 +294,7 @@ function offlineOutcome(run: Run, game: ChallengeGame, vip = false) {
       simulatePrizeOutcome(
         game.key,
         field,
-        challengeSeed(run),
+        competitionAttemptSeed(challengeSeed(run), attempt),
         (from, to) => socialPreference(social, from, to),
         run.phase === 'final-challenge',
         vip,
@@ -299,13 +330,14 @@ export function scoreField(
   human?: { score: number; tieBreak?: number; completion?: ReactMinigameCompletion },
   vip = false
 ): RankedScore[] {
-  const players = challengePlayers(run, game)
+  const completion = human?.completion
+  const attempt = completion?.betrayalsChallengeAttempt ?? 0
+  const players = challengePlayers(run, game, undefined, attempt)
   const offline =
     run.prizeRulesVersion === 2 &&
-    (!human || (!human.completion?.rawResults && game.key === 'estimationGame'))
-      ? offlineOutcome(run, game, vip)
+    (!human || (!completion?.rawResults && game.key === 'estimationGame'))
+      ? offlineOutcome(run, game, vip, attempt)
       : undefined
-  const completion = human?.completion
   const potTarget = betrayalsChallengePotTarget(game, completion)
   if (
     run.prizeRulesVersion !== 2 &&
@@ -343,7 +375,7 @@ export function scoreField(
               completion?.rawResults?.[id] ?? (isHuman ? (human?.score ?? 0) : precomputedScore),
             ])
           ),
-          challengeSeed(run),
+          competitionAttemptSeed(challengeSeed(run), attempt),
           { reportedOrder: completion?.authoritativeRankedIds }
         )
       : undefined

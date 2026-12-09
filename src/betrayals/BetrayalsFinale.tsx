@@ -1,7 +1,9 @@
 import { useState, type CSSProperties } from 'react'
 import type { CinematicCastMember } from './CinematicScene'
+import { finaleEnding, finaleExplanation } from './finaleResults'
 import { FINALE_CAST_SIZE } from './seasonPhases'
 import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
+import type { Run } from './run'
 import './BetrayalsFinale.css'
 
 export const finaleBackdrop = import.meta.env.BASE_URL + 'assets/betrayals/finale-gallery.jpg'
@@ -49,6 +51,8 @@ export function BetrayalsFinale({
   title,
   titleId,
   verdict,
+  result,
+  loyalSweep = false,
   winners = [],
   winnerPayouts,
   revealedBetrayers = [],
@@ -60,6 +64,8 @@ export function BetrayalsFinale({
   titleId: string
   verdict?: 'loyal' | 'betrayer'
   winnerPayouts?: Readonly<Record<string, number>>
+  result?: Run['result']
+  loyalSweep?: boolean
   winners?: readonly CinematicCastMember[]
   revealedBetrayers?: readonly Pick<CinematicCastMember, 'id' | 'name'>[]
   revealed: boolean
@@ -116,7 +122,7 @@ export function BetrayalsFinale({
                   key={winner.id}
                   winner={winner}
                   index={index}
-                  payout={winnerPayouts?.[winner.id]}
+                  payout={winnerPayouts?.[winner.id] ?? result?.payouts[winner.id]}
                 />
               ))}
             </ul>
@@ -139,6 +145,12 @@ export function BetrayalsFinale({
             )}
           </div>
           <div className="betrayals-finale__reveal-slot">
+            {result && (
+              <div className="betrayals-finale__explanation">
+                <p>{t(finaleEnding[result.reason])}</p>
+                <p>{t(finaleExplanation(result.winningRole, loyalSweep, result.reason))}</p>
+              </div>
+            )}
             {revealedBetrayers.length > 0 && (
               <div className="betrayals-finale__reveal">
                 <p>{t('Betrayers revealed')}</p>

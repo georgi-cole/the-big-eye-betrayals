@@ -626,6 +626,7 @@ export default function TrapAuction({
               </button>
               <button
                 className="ta-btn ta-btn--danger"
+                data-skip-button
                 onClick={() => {
                   setShowSpectatePrompt(false)
                   dispatch({ type: 'SKIP_TO_RESULTS' })

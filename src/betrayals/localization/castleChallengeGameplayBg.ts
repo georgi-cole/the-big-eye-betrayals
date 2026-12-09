@@ -578,6 +578,16 @@ export const castleChallengeGameplayBg = {
   'spin once each. Lowest spin goes out. VOID scores 0. Negative spins score lower.':
     'завъртат по веднъж. Най-ниският резултат отпада. БЕЗДНА дава 0 точки. Отрицателните резултати са по-ниски.',
   'Spin playoff': 'Завърти за решаващия кръг',
+  'Only the guests tied for the lowest score spin once each. The lowest spin is out. If they tie again, only the tied guests spin again.':
+    'Само гостите с равен най-нисък резултат завъртат по веднъж. Гостът с най-нисък резултат отпада. При ново равенство завъртат само тези, които отново са с равен резултат.',
+  'Tap the eye for your playoff spin. VOID and STOP score zero. Negative spins score lower.':
+    'Докосни окото, за да завъртиш в решаващия кръг. БЕЗДНА и СТОП носят нула точки. Отрицателните резултати са по-ниски.',
+  'VOID and STOP score zero. Negative spins score lower.':
+    'БЕЗДНА и СТОП носят нула точки. Отрицателните резултати са по-ниски.',
+  'Those still tied spin again.': 'Гостите с равен резултат завъртат отново.',
+  'The guests tied for last place must spin to stay in.':
+    'Гостите с равен резултат на последно място завъртат, за да останат в играта.',
+  'Reveal playoff spins': 'Разкрий резултатите от решаващия кръг',
   '{p1} is out': '{p1} отпада',
   'The lowest score is tied': 'Има равенство за най-нисък резултат',
   'Playoff scores': 'Резултати от решаващия кръг',

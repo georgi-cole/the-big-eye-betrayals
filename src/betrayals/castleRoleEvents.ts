@@ -1,5 +1,3 @@
-import { getSocialPersonality } from '../social/socialPersonalityBank.ts'
-import { seededPick } from '../store/rng.ts'
 import {
   castleRoleFor,
   CHANGE_OF_HEART_CAST,
@@ -10,13 +8,19 @@ import {
   SECRET_BETRAYER_CAST,
 } from './castleRoles.ts'
 import { hasPaidNightShield } from './economy.ts'
-import { rapport } from './perception.ts'
-import { shieldRoll } from './nightShields.ts'
+import { mediumRevivalTargets } from './mediumReturnOpinion.ts'
+import { fulfillRoleStrategy } from './roleStrategyEffects.ts'
 import { activeBetrayerIds, eligibleBanishmentTargets, isCurrentCommand } from './run.ts'
 import type { CommandToken, Run } from './run.ts'
 import { openLoyalSweep } from './settlement.ts'
 import { FINALE_CAST_SIZE } from './seasonPhases.ts'
-import { chooseTarget, resolutionPerspective } from './strategy.ts'
+import {
+  aiChangeOfHeart,
+  aiDepartureTarget,
+  aiDivaTarget,
+  aiMediumTarget,
+  aiPoliticianOrder,
+} from './castleRoleDecisions.ts'
 
 type DayPower = 'medium' | 'diva' | 'change-of-heart'
 
@@ -27,8 +31,8 @@ export function dayCastleRole(
   const { roleId } = castleRoleFor(run, actorId) ?? {}
   if (!roleId || run.presentation?.length || !eligibleCastleRole(run, actorId, roleId)) return
   if (roleId === 'medium' && run.phase === 'dawn') {
-    const targets = run.seats.filter(({ exit }) => exit?.cause === 'night' && exit.day < run.day)
-    if (targets.length) return { roleId, targets: targets.map(({ id }) => id) }
+    const targets = mediumRevivalTargets(run)
+    if (targets.length) return { roleId, targets }
   }
   if (
     roleId === 'change-of-heart' &&
@@ -64,11 +68,19 @@ function applyDayRole(run: Run, actorId: string, roleId: DayPower, targetId?: st
           ballots.filter(({ voterId }) => voterId === targetId).map(({ targetId: vote }) => vote)
         )[0] ??
       run.lastTable?.revealedBallots?.find(({ voterId }) => voterId === targetId)?.targetId
-    const used = recordCastleRoleUse(run, card, { roleId, day, targetId, rememberedVote })
-    return {
+    const publicLoyal = run.seats.find(({ id }) => id === targetId)?.exit?.revealedRole === 'loyal'
+    const used = recordCastleRoleUse(run, card, {
+      roleId,
+      day,
+      targetId,
+      rememberedVote,
+      ...(publicLoyal && { publicLoyal: true }),
+    })
+    const revived = {
       ...used,
       seats: used.seats.map((seat) => (seat.id === targetId ? { ...seat, exit: undefined } : seat)),
     }
+    return fulfillRoleStrategy(revived, actorId, { kind: 'medium', targetId })
   }
   const shield = run.private.nightShieldIds.includes(targetId)
   const votedFor = run.lastTable?.revealedBallots?.find(
@@ -100,28 +112,15 @@ export function prepareDayCastleRoles(run: Run): Run {
     if (guestId === run.humanId) continue
     const prompt = dayCastleRole(next, guestId)
     if (!prompt) continue
-    const risk = getSocialPersonality(guestId).riskTolerance
     if (prompt.roleId === 'change-of-heart') {
-      if (shieldRoll(next, guestId, 20449) < 0.35 + risk * 0.5)
-        next = applyDayRole(next, guestId, prompt.roleId)
-    } else if (prompt.roleId === 'diva') {
-      next = applyDayRole(
-        next,
-        guestId,
-        prompt.roleId,
-        chooseTarget(resolutionPerspective(next, guestId, prompt.targets), 'case')
-      )
-    } else {
-      const target = [...prompt.targets].sort(
-        (a, b) => rapport(next.social, guestId, b) - rapport(next.social, guestId, a)
-      )[0]
-      if (
-        target &&
-        (rapport(next.social, guestId, target) >= 0.15 ||
-          next.seats.filter(({ exit }) => !exit).length <= 12)
-      )
-        next = applyDayRole(next, guestId, prompt.roleId, target)
+      if (aiChangeOfHeart(next, guestId)) next = applyDayRole(next, guestId, prompt.roleId)
+      continue
     }
+    const target =
+      prompt.roleId === 'diva'
+        ? aiDivaTarget(next, guestId, prompt.targets)
+        : aiMediumTarget(next, guestId, prompt.targets)
+    if (target) next = applyDayRole(next, guestId, prompt.roleId, target)
   }
   return next
 }
@@ -147,6 +146,24 @@ export function unsealSecretBetrayer(run: Run): Run {
 }
 
 export function afterCastleDeparture(before: Run, after: Run, guestId: string): Run {
+  const exit = after.seats.find(({ id }) => id === guestId)?.exit
+  if (exit && before.private.betrayers.includes(guestId)) {
+    const visibility = exit.revealedRole === 'betrayer' ? 'public' : 'hidden'
+    for (const card of before.private.castleRoles ?? []) {
+      const used = card.used
+      if (
+        used?.roleId !== 'medium' ||
+        !used.publicLoyal ||
+        used.laterBetrayerExit === 'public' ||
+        used.laterBetrayerExit === visibility
+      )
+        continue
+      after = replaceCastleRole(after, {
+        ...card,
+        used: { ...used, laterBetrayerExit: visibility },
+      })
+    }
+  }
   const card = castleRoleFor(before, guestId)
   if (
     !card ||
@@ -178,8 +195,7 @@ export function afterCastleDeparture(before: Run, after: Run, guestId: string): 
     refused?.ultimatumRefused && refused.targetId === guestId
       ? activeBetrayerIds(before)[0]
       : undefined
-  const target =
-    knownRecruiter ?? chooseTarget(resolutionPerspective(after, guestId, targets), 'case')
+  const target = knownRecruiter ?? aiDepartureTarget(after, guestId, targets, card.roleId)
   return applyDeparturePower(queued, target)
 }
 
@@ -269,28 +285,12 @@ export function resolvePolitician(
 export function preparePolitician(run: Run): Run {
   if (!roleTableOpen(run)) return run
   const card = run.private.castleRoles?.find(({ roleId }) => roleId === 'politician')
-  if (
-    !card ||
-    card.guestId === run.humanId ||
-    !eligibleCastleRole(run, card.guestId, 'politician') ||
-    (run.day < 4 && shieldRoll(run, card.guestId, 11929) > 0.22)
-  )
+  if (!card || card.guestId === run.humanId || !eligibleCastleRole(run, card.guestId, 'politician'))
     return run
-  const targets = eligibleBanishmentTargets(run, card.guestId)
-  const targetId = chooseTarget(resolutionPerspective(run, card.guestId, targets), 'table')
-  if (!targetId) return run
-  const candidates = run.seats.filter(
-    ({ id, exit }) =>
-      !exit && id !== card.guestId && eligibleBanishmentTargets(run, id).includes(targetId)
-  )
-  if (!candidates.length) return run
-  const voter = seededPick(() => shieldRoll(run, card.guestId, 4019), candidates)
-  return recordCastleRoleUse(run, card, {
-    roleId: 'politician',
-    day: run.day,
-    voterId: voter.id,
-    targetId,
-  })
+  const order = aiPoliticianOrder(run, card.guestId)
+  return order
+    ? recordCastleRoleUse(run, card, { roleId: 'politician', day: run.day, ...order })
+    : run
 }
 
 export function roleTableOpen(run: Run): boolean {

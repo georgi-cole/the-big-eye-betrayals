@@ -272,6 +272,7 @@ export const betrayalsStrategyChallengesBg: Readonly<Record<string, string>> = {
   'Use hint': 'Използвай подсказка',
   'No hints left': 'Нямаш повече подсказки',
   Mystery: 'Загадка',
+  'Starts when this reveal closes.': 'Ефектът започва, когато прозорецът се затвори.',
   'The effect applies immediately.': 'Ефектът се прилага веднага.',
   '{name} just fell into the void.': '{name} падна в бездната.',
   'A distant fall echoes through the void.': 'Далечно падане отеква в бездната.',
@@ -374,6 +375,19 @@ export const betrayalsStrategyChallengesBg: Readonly<Record<string, string>> = {
   OF: 'НА',
   GREED: 'АЛЧНОСТТА',
   'Solo Rush': 'Соло надпревара',
+  'Up to three guests leave after each of the first two rounds. At least two play the final.':
+    'До трима гости отпадат след всеки от първите два кръга. Поне двама играят на финала.',
+  'Reach the last step with a correct guess to earn immunity. Round 2 starts with at least three guests when the cast is large enough, and round 3 is the final.':
+    'Стигни последното стъпало с верен отговор, за да спечелиш имунитет. При достатъчно участници вторият кръг започва с поне трима гости, а третият е финалът.',
+  'Immune · step {step}': 'Имунитет · стъпка {step}',
+  'Last-step immunity protects against elimination. Tied banks rank by correct guesses, then fewer misses. A draw breaks exact ties at the cut.':
+    'Имунитетът от последното стъпало пази от отпадане. При равни банки решават повечето верни отговори, после по-малкото грешки. При пълно равенство на границата за отпадане решава жребий.',
+  'Immunity protects you. Tied banks rank by correct guesses, then fewer misses. A draw breaks exact ties at the cut.':
+    'Имунитетът те предпазва от отпадане. При равни банки решават повече верни отговори, а после по-малко грешки. При пълно равенство на границата за отпадане решава жребий.',
+  'The leading finalists tied on bank, correct guesses and misses. They share the win.':
+    'Водещите финалисти имат равни банки, верни отговори и грешки. Те поделят победата.',
+  'The highest Round Bank in the final round wins.': 'Печели най-голямата банка във финалния кръг.',
+  'Finalist scores': 'Резултати на финалистите',
   'Build. Risk. Survive.': 'Трупай точки и прецени кога да рискуваш.',
   'Build your bank in one minute. Guess higher, equal, or lower.':
     'Имаш минута да натрупаш точки. Познай дали числото е по-високо, равно или по-ниско.',
@@ -381,10 +395,10 @@ export const betrayalsStrategyChallengesBg: Readonly<Record<string, string>> = {
     'Можеш да заложиш всичките си точки. Верният отговор ги удвоява, а грешният ги занулява.',
   'Rounds 1–2: lowest bank is out. Round 3: top two advance. Round 4: highest bank wins.':
     'В кръгове 1 и 2 отпада последният по точки. От третия кръг напред продължават първите двама. В четвъртия печели този с най-много точки.',
-  'Reach the last step with a correct guess to earn immunity. In the final, immune players share the win.':
-    'Стигни последното стъпало с верен отговор за имунитет. Ако и двамата финалисти имат имунитет, победата е обща.',
-  'Tied banks: fewer correct guesses ranks lower, then more misses. A full tie sends everyone tied out.':
-    'При равни точки по-назад остава участникът с по-малко верни отговори, после този с повече грешки. При пълно равенство отпадат всички замесени.',
+  'A correct guess on the last step grants immunity from elimination in the opening rounds. The highest final round bank wins.':
+    'Верният отговор на последното стъпало дава имунитет срещу отпадане в първите кръгове. Печели най-голямата банка във финалния кръг.',
+  'Tied banks rank by correct guesses, then fewer misses. A draw breaks exact ties at the cut.':
+    'При равни банки решават повечето верни отговори, после по-малкото грешки. При пълно равенство на границата за отпадане решава жребий.',
   'Start Solo Rush': 'Започни соло надпреварата',
   'SOLO RUSH · ROUND {n}/{total}': 'СОЛО НАДПРЕВАРА · КРЪГ {n}/{total}',
   'THE FINAL': 'ФИНАЛЪТ',
@@ -626,6 +640,8 @@ export const betrayalsStrategyChallengesBg: Readonly<Record<string, string>> = {
   Champion: 'Победител',
   Finalist: 'Финалист',
   'Through to next round': 'Продължава в следващия кръг',
+  'Your scores carry across all three continents. The highest final score wins.':
+    'Точките от трите континента се събират. Печели участникът с най-много точки.',
   'Everyone stays in the challenge through Question 9.':
     'Всички остават в играта до деветия въпрос.',
   'No intermediate eliminations · highest total score returns to the game.':
@@ -666,8 +682,8 @@ export const betrayalsStrategyChallengesBg: Readonly<Record<string, string>> = {
   'After each round, vote out the weakest link. The last players face a final.':
     'След всеки кръг гласувате кой да отпадне. Последните участници стигат до финал.',
   'Start Shared Chain': 'Започни общата верига',
-  'Build your bank, risk it to double it, and survive four rounds.':
-    'Натрупай точки, рискувай да ги удвоиш и оцелей в четири кръга.',
+  'Build your bank, risk it to double it, and survive three rounds.':
+    'Натрупай точки, рискувай да ги удвоиш и оцелей в три кръга.',
   'contestant faces': 'участник е застрашен от',
   'contestants face': 'участници са застрашени от',
   'the vote after this round.': 'гласуването след този кръг.',

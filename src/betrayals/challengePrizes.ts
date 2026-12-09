@@ -195,7 +195,7 @@ const objectiveRules: Record<string, PrizeShare[]> = {
   ),
   chainOfGreed: single(
     'Solo Rush round banks',
-    'Each of four rounds can earn 250. Average the active contestants’ round banks against a target of 500 each. Unplayed rounds pay zero.'
+    'Each of three rounds earns an equal share of the 1,000-Eyero prize. Average the active contestants’ round banks against a target of 500 each. Unplayed rounds pay zero.'
   ),
   tiltLabyrinth: single(
     'Time below two minutes',

@@ -100,8 +100,8 @@ export const challengePrizesBg: Readonly<Record<string, string>> = {
   'Earn the fraction of the starting tokens that remain across all contestants’ banks after bidding ends.':
     'Делът е равен на частта от началните жетони, останали в банките на всички участници след края на наддаването.',
   'Solo Rush round banks': 'Банки от соловите рундове',
-  'Each of four rounds can earn 250. Average the active contestants’ round banks against a target of 500 each. Unplayed rounds pay zero.':
-    'Всеки от четирите рунда носи до 250. Делът зависи от средната прибрана сума на активен участник при цел 500. Неизиграните рундове носят нула.',
+  'Each of three rounds earns an equal share of the 1,000-Eyero prize. Average the active contestants’ round banks against a target of 500 each. Unplayed rounds pay zero.':
+    'Всеки от трите рунда носи равен дял от наградата от 1000 ейроса. Делът зависи от средната прибрана сума на активен участник при цел 500. Неизиграните рундове носят нула.',
   'Time below two minutes': 'Време под две минути',
   'Each contestant earns the fraction of two minutes saved on their adjusted maze time. A missing finish or a time of two minutes or longer earns zero.':
     'Делът на всеки участник е равен на частта от двете минути, която е спестил според коригираното си време. Незавършилите и финиширалите за две или повече минути носят нула.',

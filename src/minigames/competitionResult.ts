@@ -26,6 +26,8 @@ export interface ReactMinigameCompletion {
   tiebreakerMs?: number
   /** Betrayals host: frozen rules variant, used only to normalize the season pot target. */
   betrayalsQuickTapVariant?: 'race' | 'seasons'
+  /** Betrayals host: the one rewarded replay uses a fresh competition seed. */
+  betrayalsChallengeAttempt?: 1
   /** Battery Low only: one-shot vote modifiers earned by contestants. */
   batteryLowVoteEffects?: Record<string, 'doubleVote' | 'skipVote'>
   /** Mystic Chamber only: relationship changes recorded with the outcome. */

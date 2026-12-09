@@ -5,10 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import CrystalPathShatteredGame from '../src/minigames/crystalPathShattered/CrystalPathShatteredGame'
 import {
   CATASTROPHE_STEP_MS,
+  EFFECT_DURATION_MS,
+  MYSTERY_REVEAL_MS,
   SAFE_STEP_MS,
   WRONG_STEP_MS,
   createRowStream,
 } from '../src/minigames/crystalPathShattered/shatteredLogic'
+import * as shatteredLogic from '../src/minigames/crystalPathShattered/shatteredLogic'
 import gameReducer from '../src/store/gameSlice'
 import { mulberry32 } from '../src/store/rng'
 
@@ -31,6 +34,7 @@ describe('Crystal Path: Infinity async flow', () => {
   })
 
   afterEach(() => {
+    vi.restoreAllMocks()
     vi.useRealTimers()
   })
 
@@ -162,6 +166,49 @@ describe('Crystal Path: Infinity async flow', () => {
 
     expect(wrongTile.className).not.toContain('is-wrong')
     expect(wrongTile.className).toContain('is-cracked')
+  })
+
+  it('grants the full shield window after the mystery reveal closes', async () => {
+    vi.spyOn(shatteredLogic, 'rollMysteryEffect').mockReturnValue('shield_5s')
+    const seed = 12345
+    const rows = createRowStream(mulberry32(seed)).take(20)
+    const mysteryRow = rows.find((row) => row.hasMystery)
+    if (!mysteryRow) throw new Error('expected a mystery row')
+
+    render(
+      <Provider store={makeStore()}>
+        <CrystalPathShatteredGame
+          participantIds={['ai-1', 'human']}
+          participants={[
+            { id: 'ai-1', name: 'AI One', isHuman: false },
+            { id: 'human', name: 'Human', isHuman: true },
+          ]}
+          seed={seed}
+        />
+      </Provider>
+    )
+
+    for (const row of rows.slice(0, mysteryRow.index)) {
+      fireEvent.click(
+        screen.getByRole('button', { name: `Row ${row.index + 1} ${row.safeSide} tile` })
+      )
+      await act(async () => vi.advanceTimersByTime(SAFE_STEP_MS))
+    }
+
+    const rowNumber = mysteryRow.index + 1
+    fireEvent.click(screen.getByRole('button', { name: `Row ${rowNumber} mystery tile` }))
+    expect(screen.getByText('Starts when this reveal closes.')).toBeTruthy()
+    expect(screen.queryByLabelText('Active effects')).toBeNull()
+
+    await act(async () => vi.advanceTimersByTime(MYSTERY_REVEAL_MS))
+    expect(screen.queryByText('Starts when this reveal closes.')).toBeNull()
+    expect(screen.getByLabelText('Active effects')).toHaveTextContent('5s')
+
+    await act(async () => vi.advanceTimersByTime(EFFECT_DURATION_MS - 250))
+    const wrongSide = mysteryRow.safeSide === 'left' ? 'right' : 'left'
+    fireEvent.click(screen.getByRole('button', { name: `Row ${rowNumber} ${wrongSide} tile` }))
+    expect(screen.getByText('300')).toBeTruthy()
+    expect(screen.queryByLabelText('Active effects')).toBeNull()
   })
 
   it('adds the catastrophe shell state when the human is eliminated on a wrong tile', async () => {

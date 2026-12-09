@@ -804,6 +804,7 @@ export default function RockPaperScissors(props: GenericMinigameProps) {
             <button
               type="button"
               className="social-challenge__action"
+              data-skip-button
               disabled={skipping}
               onClick={() => setSkipping(true)}
             >

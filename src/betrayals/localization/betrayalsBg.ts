@@ -21,6 +21,8 @@ import { roundTableVoicesBg } from './roundTableVoices'
 import { betrayalsSeasonBg } from './seasonBg'
 import { settingsAndStoreBg } from './settingsAndStoreBg'
 import { betrayalsSocialBg } from './socialBg'
+import { roleStrategyBg } from './roleStrategyBg'
+import { roleJudgmentBg } from '../roleJudgmentCopy'
 import { dayMeetingsBg } from './dayMeetingsBg'
 
 const qaFollowupBg = Object.fromEntries([
@@ -106,10 +108,20 @@ const qaFollowupBg = Object.fromEntries([
 export const betrayalsBg: Readonly<Record<string, string>> = {
   ...betrayalsStrategyChallengesBg,
   ...characterPersonalityBg,
+  Age: 'Възраст',
+  Occupation: 'Професия',
   'What they shared': 'Какво сподели',
   'Talk privately': 'Поговорете насаме',
   '{guest} remembers that you made time to listen.':
+    '{guest} помни, че отдели време за този разговор.',
+  '{guest} remembers that you made time to listen to her.':
+    '{guest} помни, че отдели време да я изслушаш.',
+  '{guest} remembers that you made time to listen to him.':
     '{guest} помни, че отдели време да го изслушаш.',
+  'I’ve given you one of my Night Shields. It’s yours for tonight.':
+    'Дадох ти един от моите Нощни щитове. Твой е за тази нощ.',
+  'I know I said I had no Night Shield earlier. Here. Take this one.':
+    'Знам, че по-рано казах, че нямам Нощен щит. Ето, вземи този.',
   ...numberGuessQuestionsBg,
   ...numberTriviaQuestionsBg,
   ...betrayalsSeasonBg,
@@ -128,6 +140,8 @@ export const betrayalsBg: Readonly<Record<string, string>> = {
   ...percentagePromptsB,
   ...percentagePromptsC,
   ...betrayalsSocialBg,
+  ...roleStrategyBg,
+  ...roleJudgmentBg,
   ...dayMeetingsBg,
   ...settingsAndStoreBg,
   ...gridOfLuckEventsBg,
@@ -236,6 +250,16 @@ export const betrayalsBg: Readonly<Record<string, string>> = {
   'This reply costs {cost} {resource}.': 'За този отговор са нужни {cost} т. {resource}.',
   'Back to Inbox': 'Към входящите',
   'Castle conversation': 'Разговор в замъка',
+  'Castle Role request': 'Молба за специална роля',
+  "I'll keep it in mind": 'Ще го имам предвид',
+  'Decline request': 'Отклони молбата',
+  'They suggest considering {target}.': 'Предлагат да обмислиш {target}.',
+  'Make the promise': 'Дай обещание',
+  'They approached you privately about your Castle Role.':
+    'Поискаха съдействие насаме за твоята специална роля.',
+  "You declined {name}'s request.": 'Отклони молбата на {name}.',
+  'You made a conditional promise to {name}.': 'Даде условно обещание на {name}.',
+  'You told {name} you would consider their request.': 'Каза на {name}, че ще обмислиш молбата.',
   'Private check-in': 'Разговор насаме',
   'Take a walk': 'Разходете се',
   Pass: 'Пропусни',
@@ -306,6 +330,14 @@ export const betrayalsBg: Readonly<Record<string, string>> = {
   New: 'Ново',
   'Reality Mode feature': 'Функция на режим „Риалити“',
   'Unlock {feature}': 'Отключи {feature}',
+  'Remove from comparison': 'Премахни от сравнението',
+  Finish: 'Място',
+  'Raw score': 'Точки',
+  'Round bank': 'Банка',
+  "The highest final-round bank wins. Other places follow elimination order. Banks are shown for each guest's last round.":
+    'Печели най-голямата банка във финалния кръг. Останалите места следват реда на отпадане. За всеки гост е показана банката от последния му кръг.',
+  'Finish order follows the challenge outcome. The raw score is shown separately.':
+    'Местата се определят от крайния резултат на изпитанието. Точките от играта са показани отделно.',
   'Choose another account.': 'Избери още един разказ.',
   '{count} event': '{count} събитие',
   '{count} events': '{count} събития',
@@ -380,7 +412,16 @@ export const betrayalsBg: Readonly<Record<string, string>> = {
   'Watch an ad to replay the final challenge. Leaving ends your stay in the castle.':
     'Гледай реклама, за да изиграеш отново последното изпитание. Ако напуснеш, престоят ти в замъка приключва.',
   'Rewind to dawn': 'Върни се в началото на деня',
-  'Reveal the Betrayers': 'Разкрий Предателите',
+  'Reverse time': 'Върни времето назад',
+  'Last place': 'Последно място',
+  'Keep this result': 'Запази този резултат',
+  'You finished last. Watch an ad to replay this challenge once before the result is locked in.':
+    'Завърши на последно място. Гледай реклама, за да повториш предизвикателството веднъж, преди резултатът да бъде записан.',
+  'Replay interrupted': 'Повторният опит беше прекъснат',
+  'Your replay was interrupted. You can keep the result of your first attempt.':
+    'Повторният ти опит беше прекъснат. Можеш да запазиш резултата от първия си опит.',
+  'Could not save your challenge result. Please try again.':
+    'Резултатът от предизвикателството не беше запазен. Опитай отново.',
   'The ad did not finish. You can try again.': 'Рекламата не приключи. Можеш да опиташ отново.',
   'The season has moved on. This reward is no longer available.':
     'Сезонът продължи и тази награда вече не е налична.',
@@ -388,7 +429,6 @@ export const betrayalsBg: Readonly<Record<string, string>> = {
     'Наградата не можа да бъде приложена. Опитай отново.',
   'Advertising privacy': 'Поверителност на рекламите',
   'Leave the castle': 'Напусни замъка',
-  'Watch ad': 'Гледай реклама',
   'Private Conclave': 'Таен конклав',
   'A ward blocked your nomination. Choose another guest.':
     'Закрила спря номинацията ти. Избери друг участник.',

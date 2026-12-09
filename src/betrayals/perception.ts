@@ -75,6 +75,12 @@ export function relationship(entries: readonly SocialEntry[], observerId: string
     const heardClaim = entry.kind === 'ask-shield' ? entry.actorId : entry.recipientId
     if (entry.reaction === 'backfired' && heardClaim === observerId) connection -= 0.08
     if (entry.reaction === 'repaired') connection += 0.16
+    if (
+      entry.kind === 'castle-role-strategy' &&
+      entry.recipientId === observerId &&
+      entry.roleStrategyFulfilledDay !== undefined
+    )
+      reliability = clamp(reliability + 0.08, -0.36, 0.24)
     if (entry.pledgeResult && entry.pledgeResult !== 'void') {
       const followed =
         entry.actorId === peerId ? entry.pledgeResult.actor : entry.pledgeResult.recipient

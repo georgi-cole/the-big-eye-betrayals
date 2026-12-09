@@ -1,6 +1,9 @@
 .social-challenge--abyss {
   --challenge-accent: #e7bb84;
+  --challenge-avatar-size: clamp(24px, 8vw, 36px);
+  block-size: 100%;
   text-align: center;
+  touch-action: auto;
 }
 
 .social-challenge--abyss .social-challenge__art {
@@ -11,11 +14,34 @@
 }
 
 .social-challenge--abyss .social-challenge__body {
-  align-content: start;
-  display: grid;
-  gap: clamp(0.5rem, 1.6vh, 0.85rem);
-  justify-items: center;
-  padding-bottom: max(18px, var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-block: clamp(6px, 1.4vh, 14px);
+  touch-action: auto;
+}
+
+.social-challenge--abyss .social-challenge__header {
+  margin-block-end: clamp(4px, 1vh, 10px);
+  padding-inline: 8px;
+}
+
+.social-challenge--abyss .social-challenge__header h2 {
+  font-size: clamp(1.25rem, 6.4vw, 2.4rem);
+}
+
+.abyss-layout {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(4px, 1vh, 10px);
+  min-block-size: 0;
+}
+
+.abyss-layout > :is(p, h3) {
+  font-size: clamp(0.76rem, 3.65vw, 1.12rem);
+  line-height: 1.25;
 }
 
 .social-challenge--abyss :is(p, h3) {
@@ -45,14 +71,17 @@
   font-variant-numeric: tabular-nums;
 }
 
-.abyss-spin {
+.abyss-wheel-area {
+  flex: 1 1 0;
+  min-block-size: 0;
   display: grid;
-  gap: 0.75rem;
-  justify-items: center;
+  container-type: size;
+  place-items: center;
   inline-size: 100%;
 }
 .abyss-wheel-shell {
-  width: min(calc(100% - 1.5rem), 325px, 46svh);
+  width: min(94%, 43vh, 325px);
+  width: min(94cqw, 92cqh, 325px);
   container-type: inline-size;
   aspect-ratio: 1;
   position: relative;
@@ -201,29 +230,102 @@
 .abyss-actions,
 .abyss-roster {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.5rem;
+  flex: 0 0 auto;
+  gap: clamp(4px, 1.4vw, 10px);
 }
 
 .abyss-actions {
   align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.abyss-actions:empty {
+  display: none;
 }
 
 .abyss-roster,
 .abyss-tally {
-  padding: 0;
+  margin: 0;
   list-style: none;
 }
 
+.abyss-roster {
+  align-self: stretch;
+  padding: 2px 3px 4px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  touch-action: pan-x;
+}
+
 .abyss-roster li {
-  max-inline-size: 7rem;
+  flex: 0 0 clamp(58px, 17vw, 76px);
+  min-inline-size: 0;
 }
+
 .abyss-roster button {
-  padding: 0.35rem;
+  inline-size: 100%;
+  padding: 0.2rem;
 }
+
+.abyss-roster .social-challenge__portrait {
+  gap: 1px;
+  font-size: 0.75rem;
+}
+
+.abyss-roster .social-challenge__name {
+  font-size: inherit;
+}
+
 .abyss-tally {
-  color: #ebd4ba;
+  align-self: stretch;
+  flex: 1 1 auto;
+  min-block-size: 0;
+  padding: 3px 8px;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+  border: 1px solid #a4774d5e;
+  border-radius: 0.65rem;
+  background: #100e19cb;
+  color: #f0dfc9;
+  font-size: clamp(0.74rem, 3.4vw, 0.95rem);
+  line-height: 1.32;
+  touch-action: pan-y;
+}
+
+.abyss-tally li {
+  padding-block: 0.25rem;
+}
+
+.abyss-tally li + li {
+  border-top: 1px solid #ebd4ba22;
+}
+
+.abyss-playoff {
+  display: grid;
+  gap: 3px;
+  font-size: clamp(0.73rem, 3.25vw, 0.94rem);
+  line-height: 1.22;
+}
+
+.abyss-playoff__guests {
+  max-block-size: 2.4em;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  color: #f3cd9f;
+  touch-action: pan-y;
+}
+
+.abyss-layout[data-phase='results'] .abyss-roster {
+  display: grid;
+  flex: 1 1 auto;
+  min-block-size: 0;
+  grid-template-columns: repeat(auto-fit, minmax(64px, 1fr));
+  align-content: start;
+  overflow-y: auto;
+  touch-action: pan-y;
 }
 
 @keyframes abyss-omen {

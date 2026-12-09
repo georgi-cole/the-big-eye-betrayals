@@ -18,6 +18,7 @@ import type { BetrayalsStoreFocus } from './betrayalsNavigation'
 import { CASTLE_ROLE_CATALOG, CASTLE_ROLE_PLAYTEST, type CastleRolePreview } from './castleRoles'
 import { IS_BETRAYALS_QA_BUILD } from './qaBuild'
 import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
+import { BETRAYALS_SHARE_URL, shareBetrayals } from './betrayalsShare'
 import './betrayalsHome.css'
 import './ceremonyActions.css'
 
@@ -86,7 +87,8 @@ export function BetrayalsHome({
   const eastLantern = useRef<HTMLSpanElement>(null)
   const [backdropReady, setBackdropReady] = useState(false)
   const [playersOpen, setPlayersOpen] = useState(false)
-  const [shareNotice, setShareNotice] = useState('')
+  const [shareResult, setShareResult] = useState<Awaited<ReturnType<typeof shareBetrayals>>>()
+  const sharing = useRef(false)
   const [opening, setOpening] = useState(() => !!profiles && !hasSeenOpening())
   const [candle, setCandle] = useState<'lit' | 'extinguishing' | 'out'>('lit')
   const seasonEntryTimer = useRef<number | null>(null)
@@ -152,24 +154,18 @@ export function BetrayalsHome({
   }
 
   async function shareGame() {
-    const data = {
-      title: t('The Big Eye: Betrayals'),
-      text: t('Enter the castle. Decide whom to trust.'),
-      url: window.location.href,
-    }
+    if (sharing.current) return
+    sharing.current = true
+    setShareResult(undefined)
     try {
-      if (navigator.share) {
-        await navigator.share(data)
-        setShareNotice('Share sheet opened.')
-      } else if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(data.url)
-        setShareNotice('Link copied.')
-      } else {
-        setShareNotice('Sharing is unavailable in this browser.')
-      }
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') return
-      setShareNotice('The link could not be shared.')
+      setShareResult(
+        await shareBetrayals(
+          t('The Big Eye: Betrayals'),
+          t('Enter the castle. Decide whom to trust.')
+        )
+      )
+    } finally {
+      sharing.current = false
     }
   }
 
@@ -314,20 +310,11 @@ export function BetrayalsHome({
               <button type="button" className="betrayals-home__link" onClick={setup.openAccount}>
                 {t('Account sign-in')}
               </button>
-            ) : (
-              <>
-                {onResumeLegacy && (
-                  <button type="button" className="betrayals-home__link" onClick={onResumeLegacy}>
-                    {t('Resume previous season')}
-                  </button>
-                )}
-                {seasonState === 'settled' && (
-                  <button type="button" className="betrayals-home__link" onClick={onReturnToSeason}>
-                    {t('View season result')}
-                  </button>
-                )}
-              </>
-            )}
+            ) : onResumeLegacy ? (
+              <button type="button" className="betrayals-home__link" onClick={onResumeLegacy}>
+                {t('Resume previous season')}
+              </button>
+            ) : null}
             <div className="betrayals-home__shortcuts">
               <BetrayalsUtilityChips
                 utilities={utilities}
@@ -336,9 +323,20 @@ export function BetrayalsHome({
                 onOpenPlayers={() => setPlayersOpen(true)}
                 onShare={() => void shareGame()}
               />
-              <span className="betrayals-home__share-status" role="status" aria-live="polite">
-                {t(shareNotice)}
+              <span className="betrayals-home__share-status" role="status">
+                {shareResult === 'opened' && t('Share sheet opened.')}
+                {shareResult === 'copied' && t('Link copied.')}
+                {shareResult === 'manual' && t('Copy this link to share the game.')}
               </span>
+              {shareResult === 'manual' && (
+                <input
+                  className="betrayals-home__share-link"
+                  aria-label={t('Game link')}
+                  value={BETRAYALS_SHARE_URL}
+                  readOnly
+                  onFocus={(event) => event.currentTarget.select()}
+                />
+              )}
             </div>
           </form>
         </div>
