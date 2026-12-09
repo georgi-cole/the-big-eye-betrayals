@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { eligibleChallengeGames } from '../../src/betrayals/challengeRotation'
+import { getAllGames } from '../../src/minigames/registryBase'
 import type { Run } from '../../src/betrayals/run'
 import { readDurableItem, writeDurableItem } from './support/test'
 
@@ -72,7 +72,7 @@ async function startWallChallenge(page: Page) {
     phase: 'immunity',
     dayFlow: { day: 4, castleDay: true },
   }
-  run.challengeHistory = eligibleChallengeGames(run)
+  run.challengeHistory = getAllGames()
     .map(({ key }) => key)
     .filter((key) => key !== 'holdWall')
   await writeDurableItem(page, saveKey, JSON.stringify(run))
