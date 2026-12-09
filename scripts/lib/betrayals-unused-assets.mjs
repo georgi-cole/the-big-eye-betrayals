@@ -11,6 +11,8 @@ const originalOnlyDirectories = [
   'minigames/twin-remastered/',
 ]
 
+const streamedDirectories = ['assets/betrayals/finale-film/', 'assets/betrayals/role-cinematics/']
+
 const excludedFiles = new Set([
   // The original castle-tour composition is only used to render Remotion previews.
   'assets/betrayals/season-intro/opening-score.mp3',
@@ -43,7 +45,7 @@ function isWithin(parent, child) {
 export async function excludeBetrayalsUnusedAssets(
   root,
   outputDirectory,
-  { excludeFinaleFilm = false } = {}
+  { excludeStreamedMedia = false } = {}
 ) {
   const project = await realpath(root)
   const source = await realpath(path.join(project, 'public'))
@@ -71,7 +73,9 @@ export async function excludeBetrayalsUnusedAssets(
     if (
       !excludedFiles.has(relative) &&
       !originalOnlyDirectories.some((prefix) => relative.startsWith(prefix)) &&
-      !(excludeFinaleFilm && relative.startsWith('assets/betrayals/finale-film/')) &&
+      !(
+        excludeStreamedMedia && streamedDirectories.some((prefix) => relative.startsWith(prefix))
+      ) &&
       !originalOnlyCeremonyPose.test(relative)
     ) {
       continue

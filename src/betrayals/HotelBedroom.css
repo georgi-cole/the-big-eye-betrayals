@@ -1,0 +1,384 @@
+.betrayals-hotel__camera {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #100e10;
+  animation: betrayals-hotel-cut 600ms ease-out both;
+}
+
+.betrayals-hotel__camera > .betrayals-cine__backdrop {
+  object-position: center 43%;
+  animation: betrayals-hotel-push 5.8s cubic-bezier(0.22, 0.55, 0.3, 1) both;
+  transform-origin: 50% 44%;
+}
+
+.betrayals-hotel__camera::after {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(0deg, #090a0e 0%, #090a0eca 12%, transparent 35%),
+    linear-gradient(180deg, #0a0b0f6b 0%, transparent 22%);
+  content: '';
+}
+
+.betrayals-hotel__camera[data-shot='1'] > .betrayals-cine__backdrop {
+  object-position: 30% 47%;
+  transform-origin: 36% 43%;
+}
+
+.betrayals-hotel__bedroom {
+  position: absolute;
+  top: 18%;
+  left: 30%;
+  width: max(100cqw, calc(100cqh * 850 / 1133));
+  aspect-ratio: 850 / 1133;
+  translate: -30% -18%;
+  transform-origin: 36% 43%;
+  --curtain-start: -4%;
+  --curtain-left: 14%;
+  --curtain-right: 60%;
+  --curtain-width: 25%;
+  --curtain-height: 61%;
+  --curtain-opacity: 0.83;
+  --curtain-wind: 1.4deg;
+  --curtain-cycle: 5.6s;
+  --room-track-x: -1.6%;
+  --room-track-y: -0.7%;
+  --room-moon: 50% 63%;
+  --room-lamp: 2% 47%;
+  --room-shade: 73% 62%;
+  --room-blue: #83b4f034;
+}
+
+.betrayals-hotel__bedroom[data-motion='on'] {
+  animation: betrayals-hotel-room-track 5.8s cubic-bezier(0.2, 0.54, 0.3, 1) both;
+}
+
+.betrayals-hotel__bedroom[data-weather='mist'] {
+  --curtain-wind: 0.65deg;
+  --curtain-cycle: 7.2s;
+  --room-blue: #b6cadd26;
+}
+
+.betrayals-hotel__bedroom[data-weather='snow'] {
+  --curtain-wind: 2.7deg;
+  --curtain-cycle: 4.7s;
+  --room-blue: #b2d8fa42;
+}
+
+.betrayals-hotel__bedroom[data-weather='rain'] {
+  --curtain-wind: 4.6deg;
+  --curtain-cycle: 3.8s;
+  --room-blue: #80aaf643;
+}
+
+.betrayals-hotel__bedroom[data-sky='storm'] {
+  --curtain-wind: 6.4deg;
+  --curtain-cycle: 3.3s;
+  --room-blue: #a5bff45c;
+}
+
+.betrayals-hotel__bedroom-plate {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+}
+
+.betrayals-hotel__curtain {
+  position: absolute;
+  top: var(--curtain-start);
+  width: var(--curtain-width);
+  height: var(--curtain-height);
+  object-fit: fill;
+  opacity: var(--curtain-opacity);
+  filter: brightness(0.61) saturate(1.42);
+  transform-origin: 50% 0;
+  pointer-events: none;
+  user-select: none;
+}
+
+.betrayals-hotel__bedroom[data-motion='on'] .betrayals-hotel__curtain {
+  animation: betrayals-hotel-curtain-wind var(--curtain-cycle) linear infinite;
+}
+
+.betrayals-hotel__curtain[data-curtain-side='left'] {
+  left: var(--curtain-left);
+  height: var(--curtain-left-height, var(--curtain-height));
+  --curtain-lean: calc(-1 * var(--curtain-wind));
+}
+
+.betrayals-hotel__curtain[data-curtain-side='right'] {
+  left: var(--curtain-right);
+  --curtain-lean: var(--curtain-wind);
+}
+
+.betrayals-hotel__bedroom[data-motion='on'] .betrayals-hotel__curtain[data-curtain-side='right'] {
+  animation-delay: -1.05s;
+}
+
+.betrayals-hotel__window {
+  position: absolute;
+  inset: 3% 26% 47% 25%;
+  clip-path: polygon(
+    0 100%,
+    0 46%,
+    9% 28%,
+    22% 15%,
+    39% 5%,
+    49% 0,
+    63% 7%,
+    80% 19%,
+    93% 36%,
+    100% 51%,
+    100% 100%
+  );
+}
+
+.betrayals-hotel__bedroom[data-angle] {
+  width: max(100cqw, calc(100cqh * 510 / 766));
+  aspect-ratio: 510 / 766;
+}
+
+.betrayals-hotel__bedroom[data-angle='footboard'] {
+  --curtain-left: 33%;
+  --curtain-right: 86%;
+  --curtain-height: 57%;
+  --curtain-width: 28%;
+  --room-track-x: 1.2%;
+  --room-track-y: -0.7%;
+  --room-moon: 76% 57%;
+  --room-lamp: 13% 34%;
+}
+
+.betrayals-hotel__bedroom[data-angle='bedside'] {
+  --curtain-left: -13%;
+  --curtain-right: 37%;
+  --curtain-height: 58%;
+  --curtain-width: 29%;
+  --room-track-x: -1.4%;
+  --room-track-y: 0.3%;
+  --room-moon: 32% 61%;
+  --room-lamp: 90% 39%;
+  --room-shade: 36% 63%;
+}
+
+.betrayals-hotel__bedroom[data-angle='overhead'] {
+  --curtain-left: 36%;
+  --curtain-right: 71.5%;
+  --curtain-height: 47%;
+  --curtain-left-height: 43%;
+  --curtain-width: 24%;
+  --room-track-x: 0.65%;
+  --room-track-y: 1.3%;
+  --room-moon: 64% 57%;
+  --room-lamp: 22% 37%;
+}
+
+.betrayals-hotel__bedroom[data-angle='footboard'] .betrayals-hotel__window {
+  inset: 7% 3% 47% 56%;
+}
+
+.betrayals-hotel__bedroom[data-angle='bedside'] .betrayals-hotel__window {
+  inset: 5% 50% 45% 5%;
+}
+
+.betrayals-hotel__bedroom[data-angle='overhead'] .betrayals-hotel__window {
+  inset: 3% 16% 58% 47%;
+  clip-path: polygon(0 83%, 5% 34%, 20% 19%, 48% 0, 68% 7%, 89% 23%, 100% 48%, 91% 100%);
+}
+
+.betrayals-hotel__bedroom[data-angle='pillow'] {
+  left: 21%;
+  translate: -21% -18%;
+  transform-origin: 64% 57%;
+  --curtain-right: 13.5%;
+  --curtain-height: 47%;
+  --curtain-width: 27%;
+  --room-track-x: -0.65%;
+  --room-track-y: -0.85%;
+  --room-moon: 26% 57%;
+  --room-lamp: 68% 28%;
+  --room-shade: 41% 71%;
+}
+
+.betrayals-hotel__bedroom[data-angle='pillow'] .betrayals-hotel__window {
+  inset: 0 70% 55% 0;
+  clip-path: polygon(0 0, 57% 0, 76% 13%, 91% 27%, 96% 47%, 100% 100%, 0 100%);
+}
+
+.betrayals-hotel__bedroom[data-weather='mist'] .betrayals-hotel__window {
+  background: linear-gradient(0deg, #b3c5d84d, transparent 72%);
+}
+
+.betrayals-hotel__bedroom[data-weather='snow'] .betrayals-hotel__window {
+  background: linear-gradient(0deg, #c1e5ff2e, transparent 68%);
+}
+
+.betrayals-hotel__room-light,
+.betrayals-hotel__room-light::before,
+.betrayals-hotel__room-light::after,
+.betrayals-hotel__room-shadow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.betrayals-hotel__room-light::before,
+.betrayals-hotel__room-light::after {
+  content: '';
+}
+
+.betrayals-hotel__room-light::before {
+  background: radial-gradient(
+    ellipse 42% 31% at var(--room-moon),
+    var(--room-blue),
+    transparent 78%
+  );
+  opacity: 0.75;
+}
+
+.betrayals-hotel__room-light::after {
+  background: radial-gradient(ellipse 24% 31% at var(--room-lamp), #e2a35c2e, transparent 82%);
+  opacity: 0.64;
+}
+
+.betrayals-hotel__room-shadow {
+  background:
+    radial-gradient(
+      ellipse 68% 67% at var(--room-shade),
+      transparent 31%,
+      #06090f2e 79%,
+      #03050966
+    ),
+    linear-gradient(168deg, transparent 48%, #080c1700 56%, #0509114d 94%);
+  opacity: 0.67;
+}
+
+.betrayals-hotel__bedroom[data-motion='on'] .betrayals-hotel__room-light::before {
+  animation: betrayals-hotel-cloud-light 5.8s ease-in-out infinite;
+}
+
+.betrayals-hotel__bedroom[data-motion='on'][data-sky='storm'] .betrayals-hotel__room-light::before {
+  animation-name: betrayals-hotel-storm-light;
+}
+
+.betrayals-hotel__bedroom[data-motion='on'] .betrayals-hotel__room-light::after {
+  animation: betrayals-hotel-lamp 2.45s ease-in-out infinite;
+}
+
+.betrayals-hotel__bedroom[data-motion='on'] .betrayals-hotel__room-shadow {
+  animation: betrayals-hotel-shadow 5.8s ease-in-out infinite;
+}
+
+@keyframes betrayals-hotel-room-track {
+  from {
+    transform: translate3d(0, 0, 0) scale(1.025);
+  }
+  to {
+    transform: translate3d(var(--room-track-x), var(--room-track-y), 0) scale(1.095);
+  }
+}
+
+@keyframes betrayals-hotel-curtain-wind {
+  0%,
+  100% {
+    transform: skewX(0) scaleY(1);
+    animation-timing-function: ease-out;
+  }
+  31% {
+    transform: skewX(var(--curtain-lean)) scaleY(0.988);
+    animation-timing-function: ease-in-out;
+  }
+  56% {
+    transform: skewX(calc(var(--curtain-lean) * 0.26)) scaleY(0.997);
+    animation-timing-function: ease-out;
+  }
+  72% {
+    transform: skewX(calc(var(--curtain-lean) * 0.54)) scaleY(0.992);
+    animation-timing-function: ease-in-out;
+  }
+}
+
+@keyframes betrayals-hotel-cloud-light {
+  0%,
+  100% {
+    opacity: 0.74;
+  }
+  42% {
+    opacity: 0.4;
+    transform: translateX(-1.5%);
+  }
+  73% {
+    opacity: 0.89;
+  }
+}
+
+@keyframes betrayals-hotel-storm-light {
+  0%,
+  100% {
+    opacity: 0.5;
+  }
+  18% {
+    opacity: 0.4;
+  }
+  34% {
+    opacity: 0.93;
+    transform: translateX(1.7%);
+  }
+  52% {
+    opacity: 0.51;
+  }
+}
+
+@keyframes betrayals-hotel-lamp {
+  0%,
+  100% {
+    opacity: 0.6;
+  }
+  22% {
+    opacity: 0.8;
+  }
+  38% {
+    opacity: 0.52;
+  }
+  71% {
+    opacity: 0.73;
+    transform: translateY(-0.7%);
+  }
+}
+
+@keyframes betrayals-hotel-shadow {
+  0%,
+  100% {
+    opacity: 0.66;
+    transform: scale(1.025);
+  }
+  44% {
+    opacity: 0.89;
+    transform: translateX(1.4%) scale(1.055);
+  }
+  73% {
+    opacity: 0.55;
+    transform: translateX(-1%) scale(1.04);
+  }
+}
+
+@keyframes betrayals-hotel-cut {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes betrayals-hotel-push {
+  from {
+    scale: 1;
+  }
+  to {
+    scale: 1.06;
+  }
+}

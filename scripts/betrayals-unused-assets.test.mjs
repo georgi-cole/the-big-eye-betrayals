@@ -44,6 +44,7 @@ test('Betrayals packaging prunes legacy media and preserves shared gameplay medi
     'assets/betrayals/finale-film/v1/shots/pax.jpg',
     'assets/betrayals/finale-film/v1/shots/player-pov.jpg',
     'assets/betrayals/finale-film/v1/player-goblet.webp',
+    'assets/betrayals/role-cinematics/v1/witch-candle.webp',
   ]
   for (const file of [...removed, ...retained, ...streamed]) {
     const target = path.join(source, file)
@@ -66,7 +67,9 @@ test('Betrayals packaging prunes legacy media and preserves shared gameplay medi
   }
   const native = path.join(root, 'dist-native')
   await cp(source, native, { recursive: true })
-  const nativeAudit = await excludeBetrayalsUnusedAssets(root, native, { excludeFinaleFilm: true })
+  const nativeAudit = await excludeBetrayalsUnusedAssets(root, native, {
+    excludeStreamedMedia: true,
+  })
   assert.deepEqual(nativeAudit.excludedPaths.sort(), [...removed, ...streamed].sort())
   for (const file of streamed) {
     assert.equal(await readFile(path.join(source, file), 'utf8'), file)

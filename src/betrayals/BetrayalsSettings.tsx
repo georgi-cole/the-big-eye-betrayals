@@ -180,6 +180,16 @@ export default function BetrayalsSettings({
           />
         )}
       </section>
+      {commerce.dramaMode && (
+        <div className="betrayals-preference-group">
+          <PreferenceSwitch
+            name={t('Role cinematics')}
+            checked={preferences.roleCinematics}
+            onToggle={() => updatePreferences({ roleCinematics: !preferences.roleCinematics })}
+          />
+          <small>{t('Download role scenes as you play.')}</small>
+        </div>
+      )}
       <div className="betrayals-preference-group">
         <PreferenceSwitch
           name={t('Season tutorial')}
