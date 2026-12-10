@@ -67,6 +67,7 @@ type SceneKind =
   | 'shield'
   | 'shared-chain-results'
   | 'death-letter'
+  | 'great-hall-verdict'
   | 'recruitment-offer'
   | 'recruitment-answer'
   | 'round-table'
@@ -207,6 +208,10 @@ const direction: Record<SceneKind, { backdrop: string; beats: readonly SceneBeat
       { title: 'The Conclave’s letter', hold: 5000 },
       { title: 'Murdered at night', cue: 'impact' },
     ],
+  },
+  'great-hall-verdict': {
+    backdrop: chamber,
+    beats: [{ title: 'Murdered in the Great Hall', cue: 'impact' }],
   },
   'recruitment-offer': {
     backdrop: corridor,
@@ -508,6 +513,7 @@ function HotelCamera({
             src={reader}
             alt=""
             draggable={false}
+            style={cutout?.crop}
             onError={cutout ? () => setCutoutFailed(true) : undefined}
           />
         </div>
@@ -615,6 +621,8 @@ function Stage({
       return (
         beat === 5 && subject && <CinematicPortraitVerdict subject={subject} stamp="murdered" />
       )
+    case 'great-hall-verdict':
+      return subject && <CinematicPortraitVerdict subject={subject} stamp="murdered" />
     case 'round-table':
       return (
         <RoundTableShot
@@ -736,6 +744,7 @@ export function CinematicScene({
   const arrival = arrivalBeats?.[beat]
   const revealedConclave = conclaveRevealed(conclaveCast ?? [], arrival?.visibleCount)
   const deathLetter = scene.kind === 'death-letter'
+  const hallVerdict = scene.kind === 'great-hall-verdict'
   const hotelSequence = deathLetter || Boolean(offer || deliveryBeats)
   const deliveryShot = deliveryBeats > 0 && beat < deliveryBeats
   const replyBeat = beat - deliveryBeats
@@ -771,8 +780,9 @@ export function CinematicScene({
   const revealRole =
     reveal && stageBeat === 1 && (!betrayal || betrayalPhase === 'verdict') ? scene.role : undefined
   const exitIdent = departure && stageBeat === 3
-  const showCaption = !departure || reveal
-  const showContinue = !finale && complete && !exitIdent && !timedScene && !recruitmentChoice
+  const showCaption = !hallVerdict && (!departure || reveal)
+  const showContinue =
+    !hallVerdict && !finale && complete && !exitIdent && !timedScene && !recruitmentChoice
   const showSkip = !finale && !exitIdent && (!complete || (timedScene && !motionReduced))
   const roleCue = betrayalsRoleRevealCue(
     scene.role === 'Loyal' ? 'loyal' : scene.role === 'Betrayer' ? 'betrayer' : null
@@ -876,7 +886,7 @@ export function CinematicScene({
     if (handoff) return
     const target = subject && getRosterSeat?.(subject.id)
     const card = dialog.current?.querySelector('.betrayals-cine__verdict')
-    if (motionReduced || !deathLetter || !target || !card) {
+    if (motionReduced || (!deathLetter && !hallVerdict) || !target || !card) {
       finish(motionReduced ? 'skipped' : 'played')
       return
     }
@@ -888,6 +898,13 @@ export function CinematicScene({
       setHandoff({ from, to, captionHeight })
     } else finish()
   }
+
+  const landVerdict = useEffectEvent(continueScene)
+  useEffect(() => {
+    if (!hallVerdict) return
+    const timer = window.setTimeout(landVerdict, motionReduced ? 1700 : 1400)
+    return () => window.clearTimeout(timer)
+  }, [hallVerdict, motionReduced, scene.id])
 
   useEffect(() => {
     if (!handoff) return
@@ -974,6 +991,7 @@ export function CinematicScene({
       !complete ||
       finale ||
       offer ||
+      hallVerdict ||
       (!timedScene && (!autoAdvance || motionReduced || departure))
     )
       return
@@ -1000,6 +1018,7 @@ export function CinematicScene({
     conclaveArrival,
     departure,
     finale,
+    hallVerdict,
     motionReduced,
     offer,
     scene.kind,
@@ -1057,7 +1076,7 @@ export function CinematicScene({
       ref={dialog}
       className="betrayals-cine"
       aria-labelledby={showCaption ? titleId : undefined}
-      aria-label={showCaption ? undefined : t('The Big Eye')}
+      aria-label={showCaption ? undefined : t(hallVerdict ? current.title : 'The Big Eye')}
       data-scene={scene.kind}
       data-recruitment-kind={scene.recruitment?.kind}
       data-recruitment-choice={recruitmentChoice || undefined}

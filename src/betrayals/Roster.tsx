@@ -79,7 +79,13 @@ export function Roster({
         const knownBetrayer = !cause && view.knownConclaveBetrayerIds.includes(seat.id)
         const sigilRole = confirmedRole ?? (knownBetrayer ? 'betrayer' : undefined)
         const roleLabel = sigilRole && (sigilRole === 'betrayer' ? 'Betrayer' : 'Loyal')
-        const exitLabel = cause && (cause === 'banished' ? 'Banished' : 'Eliminated at Night')
+        const exitLabel =
+          cause &&
+          (cause === 'banished'
+            ? 'Banished'
+            : cause === 'plain-sight'
+              ? 'Murdered in the Great Hall'
+              : 'Eliminated at Night')
         const status = [
           tied && 'Tied in the runoff',
           seat.fullImmunity && 'Full Immunity',
@@ -193,7 +199,7 @@ export function Roster({
                     data-seal={cause}
                     title={exitLabel ? t(exitLabel) : undefined}
                   >
-                    <CastSigil kind={cause === 'ultimatum' ? 'night' : cause} />
+                    <CastSigil kind={cause === 'banished' ? cause : 'night'} />
                   </span>
                 )}
                 <span className={houseguestGridStyles.nameOverlay}>{seat.name}</span>

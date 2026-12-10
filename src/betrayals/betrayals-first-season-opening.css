@@ -1,0 +1,522 @@
+.betrayals-welcome {
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 38rem, calc(100dvh * 0.73));
+  height: 100dvh;
+  margin-inline: auto;
+  overflow: hidden;
+  color: #fff1df;
+  background: #100d0d;
+}
+
+.betrayals-welcome__heading {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.betrayals-welcome[data-opening-beat='blackout'] {
+  background: #000;
+}
+
+.betrayals-welcome__shot,
+.betrayals-welcome__camera,
+.betrayals-welcome__image,
+.betrayals-welcome__exposure,
+.betrayals-welcome__reflections,
+.betrayals-welcome__lighting,
+.betrayals-welcome__shadow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.betrayals-welcome__shot {
+  z-index: -1;
+  overflow: hidden;
+  container-type: size;
+}
+
+.betrayals-welcome__camera {
+  translate: var(--hall-slide, 0) var(--hall-rise, 0);
+  scale: var(--hall-zoom, 1.03);
+  transform-origin: var(--hall-focus, 50% 52%);
+}
+
+.betrayals-welcome__plate {
+  position: absolute;
+  top: 51%;
+  left: 50%;
+  width: max(100cqw, calc(100cqh * 0.563));
+  height: max(100cqh, calc(100cqw / 0.563));
+  translate: -50% -51%;
+}
+
+.betrayals-welcome__image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 51%;
+}
+
+.betrayals-welcome[data-motion='on'] .betrayals-welcome__camera {
+  transition:
+    scale 1450ms cubic-bezier(0.19, 0.72, 0.42, 1),
+    translate 1450ms ease-out,
+    transform-origin 1000ms ease-out;
+}
+
+.betrayals-welcome[data-camera='doorway'] {
+  --hall-zoom: 1.11;
+  --hall-rise: 1.8%;
+}
+
+.betrayals-welcome[data-camera='arrival'] {
+  --hall-focus: 50% 62%;
+}
+
+.betrayals-welcome[data-motion='on'][data-camera='arrival'] .betrayals-welcome__camera {
+  animation: betrayals-hall-approach 1250ms ease-out both;
+}
+
+.betrayals-welcome[data-picture='nova'] {
+  --hall-focus: 44% 47%;
+  --hall-zoom: 1.08;
+}
+
+.betrayals-welcome[data-picture='ivy'] {
+  --hall-focus: 64% 48%;
+  --hall-zoom: 1.06;
+}
+
+.betrayals-welcome[data-motion='on'][data-opening-beat='greeting']:is(
+    [data-picture='nova'],
+    [data-picture='ivy']
+  )
+  .betrayals-welcome__plate {
+  animation: betrayals-hall-portrait 2700ms ease-out both;
+}
+
+.betrayals-welcome[data-picture='shock'][data-camera='kian'] {
+  --hall-zoom: 1.2;
+  --hall-focus: 32% 46%;
+  --hall-slide: 3.5%;
+}
+
+.betrayals-welcome[data-picture='shock'][data-camera='nova'] {
+  --hall-zoom: 1.22;
+  --hall-focus: 70% 46%;
+  --hall-slide: -2.5%;
+}
+
+.betrayals-welcome[data-camera='chair'] {
+  --hall-zoom: 1.24;
+  --hall-focus: 66% 64%;
+  --hall-rise: -1.5%;
+}
+
+.betrayals-welcome[data-camera='mirror'] {
+  --hall-zoom: 1.53;
+  --hall-focus: 50% 34%;
+}
+
+.betrayals-welcome__lighting {
+  background: linear-gradient(0deg, #0d090be3, transparent 30%, transparent 83%, #0d090b5e);
+}
+
+.betrayals-welcome__exposure {
+  background-position: center 51%;
+  background-size: cover;
+}
+
+.betrayals-welcome[data-light='falter'] .betrayals-welcome__image {
+  filter: brightness(0.2) saturate(0.62);
+}
+
+.betrayals-welcome[data-motion='on'][data-light='falter'] .betrayals-welcome__image {
+  animation: betrayals-hall-falter 840ms ease-in-out both;
+}
+
+.betrayals-welcome[data-motion='on'][data-picture='aisle'] .betrayals-welcome__camera {
+  animation: betrayals-hall-turn 2240ms cubic-bezier(0.09, 0.69, 0.24, 1) both;
+}
+
+.betrayals-welcome__shadow {
+  inset: 4% 0 14%;
+  overflow: hidden;
+  mask-image: linear-gradient(180deg, transparent 1%, #000 19% 73%, transparent 95%);
+}
+
+.betrayals-welcome__projection {
+  position: absolute;
+  inset: -10% auto -18% -72%;
+  width: 75%;
+  filter: blur(clamp(3px, 1.15cqw, 8px));
+  animation: betrayals-hall-shadow 2200ms cubic-bezier(0.35, 0.15, 0.45, 1) both;
+}
+
+/* Stretch the shadow across the wall and let it taper into the floor. */
+.betrayals-welcome__projection::after {
+  position: absolute;
+  inset: 0;
+  background: #040307;
+  clip-path: polygon(
+    4% 100%,
+    12% 87%,
+    15% 74%,
+    27% 66%,
+    42% 60%,
+    51% 49%,
+    51% 42%,
+    48% 36%,
+    49% 28%,
+    55% 22%,
+    62% 20%,
+    67% 23%,
+    71% 28%,
+    72% 33%,
+    77% 38%,
+    75% 41%,
+    72% 42%,
+    71% 49%,
+    67% 54%,
+    68% 58%,
+    79% 63%,
+    88% 71%,
+    94% 84%,
+    100% 100%
+  );
+  content: '';
+}
+
+.betrayals-welcome[data-light='returning'] .betrayals-welcome__exposure {
+  filter: saturate(0.62);
+  mask-image: radial-gradient(ellipse at 89% 72%, #000 7%, #000a 42%, transparent 75%);
+  mask-position: right bottom;
+  mask-repeat: no-repeat;
+  opacity: 0;
+}
+
+.betrayals-welcome[data-motion='on'][data-light='returning'] .betrayals-welcome__image {
+  animation: betrayals-hall-return 2280ms ease-in-out both;
+}
+
+.betrayals-welcome[data-motion='on'][data-light='returning'] .betrayals-welcome__exposure {
+  animation: betrayals-hall-floor-spill 2090ms ease-in-out both;
+}
+
+.betrayals-welcome[data-motion='on'][data-light='returning'] .betrayals-welcome__camera {
+  animation: betrayals-hall-look-down 2150ms cubic-bezier(0.18, 0.75, 0.34, 1) both;
+}
+
+.betrayals-welcome__reflections {
+  opacity: 0;
+  mix-blend-mode: screen;
+  animation: betrayals-hall-firelight 3.6s ease-in-out infinite;
+}
+
+.betrayals-welcome__image[data-fallback]
+  ~ :is(.betrayals-welcome__reflections, .betrayals-welcome__exposure) {
+  display: none;
+}
+
+.betrayals-welcome[data-picture='cast'] .betrayals-welcome__reflections {
+  background:
+    radial-gradient(ellipse 4% 5% at 15.5% 78%, #ffd5975c, transparent 100%),
+    radial-gradient(ellipse 11% 9% at 30% 35%, #f7a04835, transparent 100%),
+    radial-gradient(ellipse 20% 14% at 17% 56%, #f9b06220, transparent 100%);
+}
+
+.betrayals-welcome[data-picture='nova'] .betrayals-welcome__reflections {
+  background:
+    radial-gradient(ellipse 4% 5% at 17% 20%, #ffbc7575, transparent 100%),
+    radial-gradient(ellipse 0.6% 0.5% at 37.4% 31.2%, #ffe6bc78, transparent 100%),
+    radial-gradient(ellipse 0.6% 0.5% at 50.1% 29%, #ffe6bc64, transparent 100%);
+}
+
+.betrayals-welcome[data-picture='ivy'] .betrayals-welcome__reflections {
+  background:
+    radial-gradient(ellipse 24% 14% at 35% 60%, #ffb26745, transparent 100%),
+    radial-gradient(ellipse 9% 8% at 14% 82%, #ffc78765, transparent 100%);
+}
+
+.betrayals-welcome:is([data-picture='aside'], [data-picture='shock'])
+  .betrayals-welcome__reflections {
+  background:
+    radial-gradient(ellipse 26% 15% at 35% 48%, #ffbf7133, transparent 100%),
+    radial-gradient(ellipse 23% 10% at 66% 40%, #ffc68124, transparent 100%),
+    radial-gradient(ellipse 10% 8% at 16% 76%, #ffc0784d, transparent 100%);
+}
+
+.betrayals-welcome[data-picture='shock'] .betrayals-welcome__reflections {
+  background:
+    radial-gradient(ellipse 0.6% 0.5% at 27.4% 28.5%, #ffe6bcaa, transparent 100%),
+    radial-gradient(ellipse 0.6% 0.5% at 36.1% 29%, #ffe6bc7e, transparent 100%),
+    radial-gradient(ellipse 0.7% 0.5% at 65.8% 36.7%, #ffe6bcaa, transparent 100%),
+    radial-gradient(ellipse 0.7% 0.5% at 75.5% 35.6%, #ffe6bc85, transparent 100%),
+    radial-gradient(ellipse 13% 11% at 43% 29%, #ffb77441, transparent 100%),
+    radial-gradient(ellipse 12% 9% at 6% 78%, #ffb65d58, transparent 100%);
+}
+
+.betrayals-welcome > .betrayals-skip-button {
+  position: absolute;
+  z-index: 1;
+  top: max(0.65rem, calc(env(safe-area-inset-top) + 0.35rem));
+  right: max(0.65rem, calc(env(safe-area-inset-right) + 0.35rem));
+}
+
+.betrayals-welcome__subtitles {
+  position: absolute;
+  inset: auto max(0.9rem, env(safe-area-inset-right))
+    max(2rem, calc(env(safe-area-inset-bottom) + 1.2rem)) max(0.9rem, env(safe-area-inset-left));
+  text-align: center;
+  pointer-events: none;
+}
+
+.betrayals-welcome__subtitles p {
+  width: fit-content;
+  max-width: 31rem;
+  margin: 0 auto;
+  padding: 0.5rem 0.85rem 0.62rem;
+  background: #100b10cf;
+  color: #fff4e5;
+  border-radius: 0.35rem;
+  font: 500 clamp(0.94rem, 3.8vw, 1.16rem)/1.32 var(--font-body, system-ui);
+  text-shadow: 0 1px 5px #000;
+  text-wrap: pretty;
+  animation: betrayals-hall-cut 220ms ease-out both;
+}
+
+.betrayals-welcome__subtitles strong {
+  display: block;
+  margin-bottom: 0.12rem;
+  color: #ebc094;
+  font-size: 0.73em;
+  font-weight: 750;
+}
+
+.betrayals-welcome__subtitles .betrayals-welcome__sound-caption {
+  color: #e8cfb4;
+  font-style: italic;
+}
+
+.betrayals-welcome__incoming {
+  color-scheme: dark;
+  --color-card: #1c1916;
+  --color-card-2: #26201a;
+  --color-accent: #d5aa7e;
+  position: absolute;
+  inset: auto max(0.65rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom))
+    max(0.65rem, env(safe-area-inset-left));
+  max-width: 25rem;
+  max-height: 53dvh;
+  margin-inline: auto;
+  padding: 0.18rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-shadow: 0 14px 45px #0e0808be;
+  animation: betrayals-hall-card 260ms ease-out both;
+}
+
+.betrayals-welcome__incoming .inbox-item {
+  margin: 0;
+}
+
+.betrayals-welcome__replies {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.betrayals-welcome__replies .inbox-action {
+  min-width: 0;
+  white-space: normal;
+  text-wrap: balance;
+}
+
+@keyframes betrayals-hall-cut {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes betrayals-hall-approach {
+  from {
+    transform: translateY(0.8%) scale(1);
+  }
+  to {
+    transform: translateY(-0.2%) scale(1.045);
+  }
+}
+
+@keyframes betrayals-hall-portrait {
+  from {
+    scale: 1;
+  }
+  to {
+    scale: 1.045;
+  }
+}
+
+@keyframes betrayals-hall-falter {
+  0%,
+  18% {
+    filter: brightness(1) saturate(1);
+  }
+  39% {
+    filter: brightness(0.68) saturate(0.86);
+  }
+  58% {
+    filter: brightness(0.4) saturate(0.76);
+  }
+  86%,
+  100% {
+    filter: brightness(0) saturate(0.58);
+  }
+}
+
+@keyframes betrayals-hall-return {
+  0%,
+  20% {
+    filter: brightness(0.22) saturate(0.51);
+  }
+  47% {
+    filter: brightness(0.39) saturate(0.61);
+  }
+  79% {
+    filter: brightness(0.94) saturate(0.98);
+  }
+  100% {
+    filter: brightness(1) saturate(1);
+  }
+}
+
+@keyframes betrayals-hall-floor-spill {
+  0% {
+    opacity: 0;
+    mask-size: 47% 54%;
+  }
+  49% {
+    opacity: 1;
+    mask-size: 100% 100%;
+  }
+  100% {
+    opacity: 0;
+    mask-size: 100% 100%;
+  }
+}
+
+@keyframes betrayals-hall-turn {
+  from {
+    transform: translateX(3.1%) scale(1.09);
+  }
+  to {
+    transform: translateX(-0.55%) scale(1.035);
+  }
+}
+
+@keyframes betrayals-hall-look-down {
+  from {
+    transform: translateY(3%) scale(1.06);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes betrayals-hall-firelight {
+  0%,
+  100% {
+    opacity: 0.58;
+  }
+  14% {
+    opacity: 0.9;
+  }
+  28% {
+    opacity: 0.49;
+  }
+  52% {
+    opacity: 1;
+  }
+  69% {
+    opacity: 0.68;
+  }
+  83% {
+    opacity: 0.81;
+  }
+}
+
+@keyframes betrayals-hall-shadow {
+  0% {
+    opacity: 0;
+    transform: translateX(18%) skewX(-23deg) scale(0.7, 0.83);
+  }
+  28% {
+    opacity: 0.85;
+    transform: translateX(67%) skewX(-13deg) scale(0.92, 0.98);
+  }
+  57% {
+    opacity: 0.98;
+    transform: translateX(119%) skewX(-2deg) scale(1.04, 1.08);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(220%) skewX(12deg) scale(1.32, 1.2);
+  }
+}
+
+@keyframes betrayals-hall-card {
+  from {
+    opacity: 0;
+    transform: translateY(0.65rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.betrayals-welcome[data-motion='off']
+  :is(
+    .betrayals-welcome__camera,
+    .betrayals-welcome__plate,
+    .betrayals-welcome__incoming,
+    .betrayals-welcome__subtitles p
+  ) {
+  animation: none;
+  transition: none;
+}
+
+.betrayals-welcome-guide {
+  margin: 0.25rem 0 0;
+  color: inherit;
+  font-size: 0.88em;
+  line-height: 1.4;
+}
+
+.betrayals-welcome-save {
+  position: fixed;
+  z-index: 10;
+  inset: auto 0.75rem max(0.75rem, env(safe-area-inset-bottom));
+  width: fit-content;
+  max-width: calc(100% - 1.5rem);
+  margin-inline: auto;
+  padding: 0.65rem 0.8rem;
+  color: #f5e6d3;
+  text-align: center;
+  background: #201918;
+  border: 1px solid #ad8b62;
+  border-radius: 0.55rem;
+}
+
+.betrayals-welcome-offer .betrayals-ceremony-action--secondary {
+  min-height: 2.75rem;
+  font-size: 1rem;
+}

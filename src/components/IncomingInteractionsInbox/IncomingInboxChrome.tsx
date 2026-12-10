@@ -87,3 +87,19 @@ export function IncomingInboxCardHeader({
     </div>
   )
 }
+
+export function IncomingInboxReply({
+  tone,
+  children,
+  onClick,
+}: {
+  tone: 'positive' | 'neutral' | 'dismiss'
+  children: ReactNode
+  onClick: () => void
+}) {
+  return (
+    <button type="button" className={`inbox-action inbox-action--${tone}`} onClick={onClick}>
+      {children}
+    </button>
+  )
+}

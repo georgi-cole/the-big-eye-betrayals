@@ -82,7 +82,7 @@ export function RoundTableShot({
               data-portrait={!cutout || undefined}
               style={{ left: anchor.x * 100 + '%', top: anchor.top * 100 + '%' }}
             >
-              <img src={src} alt="" draggable={false} />
+              <img src={src} alt="" draggable={false} style={cutout?.crop} />
             </div>
           )
         })}

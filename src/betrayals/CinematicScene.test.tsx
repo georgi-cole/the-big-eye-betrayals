@@ -56,6 +56,22 @@ describe('Betrayals cinematic scenes', () => {
     vi.restoreAllMocks()
   })
 
+  it('uses the canonical Kian artwork in the Round Table composition', () => {
+    const kian = BETRAYALS_AI_POOL.find(({ id }) => id === 'kian')!
+    const { container } = render(
+      <CinematicScene
+        scene={{ id: 'kian-table', kind: 'round-table', cast: [known, kian] }}
+        onComplete={vi.fn()}
+      />
+    )
+    const seat = container.querySelector('.round-table-shot__figure[data-guest="kian"]')
+    expect(seat).toHaveAttribute('data-cutout-crop', 'bust')
+    expect(seat?.querySelector('img')).toHaveAttribute(
+      'src',
+      expect.stringContaining('/ceremonies/characters/kian/ceremony-front.webp')
+    )
+  })
+
   it.each([true, false])('shows the recruiter an in-person response (accepted: %s)', (accepted) => {
     vi.useFakeTimers()
     const { container } = render(
@@ -863,6 +879,35 @@ describe('Betrayals cinematic scenes', () => {
     expect(screen.getByRole('dialog')).not.toHaveAttribute('data-fade-out')
     act(() => vi.advanceTimersByTime(0))
     expect(onComplete).toHaveBeenCalledWith('skipped')
+  })
+
+  it('automatically sends the Great Hall verdict to Ivy’s roster tile', () => {
+    vi.useFakeTimers()
+    const onComplete = vi.fn()
+    const seat = document.createElement('button')
+    vi.spyOn(seat, 'getBoundingClientRect').mockReturnValue(new DOMRect(28, 415, 68, 78))
+    const getRosterSeat = vi.fn(() => seat)
+    const subject = { ...known, id: 'ivy', name: 'Ivy' }
+    const { container } = render(
+      <CinematicScene
+        scene={{ id: 'great-hall-ivy', kind: 'great-hall-verdict', subject }}
+        getRosterSeat={getRosterSeat}
+        onComplete={onComplete}
+      />
+    )
+    expect(screen.getByRole('img', { name: 'Murdered' })).toBeVisible()
+    expect(screen.queryByRole('button')).toBeNull()
+    vi.spyOn(
+      container.querySelector('.betrayals-cine__verdict')!,
+      'getBoundingClientRect'
+    ).mockReturnValue(new DOMRect(80, 230, 180, 210))
+    act(() => vi.advanceTimersByTime(1400))
+    expect(getRosterSeat).toHaveBeenCalledExactlyOnceWith('ivy')
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-handoff')
+    expect(container.querySelector('.betrayals-cine__handoff')).toHaveStyle('--exit-to-x: 28px')
+    expect(onComplete).not.toHaveBeenCalled()
+    act(() => vi.advanceTimersByTime(1100))
+    expect(onComplete).toHaveBeenCalledExactlyOnceWith('played')
   })
 
   it('plays the hotel shots, opens the letter, then stamps the victim’s portrait', () => {

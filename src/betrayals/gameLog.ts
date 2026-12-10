@@ -20,9 +20,11 @@ function departure(seat: Run['seats'][number]): GameLogEntry[] {
       day: exit.day,
       kind: 'departure',
       text:
-        exit.cause !== 'banished'
-          ? `${seat.name} did not return at dawn.`
-          : `${seat.name} was banished.${exit.revealedRole ? ` Their role was revealed as ${role}.` : ''}`,
+        exit.cause === 'banished'
+          ? `${seat.name} was banished.${exit.revealedRole ? ` Their role was revealed as ${role}.` : ''}`
+          : exit.cause === 'plain-sight'
+            ? `${seat.name} was murdered in the Great Hall.`
+            : `${seat.name} did not return at dawn.`,
     },
   ]
 }

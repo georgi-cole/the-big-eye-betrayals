@@ -1,3 +1,4 @@
+import { openingNightProtected } from './firstSeasonOpening.ts'
 import { publicLoyalReturn } from './castleRoles.ts'
 import { getSocialPersonality } from '../social/socialPersonalityBank.ts'
 import { mulberry32 } from '../store/rng.ts'
@@ -83,7 +84,9 @@ function availableRecruitment(run: Run) {
         ? 'invitation'
         : undefined
   if (!kind) return
-  const targets = eligibleLoyals(run)
+  const targets = eligibleLoyals(run).filter(
+    (id) => kind !== 'ultimatum' || !openingNightProtected(run, id)
+  )
   if (targets.length) return { kind, actors, targets } as const
 }
 

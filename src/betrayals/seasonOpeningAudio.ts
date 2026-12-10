@@ -16,8 +16,8 @@ export function shouldUseCompactSeasonOpening(reducedMotion: boolean) {
   )
 }
 
-export function seasonOpeningCut(seasonNumber: number) {
-  return seasonNumber === 1 ? 'haunting' : 'short'
+export function seasonOpeningCut(seasonNumber: number, short = false) {
+  return seasonNumber === 1 && !short ? 'haunting' : 'short'
 }
 
 export function createSeasonOpeningAudio() {
@@ -70,10 +70,14 @@ export function createSeasonOpeningAudio() {
 
 export type SeasonOpeningAudio = ReturnType<typeof createSeasonOpeningAudio>
 
-export function prepareSeasonOpeningAudio(seasonNumber: number, reducedMotion: boolean) {
+export function prepareSeasonOpeningAudio(
+  seasonNumber: number,
+  reducedMotion: boolean,
+  short = false
+) {
   const audio = createSeasonOpeningAudio()
   audio.prime(
-    shouldUseCompactSeasonOpening(reducedMotion) ? 'compact' : seasonOpeningCut(seasonNumber)
+    shouldUseCompactSeasonOpening(reducedMotion) ? 'compact' : seasonOpeningCut(seasonNumber, short)
   )
   return audio
 }

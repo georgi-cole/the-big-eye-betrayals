@@ -387,6 +387,17 @@ function HandbookChapter({ chapter }: { chapter: (typeof chapters)[number]['key'
   return (
     <>
       <section className="betrayals-rules__section">
+        <h4>{t('Your first season')}</h4>
+        <p>
+          {t(
+            'In your first season, meet Kian, Nova and Ivy in the Great Hall after the season intro. After you receive your role, you can accept a personal pact with Kian, decline, or approach Nova before the first Immunity Challenge.'
+          )}
+        </p>
+        <p>
+          {t(
+            'Eligible signed-in players can claim Reality Mode and Drama Mode for their first season. The offer lasts for that season and requires no payment or automatic charge.'
+          )}
+        </p>
         <h4>{t('Breakfast to afternoon')}</h4>
         <p>
           {t(

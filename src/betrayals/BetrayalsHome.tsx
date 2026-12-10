@@ -12,6 +12,7 @@ import {
 import type { BetrayalsMilestones } from './BetrayalsAchievements'
 import { ObservatoryWindow } from './ObservatoryWindow'
 import { BetrayalsChristmasCandle, BetrayalsChristmasHat } from './BetrayalsChristmas'
+import { BetrayalsWelcomeOfferDialog } from './BetrayalsWelcomeOfferDialog'
 import { christmasCandleExitMs, useBetrayalsChristmas } from './useBetrayalsChristmas'
 import { useObservatorySky } from './observatoryWeather'
 import type { BetrayalsStoreFocus } from './betrayalsNavigation'
@@ -61,6 +62,12 @@ type HomeProps = {
   castleRolesPreview?: { value: CastleRolesPreview; onChange: (value: CastleRolesPreview) => void }
   seasonState?: 'active' | 'settled'
   onReplayTutorial: () => void
+  firstSeasonOffer?: {
+    signedIn?: boolean
+    status?: 'checking' | 'unavailable'
+    onDismiss: () => void
+    prepareStandardSeason: () => () => void
+  }
   prepareNewSeason: () => () => void
   onReturnToSeason: () => void
   onResumeLegacy?: () => void
@@ -78,6 +85,7 @@ export function BetrayalsHome({
   castleRolesPreview,
   seasonState,
   onReplayTutorial,
+  firstSeasonOffer,
   prepareNewSeason,
   onReturnToSeason,
   onResumeLegacy,
@@ -91,6 +99,7 @@ export function BetrayalsHome({
   const sharing = useRef(false)
   const [opening, setOpening] = useState(() => !!profiles && !hasSeenOpening())
   const [candle, setCandle] = useState<'lit' | 'extinguishing' | 'out'>('lit')
+  const [offerStep, setOfferStep] = useState<'offer' | 'confirm'>()
   const seasonEntryTimer = useRef<number | null>(null)
   const christmas = useBetrayalsChristmas()
   const systemReducedMotion = usePresentationReducedMotion()
@@ -123,6 +132,9 @@ export function BetrayalsHome({
   const player = profiles?.player
   const setup = profiles && !player?.portrait ? profiles : undefined
   const continuing = seasonState === 'active'
+  const offer = !setup && !continuing ? firstSeasonOffer : undefined
+  const dialogStep = offer && (offer.status ?? offerStep)
+  const waitingForAccount = offer && offer.signedIn === undefined
   const actionLabel = setup
     ? player
       ? 'Choose your look'
@@ -133,13 +145,21 @@ export function BetrayalsHome({
 
   function selectPrimaryAction(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (seasonEntryTimer.current !== null) return
+    if (seasonEntryTimer.current !== null || waitingForAccount || dialogStep) return
     if (setup) {
       setup.openDressingRoom()
       return
     }
 
-    const enterSeason = continuing ? onReturnToSeason : prepareNewSeason()
+    if (offer?.signedIn === false) {
+      setOfferStep('offer')
+      return
+    }
+    enterCastle(continuing ? onReturnToSeason : prepareNewSeason())
+  }
+
+  function enterCastle(enterSeason: () => void) {
+    if (seasonEntryTimer.current !== null) return
     if (!christmas || reducedMotion || candle === 'out') {
       enterSeason()
       return
@@ -183,6 +203,28 @@ export function BetrayalsHome({
       )}
       {playersOpen && (
         <HousematesBioCinematic variant="betrayals" onComplete={() => setPlayersOpen(false)} />
+      )}
+      {offer && dialogStep && profiles && (
+        <BetrayalsWelcomeOfferDialog
+          key={dialogStep}
+          step={dialogStep}
+          reducedMotion={reducedMotion}
+          onClose={() => {
+            setOfferStep(undefined)
+            offer.onDismiss()
+          }}
+          onSignIn={() => {
+            setOfferStep(undefined)
+            profiles.openAccount('welcome')
+          }}
+          onCancelOffer={() => setOfferStep('confirm')}
+          onRetry={() => enterCastle(prepareNewSeason())}
+          onStandard={() => {
+            setOfferStep(undefined)
+            offer.onDismiss()
+            enterCastle(offer.prepareStandardSeason())
+          }}
+        />
       )}
       <main
         className="betrayals-layout betrayals-home"
@@ -284,7 +326,9 @@ export function BetrayalsHome({
             <button
               type="submit"
               className="betrayals-ceremony-action--primary"
-              disabled={candle === 'extinguishing'}
+              disabled={
+                candle === 'extinguishing' || waitingForAccount || dialogStep === 'checking'
+              }
             >
               {t(actionLabel)}
             </button>
@@ -307,7 +351,11 @@ export function BetrayalsHome({
               ))}
             </div>
             {setup ? (
-              <button type="button" className="betrayals-home__link" onClick={setup.openAccount}>
+              <button
+                type="button"
+                className="betrayals-home__link"
+                onClick={() => setup.openAccount()}
+              >
                 {t('Account sign-in')}
               </button>
             ) : onResumeLegacy ? (

@@ -1,6 +1,11 @@
 import { BETRAYALS_RESOURCE_HELP } from '../socialResourcePresentation'
 
 export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
+  'Your first season': 'Първият ти сезон',
+  'In your first season, meet Kian, Nova and Ivy in the Great Hall after the season intro. After you receive your role, you can accept a personal pact with Kian, decline, or approach Nova before the first Immunity Challenge.':
+    'В първия си сезон ще се запознаеш с Киан, Нова и Айви в Голямата зала след интрото. След като научиш ролята си, можеш да приемеш личен пакт с Киан, да откажеш или да предложиш пакт на Нова преди първото предизвикателство за имунитет.',
+  'Eligible signed-in players can claim Reality Mode and Drama Mode for their first season. The offer lasts for that season and requires no payment or automatic charge.':
+    'Играчите, които са влезли в акаунта си и отговарят на условията, могат да активират Режим „Риалити“ и Режим „Драма“ за първия си сезон. Офертата важи за този сезон и е без плащане и автоматично таксуване.',
   'Some Inbox messages need an answer or acknowledgment before you move on. You can decline a request without spending Energy. Guests may notice when you repeatedly avoid conversations or choose to sit out a challenge.':
     'Някои съобщения изискват отговор или потвърждение, преди да продължиш. Можеш да откажеш молба, без да харчиш енергия. Гостите може да забележат, ако често избягваш разговори или сам решиш да пропуснеш предизвикателство.',
 

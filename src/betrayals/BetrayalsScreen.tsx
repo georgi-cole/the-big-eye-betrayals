@@ -43,9 +43,10 @@ import './betrayals-premium.css'
 import {
   flushDurablePersistence,
   getDurableItem,
+  removeDurableItem,
   setDurableItem,
 } from '../store/durablePersistence'
-import { finaleMemory, openDayFlow, recordFinalePosition } from './dayFlow'
+import { beginDayOne, finaleMemory, openDayFlow, recordFinalePosition } from './dayFlow'
 import { daySocialContext } from './dayFlowView'
 import { castleGlance } from './castleLife'
 import { CASTLE_CHOICES } from './castleLifeBank'
@@ -59,6 +60,32 @@ import { getAdAvailabilityMessage } from '../services/ads/adAvailability'
 import { useRewardedAd } from '../services/ads/useRewardedAd'
 import { BetrayalsBroadcast, type BroadcastNotice } from './BetrayalsBroadcast'
 import { SoundManager } from '../services/sound/SoundManager'
+import BetrayalsFirstSeasonOpening from './BetrayalsFirstSeasonOpening'
+import {
+  advanceOpening,
+  awaitsOpeningFilm,
+  firstSeasonOpening,
+  isOpeningCinematic,
+  openingInProgress,
+  syncOpeningProgress,
+  type OpeningAction,
+} from './firstSeasonOpening'
+import { welcomeCopy } from './firstSeasonOpeningCopy'
+import { welcomeHallShots } from './firstSeasonOpeningArt'
+import {
+  completedWelcomeOpening,
+  getBetrayalsRunAccess,
+  prepareWelcomeSeason,
+  recordWelcomeOpeningStarted,
+  reserveSeason,
+  WELCOME_REALITY_PRESET,
+  type WelcomeReservation,
+} from './commerce/welcomeSeason'
+import { getCurrentPlayerAccount } from '../services/backend/playerSignIn'
+import { isPlayerSignInConfigured, isPlayerSignInPreview } from '../services/backend/config'
+import { usePlayerSafety } from '../safety/usePlayerSafety'
+import { trackBackendProductEvent } from '../services/liveOps/productTelemetry'
+import { runStorageKey } from './persistence'
 import BetrayalsSeasonOpening from './BetrayalsSeasonOpening'
 import { RoleCinematicGate } from './RoleCinematicGate'
 import { roleCinematicsAfter } from './roleCinematicEvents'
@@ -120,7 +147,7 @@ import {
 import { BetrayalsUtilityPanel, type BetrayalsProfileControls } from './BetrayalsUtilities'
 import { getBetrayalsPortrait, useBetrayalsUtilities } from './betrayalsPreferences'
 import type { Run, Phase, PresentationCue, RealityPreset, SocialEntry } from './run'
-import { acknowledgeRole, commandToken, eligibleBanishmentTargets, startRun, viewFor } from './run'
+import { commandToken, eligibleBanishmentTargets, startRun, viewFor } from './run'
 import { BETRAYALS_AI_POOL } from './cast'
 import { castleExteriorAngles, clearMoonSky } from './castleNightfallArt'
 import {
@@ -266,9 +293,14 @@ function begin(
   realityMode: RealityPreset,
   portrait?: string,
   dramaMode = false,
-  castleRolesPreview: CastleRolesPreview = 'off'
+  castleRolesPreview: CastleRolesPreview = 'off',
+  reservation: WelcomeReservation = reserveSeason(),
+  welcome = false
 ): Run {
-  const [roleSeed, publicSeed] = crypto.getRandomValues(new Uint32Array(2))
+  const grant =
+    reservation.granted && reservation.accountId
+      ? { accountId: reservation.accountId, seasonId: reservation.id }
+      : undefined
   const rolePreview =
     (IS_BETRAYALS_QA_BUILD || (import.meta.env.DEV && !dramaMode)) && castleRolesPreview !== 'off'
   const castleRoles =
@@ -282,7 +314,13 @@ function begin(
       { id: 'human', name: name.trim() || 'You', portrait },
       BETRAYALS_AI_POOL,
       { realityMode, ...(castleRoles ? { castleRoles: true } : {}) },
-      { id: crypto.randomUUID(), roleSeed, publicSeed, previewCastleRole }
+      {
+        id: reservation.id,
+        roleSeed: reservation.roleSeed,
+        publicSeed: reservation.publicSeed,
+        previewCastleRole,
+        ...(welcome && { opening: firstSeasonOpening(grant) }),
+      }
     )
   )
 }
@@ -366,6 +404,7 @@ export default function BetrayalsScreen({
   const [pulse, setPulse] = useState<PulseLocation>()
   const [homeOpen, setHomeOpen] = useState(false)
   const [seasonIntro, setSeasonIntro] = useState<{ id: string; audio?: SeasonOpeningAudio }>()
+  const [finishedWelcomeFilm, setFinishedWelcomeFilm] = useState<string>()
   const [rolePrefetch, setRolePrefetch] = useState<{ runId: string; roleId: CastleRoleId }>()
   const [roleFilms, setRoleFilms] = useState<
     { runId: string; revision: number; roleId: CastleRoleId }[]
@@ -374,7 +413,9 @@ export default function BetrayalsScreen({
   const [revealedFinaleId, setRevealedFinaleId] = useState<string>()
   const [departureWalkId, setDepartureWalkId] = useState<string>()
   const [departureBetrayalId, setDepartureBetrayalId] = useState<string>()
-  const pendingRoleReveal = useRef<string | undefined>(undefined)
+  const pendingRoleReveal = useRef(
+    run?.phase === 'role-reveal' && run.firstSeasonOpening ? run.id : undefined
+  )
   const [leaveOpen, setLeaveOpen] = useState(false)
   const [castleRolesPreview, setCastleRolesPreview] = useState<CastleRolesPreview>('off')
   const [castleRoleOpen, setCastleRoleOpen] = useState(false)
@@ -399,6 +440,39 @@ export default function BetrayalsScreen({
   const [conclaveProgress, setConclaveProgress] = useState<{ key: string; step: number }>()
   const [seenSealedIntro, setSeenSealedIntro] = useState<string>()
   const [saveIssue, setSaveIssue] = useState(false)
+  const [openingBusy, setOpeningBusy] = useState(false)
+  const [welcomeStart, setWelcomeStart] = useState<'checking' | 'unavailable'>()
+  const [welcomeSignedIn, setWelcomeSignedIn] = useState<boolean>()
+  const seasonStarting = useRef(false)
+  const normalProfile = !!player && !playtestRun && !IS_BETRAYALS_QA_BUILD
+  const canPlayWelcomeOpening =
+    normalProfile &&
+    !run &&
+    !completedWelcomeOpening(saveId) &&
+    !getDurableItem(runStorageKey(saveId)) &&
+    castleRolesPreview === 'off'
+  const playerSafety = usePlayerSafety()
+  const canOfferWelcome =
+    canPlayWelcomeOpening &&
+    !profiles?.continueWithoutWelcomeOffer &&
+    isPlayerSignInConfigured() &&
+    !isPlayerSignInPreview() &&
+    (!playerSafety || playerSafety.ageBand === 'adult')
+  useEffect(() => {
+    if (!canOfferWelcome) return
+    let active = true
+    void getCurrentPlayerAccount().then(
+      (account) => {
+        if (active) setWelcomeSignedIn(!!account)
+      },
+      () => {
+        if (active) setWelcomeSignedIn(false)
+      }
+    )
+    return () => {
+      active = false
+    }
+  }, [canOfferWelcome])
   const [storeFocus, setStoreFocus] = useState<BetrayalsStoreFocus>()
   const [storeSection, setStoreSection] = useState<BetrayalsStoreSection>('home')
   const [shieldIssue, setShieldIssue] = useState<string>()
@@ -406,6 +480,12 @@ export default function BetrayalsScreen({
   const mounted = useRef(true)
   const adInFlight = useRef<string | undefined>(undefined)
   const commerce = useBetrayalsCommerce()
+  const access = getBetrayalsRunAccess(commerce, run)
+  const opening = run?.firstSeasonOpening
+  const introducing = openingInProgress(opening)
+  const waitingForWelcomeFilm = awaitsOpeningFilm(opening?.beat)
+  const showingWelcomeCinematic =
+    !homeOpen && isOpeningCinematic(opening?.beat) && !waitingForWelcomeFilm
   const adBreak = useBetrayalsAdBreak({
     runId: run?.id,
     noAds: !commerce.ready || commerce.noAds,
@@ -451,7 +531,8 @@ export default function BetrayalsScreen({
   const firstCue = prize ? undefined : queuedCue
   const playingOutro = !homeOpen && (firstCue === 'credits' || firstCue === 'promo')
   const revealingInitialRole = !homeOpen && run?.phase === 'role-reveal'
-  const playingIntro = revealingInitialRole && run.id === seasonIntro?.id
+  const playingIntro =
+    revealingInitialRole && (waitingForWelcomeFilm || (!opening && run.id === seasonIntro?.id))
   const utilities = useBetrayalsUtilities(
     homeOpen ? undefined : (prize?.phase ?? run?.phase),
     playing || playingOutro || revealingInitialRole || firstCue === 'departure',
@@ -468,12 +549,16 @@ export default function BetrayalsScreen({
     playNightFilm &&
     utilities.preferences.roleCinematics &&
     Boolean(run?.options.castleRoles) &&
-    (commerce.dramaMode ||
+    (access.dramaMode ||
       IS_BETRAYALS_QA_BUILD ||
       (import.meta.env.DEV && castleRolesPreview !== 'off'))
   const openingRole = roleFilmsEnabled && run ? castleRoleFor(run, run.humanId)?.roleId : undefined
+  const playingHallVerdict = firstCue === 'great-hall-verdict'
   const playingRolePrefetch =
-    roleFilmsEnabled && revealingInitialRole && rolePrefetch?.runId === run.id
+    roleFilmsEnabled &&
+    revealingInitialRole &&
+    !playingHallVerdict &&
+    rolePrefetch?.runId === run.id
   const pendingRoleFilm = roleFilms[0]
   const playingRoleFilm =
     roleFilmsEnabled &&
@@ -488,6 +573,10 @@ export default function BetrayalsScreen({
     setSeasonIntro(undefined)
     if (openingRole && runId) setRolePrefetch({ runId, roleId: openingRole })
   }, [openingRole, runId])
+  const finishOriginalFilm = useCallback(() => {
+    if (waitingForWelcomeFilm && runId) setFinishedWelcomeFilm(runId)
+    else finishSeasonIntro()
+  }, [waitingForWelcomeFilm, runId, finishSeasonIntro])
   const closeRolePrefetch = useCallback(() => setRolePrefetch(undefined), [])
   const prepareNightfall =
     playNightFilm && (run?.phase === 'table-reveal' || run?.phase === 'cocktail')
@@ -515,6 +604,11 @@ export default function BetrayalsScreen({
     }, 750)
     return () => window.clearTimeout(timer)
   }, [showHome, needsLook, playNightFilm])
+  useEffect(() => {
+    if (!playingIntro || !waitingForWelcomeFilm) return
+    const { cast, invitation, nova, ivy } = welcomeHallShots
+    for (const picture of [cast, invitation, nova, ivy]) void preloadImage(picture)
+  }, [playingIntro, waitingForWelcomeFilm])
   useGameMode(!showHome)
   useEffect(() => {
     if (
@@ -578,7 +672,13 @@ export default function BetrayalsScreen({
   }, [showingFinale])
 
   const silenceSoundtrack = useBetrayalsSoundtrack(
-    revealingInitialRole || playingOutro ? null : soundtrackScene,
+    playingIntro ||
+      opening?.beat === 'blackout' ||
+      opening?.beat === 'incident' ||
+      (revealingInitialRole && !showingWelcomeCinematic) ||
+      playingOutro
+      ? null
+      : soundtrackScene,
     !showHome && firstCue === 'departure' && playNightFilm,
     playingOutro && firstCue === 'credits'
   )
@@ -602,6 +702,8 @@ export default function BetrayalsScreen({
     if (
       showHome ||
       playingIntro ||
+      showingWelcomeCinematic ||
+      playingHallVerdict ||
       playingRolePrefetch ||
       run.phase !== 'role-reveal' ||
       pendingRoleReveal.current !== run.id
@@ -609,7 +711,14 @@ export default function BetrayalsScreen({
       return
     pendingRoleReveal.current = undefined
     playInitialRole(run)
-  }, [run, showHome, playingIntro, playingRolePrefetch])
+  }, [
+    run,
+    showHome,
+    playingIntro,
+    playingRolePrefetch,
+    playingHallVerdict,
+    showingWelcomeCinematic,
+  ])
 
   function openIncoming() {
     if (run?.phase === 'round-table') return
@@ -654,6 +763,18 @@ export default function BetrayalsScreen({
   ) {
     const before = current.current
     if (!mounted.current || before !== (expected === undefined ? run : expected)) return false
+    // The Hall handoff only clears a visual cue. Ivy's exit is saved before it starts.
+    const clearingHallVerdict =
+      before?.presentation?.[0] === 'great-hall-verdict' &&
+      before.revision === updated.revision &&
+      !updated.presentation?.length
+    const strict =
+      !clearingHallVerdict &&
+      (openingInProgress(before?.firstSeasonOpening) ||
+        (!before && openingInProgress(updated.firstSeasonOpening)))
+    const previousSave = strict ? getDurableItem(runStorageKey(saveId)) : null
+    if (before && !rewinding) updated = syncOpeningProgress(before, updated)
+    if (strict) setOpeningBusy(true)
     if (
       !rewinding &&
       before?.phase !== updated.phase &&
@@ -682,6 +803,57 @@ export default function BetrayalsScreen({
       // The current visit can continue when device storage is unavailable.
     }
     if (!mounted.current || current.current !== next) return saved
+    if (strict) {
+      setOpeningBusy(false)
+      if (!saved) {
+        current.current = before
+        if (previousSave === null) removeDurableItem(runStorageKey(saveId))
+        else setDurableItem(runStorageKey(saveId), previousSave)
+        setSaveIssue(true)
+        return false
+      }
+    }
+    const beforeOpening = before?.firstSeasonOpening
+    const nextOpening = next.firstSeasonOpening
+    if (saved && normalProfile && nextOpening && before?.id !== next.id)
+      recordWelcomeOpeningStarted(saveId, next.id)
+    if (saved && beforeOpening && nextOpening && !rewinding) {
+      const lessons: BetrayalsTutorialLesson[] = []
+      if (
+        beforeOpening.beat === 'role' &&
+        (nextOpening.beat === 'breakfast' || nextOpening.beat === 'immunity')
+      ) {
+        lessons.push(next.private.betrayers.includes(next.humanId) ? 'betrayer' : 'loyal')
+        if (castleRoleFor(next, next.humanId)) lessons.push('castle-role')
+      }
+      if (!beforeOpening.breakfastReply && nextOpening.breakfastReply)
+        lessons.push('inbox', 'inbox-reply')
+      if (!beforeOpening.socialAction && nextOpening.socialAction) lessons.push('social-actions')
+      if (beforeOpening.beat === 'breakfast' && nextOpening.beat === 'immunity')
+        lessons.push('breakfast')
+      if (beforeOpening.beat === 'immunity' && nextOpening.beat === 'lunch')
+        lessons.push('immunity')
+      if (nextOpening.beat === 'complete' && beforeOpening.beat === 'lunch') lessons.push('lunch')
+      if (lessons.length) tutorialProgress.acknowledge(...lessons)
+    }
+    if (
+      saved &&
+      normalProfile &&
+      !import.meta.env.DEV &&
+      !rewinding &&
+      nextOpening &&
+      beforeOpening?.beat !== nextOpening.beat
+    ) {
+      trackBackendProductEvent(
+        'betrayals_opening_milestone',
+        {
+          milestone: nextOpening.beat,
+          opening_version: nextOpening.version,
+          game_id: 'betrayals',
+        },
+        player.id
+      )
+    }
     if (!claimLegacy && !rewinding && next.phase === 'role-reveal' && before?.id !== next.id) {
       pendingRoleReveal.current = next.id
     }
@@ -733,11 +905,16 @@ export default function BetrayalsScreen({
       setSocialOpen(false)
       setIncomingOpen(false)
     }
-    setPlaying(false)
+    if (
+      before?.phase !== next.phase ||
+      nextOpening?.beat !== 'skipped' ||
+      beforeOpening?.beat === 'skipped'
+    )
+      setPlaying(false)
     return saved
   }
 
-  function prepareNewSeason(name: string, realityMode: RealityPreset) {
+  function prepareNewSeason(name: string, realityMode: RealityPreset, standard = false) {
     const active = current.current
     const saved = active ? undefined : restoreRun(saveStorage, saveId)
     const lastSeasonNumber = active
@@ -747,29 +924,72 @@ export default function BetrayalsScreen({
         : 0
     const seasonNumber = lastSeasonNumber + 1
     const playScore = utilities.preferences.musicOn && utilities.preferences.musicVolume > 0
-    const audio = playScore ? prepareSeasonOpeningAudio(seasonNumber, !playNightFilm) : undefined
-    return () => {
+    const welcome = canPlayWelcomeOpening && saved?.status === 'empty'
+    const claimWelcome = welcome && canOfferWelcome && !standard
+    const audio = playScore
+      ? prepareSeasonOpeningAudio(seasonNumber, !playNightFilm, welcome)
+      : undefined
+    const reservation = reserveSeason()
+    return async () => {
       if (
+        seasonStarting.current ||
         active !== run ||
         active !== current.current ||
         financialBusy.current ||
         (active && pendingPaidNightShieldPurchase(active))
       )
         return
-      const next = {
-        ...begin(
-          name,
-          realityMode,
-          portrait,
-          commerce.dramaMode && utilities.seasonOptions.castleRoles === true,
-          castleRolesPreview
-        ),
-        seasonNumber,
+      seasonStarting.current = true
+      try {
+        let openingReservation = reservation
+        if (claimWelcome) {
+          setWelcomeStart('checking')
+          try {
+            openingReservation = await prepareWelcomeSeason(saveId, reservation)
+          } catch {
+            if (mounted.current) setWelcomeStart('unavailable')
+            return
+          }
+        }
+        if (!mounted.current || active !== current.current) return
+        const granted = openingReservation.granted === true
+        const next = {
+          ...begin(
+            name,
+            granted ? WELCOME_REALITY_PRESET : realityMode,
+            portrait,
+            granted || (commerce.dramaMode && utilities.seasonOptions.castleRoles === true),
+            castleRolesPreview,
+            openingReservation,
+            welcome
+          ),
+          seasonNumber,
+        }
+        setSeasonIntro({ id: next.id, audio })
+        const saved = await commit(next)
+        if (mounted.current) setWelcomeStart(!saved && claimWelcome ? 'unavailable' : undefined)
+      } finally {
+        seasonStarting.current = false
       }
-      setSeasonIntro({ id: next.id, audio })
-      void commit(next)
     }
   }
+
+  async function playOpeningAction(action: OpeningAction) {
+    const active = current.current
+    if (!active || active !== run) return
+    const next = advanceOpening(active, commandToken(active), action)
+    if (next === active || !(await commit(next))) return
+    if (active.phase === 'role-reveal' && !isOpeningCinematic(next.firstSeasonOpening?.beat))
+      finishSeasonIntro()
+  }
+
+  const enterGreatHall = useEffectEvent(() => {
+    void playOpeningAction({ kind: 'continue' })
+  })
+  useEffect(() => {
+    if (playingIntro && waitingForWelcomeFilm && runId && finishedWelcomeFilm === runId)
+      enterGreatHall()
+  }, [playingIntro, waitingForWelcomeFilm, runId, finishedWelcomeFilm])
 
   async function leaveSeason(abandon: boolean, declineRewind = false) {
     const active = current.current
@@ -1090,6 +1310,21 @@ export default function BetrayalsScreen({
             utilities.updatePreferences({ tutorialOn: true })
             utilities.closePanel()
           }}
+          firstSeasonOffer={
+            canOfferWelcome
+              ? {
+                  signedIn: welcomeSignedIn,
+                  status: welcomeStart,
+                  onDismiss: () => setWelcomeStart(undefined),
+                  prepareStandardSeason: () =>
+                    prepareNewSeason(
+                      player?.name ?? name,
+                      commerce.realityMode ? utilities.seasonOptions.realityMode : 'off',
+                      true
+                    ),
+                }
+              : undefined
+          }
           prepareNewSeason={() =>
             prepareNewSeason(
               player?.name ?? name,
@@ -1113,6 +1348,32 @@ export default function BetrayalsScreen({
     return name === guest.name ? guest : { ...guest, name }
   }
 
+  if (showingWelcomeCinematic) {
+    return (
+      <BetrayalsCastNamesContext value={castNames}>
+        <BetrayalsFirstSeasonOpening
+          run={run}
+          motion={playNightFilm}
+          busy={openingBusy}
+          playEffect={utilities.playEffect}
+          onAction={(action) => {
+            if (
+              opening?.beat !== 'blackout' &&
+              opening?.beat !== 'answer' &&
+              opening?.beat !== 'incident'
+            )
+              utilities.playEffect('ui:navigate', 0.3)
+            void playOpeningAction(action)
+          }}
+          saveRetry={
+            saveIssue && <p role="status">{t('This device could not save your progress.')}</p>
+          }
+        />
+        <PortraitOrientationGuard />
+      </BetrayalsCastNamesContext>
+    )
+  }
+
   if (playingIntro) {
     return (
       <>
@@ -1120,11 +1381,25 @@ export default function BetrayalsScreen({
           key={run.id}
           cast={run.seats.map(presentGuest)}
           seasonNumber={run.seasonNumber ?? 1}
+          short={waitingForWelcomeFilm}
           reducedMotion={!playNightFilm}
           volume={utilities.preferences.musicOn ? utilities.preferences.musicVolume : 0}
           preparedAudio={seasonIntro?.audio}
-          onComplete={finishSeasonIntro}
+          onComplete={finishOriginalFilm}
         />
+        {waitingForWelcomeFilm && finishedWelcomeFilm === run.id && saveIssue && (
+          <div className="betrayals-welcome-save" role="status">
+            <p>{t('This device could not save your progress.')}</p>
+            <button
+              type="button"
+              className="betrayals-ceremony-action--compact"
+              disabled={openingBusy}
+              onClick={() => void playOpeningAction({ kind: 'continue' })}
+            >
+              {t(welcomeCopy.retrySave)}
+            </button>
+          </div>
+        )}
         <PortraitOrientationGuard />
       </>
     )
@@ -1186,7 +1461,7 @@ export default function BetrayalsScreen({
   const view = { ...castView, seats: castView.seats.map(presentGuest) }
   const labels = new Map(view.seats.map(({ id, name }) => [id, name]))
   const label = (id: string) => labels.get(id) ?? 'Contestant'
-  const pulseIntel = pulse && commerce.myPulse ? pulseView(run) : undefined
+  const pulseIntel = pulse && access.myPulse ? pulseView(run) : undefined
   const stage = prize?.phase ?? run.phase
   const showSpectatorSkip =
     human?.exit?.cause === 'ultimatum' &&
@@ -1354,7 +1629,7 @@ export default function BetrayalsScreen({
     reason: (action: InvestigationAction) => investigationActionReason(run, action),
     act: investigate,
     openPulse: (guestId?: string) => {
-      if (guestId && !commerce.myPulse) return openUpgrade('myPulse')
+      if (guestId && !access.myPulse) return openUpgrade('myPulse')
       utilities.playEffect('ui:navigate', 0.45)
       setSocialOpen(false)
       setIncomingOpen(false)
@@ -1369,10 +1644,10 @@ export default function BetrayalsScreen({
   const ordinaryMoves = socialMoveKinds(run)
   const betrayerContacts = betrayerSocialContacts(run)
   const roleQuestionGuests = activeCast
-    .filter(({ id }) => canAskSpecialRole(run, id, commerce.dramaMode))
+    .filter(({ id }) => canAskSpecialRole(run, id, access.dramaMode))
     .map(({ id }) => id)
   const moveKinds =
-    commerce.dramaMode && revealableCastleRole(run)
+    access.dramaMode && revealableCastleRole(run)
       ? [...ordinaryMoves, 'reveal-castle-role' as const]
       : [...ordinaryMoves]
   if (roleQuestionGuests.length) moveKinds.push('ask-special-role')
@@ -1768,10 +2043,18 @@ export default function BetrayalsScreen({
       return
     const next = bankChallengePrize(active, token)
     if (next === active) return
-    if (playNightFilm && active.pendingChallengePrize.amount > 0) {
-      setBanking({ runId: active.id, prize: active.pendingChallengePrize })
+    const receipt = active.pendingChallengePrize
+    const animate = () => {
+      if (playNightFilm && receipt.amount > 0) setBanking({ runId: active.id, prize: receipt })
     }
-    void commit(next)
+    if (introducing)
+      void commit(next).then((saved) => {
+        if (saved) animate()
+      })
+    else {
+      animate()
+      void commit(next)
+    }
   }
 
   function saveEnergyForSafety() {
@@ -1810,7 +2093,7 @@ export default function BetrayalsScreen({
     !pendingPaidNightShieldPurchase(run)
 
   function tutorialAt(...lessons: (BetrayalsTutorialLesson | undefined)[]) {
-    if (!tutorialAvailable) return null
+    if (!tutorialAvailable || introducing) return null
     const lesson = lessons.find((id) => id && !tutorialProgress.seen.has(id))
     if (!lesson) return null
 
@@ -1891,8 +2174,8 @@ export default function BetrayalsScreen({
       if (roleCard) detail = <CastleRoleCard {...roleCard} />
       else if (run.options.castleRoles) detail = 'Three guests hold Castle Roles.'
       play = {
-        label: 'Play: open Day 1',
-        onClick: () => apply((active) => acknowledgeRole(active, token)),
+        label: opening?.hallMurder === 'revealed' ? 'Go to Immunity Challenge' : 'Play: open Day 1',
+        onClick: () => apply((active) => beginDayOne(active, token)),
       }
       break
     case 'dawn': {
@@ -1942,8 +2225,16 @@ export default function BetrayalsScreen({
           ? 'Check your Inbox for private vote plans.'
           : 'Guests can make private vote promises here.')
       play = {
-        label: castleDay ? 'Enter the castle afternoon' : 'Continue to Safety',
-        onClick: () => apply((active) => advanceDayAftermath(active, token)),
+        label:
+          opening?.beat === 'lunch'
+            ? 'Continue'
+            : castleDay
+              ? 'Enter the castle afternoon'
+              : 'Continue to Safety',
+        onClick: () =>
+          opening?.beat === 'lunch'
+            ? void playOpeningAction({ kind: 'continue' })
+            : apply((active) => advanceDayAftermath(active, token)),
       }
       break
     case 'shield-deals':
@@ -2801,6 +3092,19 @@ export default function BetrayalsScreen({
     }
   }
 
+  const openingGuidance =
+    introducing && !cue && !prize && !socialOpen && !incomingOpen
+      ? opening?.beat === 'breakfast' &&
+        opening.breakfastReply &&
+        !opening.socialAction &&
+        canSocialize
+        ? welcomeCopy.socialHint
+        : opening?.beat === 'immunity'
+          ? welcomeCopy.immunity
+          : opening?.beat === 'lunch' && opening.hallMurder !== 'revealed'
+            ? welcomeCopy.lunch
+            : undefined
+      : undefined
   const broadcastMode =
     stage === 'immunity' || stage === 'after-immunity'
       ? 'immunity'
@@ -2893,10 +3197,10 @@ export default function BetrayalsScreen({
                 <button
                   className="betrayals-phase-strip__log"
                   type="button"
-                  aria-label={t(commerce.myPulse ? 'Open My Pulse' : 'Open season log')}
+                  aria-label={t(access.myPulse ? 'Open My Pulse' : 'Open season log')}
                   aria-haspopup="dialog"
                   aria-expanded={Boolean(pulse)}
-                  title={t(commerce.myPulse ? 'My Pulse' : 'Season log')}
+                  title={t(access.myPulse ? 'My Pulse' : 'Season log')}
                   onClick={() => investigation.openPulse()}
                 >
                   <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -2951,10 +3255,14 @@ export default function BetrayalsScreen({
               )
             }
             detail={
-              prize ? undefined : forestBallot ? undefined : requiredReply && !cue ? (
+              prize ? undefined : forestBallot ? undefined : (requiredReply && !cue) ||
+                openingGuidance ? (
                 <>
                   {typeof detail === 'string' ? t(detail) : detail}
-                  <p>{t('Reply in the Inbox to continue')}</p>
+                  {requiredReply && !cue && <p>{t('Reply in the Inbox to continue')}</p>}
+                  {openingGuidance && (
+                    <p className="betrayals-welcome-guide">{t(openingGuidance)}</p>
+                  )}
                 </>
               ) : (
                 detail
@@ -3151,7 +3459,10 @@ export default function BetrayalsScreen({
                         utilities.playEffect('ui:risk_wheel_click', 0.5)
                         play.onClick()
                       },
-                      disabled: play.disabled || Boolean(pendingPaidNightShieldPurchase(run)),
+                      disabled:
+                        play.disabled ||
+                        openingBusy ||
+                        Boolean(pendingPaidNightShieldPurchase(run)),
                     }
           }
           utility={
@@ -3257,9 +3568,9 @@ export default function BetrayalsScreen({
             resources={socialResources}
             energyRecharge={energyRechargeOffer('social')}
             realityMode={run.options.realityMode}
-            hasRealityMode={commerce.realityMode}
-            hasDramaMode={commerce.dramaMode}
-            hasMyPulse={commerce.myPulse}
+            hasRealityMode={access.realityMode}
+            hasDramaMode={access.dramaMode}
+            hasMyPulse={access.myPulse}
             onUpgrade={openUpgrade}
             canAct={canSocialize}
             phase={stage}
@@ -3270,10 +3581,10 @@ export default function BetrayalsScreen({
             nightShieldCount={view.nightShieldCount}
             publicNightShieldWinnerIds={view.publicNightShieldWinnerIds}
             roleQuestionGuests={roleQuestionGuests}
-            roleFollowUp={(guestId) => roleFollowUpFor(run, guestId, commerce.dramaMode)}
+            roleFollowUp={(guestId) => roleFollowUpFor(run, guestId, access.dramaMode)}
             onRoleFollowUp={(guestId, move) =>
               apply((active) =>
-                applyRoleCoordinationMove(active, token, guestId, move, commerce.dramaMode)
+                applyRoleCoordinationMove(active, token, guestId, move, access.dramaMode)
               )
             }
             moveKinds={moveKinds}
@@ -3285,7 +3596,7 @@ export default function BetrayalsScreen({
             investigation={investigation}
             intel={
               lead &&
-              commerce.realityMode &&
+              access.realityMode &&
               stage === 'social' && (
                 <WitnessLeadCard
                   lead={lead}
@@ -3303,7 +3614,7 @@ export default function BetrayalsScreen({
             onGeneralMove={
               generalSocialOpen(run)
                 ? (kind, guests, details) => {
-                    if (!canUseBetrayalsAction(kind, commerce.realityMode))
+                    if (!canUseBetrayalsAction(kind, access.realityMode))
                       return openUpgrade('realityMode')
                     return apply((active) =>
                       applyGeneralSocialMove(active, token, kind, guests, details)
@@ -3312,19 +3623,19 @@ export default function BetrayalsScreen({
                 : undefined
             }
             onAllianceChange={(id, change, value) => {
-              if (!commerce.realityMode) return openUpgrade('realityMode')
+              if (!access.realityMode) return openUpgrade('realityMode')
               return apply((active) => applyCastleAllianceChange(active, token, id, change, value))
             }}
             onMove={(kind, suspectId, recipientId, options) => {
               if (kind === 'ask-special-role')
                 return apply((active) =>
-                  askSpecialRole(active, token, recipientId, commerce.dramaMode)
+                  askSpecialRole(active, token, recipientId, access.dramaMode)
                 )
               if (kind === 'reveal-castle-role')
                 return apply((active) =>
-                  revealCastleRole(active, token, recipientId, commerce.dramaMode)
+                  revealCastleRole(active, token, recipientId, access.dramaMode)
                 )
-              if (!canUseBetrayalsAction(kind, commerce.realityMode))
+              if (!canUseBetrayalsAction(kind, access.realityMode))
                 return openUpgrade('realityMode')
               return apply((active) => {
                 if (!canSocialize) return active
@@ -3357,8 +3668,8 @@ export default function BetrayalsScreen({
                 ? energyRechargeOffer('inbox')
                 : undefined
             }
-            hasRealityMode={commerce.realityMode}
-            hasMyPulse={commerce.myPulse}
+            hasRealityMode={access.realityMode}
+            hasMyPulse={access.myPulse}
             readIds={readIncoming}
             onRead={markIncomingRead}
             onOpenIntel={(guestId) => investigation.openPulse(guestId)}
@@ -3373,7 +3684,7 @@ export default function BetrayalsScreen({
               if (
                 choice &&
                 incoming.some((entry) => entry.id === id && entry.kind === 'castle-moment') &&
-                !commerce.realityMode &&
+                !access.realityMode &&
                 isPremiumCastleChoice(choice)
               )
                 return openUpgrade('realityMode')
@@ -3447,7 +3758,7 @@ export default function BetrayalsScreen({
             utilities.playEffect('ui:navigate', 0.45)
             setClosedDiscussion(discussionKey)
           }}
-          hasRealityMode={commerce.realityMode}
+          hasRealityMode={access.realityMode}
           onUpgrade={() => openUpgrade('realityMode')}
           onSleepTable={
             sleepyTable && !requiredReply
@@ -3457,7 +3768,7 @@ export default function BetrayalsScreen({
           onOpenQa={CastleQaDialog ? () => setQaOpen(true) : undefined}
           onListen={() => apply((active) => listenToTable(active, token))}
           onSway={(choice) => {
-            if (!canUseBetrayalsTableSway(choice, commerce.realityMode))
+            if (!canUseBetrayalsTableSway(choice, access.realityMode))
               return openUpgrade('realityMode')
             utilities.playEffect('ui:risk_wheel_click', 0.5)
             apply((active) =>

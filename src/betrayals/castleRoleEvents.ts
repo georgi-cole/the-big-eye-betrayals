@@ -1,3 +1,4 @@
+import { openingNightProtected, openingTableProtected } from './firstSeasonOpening.ts'
 import {
   castleRoleFor,
   CHANGE_OF_HEART_CAST,
@@ -189,13 +190,23 @@ export function afterCastleDeparture(before: Run, after: Run, guestId: string): 
     private: { ...after.private, departurePower: { roleId: card.roleId, guestId, protectedIds } },
   }
   if (guestId === before.humanId) return queued
-  const targets = after.seats.filter(({ exit }) => !exit).map(({ id }) => id)
+  const openingProtected = (id: string) =>
+    card.roleId === 'kamikaze' &&
+    (before.phase === 'night-resolved'
+      ? openingNightProtected(before, id)
+      : openingTableProtected(before, id))
+  const targets = after.seats
+    .filter(({ id, exit }) => !exit && !openingProtected(id))
+    .map(({ id }) => id)
   const refused = before.private.pendingNight
   const knownRecruiter =
     refused?.ultimatumRefused && refused.targetId === guestId
       ? activeBetrayerIds(before)[0]
       : undefined
-  const target = knownRecruiter ?? aiDepartureTarget(after, guestId, targets, card.roleId)
+  const target =
+    knownRecruiter && !openingProtected(knownRecruiter)
+      ? knownRecruiter
+      : aiDepartureTarget(after, guestId, targets, card.roleId)
   return applyDeparturePower(queued, target)
 }
 

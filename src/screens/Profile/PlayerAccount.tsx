@@ -42,6 +42,7 @@ export default function PlayerAccount() {
     profileFrom?: string
     pickerFrom?: string
     entryFrom?: '/' | '/game'
+    fromBetrayalsWelcome?: boolean
   } | null
   const dispatch = useAppDispatch()
   const profiles = useAppSelector(selectAllProfiles)
@@ -49,6 +50,8 @@ export default function PlayerAccount() {
   const hasSelectedProfile = useAppSelector(({ profiles }) => Boolean(profiles.activeProfileId))
   const entryReturnTo = routeState?.entryFrom ?? routeState?.profileFrom ?? '/'
   const returnDirectly = Boolean(routeState?.entryFrom || (!hasSelectedProfile && !isGuest))
+  const returnToWelcomeSeason =
+    IS_BETRAYALS_EDITION && routeState?.fromBetrayalsWelcome === true && hasSelectedProfile
   const gameInProgress = useAppSelector(
     ({ game }) =>
       game.status === 'active' ||
@@ -105,7 +108,11 @@ export default function PlayerAccount() {
 
   function clearError() {
     setError('')
-    if (routeState?.signInError) void navigate(location.pathname, { replace: true, state: null })
+    if (routeState?.signInError)
+      void navigate(location.pathname, {
+        replace: true,
+        state: { ...routeState, signInError: undefined },
+      })
   }
 
   async function run(operation: () => Promise<void>, failure: string) {
@@ -175,6 +182,13 @@ export default function PlayerAccount() {
   }
 
   function playWithoutSigningIn() {
+    if (returnToWelcomeSeason) {
+      void navigate(entryReturnTo, {
+        replace: true,
+        state: { continueWithoutWelcomeOffer: true },
+      })
+      return
+    }
     if (profiles.length === 0) {
       void navigate('/profile/dressing-room', {
         state: {
@@ -429,10 +443,12 @@ export default function PlayerAccount() {
             </button>
           </>
         )}
-        {(!configured || !eligible || preview || account === null) && !emailOpen && (
+        {((returnToWelcomeSeason && !account) ||
+          ((!configured || !eligible || preview || account === null) && !emailOpen)) && (
           <button
             type="button"
             className="game-button game-button--secondary"
+            disabled={busy && returnToWelcomeSeason}
             onClick={playWithoutSigningIn}
           >
             {t('Play without signing in')}

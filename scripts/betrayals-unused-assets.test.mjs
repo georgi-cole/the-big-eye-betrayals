@@ -17,6 +17,12 @@ test('Betrayals packaging prunes legacy media and preserves shared gameplay medi
   const output = path.join(root, 'dist')
   const removed = [
     'assets/betrayals/season-intro/opening-score.mp3',
+    'assets/betrayals/season-intro/great-hall-candles.webp',
+    'assets/betrayals/season-intro/great-hall-empty-chair.webp',
+    'assets/betrayals/season-intro/great-hall-glass.webp',
+    'assets/betrayals/season-intro/great-hall-private.webp',
+    'assets/betrayals/season-intro/great-hall-reaction.webp',
+    'assets/betrayals/season-intro/great-hall-seat.webp',
     'assets/credits/big-eye-cinematic-background.mp4',
     'assets/music/weekend_2.mp3',
     'assets/music/move into me confessional.mp3',
@@ -28,6 +34,8 @@ test('Betrayals packaging prunes legacy media and preserves shared gameplay medi
     'assets/betrayals/season-intro/haunting-score.mp3',
     'assets/betrayals/season-intro/short-score.mp3',
     'assets/betrayals/season-intro/approach.webp',
+    'assets/betrayals/season-intro/great-hall-invitation.webp',
+    'assets/betrayals/season-intro/great-hall-talk-kian.webp',
     'assets/music/final_three_week.mp3',
     'assets/ceremonies/characters/pax/ceremony-front.webp',
     'assets/ceremonies/characters/pax/ceremony-exit-back.webp',

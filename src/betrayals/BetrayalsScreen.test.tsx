@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { I18nContext } from '../i18n/I18nContext'
 import { translate } from '../i18n/messages'
 import { declarePlayerAge } from '../safety/playerSafety'
+import * as accountConfig from '../services/backend/config'
+import * as playerSignIn from '../services/backend/playerSignIn'
 import { SoundManager } from '../services/sound/SoundManager'
 import * as durablePersistence from '../store/durablePersistence'
 import BetrayalsScreen from './BetrayalsScreen'
@@ -1154,6 +1156,71 @@ describe('Betrayals season review', () => {
     expect(tv.getByText(/If you decline, you leave the castle/)).toBeVisible()
     expect(tv.queryByText(/You warded/)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Decline and leave' })).toBeEnabled()
+  })
+
+  it('retries a first-season beat without advancing or applying an unsaved choice', async () => {
+    vi.spyOn(accountConfig, 'isPlayerSignInConfigured').mockReturnValue(true)
+    vi.spyOn(playerSignIn, 'getCurrentPlayerAccount').mockResolvedValue(null)
+    sessionStorage.setItem('betrayals.observatoryOpening.v1', 'true')
+    const openAccount = vi.fn()
+    render(
+      <BetrayalsScreen
+        profiles={{
+          player: { id: 'welcome-profile', name: 'Georgi', portrait: '/georgi.webp' },
+          openProfile: vi.fn(),
+          openAccount,
+          openDressingRoom: vi.fn(),
+        }}
+      />
+    )
+    const start = screen.getByRole('button', { name: 'Start season' })
+    await waitFor(() => expect(start).toBeEnabled())
+    expect(screen.queryByText(/Sign in to unlock Reality Mode/)).not.toBeInTheDocument()
+    await clickAndSave(start)
+    const offer = screen.getByRole('dialog', { name: 'Your free first-season upgrade' })
+    await clickAndSave(within(offer).getByRole('button', { name: 'Sign in' }))
+    expect(openAccount).toHaveBeenCalledExactlyOnceWith('welcome')
+    await clickAndSave(start)
+    await clickAndSave(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
+    const confirmation = screen.getByRole('dialog', { name: 'Give up your free upgrade?' })
+    expect(restoreRun(localStorage, 'profile-welcome-profile').status).toBe('empty')
+    await clickAndSave(within(confirmation).getByRole('button', { name: 'Start standard season' }))
+    const before = restoreRun(localStorage, 'profile-welcome-profile')
+    expect(before).toMatchObject({
+      status: 'ready',
+      run: { firstSeasonOpening: { beat: 'approach' } },
+    })
+    vi.spyOn(durablePersistence, 'flushDurablePersistence').mockResolvedValueOnce(false)
+    await clickAndSave(screen.getByRole('button', { name: 'Skip season intro' }))
+    expect(screen.getByText('This device could not save your progress.')).toBeVisible()
+    expect(restoreRun(localStorage, 'profile-welcome-profile')).toEqual(before)
+    await clickAndSave(screen.getByRole('button', { name: 'Retry save' }))
+    expect(screen.getByRole('heading', { name: 'The Great Hall' })).toBeVisible()
+    expect(restoreRun(localStorage, 'profile-welcome-profile')).toMatchObject({
+      status: 'ready',
+      run: { firstSeasonOpening: { beat: 'greeting' } },
+    })
+  })
+
+  it('starts the first-season opening when the build has no account sign-in service', async () => {
+    vi.spyOn(accountConfig, 'isPlayerSignInConfigured').mockReturnValue(false)
+    const account = vi.spyOn(playerSignIn, 'getCurrentPlayerAccount')
+    sessionStorage.setItem('betrayals.observatoryOpening.v1', 'true')
+    render(
+      <BetrayalsScreen
+        profiles={{
+          player: { id: 'local-opening', name: 'Guest', portrait: '/guest.webp' },
+          openProfile: vi.fn(),
+          openAccount: vi.fn(),
+          openDressingRoom: vi.fn(),
+        }}
+      />
+    )
+    await clickAndSave(screen.getByRole('button', { name: 'Start season' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(account).not.toHaveBeenCalled()
+    await clickAndSave(screen.getByRole('button', { name: 'Skip season intro' }))
+    expect(screen.getByRole('heading', { name: 'The Great Hall' })).toBeVisible()
   })
 
   it('opens the paired Home Hub destinations from a profile', () => {

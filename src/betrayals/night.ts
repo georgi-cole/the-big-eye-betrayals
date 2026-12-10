@@ -1,3 +1,4 @@
+import { finishOpeningBoundary, openingNightProtected } from './firstSeasonOpening.ts'
 import { mulberry32, seededPick } from '../store/rng.ts'
 import { hashId, isCurrentCommand, knownTeammateIds } from './run.ts'
 import type { CommandToken, Run } from './run.ts'
@@ -222,6 +223,7 @@ export function nightTargets(run: Run, actorId: string): string[] {
         !exit &&
         id !== run.immunityId &&
         id !== ward &&
+        !openingNightProtected(run, id) &&
         (!run.private.betrayers.includes(id) || isConcealedSecretBetrayer(run, id))
     )
     .map(({ id }) => id)
@@ -427,7 +429,9 @@ function resolveNightTarget(
   let castleEffect: NonNullable<Run['private']['pendingNight']>['castleEffect']
   const illusionist = power === 'illusionist' ? run.humanId : aiNightPower(run, 'illusionist')
   if (originalTargetId && illusionist) {
-    const candidates = run.seats.filter(({ id, exit }) => !exit && id !== originalTargetId)
+    const candidates = run.seats.filter(
+      ({ id, exit }) => !exit && id !== originalTargetId && !openingNightProtected(run, id)
+    )
     const spent = candidates.length
       ? spendCastleRole(prepared, illusionist, { roleId: 'illusionist' })
       : prepared
@@ -647,7 +651,13 @@ function projectedTargets(run: Run, actorId: string, known: ReadonlySet<string>)
 function sealedShortlist(run: Run, secretId: string, nominations: readonly Ballot[]) {
   const ward = darkAngelWard(run, secretId)
   const targets = run.seats.flatMap(({ id, exit }) =>
-    !exit && id !== run.immunityId && id !== ward && !run.private.betrayers.includes(id) ? [id] : []
+    !exit &&
+    id !== run.immunityId &&
+    id !== ward &&
+    !openingNightProtected(run, id) &&
+    !run.private.betrayers.includes(id)
+      ? [id]
+      : []
   )
   // Shared nominations narrow the slate. A split Conclave sends an extra reserve name.
   const preferred = [...countVotes(nominations)]
@@ -1158,7 +1168,10 @@ export function revealDawn(run: Run, token: CommandToken): Run {
     night.castleEffect?.kind === 'cursed' && night.targetId
       ? turnCursedGuest(run, night.targetId)
       : run
-  const eliminatedId = night.blocked ? null : night.targetId
+  const eliminatedId =
+    night.blocked || (night.targetId && openingNightProtected(run, night.targetId))
+      ? null
+      : night.targetId
   const cause: 'ultimatum' | 'night' = night.ultimatumRefused ? 'ultimatum' : 'night'
   const seats = run.seats.map((seat) =>
     seat.id === eliminatedId ? { ...seat, exit: { cause, day: run.day } } : seat
@@ -1190,7 +1203,6 @@ export function revealDawn(run: Run, token: CommandToken): Run {
       }),
     },
   })
-  return openLoyalSweep(
-    unsealSecretBetrayer(eliminatedId ? afterCastleDeparture(run, dawn, eliminatedId) : dawn)
-  )
+  const next = eliminatedId ? afterCastleDeparture(run, dawn, eliminatedId) : dawn
+  return openLoyalSweep(unsealSecretBetrayer(finishOpeningBoundary(next, 'nightResolved')))
 }

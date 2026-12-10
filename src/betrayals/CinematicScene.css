@@ -765,9 +765,6 @@
 
 .betrayals-hotel__reader[data-crop='bust'] > img {
   position: absolute;
-  left: -75%;
-  top: -18.3%;
-  width: 250%;
 }
 
 .betrayals-hotel__reader[data-portrait] {

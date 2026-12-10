@@ -15,6 +15,15 @@ import {
 } from './castleRoles.ts'
 import type { CastleRoleCard, CastleRoleId, CastleRolePreview } from './castleRoles.ts'
 
+import {
+  GREAT_HALL_VICTIM_ID,
+  isOpeningCinematic,
+  openingContactFollowUp,
+  openingTableProtected,
+  syncOpeningProgress,
+  type FirstSeasonOpening,
+} from './firstSeasonOpening.ts'
+
 export const CAST_SIZE = 25
 export const MAX_TABLE_ROUNDS = 3
 export const MAX_TABLE_INTERACTIONS = 3
@@ -48,7 +57,11 @@ export type Contestant = {
 }
 
 export type Seat = Contestant & {
-  exit?: { cause: 'banished' | 'night' | 'ultimatum'; day: number; revealedRole?: Role }
+  exit?: {
+    cause: 'banished' | 'night' | 'plain-sight' | 'ultimatum'
+    day: number
+    revealedRole?: Role
+  }
 }
 
 export type RunOptions = { realityMode: RealityPreset; castleRoles?: boolean }
@@ -181,6 +194,7 @@ export const PRESENTATION_CUES = [
   'safety-results',
   'shared-chain-results',
   'death-letter',
+  'great-hall-verdict',
   'recruitment-offer',
   'recruitment-answer',
   'round-table',
@@ -228,6 +242,7 @@ export type Run = {
   version: typeof RULES_VERSION
   id: string
   seasonNumber?: number
+  firstSeasonOpening?: FirstSeasonOpening
   revision: number
   phase: Phase
   day: number
@@ -339,6 +354,7 @@ export function eligibleBanishmentTargets(run: Run, voterId: string): string[] {
       ({ id, exit }) =>
         !exit &&
         id !== voterId &&
+        !openingTableProtected(run, id) &&
         (run.phase === 'final-banishment' || id !== run.immunityId) &&
         (!run.runoffIds || run.runoffIds.includes(id))
     )
@@ -367,6 +383,7 @@ export function startRun(
     roleSeed: number
     publicSeed: number
     previewCastleRole?: CastleRolePreview
+    opening?: FirstSeasonOpening
   }
 ): Run {
   if (!human.id.trim() || !human.name.trim() || !entropy.id.trim()) {
@@ -384,19 +401,33 @@ export function startRun(
   }
 
   const castRandom = mulberry32(entropy.publicSeed)
-  const roster = seededPickN(castRandom, [...eligible.values()], CAST_SIZE - 1)
+  const participants = entropy.opening?.participants ?? []
+  const required = participants.map((id) => {
+    const seat = eligible.get(id)
+    if (!seat) throw new Error('Missing first-season guest: ' + id)
+    eligible.delete(id)
+    return seat
+  })
+  const sampled = seededPickN(castRandom, [...eligible.values()], CAST_SIZE - 1 - required.length)
+  const roster = required.length
+    ? seededPickN(castRandom, [...required, ...sampled], CAST_SIZE - 1)
+    : sampled
   const privateRandom = mulberry32(entropy.roleSeed)
   const openingRoll = privateRandom()
   const betrayerCount = openingRoll < 0.25 ? MIN_BETRAYERS : openingRoll < 0.85 ? 4 : MAX_BETRAYERS
   const seats = [human, ...roster].map(({ id, name, portrait }) => ({ id, name, portrait }))
 
-  const betrayers = seededPickN(privateRandom, seats, betrayerCount).map(({ id }) => id)
+  const roleSeats =
+    entropy.opening?.hallMurder === 'pending'
+      ? seats.filter(({ id }) => id !== GREAT_HALL_VICTIM_ID)
+      : seats
+  const betrayers = seededPickN(privateRandom, roleSeats, betrayerCount).map(({ id }) => id)
   const recruitmentSeed = Math.floor(privateRandom() * 2 ** 32)
   let castleRoles: CastleRoleCard[] | undefined
   if (options.castleRoles) {
     const roleRandom = mulberry32(entropy.roleSeed ^ 0x4c629e13)
     const { previewCastleRole } = entropy
-    const guestIds = seats.map(({ id }) => id)
+    const guestIds = roleSeats.map(({ id }) => id)
     const { special, betrayer } = DRAMA_ROLE_ODDS
     const standardRole = previewCastleRole === 'loyal' || previewCastleRole === 'betrayer'
     const previewRole = isCastleRoleId(previewCastleRole) ? previewCastleRole : undefined
@@ -426,6 +457,7 @@ export function startRun(
     edition: 'betrayals',
     version: RULES_VERSION,
     id: entropy.id,
+    ...(entropy.opening && { firstSeasonOpening: entropy.opening }),
     revision: 0,
     phase: 'role-reveal',
     day: 1,
@@ -451,18 +483,27 @@ export function startRun(
 }
 
 export function acknowledgeRole(run: Run, token: CommandToken): Run {
-  if (run.phase !== 'role-reveal' || !isCurrentCommand(run, token)) return run
-  return { ...run, phase: 'dawn', revision: run.revision + 1 }
+  if (
+    run.phase !== 'role-reveal' ||
+    !isCurrentCommand(run, token) ||
+    isOpeningCinematic(run.firstSeasonOpening?.beat)
+  )
+    return run
+  return syncOpeningProgress(run, { ...run, phase: 'dawn', revision: run.revision + 1 })
 }
 
 export function advancePreparation(run: Run, token: CommandToken): Run {
   if (!isCurrentCommand(run, token)) return run
-  if (run.phase === 'dawn')
-    return {
+  if (run.phase === 'dawn') {
+    if (run.firstSeasonOpening?.beat === 'protection') return run
+    const contact = openingContactFollowUp(run)
+    if (contact?.required) return run
+    return syncOpeningProgress(run, {
       ...run,
-      phase: run.dayFlow?.castleDay ? 'immunity' : 'social',
+      phase: run.dayFlow?.castleDay || contact ? 'immunity' : 'social',
       revision: run.revision + 1,
-    }
+    })
+  }
   if (run.phase === 'social')
     return {
       ...run,

@@ -1,3 +1,4 @@
+import { finishOpeningBoundary, openingTableProtected } from './firstSeasonOpening.ts'
 import { getSocialPersonality } from '../social/socialPersonalityBank.ts'
 import { activeConfrontation } from './betrayerConfrontation.ts'
 import { mulberry32, seededPick, seededPickN } from '../store/rng.ts'
@@ -70,7 +71,9 @@ export function canVoteAtTable(run: Run, id: string): boolean {
 export function tableTargets(run: Run, voterId: string): string[] {
   if (!canVoteAtTable(run, voterId)) return []
   const order = politicianOrder(run, voterId)
-  return order ? [order.targetId] : eligibleBanishmentTargets(run, voterId)
+  return order && !openingTableProtected(run, order.targetId)
+    ? [order.targetId]
+    : eligibleBanishmentTargets(run, voterId)
 }
 
 function cancelTable(run: Run, witchId: string): Run {
@@ -88,7 +91,8 @@ function cancelTable(run: Run, witchId: string): Run {
     tableSway: undefined,
     tableRound: undefined,
   }
-  return next.phase === 'cocktail' ? openCastleMoment(next, 'cocktail') : next
+  const resolved = finishOpeningBoundary(next, 'tableResolved')
+  return resolved.phase === 'cocktail' ? openCastleMoment(resolved, 'cocktail') : resolved
 }
 
 export function sleepRoundTable(run: Run, token: CommandToken): Run {
@@ -793,6 +797,7 @@ export function revealTable(run: Run, token: CommandToken): Run {
   const afterDeparture = unsealSecretBetrayer(
     afterCastleDeparture(run, revealed, outcome.banishedId)
   )
-  const next = outcome.blind ? afterDeparture : openLoyalSweep(afterDeparture)
+  const resolved = finishOpeningBoundary(afterDeparture, 'tableResolved')
+  const next = outcome.blind ? resolved : openLoyalSweep(resolved)
   return next.phase === 'cocktail' ? openCastleMoment(next, 'cocktail') : next
 }

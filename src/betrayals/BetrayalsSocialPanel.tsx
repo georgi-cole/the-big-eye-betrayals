@@ -872,6 +872,29 @@ function exchangeText(
   }
 }
 
+export function CastleWireEntry({
+  leading,
+  title,
+  children,
+  trailing,
+}: {
+  leading: React.ReactNode
+  title: React.ReactNode
+  children: React.ReactNode
+  trailing?: React.ReactNode
+}) {
+  return (
+    <li className="ra-entry">
+      {leading}
+      <span className="ra-entry__body">
+        <span className="ra-entry__action-tag">{title}</span>
+        <span className="ra-entry__narrative">{children}</span>
+      </span>
+      {trailing}
+    </li>
+  )
+}
+
 function CastleWire({
   notes,
   latest,
@@ -981,62 +1004,66 @@ function CastleWire({
                 ? repliesByMeeting.get(entry.meeting.id)
                 : undefined
               return (
-                <li className="ra-entry" key={entry.meeting?.id ?? entries.length - index}>
-                  <span
-                    className={
-                      'ra-entry__icon ' +
-                      (entry.accepted === false
-                        ? 'ra-entry__icon--negative'
-                        : 'ra-entry__icon--positive')
-                    }
-                    aria-hidden="true"
-                  >
-                    {action?.icon ?? allianceAction?.icon ?? (roleAction && '✧')}
-                  </span>
-                  <span className="ra-entry__body">
-                    <span className="ra-entry__action-tag">
-                      {action
-                        ? t(action.title)
-                        : roleAction
-                          ? t(roleAction)
-                          : entry.kind === 'table-pressure'
-                            ? t('Round Table')
-                            : allianceAction && t(allianceAction.execute)}
-                    </span>
-                    <span className="ra-entry__narrative">
-                      {meetingReplies?.length
-                        ? meetingReplies.map((reply) => (
-                            <span className="betrayals-meeting-reply" key={reply.recipientId}>
-                              {exchangeText(reply, actorId, label, t, () => '')}
-                            </span>
-                          ))
-                        : group.length
-                          ? t('You hosted a group chat with {guests}.', {
-                              guests: group.join(', '),
-                            })
-                          : exchangeText(entry, actorId, label, t, (alliance) => {
-                              const position = notes.indexOf(entry)
-                              const relevant = position >= 0 ? notes.slice(0, position + 1) : notes
-                              return castleAllianceTitle(
-                                alliance,
-                                defaultAllianceFounder(alliance, relevant),
-                                t
-                              )
-                            })}
-                    </span>
-                  </span>
-                  <span className="ra-entry__time">{t('Day {day}', { day: entry.day })}</span>
-                  {!showHistory && (
-                    <button
-                      className="ra-entry__dismiss"
-                      type="button"
-                      aria-label={t('Dismiss current result')}
-                      onClick={() => setDismissedResult(resultKey)}
+                <CastleWireEntry
+                  key={entry.meeting?.id ?? entries.length - index}
+                  leading={
+                    <span
+                      className={
+                        'ra-entry__icon ' +
+                        (entry.accepted === false
+                          ? 'ra-entry__icon--negative'
+                          : 'ra-entry__icon--positive')
+                      }
+                      aria-hidden="true"
                     >
-                      ×
-                    </button>
-                  )}
-                </li>
+                      {action?.icon ?? allianceAction?.icon ?? (roleAction && '✧')}
+                    </span>
+                  }
+                  title={
+                    action
+                      ? t(action.title)
+                      : roleAction
+                        ? t(roleAction)
+                        : entry.kind === 'table-pressure'
+                          ? t('Round Table')
+                          : allianceAction && t(allianceAction.execute)
+                  }
+                  trailing={
+                    <>
+                      <span className="ra-entry__time">{t('Day {day}', { day: entry.day })}</span>
+                      {!showHistory && (
+                        <button
+                          className="ra-entry__dismiss"
+                          type="button"
+                          aria-label={t('Dismiss current result')}
+                          onClick={() => setDismissedResult(resultKey)}
+                        >
+                          ×
+                        </button>
+                      )}
+                    </>
+                  }
+                >
+                  {meetingReplies?.length
+                    ? meetingReplies.map((reply) => (
+                        <span className="betrayals-meeting-reply" key={reply.recipientId}>
+                          {exchangeText(reply, actorId, label, t, () => '')}
+                        </span>
+                      ))
+                    : group.length
+                      ? t('You hosted a group chat with {guests}.', {
+                          guests: group.join(', '),
+                        })
+                      : exchangeText(entry, actorId, label, t, (alliance) => {
+                          const position = notes.indexOf(entry)
+                          const relevant = position >= 0 ? notes.slice(0, position + 1) : notes
+                          return castleAllianceTitle(
+                            alliance,
+                            defaultAllianceFounder(alliance, relevant),
+                            t
+                          )
+                        })}
+                </CastleWireEntry>
               )
             })}
           </ul>

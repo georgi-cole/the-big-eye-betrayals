@@ -1,3 +1,4 @@
+import { openingReceipt, validFirstSeasonOpening } from './firstSeasonOpening.ts'
 import { validVoteOpinion } from './banishmentOpinion.ts'
 import {
   CAST_SIZE,
@@ -73,6 +74,8 @@ import {
 
 const SAVE_PREFIX = 'big-eye:betrayals:season:'
 
+export const runStorageKey = (profileId: string) => SAVE_PREFIX + profileId
+
 type StorageAdapter = Pick<Storage, 'getItem' | 'setItem'>
 type Restore =
   | { status: 'ready'; run: Run }
@@ -99,7 +102,10 @@ function validSeat(seat: unknown): seat is Seat {
   const exit = asObject(item.exit)
   return Boolean(
     exit &&
-    (exit.cause === 'banished' || exit.cause === 'night' || exit.cause === 'ultimatum') &&
+    (exit.cause === 'banished' ||
+      exit.cause === 'night' ||
+      exit.cause === 'plain-sight' ||
+      exit.cause === 'ultimatum') &&
     typeof exit.day === 'number' &&
     Number.isSafeInteger(exit.day) &&
     exit.day > 0 &&
@@ -295,12 +301,18 @@ function validTablePressure(entries: unknown[], ids: Set<string>, day: number) {
   return true
 }
 
-function validIncomingResponses(value: unknown, day: number, ids: Set<string>): boolean {
+function validIncomingResponses(
+  value: unknown,
+  day: number,
+  ids: Set<string>,
+  welcomeId?: string
+): boolean {
   if (value === undefined) return true
   const responses = asObject(value)
   return Boolean(
     responses &&
     Object.entries(responses).every(([id, answer]) => {
+      if (id === welcomeId) return INCOMING_ANSWERS.some((valid) => answer === valid)
       const roleRequest = /^([1-9]\d*):castle-role-request:([^:]+):([a-z0-9-]+)$/.exec(id)
       if (roleRequest)
         return (
@@ -1630,6 +1642,7 @@ function isRun(value: unknown): value is Run {
     typeof item.humanId === 'string' &&
     ids.has(item.humanId) &&
     validDayFlow(item.dayFlow, ids, item.day, reports) &&
+    validFirstSeasonOpening(item.firstSeasonOpening, value as Run) &&
     validPendingPrize(value as Run) &&
     validSeasonPotPayouts(value as Run) &&
     validBetrayalsEconomy(item.economy, value as Run) &&
@@ -1743,7 +1756,12 @@ function isRun(value: unknown): value is Run {
       (Array.isArray(item.challengeHistory) &&
         item.challengeHistory.every((key) => typeof key === 'string'))) &&
     validEngagement(item.engagement, ids, item.day) &&
-    validIncomingResponses(item.incomingResponses, item.day, ids) &&
+    validIncomingResponses(
+      item.incomingResponses,
+      item.day,
+      ids,
+      item.firstSeasonOpening ? openingReceipt({ id: item.id }, 'breakfast') : undefined
+    ) &&
     (item.activity === undefined ||
       (Array.isArray(item.activity) &&
         item.activity.every((value) => {
@@ -1831,12 +1849,12 @@ function isRun(value: unknown): value is Run {
 }
 
 export function saveRun(storage: StorageAdapter, profileId: string, run: Run): void {
-  storage.setItem(SAVE_PREFIX + profileId, JSON.stringify(run))
+  storage.setItem(runStorageKey(profileId), JSON.stringify(run))
 }
 
 export function abandonRun(storage: StorageAdapter, profileId: string, run: Run): void {
   storage.setItem(
-    SAVE_PREFIX + profileId,
+    runStorageKey(profileId),
     JSON.stringify({ edition: 'betrayals', abandonedSeasonNumber: run.seasonNumber ?? 1 })
   )
 }
@@ -1951,7 +1969,7 @@ function restoreSeasonRewards(run: Run): SeasonRewards | undefined {
 export function restoreRun(storage: StorageAdapter, profileId: string): Restore {
   let value: string | null
   try {
-    value = storage.getItem(SAVE_PREFIX + profileId)
+    value = storage.getItem(runStorageKey(profileId))
   } catch {
     return { status: 'unavailable' }
   }

@@ -1,8 +1,10 @@
+import { welcomeCopy } from './firstSeasonOpeningCopy'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 import {
   IncomingInboxCardHeader,
   IncomingInboxHeader,
+  IncomingInboxReply,
 } from '../components/IncomingInteractionsInbox/IncomingInboxChrome'
 import type { IncomingInteractionIconName } from '../components/IncomingInteractionsInbox/IncomingInteractionIcon'
 import PlayerAvatar from '../components/PlayerAvatar/PlayerAvatar'
@@ -135,6 +137,12 @@ const cards: Record<IncomingInteraction['kind'], ConversationCard> = {
     priority: 'low',
     choices: { dismiss: 'Pass' },
   },
+  'welcome-breakfast': {
+    icon: 'check_in',
+    label: 'At breakfast',
+    choices: welcomeCopy.talkAnswers,
+    priority: 'medium',
+  },
   'quiet-castle': {
     icon: 'check_in',
     label: 'Checking in',
@@ -219,6 +227,7 @@ function outcome(
     castleMoment,
     coordinatedVote,
     roleRequestReply,
+    welcomeBreakfast,
   }: IncomingInteraction,
   t: ReturnType<typeof useBetrayalsLanguage>['t']
 ) {
@@ -235,6 +244,13 @@ function outcome(
         passed: 'You let the moment pass.',
       }[castleMoment.response]
     )
+  }
+  if (welcomeBreakfast) {
+    if (response === 'dismiss') return t(welcomeBreakfast.wait)
+    if (welcomeBreakfast.pact && response === 'listen') return t(welcomeBreakfast.explanation)
+    if (welcomeBreakfast.pact && response === 'engage' && welcomeBreakfast.pactActive)
+      return t(welcomeCopy.pactConfirmed)
+    return t(welcomeCopy.replySaved)
   }
   if (kind === 'castle-role-request') {
     if (response === 'dismiss') return t("You declined {name}'s request.", { name })
@@ -302,7 +318,8 @@ function InboxMessage({
   const moment = interaction.castleMoment
   const confrontation = interaction.confrontation
   const confrontationReply = confrontation?.reply
-  const { icon, label, choices, priority } = cards[kind]
+  const { icon, label, choices: defaultChoices, priority } = cards[kind]
+  const choices = interaction.welcomeBreakfast?.pact ? welcomeCopy.pactAnswers : defaultChoices
   const unread = !read && !response
   const replies = []
   if (shieldFollowUp?.requestAccepted !== undefined) {
@@ -573,10 +590,9 @@ function InboxMessage({
                           ? "I'll keep it in mind"
                           : choices[answer]
               return choice ? (
-                <button
+                <IncomingInboxReply
                   key={answer}
-                  type="button"
-                  className={`inbox-action inbox-action--${answerStyles[answer]}`}
+                  tone={answerStyles[answer]}
                   onClick={() =>
                     onRespond(
                       id,
@@ -589,7 +605,7 @@ function InboxMessage({
                   }
                 >
                   {t(choice)}
-                </button>
+                </IncomingInboxReply>
               ) : null
             })}
           {!response &&
