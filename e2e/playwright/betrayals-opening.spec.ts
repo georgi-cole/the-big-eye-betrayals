@@ -1,4 +1,12 @@
-import { errors, expect, test, type Page } from '@playwright/test'
+import { errors, expect, test, type Locator, type Page } from '@playwright/test'
+
+async function clickUntilTransition(target: Locator) {
+  try {
+    await target.click({ timeout: 3000 })
+  } catch (error) {
+    if (!(error instanceof errors.TimeoutError) || (await target.isVisible())) throw error
+  }
+}
 
 async function createBetrayalsProfile(page: Page) {
   await page.getByRole('button', { name: 'Create profile', exact: true }).click()
@@ -413,9 +421,12 @@ test('plays the original intro, Great Hall murder, first challenge and lunch at 
   await expect(page.getByText(/Full Immunity keeps its holder safe/)).toBeVisible()
   await dock.getByRole('button', { name: 'Play Majority Rules' }).click()
   await page.getByRole('button', { name: 'Start competition' }).click()
-  const options = page.locator('.majority-rules-option:enabled')
-  await options.first().click()
-  await page.getByRole('button', { name: 'Lock in answer' }).click()
+  const game = page.locator('.majority-rules-shell')
+  const question = game.and(page.locator('[data-phase="question"]'))
+  const option = question.locator('.majority-rules-option:enabled').first()
+  const lock = question.getByRole('button', { name: 'Lock in answer' })
+  await option.click()
+  await lock.click()
 
   const prize = dock.getByRole('button', { name: 'Play: bank the challenge prize' })
   // The final dice duel can need several attempts before either player wins.
@@ -423,32 +434,27 @@ test('plays the original intro, Great Hall murder, first challenge and lunch at 
     const proceed = page
       .getByRole('button', { name: /^(Skip to results|Continue|Finish|Keep this result)$/ })
       .first()
-    const dice = page.getByRole('button', { name: 'Roll die', exact: true })
-    const diceNumbers = page.locator('.majority-rules-number-button:enabled')
+    const dice = game.getByRole('button', { name: 'Roll die', exact: true })
+    const diceNumber = game.locator('.majority-rules-number-button:enabled').first()
     await expect
       .poll(
         async () =>
           (await proceed.isVisible()) ||
-          (await options.first().isVisible()) ||
-          (await diceNumbers.first().isVisible()) ||
+          (await lock.isVisible()) ||
+          (await option.isVisible()) ||
+          (await diceNumber.isVisible()) ||
           ((await dice.isVisible()) && (await dice.isEnabled())) ||
           (await prize.isVisible()),
         { timeout: 16000 }
       )
       .toBe(true)
     if (await prize.isVisible()) break
-    if (await proceed.isVisible()) {
-      try {
-        await proceed.click({ timeout: 3000 })
-      } catch (error) {
-        // The challenge can close its scoreboard and reveal the prize during this click.
-        if (!(error instanceof errors.TimeoutError) || (await proceed.isVisible())) throw error
-      }
-    } else if (await options.first().isVisible()) {
-      await options.first().click()
-      await page.getByRole('button', { name: 'Lock in answer' }).click()
-    } else if (await diceNumbers.first().isVisible()) await diceNumbers.first().click()
-    else if ((await dice.isVisible()) && (await dice.isEnabled())) await dice.click()
+    // Outgoing phase controls can disappear while Playwright waits for a stable target.
+    if (await proceed.isVisible()) await clickUntilTransition(proceed)
+    else if (await lock.isVisible()) await clickUntilTransition(lock)
+    else if (await option.isVisible()) await clickUntilTransition(option)
+    else if (await diceNumber.isVisible()) await clickUntilTransition(diceNumber)
+    else if ((await dice.isVisible()) && (await dice.isEnabled())) await clickUntilTransition(dice)
   }
 
   await expect(prize).toBeVisible()
