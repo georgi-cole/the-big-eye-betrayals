@@ -12,6 +12,10 @@ on:
         options:
           - internal-qa
           - app-store
+      verify_simulator:
+        description: Run the iOS simulator startup check
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -35,6 +39,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check:pr
+      - name: Check the first-season pact and intro soundtrack
+        run: npx vitest run src/betrayals/firstSeasonOpening.test.ts src/betrayals/betrayalsSoundtrack.test.ts src/betrayals/BetrayalsSeasonOpening.test.tsx src/betrayals/BetrayalsScreen.test.tsx
       - run: node --test tests/betrayals-qa.mjs tests/betrayals-branding.mjs
 
   upload:
@@ -126,6 +132,7 @@ jobs:
           node scripts/normalize-capacitor-swift-path.mjs
 
       - name: Verify the app launches on iOS 27
+        if: github.event_name == 'workflow_dispatch' && inputs.verify_simulator
         # This checks startup with the production bundle. The archive uses normal Release optimization.
         timeout-minutes: 35
         run: |

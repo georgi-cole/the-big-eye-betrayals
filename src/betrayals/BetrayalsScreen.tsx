@@ -674,11 +674,7 @@ export default function BetrayalsScreen({
   }, [showingFinale])
 
   const silenceSoundtrack = useBetrayalsSoundtrack(
-    playingIntro ||
-      opening?.beat === 'blackout' ||
-      opening?.beat === 'incident' ||
-      (revealingInitialRole && !showingWelcomeCinematic) ||
-      playingOutro
+    playingIntro || (revealingInitialRole && !showingWelcomeCinematic) || playingOutro
       ? null
       : soundtrackScene,
     !showHome && firstCue === 'departure' && playNightFilm,

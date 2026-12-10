@@ -110,7 +110,7 @@ export function advanceOpening(run: Run, token: CommandToken, action: OpeningAct
       reaction: 'contact',
       answer: opening.hallMurder === 'pending' ? 'blackout' : 'role',
       blackout: 'incident',
-      incident: opening.skippedConversations ? 'skipped' : 'role',
+      incident: 'role',
       lunch: 'complete',
     } as const
     const to = beat[opening.beat as keyof typeof beat]
@@ -282,7 +282,7 @@ export function validFirstSeasonOpening(value: unknown, run: Run): boolean {
     (opening.skippedConversations === undefined ||
       (opening.skippedConversations === true &&
         opening.hallMurder !== undefined &&
-        (beat === 'blackout' || beat === 'incident' || beat === 'skipped'))) &&
+        index >= OPENING_BEATS.indexOf('blackout'))) &&
     (opening.hallMurder === undefined
       ? beat !== 'blackout' && beat !== 'incident'
       : opening.hallMurder === 'pending'

@@ -4,6 +4,8 @@ export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
   'Your first season': 'Първият ти сезон',
   'In your first season, meet Kian, Nova and Ivy in the Great Hall after the season intro. After you receive your role, you can accept a personal pact with Kian, decline, or approach Nova before the first Immunity Challenge.':
     'В първия си сезон ще се запознаеш с Киан, Нова и Айви в Голямата зала след интрото. След като научиш ролята си, можеш да приемеш личен пакт с Киан, да откажеш или да предложиш пакт на Нова преди първото предизвикателство за имунитет.',
+  'Skipping the welcome conversations still takes you through the murder, your role guide and the personal pact offer.':
+    'Ако пропуснеш началните разговори, ще видиш убийството, обяснението за ролята си и предложението за личен пакт.',
   'The Big Eye TV shows your private allegiance. Open your role card to review your allegiance and any special power from Drama Mode. When you accept a personal pact, Social opens on your ally and shows the agreement on their profile.':
     'Телевизорът на Голямото око ти показва на чия страна си. В картата на ролята можеш да си припомниш на чия страна си и да видиш специалното си умение, ако играеш в режим „Драма“. Когато приемеш личен пакт, „Общуване“ отваря профила на съюзника ти и показва уговорката ви.',
   'Eligible signed-in players can claim Reality Mode and Drama Mode for their first season. The offer lasts for that season and requires no payment or automatic charge.':

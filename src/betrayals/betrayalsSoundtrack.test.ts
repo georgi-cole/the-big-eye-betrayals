@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Capacitor } from '@capacitor/core'
+import { firstSeasonOpening, type OpeningBeat } from './firstSeasonOpening'
 import type { Run } from './run'
 import {
   BETRAYALS_SOUNDTRACKS,
@@ -19,6 +20,8 @@ vi.mock('../services/sound/SoundManager', () => ({ SoundManager: soundManager })
 
 const run = (phase: Run['phase'], overrides: Partial<Run> = {}): Run =>
   ({ phase, ...overrides }) as Run
+const openingRun = (beat: OpeningBeat) =>
+  run('role-reveal', { firstSeasonOpening: { ...firstSeasonOpening(), beat } })
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -39,6 +42,35 @@ describe('Betrayals soundtrack routing', () => {
     expect(resolveBetrayalsSoundtrackScene(run('social'), false)).toBe('inside-castle')
     expect(resolveBetrayalsSoundtrackScene(run('shield-deals'), false)).toBe('inside-castle')
   })
+
+  it('switches from suspense to the murder score with the Great Hall action', () => {
+    expect(resolveBetrayalsSoundtrackScene(openingRun('answer'), false)).toBe('inside-castle')
+    expect(resolveBetrayalsSoundtrackScene(openingRun('blackout'), false)).toBe('opening-blackout')
+    expect(resolveBetrayalsSoundtrackScene(openingRun('incident'), false)).toBe('opening-incident')
+    expect(resolveBetrayalsSoundtrackScene(openingRun('role'), false)).toBe('inside-castle')
+  })
+
+  it.each(['blackout', 'incident'] as const)(
+    'leaves the %s score when returning home or continuing into normal gameplay',
+    (beat) => {
+      const opening = openingRun(beat)
+      expect(resolveBetrayalsSoundtrackScene(opening, true)).toBe('intro-hub')
+      expect(resolveBetrayalsSoundtrackScene({ ...opening, phase: 'dawn' }, false)).toBe('dawn')
+      expect(resolveBetrayalsSoundtrackScene({ ...opening, phase: 'social' }, false)).toBe(
+        'inside-castle'
+      )
+      expect(resolveBetrayalsSoundtrackScene({ ...opening, phase: 'night-resolved' }, false)).toBe(
+        'conclave'
+      )
+      expect(
+        resolveBetrayalsSoundtrackScene(
+          { ...opening, phase: 'night-resolved' },
+          false,
+          'death-letter'
+        )
+      ).toBe('murder')
+    }
+  )
 
   it('uses the new beds through their gameplay and presentation handoffs', () => {
     expect(resolveBetrayalsSoundtrackScene(run('dawn'), false, 'sunrise')).toBe('dawn')
@@ -244,6 +276,8 @@ describe('Betrayals soundtrack routing', () => {
 
   it.each([
     ['immunity', 'the-immunity-trial.mp3', true],
+    ['opening-blackout', 'the-conclave-the-hollow-withdrawal.mp3', true],
+    ['opening-incident', 'the-murder-the-castles-final-bell.mp3', true],
     ['walk-of-shame', 'walk-of-shame.mp3', false],
     ['betrayer-reveal', 'the-betrayers-win-the-hollow-withdrawal.mp3', false],
   ] as const)(
@@ -259,15 +293,19 @@ describe('Betrayals soundtrack routing', () => {
       vi.stubGlobal('Audio', function MockAudio(this: unknown, source: string) {
         const audio = document.createElement('audio')
         audio.src = source
-        Object.defineProperty(audio, 'readyState', { value: 1 })
+        // Opening cues must play immediately, even before seekable metadata arrives.
+        Object.defineProperty(audio, 'readyState', {
+          value: scene.startsWith('opening-') ? 0 : 1,
+        })
         vi.spyOn(audio, 'play').mockResolvedValue()
         vi.spyOn(audio, 'pause').mockImplementation(() => {})
+        vi.spyOn(audio, 'load').mockImplementation(() => {})
         audioElements.push(audio)
         return audio
       })
 
       const controller = new BetrayalsSoundtrackController()
-      const departure = scene !== 'immunity'
+      const departure = scene === 'walk-of-shame' || scene === 'betrayer-reveal'
       if (departure) {
         controller.prepareWalk()
         expect(audioElements.map((audio) => audio.preload)).toEqual(['auto', 'auto'])
@@ -283,6 +321,7 @@ describe('Betrayals soundtrack routing', () => {
       expect(playing.loop).toBe(loop)
       expect(playing.currentTime).toBe(scene === 'betrayer-reveal' ? 2.9 : 0)
       expect(playing.play).toHaveBeenCalledTimes(1)
+      expect(playing.load).not.toHaveBeenCalled()
 
       vi.mocked(window.requestAnimationFrame).mockClear()
       await controller.transition(null)

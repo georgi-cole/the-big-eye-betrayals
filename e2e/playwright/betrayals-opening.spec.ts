@@ -215,6 +215,74 @@ for (const viewport of [
   })
 }
 
+test('skipping the welcome conversations keeps the murder score, role guide and Kian pact', async ({
+  page,
+}) => {
+  test.setTimeout(80000)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.addInitScript(() => {
+    const audio: HTMLMediaElement[] = []
+    ;(window as typeof window & { __openingAudio: HTMLMediaElement[] }).__openingAudio = audio
+    const play = HTMLMediaElement.prototype.play
+    HTMLMediaElement.prototype.play = function () {
+      if (!audio.includes(this)) audio.push(this)
+      return play.call(this)
+    }
+  })
+  async function expectPlayingScore(file: string) {
+    await expect
+      .poll(() =>
+        page.evaluate((name) => {
+          const audio = (window as typeof window & { __openingAudio: HTMLMediaElement[] })
+            .__openingAudio
+          return audio.some(
+            (element) =>
+              element.currentSrc.endsWith('/music/offline/' + name) &&
+              !element.paused &&
+              !element.muted &&
+              element.volume > 0 &&
+              element.currentTime > 0.1
+          )
+        }, file)
+      )
+      .toBe(true)
+  }
+  await page.goto('./#/betrayals')
+  await createBetrayalsProfile(page)
+  const music = page.getByRole('button', { name: 'Music', exact: true })
+  await music.click()
+  await expect(music).toHaveAttribute('aria-pressed', 'true')
+  await startGuestSeason(page)
+  await page.getByRole('button', { name: 'Skip season intro' }).click()
+
+  const opening = page.locator('main[data-opening-beat]')
+  await page.getByRole('button', { name: 'Skip welcome conversations' }).click()
+  await expect(opening).toHaveAttribute('data-opening-beat', 'blackout')
+  await expectPlayingScore('the-conclave-the-hollow-withdrawal.mp3')
+  await expect(opening).toHaveAttribute('data-opening-beat', 'incident', { timeout: 10000 })
+  await expectPlayingScore('the-murder-the-castles-final-bell.mp3')
+  await expect(page.getByRole('heading', { name: 'Your role' })).toBeVisible({ timeout: 20000 })
+  const guide = page.getByLabel('Season tutorial', { exact: true })
+  await expect(guide.getByRole('heading', { name: 'The Big Eye TV' })).toBeVisible()
+  await page.reload()
+  await expect(guide.getByRole('heading', { name: 'The Big Eye TV' })).toBeVisible()
+  // Skipping tutorial tips is independent of the actual pact decision.
+  await guide.getByRole('button', { name: 'Skip tutorial', exact: true }).click()
+  const dock = page.getByRole('navigation', { name: 'Season actions' })
+  await dock.getByRole('button', { name: 'Go to Immunity Challenge' }).click()
+  await expect(opening).toHaveAttribute('data-picture', 'pact-kian')
+  await page.reload()
+  await expect(opening).toHaveAttribute('data-picture', 'pact-kian')
+  await opening.getByRole('button', { name: 'Accept the pact' }).click()
+  const social = page.getByRole('dialog', { name: 'Social', exact: true })
+  await expect(social.getByRole('heading', { name: 'Kian', exact: true })).toBeVisible()
+  await expect(social.locator('[data-social-pact="true"]')).toBeVisible()
+  await social.getByRole('button', { name: 'Close social panel' }).click()
+  await dock.getByRole('button', { name: 'Go to Immunity Challenge' }).click()
+  await expect(page.getByText(/Full Immunity keeps its holder safe/)).toBeVisible()
+})
+
 test('plays the original intro, Great Hall murder, first challenge and lunch at 320px', async ({
   page,
 }) => {
