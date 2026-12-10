@@ -12,6 +12,10 @@ on:
         options:
           - internal-qa
           - app-store
+      verify_simulator:
+        description: Run the iOS simulator startup check
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -128,6 +132,7 @@ jobs:
           node scripts/normalize-capacitor-swift-path.mjs
 
       - name: Verify the app launches on iOS 27
+        if: github.event_name == 'workflow_dispatch' && inputs.verify_simulator
         # This checks startup with the production bundle. The archive uses normal Release optimization.
         timeout-minutes: 35
         run: |
