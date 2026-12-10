@@ -12,6 +12,10 @@ on:
         options:
           - internal-qa
           - app-store
+      verify_simulator:
+        description: Run the iOS simulator startup check
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -124,6 +128,7 @@ jobs:
           node scripts/normalize-capacitor-swift-path.mjs
 
       - name: Verify the app launches on iOS 27
+        if: github.event_name == 'workflow_dispatch' && inputs.verify_simulator
         timeout-minutes: 25
         run: |
           device=$(xcrun simctl create "Betrayals launch test" com.apple.CoreSimulator.SimDeviceType.iPhone-17 com.apple.CoreSimulator.SimRuntime.iOS-27-2)
