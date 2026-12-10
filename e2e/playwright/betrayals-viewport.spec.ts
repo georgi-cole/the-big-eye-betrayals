@@ -37,7 +37,16 @@ test('Betrayals loads its own icon and matches the observatory roof to the windo
   expect(mask.headers()['content-type']).toContain('image/png')
 })
 
-async function startSeason(page: Page) {
+async function activeProfileId(page: Page): Promise<string> {
+  const profileId = await page.evaluate(() => {
+    const profiles = localStorage.getItem('bbmobilenew:profiles:v1')
+    return profiles ? JSON.parse(profiles).activeProfileId : null
+  })
+  if (!profileId) throw new Error('Betrayals profile could not be opened')
+  return profileId
+}
+
+async function openSeasonIntro(page: Page, returning = false) {
   await page.goto('./#/betrayals')
   await page.getByRole('button', { name: 'Create profile', exact: true }).click()
   await page.getByRole('button', { name: 'Choose this look' }).click()
@@ -49,25 +58,66 @@ async function startSeason(page: Page) {
   await page.getByRole('button', { name: 'Save Profile', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'My profile' })).toBeVisible()
   await page.getByRole('button', { name: 'Go back', exact: true }).click()
+  if (returning) {
+    // These layout checks use a regular 25-guest season; opening.spec covers the first season.
+    const profileId = await activeProfileId(page)
+    await writeDurableItem(
+      page,
+      `big-eye:betrayals:welcome-opening:v1:profile-${profileId}`,
+      'previous-viewport-season'
+    )
+    await page.reload()
+  }
   await page.getByRole('button', { name: 'Start season' }).click()
   const intro = page.getByRole('main', { name: 'Season intro' })
-  await expect(intro).toHaveAttribute('data-cut', 'compact')
-  await intro.getByRole('button', { name: 'Skip season intro' }).click()
+  const offer = page.getByRole('dialog', { name: 'Your free first-season upgrade' })
+  await expect(intro.or(offer)).toBeVisible()
+  if (await offer.isVisible()) {
+    await offer.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await page.getByRole('button', { name: 'Start standard season' }).click()
+  }
+  return intro
 }
 
-async function startWallChallenge(page: Page) {
-  await startSeason(page)
+async function startReturningSeason(page: Page) {
+  const intro = await openSeasonIntro(page, true)
+  await expect(intro).toHaveAttribute('data-cut', 'compact')
+  await intro.getByRole('button', { name: 'Skip season intro' }).click()
   await expect(page.getByRole('heading', { name: 'Your role' })).toBeVisible()
-  const profileId = await page.evaluate(() => {
-    const profiles = localStorage.getItem('bbmobilenew:profiles:v1')
-    return profiles ? JSON.parse(profiles).activeProfileId : null
-  })
-  if (!profileId) throw new Error('Betrayals profile could not be opened')
-  const saveKey = `big-eye:betrayals:season:profile-${profileId}`
+  await page.getByRole('button', { name: 'Skip tutorial', exact: true }).click()
+  const saveKey = `big-eye:betrayals:season:profile-${await activeProfileId(page)}`
   const saved = await readDurableItem(page, saveKey)
   if (!saved) throw new Error('Betrayals season could not be restored')
+  const run = JSON.parse(saved) as Run
+  expect(run.seats).toHaveLength(25)
+  expect(run.firstSeasonOpening).toBeUndefined()
+  return { saveKey, run }
+}
+
+test('keeps the Great Hall artwork visible behind the animated portrait layer', async ({
+  page,
+}) => {
+  test.setTimeout(60_000)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  const intro = await openSeasonIntro(page)
+  const hall = intro.locator('.betrayals-intro-shot--great-hall')
+  const backdrop = hall.locator('.betrayals-intro-live-backdrop')
+  await expect(backdrop).toBeVisible({ timeout: 15_000 })
+  await expect(backdrop).toHaveJSProperty('complete', true)
+  expect(await backdrop.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(
+    0
+  )
+  const opacity = await hall.locator('canvas').evaluate((element: HTMLCanvasElement) => {
+    const context = element.getContext('2d')
+    return context?.getImageData(element.width / 2, 20, 1, 1).data[3]
+  })
+  expect(opacity).toBeLessThan(255)
+})
+
+async function startWallChallenge(page: Page) {
+  const { saveKey, run: returningRun } = await startReturningSeason(page)
   const run: Run = {
-    ...(JSON.parse(saved) as Run),
+    ...returningRun,
     day: 4,
     phase: 'immunity',
     dayFlow: { day: 4, castleDay: true },
@@ -145,7 +195,7 @@ test('Betrayals saves Bulgarian and fits the translated title on a narrow phone'
 
 test('Betrayals keeps the season controls reachable on a short phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await startSeason(page)
+  await startReturningSeason(page)
 
   const game = page.locator('.betrayals-layout--game')
   const board = game.locator('.betrayals-board')
@@ -218,7 +268,7 @@ test('Betrayals fits Inbox replies and starts Majority Rules on a short phone', 
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 568 })
-  await startSeason(page)
+  await startReturningSeason(page)
   await page.addStyleTag({
     content: ':root { --app-safe-area-top-fallback: 47px; --safe-area-inset-bottom: 34px; }',
   })

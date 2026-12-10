@@ -14,10 +14,12 @@ export function BetrayalsTutorial({
   lesson,
   onDismiss,
   onSkip,
+  guided = false,
 }: {
   lesson: BetrayalsTutorialLesson
   onDismiss: () => void
   onSkip: () => void
+  guided?: boolean
 }) {
   const { t } = useBetrayalsLanguage()
   const { target: selector, title, body } = betrayalsTutorialLessons[lesson]
@@ -81,7 +83,7 @@ export function BetrayalsTutorial({
             {t('Skip tutorial')}
           </button>
           <button type="button" className="betrayals-tutorial__dismiss" onClick={onDismiss}>
-            {t('Got it')}
+            {t(guided ? 'Next' : 'Got it')}
           </button>
         </div>
       </aside>

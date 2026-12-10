@@ -11,7 +11,9 @@ export function mediumRevivalTargets(run: Pick<Run, 'seats' | 'day'>) {
       ({ exit }) =>
         exit &&
         exit.day < run.day &&
-        (exit.cause === 'night' || (exit.cause === 'banished' && exit.revealedRole === 'loyal'))
+        (exit.cause === 'night' ||
+          exit.cause === 'plain-sight' ||
+          (exit.cause === 'banished' && exit.revealedRole === 'loyal'))
     )
     .map(({ id }) => id)
 }

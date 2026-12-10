@@ -8,6 +8,7 @@ import { isPlayerSignInConfigured, isPlayerSignInPreview } from '../../services/
 import { IS_BETRAYALS_EDITION } from '../../betrayals/betrayalsAppearance'
 import {
   deletePlayerAccount,
+  getPlayerOAuthProviders,
   observePlayerAccount,
   playerSignInError,
   requestPlayerEmailCode,
@@ -42,6 +43,7 @@ export default function PlayerAccount() {
     profileFrom?: string
     pickerFrom?: string
     entryFrom?: '/' | '/game'
+    fromBetrayalsWelcome?: boolean
   } | null
   const dispatch = useAppDispatch()
   const profiles = useAppSelector(selectAllProfiles)
@@ -49,6 +51,8 @@ export default function PlayerAccount() {
   const hasSelectedProfile = useAppSelector(({ profiles }) => Boolean(profiles.activeProfileId))
   const entryReturnTo = routeState?.entryFrom ?? routeState?.profileFrom ?? '/'
   const returnDirectly = Boolean(routeState?.entryFrom || (!hasSelectedProfile && !isGuest))
+  const returnToWelcomeSeason =
+    IS_BETRAYALS_EDITION && routeState?.fromBetrayalsWelcome === true && hasSelectedProfile
   const gameInProgress = useAppSelector(
     ({ game }) =>
       game.status === 'active' ||
@@ -60,6 +64,7 @@ export default function PlayerAccount() {
   const preview = isPlayerSignInPreview()
   const eligible = !safety || safety.ageBand === 'adult'
   const [account, setAccount] = useState<Account | null | undefined>(undefined)
+  const [oauthProviders, setOAuthProviders] = useState<PlayerSignInProvider[]>([])
   const [emailOpen, setEmailOpen] = useState(false)
   const [email, setEmail] = useState('')
   const [sentTo, setSentTo] = useState('')
@@ -103,9 +108,28 @@ export default function PlayerAccount() {
     []
   )
 
+  useEffect(() => {
+    if (!configured || !eligible || preview || account !== null) return
+    let active = true
+    void getPlayerOAuthProviders()
+      .then((providers) => {
+        if (active) setOAuthProviders(providers)
+      })
+      .catch(() => {
+        if (active) setOAuthProviders([])
+      })
+    return () => {
+      active = false
+    }
+  }, [account, configured, eligible, preview])
+
   function clearError() {
     setError('')
-    if (routeState?.signInError) void navigate(location.pathname, { replace: true, state: null })
+    if (routeState?.signInError)
+      void navigate(location.pathname, {
+        replace: true,
+        state: { ...routeState, signInError: undefined },
+      })
   }
 
   async function run(operation: () => Promise<void>, failure: string) {
@@ -175,6 +199,13 @@ export default function PlayerAccount() {
   }
 
   function playWithoutSigningIn() {
+    if (returnToWelcomeSeason) {
+      void navigate(entryReturnTo, {
+        replace: true,
+        state: { continueWithoutWelcomeOffer: true },
+      })
+      return
+    }
     if (profiles.length === 0) {
       void navigate('/profile/dressing-room', {
         state: {
@@ -389,32 +420,34 @@ export default function PlayerAccount() {
                   ['apple', 'Sign in with Apple', appleButton],
                   ['google', 'Sign in with Google', googleButton],
                 ] as const
-              ).map(([provider, label, image]) => {
-                const localizedLabel = t(label)
-                const useLocalizedButton = localizedLabel !== label
-                return (
-                  <button
-                    key={provider}
-                    type="button"
-                    className={
-                      useLocalizedButton ? 'player-account__localized-provider' : undefined
-                    }
-                    disabled={busy}
-                    onClick={() => chooseProvider(provider)}
-                  >
-                    {useLocalizedButton ? (
-                      <>
-                        <span className="player-account__provider-logo" aria-hidden="true">
-                          <img src={image} alt="" width={195} height={44} />
-                        </span>
-                        {localizedLabel}
-                      </>
-                    ) : (
-                      <img src={image} alt={label} width={195} height={44} />
-                    )}
-                  </button>
-                )
-              })}
+              )
+                .filter(([provider]) => preview || oauthProviders.includes(provider))
+                .map(([provider, label, image]) => {
+                  const localizedLabel = t(label)
+                  const useLocalizedButton = localizedLabel !== label
+                  return (
+                    <button
+                      key={provider}
+                      type="button"
+                      className={
+                        useLocalizedButton ? 'player-account__localized-provider' : undefined
+                      }
+                      disabled={busy}
+                      onClick={() => chooseProvider(provider)}
+                    >
+                      {useLocalizedButton ? (
+                        <>
+                          <span className="player-account__provider-logo" aria-hidden="true">
+                            <img src={image} alt="" width={195} height={44} />
+                          </span>
+                          {localizedLabel}
+                        </>
+                      ) : (
+                        <img src={image} alt={label} width={195} height={44} />
+                      )}
+                    </button>
+                  )
+                })}
             </div>
             <button
               type="button"
@@ -429,10 +462,12 @@ export default function PlayerAccount() {
             </button>
           </>
         )}
-        {(!configured || !eligible || preview || account === null) && !emailOpen && (
+        {((returnToWelcomeSeason && !account) ||
+          ((!configured || !eligible || preview || account === null) && !emailOpen)) && (
           <button
             type="button"
             className="game-button game-button--secondary"
+            disabled={busy && returnToWelcomeSeason}
             onClick={playWithoutSigningIn}
           >
             {t('Play without signing in')}

@@ -29,6 +29,7 @@ type Context =
   | 'public-safety'
   | 'shield-promise'
   | 'full-house'
+  | 'great-hall-murder'
   | 'familiar'
   | 'after-vote'
 
@@ -43,6 +44,26 @@ type Scene = {
 }
 
 export const CASTLE_SCENES = {
+  'ivy-empty-chair': {
+    period: 'lunch',
+    context: 'great-hall-murder',
+    voice: 'composure',
+    glance: 'Kian heard a chair scrape in the dark. Nova keeps coming back to those few seconds.',
+    opening:
+      'I could see the candles. The rest of the room was a blur. Anyone who says they saw a face should tell us where they were standing.',
+    choices: [
+      {
+        action: 'rapport',
+        label: 'Stay and listen',
+        remembered: '{guest} remembers that you stayed to listen after the challenge.',
+      },
+      {
+        action: 'question',
+        label: 'Ask whom they trust in the room',
+        remembered: '{guest} remembers talking about whom to trust after the Great Hall went dark.',
+      },
+    ],
+  },
   'last-pour': {
     period: 'cocktail',
     context: 'after-vote',

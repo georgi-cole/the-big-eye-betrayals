@@ -16,6 +16,13 @@ const streamedDirectories = ['assets/betrayals/finale-film/', 'assets/betrayals/
 const excludedFiles = new Set([
   // The original castle-tour composition is only used to render Remotion previews.
   'assets/betrayals/season-intro/opening-score.mp3',
+  // Alternate Great Hall shots kept as source artwork for future scenes.
+  'assets/betrayals/season-intro/great-hall-candles.webp',
+  'assets/betrayals/season-intro/great-hall-empty-chair.webp',
+  'assets/betrayals/season-intro/great-hall-glass.webp',
+  'assets/betrayals/season-intro/great-hall-private.webp',
+  'assets/betrayals/season-intro/great-hall-reaction.webp',
+  'assets/betrayals/season-intro/great-hall-seat.webp',
   'assets/cinematic-backgrounds/tribunal-chamber.webp',
   'assets/finale_stage/final-two-hub-living-room.webp',
   'assets/music/jury_voting.mp3',

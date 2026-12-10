@@ -1,3 +1,6 @@
+import { openingContactFollowUp, recordOpeningAnswer } from './firstSeasonOpening.ts'
+import { openingLunchFollowUp, welcomeGuests } from './firstSeasonOpeningCopy.ts'
+import { hasPersonalAlliance } from './perception.ts'
 import { pickVariantText } from '../social/interactionVariantBank.ts'
 import type { VariantFamily, VoiceTag } from '../social/interactionVariantBank.ts'
 import { SOCIAL_RESOURCE_CALIBRATION as calibration } from '../social/socialResourceCalibration.ts'
@@ -77,6 +80,7 @@ type EncounterKind =
   | 'castle-role-request'
   | 'table-aftermath'
   | 'quiet-castle'
+  | 'welcome-breakfast'
 export type IncomingAction =
   | IncomingAnswer
   | ShieldFollowUpAction
@@ -98,6 +102,7 @@ export type IncomingInteraction = {
   voteAgreement?: 'current' | 'spent'
   voteOpinion?: VoteOpinion
   coordinatedVote?: boolean
+  welcomeBreakfast?: { pact: boolean; explanation: string; wait: string; pactActive: boolean }
   castleMoment?: ReturnType<typeof castleSocialMoment>
   roleRequest?: RoleStrategyRequest
   roleRequestReply?: SocialEntry['roleStrategyReply']
@@ -886,7 +891,34 @@ export function getIncomingInteractions(
     )
     return blocked ? { ...encounter, voteAgreement: 'spent' } : encounter
   })
+  const welcome = openingContactFollowUp(run)
   const messages = [...ordinary, ...incomingRoleRequests(run)]
+  if (welcome) {
+    const { speaker, contact, intention, id, required, afterChallenge } = welcome
+    const copy = welcomeGuests[contact]
+    const response = run.incomingResponses?.[id]
+    const alreadyOfferedPact = afterChallenge && run.firstSeasonOpening?.pactGuest !== undefined
+    messages.unshift({
+      id,
+      kind: 'welcome-breakfast',
+      speaker,
+      response,
+      title: afterChallenge ? 'Over lunch' : 'At breakfast',
+      text: afterChallenge
+        ? alreadyOfferedPact
+          ? openingLunchFollowUp.afterPactOffer
+          : openingLunchFollowUp[intention]
+        : copy.breakfast[intention],
+      required,
+      policy: required ? 'reply-required' : undefined,
+      welcomeBreakfast: {
+        pact: intention === 'accept' && !alreadyOfferedPact,
+        explanation: copy.explanation,
+        wait: copy.wait,
+        pactActive: hasPersonalAlliance(run.social, speaker.id, run.humanId),
+      },
+    })
+  }
   const castleMoment = castleSocialMoment(run, t)
   const speaker = castleMoment && run.seats.find(({ id }) => id === castleMoment.guestId)
   if (!castleMoment || !speaker) return messages
@@ -937,12 +969,13 @@ export function hasRequiredIncoming(run: Run) {
 
 function isPersonalInvitation(encounter: IncomingInteraction) {
   return (
-    !encounter.required &&
-    (encounter.kind === 'confidence' ||
-      encounter.kind === 'alliance' ||
-      (encounter.kind === 'castle-moment' &&
-        encounter.castleMoment?.options.some(({ shortfall }) => !shortfall)) ||
-      encounter.kind === 'quiet-castle')
+    (!encounter.required &&
+      (encounter.kind === 'confidence' ||
+        encounter.kind === 'alliance' ||
+        (encounter.kind === 'castle-moment' &&
+          encounter.castleMoment?.options.some(({ shortfall }) => !shortfall)) ||
+        encounter.kind === 'quiet-castle')) ||
+    encounter.kind === 'welcome-breakfast'
   )
 }
 
@@ -1130,6 +1163,39 @@ export function respondToIncomingInteraction(
       revision: run.revision + 1,
       incomingResponses: { ...run.incomingResponses, [interactionId]: reply },
     }
+  }
+  if (encounter.kind === 'welcome-breakfast') {
+    const welcome = encounter.welcomeBreakfast
+    const expectedPhase =
+      run.firstSeasonOpening?.hallMurder === 'revealed' ? 'after-immunity' : 'dawn'
+    if (!welcome || run.phase !== expectedPhase || run.day !== 1) return run
+    const createsPact = reply === 'engage' && welcome.pact && !welcome.pactActive
+    const talks = !welcome.pact && reply === 'engage'
+    const entry: SocialEntry | undefined =
+      createsPact || talks
+        ? {
+            day: run.day,
+            actorId: encounter.speaker.id,
+            recipientId: run.humanId,
+            kind: createsPact ? 'alliance' : 'rapport',
+            ...(createsPact && { accepted: true }),
+          }
+        : undefined
+    const next = {
+      ...run,
+      revision: run.revision + 1,
+      social: entry ? [...run.social, entry] : run.social,
+      socialWallets: createsPact
+        ? recordSocialWallet(run, run.humanId, {
+            influence: calibration.relationships.allianceInfluence,
+          })
+        : run.socialWallets,
+    }
+    return recordContact(
+      recordOpeningAnswer(next, interactionId, reply),
+      encounter,
+      reply === 'dismiss'
+    )
   }
   const entry = responseEntry(run, encounter, reply)
   const socialWallets =

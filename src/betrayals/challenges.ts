@@ -1,3 +1,4 @@
+import { syncOpeningProgress } from './firstSeasonOpening.ts'
 import { mulberry32 } from '../store/rng.ts'
 import { isCurrentCommand, viewFor } from './run.ts'
 import type { CommandToken, Run } from './run.ts'
@@ -182,7 +183,7 @@ export function resolveChallenge(
     }
     return recordBetrayalsChallengeRewards(
       run,
-      openCastleMoment(prepareVotePlans(next), 'lunch'),
+      openCastleMoment(prepareVotePlans(syncOpeningProgress(run, next)), 'lunch'),
       standings
     )
   }
@@ -239,7 +240,12 @@ export function bankChallengePrize(run: Run, token: CommandToken): Run {
   if (!receipt || !isCurrentCommand(run, token)) return run
   const pot = run.pot + receipt.amount
   if (!Number.isSafeInteger(pot)) return run
-  return { ...run, revision: run.revision + 1, pot, pendingChallengePrize: undefined }
+  return syncOpeningProgress(run, {
+    ...run,
+    revision: run.revision + 1,
+    pot,
+    pendingChallengePrize: undefined,
+  })
 }
 
 export function safetyResultsFor(

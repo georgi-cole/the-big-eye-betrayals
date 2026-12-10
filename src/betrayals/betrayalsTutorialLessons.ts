@@ -2,6 +2,8 @@ const play = '.betrayals-layout--game .betrayals-dock__play:enabled'
 const tv = '.betrayals-layout--game .betrayals-broadcast'
 const cast = '.betrayals-layout--game .betrayals-cast'
 const social = '.betrayals-layout--game [data-target="social"]:enabled'
+const socialPanel = '.betrayals-social-dialog[open]'
+const roleShortcut = '.betrayals-layout--game .betrayals-role-shortcut'
 const inbox = '.betrayals-layout--game [data-target="incoming"]:enabled'
 const conclave = '.betrayals-conclave-dialog[open]'
 const conclaveAdvance = conclave + ' footer > .betrayals-ceremony-action--primary:enabled'
@@ -10,13 +12,33 @@ const inboxReplies = '.betrayals-incoming-dialog[open] .inbox-item__actions:has(
 
 export const betrayalsTutorialLessons = {
   loyal: {
-    title: 'Your Loyal role',
-    body: 'Your role is private. Find the Betrayers and survive to share the pot with other Loyals. Press Play to open Day 1.',
-    target: play,
+    title: 'The Big Eye TV',
+    body: 'Your private allegiance appears here first. You are a Loyal: find the Betrayers and survive to share the pot. Watch the TV for challenges, votes and announcements as the season unfolds.',
+    target: tv,
   },
   betrayer: {
-    title: 'Your Betrayer role',
-    body: 'Keep your allegiance secret. Survive to the finale and meet your teammates in the Conclave after dark. Press Play to open Day 1.',
+    title: 'The Big Eye TV',
+    body: 'Your private allegiance appears here first. You are a Betrayer: keep it secret, meet your teammates in the Conclave after dark and try to reach the finale. The TV also carries the castle’s challenges, votes and announcements.',
+    target: tv,
+  },
+  'role-details': {
+    title: 'Review your role',
+    body: 'Open this button whenever you want to check your allegiance and what it takes to win.',
+    target: roleShortcut,
+  },
+  'drama-role-details': {
+    title: 'Review your Castle Role',
+    body: 'This button shows your allegiance. If you have a Castle Role, it also explains your power, when you can use it and how many uses remain. Castle Roles are part of Drama Mode.',
+    target: roleShortcut,
+  },
+  'drama-settings': {
+    title: 'Adjust Drama Mode',
+    body: 'Open Settings and look under Next season to turn Drama Mode on or off for a future season. The choice is applied when you start that season.',
+    target: '.betrayals-layout--game [data-target="settings"]',
+  },
+  'opening-play': {
+    title: 'Move the season forward',
+    body: 'Press Play when you are ready. It opens the next scene, decision or challenge. You can read the TV and check your role again before moving on.',
     target: play,
   },
   breakfast: {
@@ -49,10 +71,30 @@ export const betrayalsTutorialLessons = {
     body: 'Open Social to build trust, share suspicions or discuss a vote. Use Play when you are ready for the next event.',
     target: social,
   },
+  'social-pact': {
+    title: 'Your personal pact',
+    body: 'This badge marks your agreement to look out for each other. Check in here to build trust and find out where your ally stands. Both of you still make your own decisions at the Round Table.',
+    target: socialPanel + ' [data-social-pact="true"]',
+  },
+  'social-roster': {
+    title: 'Choose someone to talk to',
+    body: 'Social is where you start a private conversation. Choose a guest to see your relationship with them and the actions available to you. Their messages to you arrive in the Inbox.',
+    target: socialPanel + ' [data-social-tour="roster"] .sp2-section-heading',
+  },
+  'social-profile': {
+    title: 'Read the relationship',
+    body: 'This is your private read on the guest. The badges show trust, tension and any pact you share. Use the cross to return to the guest list.',
+    target: socialPanel + ' [data-social-tour="profile"]',
+  },
+  'social-resources': {
+    title: 'Manage your resources',
+    body: 'Energy returns each morning and pays for most actions. A friendly check-in can earn Influence. Hearing a suspicion or exploring the castle can earn Info.',
+    target: socialPanel + ' [data-social-tour="resources"]',
+  },
   'social-actions': {
-    title: 'Build your social resources',
-    body: 'Energy returns each morning and pays for most Social actions. A friendly check-in can earn Influence. Try Hear a suspicion or Explore the Castle for Info. The icons on each card show what you will spend when you press Execute.',
-    target: '.betrayals-social-dialog[open] .sp2-hubmates',
+    title: 'Choose and execute a move',
+    body: 'Select an action to read its effect and cost. Use the categories to find ways to talk, share information or plan together, then press Execute to make your move.',
+    target: socialPanel + ' .sp2-moves__heading',
   },
   'afternoon-next': {
     title: 'Move on when you are ready',

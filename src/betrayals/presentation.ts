@@ -5,6 +5,8 @@ import { CASTLE_ROLE_CATALOG } from './castleRoles'
 import { aiGoodWitch, conclaveGuests, describeConclaveVerdict, hasActiveBetrayer } from './night'
 import { ULTIMATUM_MIN_CAST, recruitmentAnswerFor, recruitmentFor } from './recruitment'
 import { activeBetrayerIds, type PresentationCue, type Run } from './run'
+import { GREAT_HALL_VICTIM_ID } from './firstSeasonOpening'
+import { welcomeHallArt } from './firstSeasonOpeningArt'
 
 export function presentationAfter(
   before: Run,
@@ -12,6 +14,12 @@ export function presentationAfter(
   playNightFilm = true
 ): PresentationCue[] {
   if (before.id !== after.id) return []
+  if (
+    before.firstSeasonOpening?.beat === 'incident' &&
+    after.firstSeasonOpening?.hallMurder === 'revealed' &&
+    (after.firstSeasonOpening.beat === 'role' || after.firstSeasonOpening.beat === 'skipped')
+  )
+    return ['great-hall-verdict']
   if (
     after.phase === 'night' &&
     after.private.recruitment?.pending?.targetId === after.humanId &&
@@ -39,7 +47,7 @@ export function presentationAfter(
 
   switch (before.phase) {
     case 'role-reveal':
-      return ['sunrise']
+      return after.phase === 'dawn' ? ['sunrise'] : []
     case 'immunity':
       return ['shield']
     case 'safety':
@@ -295,6 +303,14 @@ export function cinematicFor(
       return { ...scene, subject: seat(run.immunityId) }
     case 'shared-chain-results':
       return { ...scene, teamBank: run.pendingChallengePrize?.amount }
+    case 'great-hall-verdict': {
+      const subject = seat(GREAT_HALL_VICTIM_ID)
+      return {
+        ...scene,
+        backdrop: welcomeHallArt,
+        subject: subject ? guests([subject])[0] : undefined,
+      }
+    }
     case 'death-letter': {
       const beforeDawn = run.phase === 'night-resolved'
       const subject = seat(beforeDawn ? run.private.pendingNight?.targetId : victim)

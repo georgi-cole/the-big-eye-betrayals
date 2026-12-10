@@ -185,7 +185,11 @@ export function challengeGame(run: Run, overrideKey?: string): ChallengeGame | u
   }
   const castSize = run.seats.filter(({ exit }) => !exit).length
   const history = run.challengeHistory ?? []
-  if (run.day === 1 && castSize === CAST_SIZE) {
+  if (
+    run.day === 1 &&
+    (castSize === CAST_SIZE ||
+      (castSize === CAST_SIZE - 1 && run.firstSeasonOpening?.hallMurder === 'revealed'))
+  ) {
     const opening =
       run.phase === 'immunity' ? 'majorityRules' : run.phase === 'safety' ? 'quickTap' : undefined
     const game = eligible.find(({ key }) => key === opening && !history.includes(key))

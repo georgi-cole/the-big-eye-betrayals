@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   finishPlayerOAuth,
+  getPlayerOAuthProviders,
   NATIVE_PLAYER_SIGN_IN_REDIRECT,
   requestPlayerEmailCode,
   startPlayerOAuth,
@@ -63,6 +64,11 @@ afterEach(() => {
 })
 
 describe('installed app sign-in callbacks', () => {
+  it('only reports providers enabled for this game', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ external: { google: true } }))
+    await expect(getPlayerOAuthProviders()).resolves.toEqual(['google'])
+  })
+
   it('keeps disabled providers inside the game', async () => {
     vi.mocked(fetch).mockResolvedValueOnce(Response.json({ external: { google: false } }))
     await expect(startPlayerOAuth('google')).rejects.toThrow('Google sign-in is unavailable')
@@ -74,7 +80,7 @@ describe('installed app sign-in callbacks', () => {
     expect(sdk.signInWithOAuth).toHaveBeenCalledWith({
       provider: 'google',
       options: {
-        redirectTo: NATIVE_PLAYER_SIGN_IN_REDIRECT,
+        redirectTo: 'com.georgicole.thebigeye.betrayals://player-sign-in',
         queryParams: { prompt: 'select_account' },
         skipBrowserRedirect: true,
       },
@@ -103,7 +109,7 @@ describe('installed app sign-in callbacks', () => {
     await expect(finishPlayerOAuth(url)).resolves.toBe(false)
     await startPlayerOAuth('apple')
     await expect(
-      finishPlayerOAuth('com.georgicole.thebigeye://unexpected?code=foreign')
+      finishPlayerOAuth('com.georgicole.thebigeye://player-sign-in?code=foreign')
     ).resolves.toBe(false)
     expect(sdk.exchangeCodeForSession).not.toHaveBeenCalled()
     await expect(finishPlayerOAuth(url)).resolves.toBe(true)

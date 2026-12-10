@@ -870,3 +870,9 @@ store listings or change configured prices.
   new season uses game-specific prizes and credits each winner’s settled share.
   The existing VIP Quick Tap variants use duration-adjusted targets. The
   same 1,000-Eyeros regular prize cap applies across access tiers.
+
+- 2026-12-10. Reviewed the Betrayals welcome offer and its two Start Season
+  dialogs. An eligible account can claim Reality Mode and Drama Mode for one
+  season. The grant belongs to that run and requires no purchase or renewal.
+  Players can dismiss the offer and start a standard season. The Great Hall
+  opening and first challenge are available in both cases.

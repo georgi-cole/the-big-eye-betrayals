@@ -13,6 +13,8 @@ import {
 import { firsthandShieldReports, nightExposure, shieldRoll } from './nightShields.ts'
 import { getSocialView, rapport } from './perception.ts'
 import {
+  acknowledgeRole,
+  advancePreparation,
   commandToken,
   eligibleBanishmentTargets,
   hashId,
@@ -32,7 +34,16 @@ export function openDayFlow(run: Run): Run {
   if (run.phase !== 'dawn') return run
   const flow = run.dayFlow?.day === run.day ? run.dayFlow : { day: run.day }
   const next: Run = { ...run, dayFlow: { ...flow, castleDay: true } }
+  if (run.day === 1 && run.firstSeasonOpening?.hallMurder === 'revealed')
+    return openInvestigationDay(next)
   return openCastleMoment(openInvestigationDay(next), 'breakfast')
+}
+
+export function beginDayOne(run: Run, token: CommandToken): Run {
+  const dawn = acknowledgeRole(run, token)
+  if (dawn === run || run.firstSeasonOpening?.hallMurder !== 'revealed') return dawn
+  const prepared = openDayFlow(dawn)
+  return advancePreparation(prepared, commandToken(prepared))
 }
 
 /** A normal check-in can uncover a real conversation the contact was part of. */

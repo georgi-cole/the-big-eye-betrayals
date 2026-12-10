@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { Outlet, useNavigate } from 'react-router'
+import { Outlet, useLocation, useNavigate } from 'react-router'
 import { useRouteScrollReset } from '../components/layout/useRouteScrollReset'
 import { useAppSelector } from '../store/hooks'
 import { selectCurrentProfile } from '../store/profilesSlice'
@@ -22,6 +22,7 @@ export function BetrayalsProfileShell() {
 
 export default function BetrayalsRoute() {
   const navigate = useNavigate()
+  const location = useLocation()
   useRouteScrollReset()
   const profile = useAppSelector(selectCurrentProfile)
   const selection = profile?.appearanceSelection
@@ -46,7 +47,11 @@ export default function BetrayalsRoute() {
           navigate('/profile/dressing-room', {
             state: { from: '/', createProfile: !profile, initialLookId },
           }),
-        openAccount: () => navigate('/profile/account', { state: { entryFrom: '/' } }),
+        openAccount: (source) =>
+          navigate('/profile/account', {
+            state: { entryFrom: '/', fromBetrayalsWelcome: source === 'welcome' },
+          }),
+        continueWithoutWelcomeOffer: location.state?.continueWithoutWelcomeOffer === true,
         openAdvertisingPrivacy: () =>
           navigate('/player-privacy', { state: { fromSettings: true } }),
       }}

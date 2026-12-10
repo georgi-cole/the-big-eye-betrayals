@@ -102,6 +102,7 @@ function CompactOpening({
 export default function BetrayalsSeasonOpening({
   cast,
   seasonNumber,
+  short = false,
   reducedMotion,
   volume,
   preparedAudio,
@@ -109,6 +110,7 @@ export default function BetrayalsSeasonOpening({
 }: {
   cast: IntroPortrait[]
   seasonNumber: number
+  short?: boolean
   reducedMotion: boolean
   volume: number
   preparedAudio?: SeasonOpeningAudio
@@ -125,7 +127,7 @@ export default function BetrayalsSeasonOpening({
   const scoreGeneration = useRef(0)
   const clock = useRef({ position: 0, lastSync: 0, requested: false })
   const showCompact = fallback || reducedMotion
-  const cut = seasonOpeningCut(seasonNumber)
+  const cut = seasonOpeningCut(seasonNumber, short)
   const audibleCut = showCompact ? 'compact' : Film ? cut : undefined
   const pauseScore = useCallback(() => {
     scoreGeneration.current += 1

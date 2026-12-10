@@ -57,9 +57,6 @@
 
 .round-table-shot__figure[data-cutout-crop='bust'] > img {
   position: absolute;
-  left: -75%;
-  top: -18.3%;
-  width: 250%;
 }
 
 .round-table-shot__figure[data-portrait] > img {

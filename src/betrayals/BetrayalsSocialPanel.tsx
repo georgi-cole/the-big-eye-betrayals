@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Player } from '../types'
+import type { BetrayalsTutorialLesson } from './betrayalsTutorialLessons'
 import type { SocialActionDefinition } from '../social/socialActions'
 import type { RelationshipsMap } from '../social/types'
 import { useHorizontalSwipe } from '../hooks/useHorizontalSwipe'
@@ -376,6 +377,8 @@ type Props = {
   day?: number
   phase?: Phase
   initialContact?: string
+  openingPactContact?: string
+  renderGuide?: (...lessons: (BetrayalsTutorialLesson | undefined)[]) => React.ReactNode
   initialAllianceId?: string
   initialAction?: SocialEntry['kind']
   dayContext?: ReturnType<typeof daySocialContext>
@@ -872,6 +875,29 @@ function exchangeText(
   }
 }
 
+export function CastleWireEntry({
+  leading,
+  title,
+  children,
+  trailing,
+}: {
+  leading: React.ReactNode
+  title: React.ReactNode
+  children: React.ReactNode
+  trailing?: React.ReactNode
+}) {
+  return (
+    <li className="ra-entry">
+      {leading}
+      <span className="ra-entry__body">
+        <span className="ra-entry__action-tag">{title}</span>
+        <span className="ra-entry__narrative">{children}</span>
+      </span>
+      {trailing}
+    </li>
+  )
+}
+
 function CastleWire({
   notes,
   latest,
@@ -981,62 +1007,66 @@ function CastleWire({
                 ? repliesByMeeting.get(entry.meeting.id)
                 : undefined
               return (
-                <li className="ra-entry" key={entry.meeting?.id ?? entries.length - index}>
-                  <span
-                    className={
-                      'ra-entry__icon ' +
-                      (entry.accepted === false
-                        ? 'ra-entry__icon--negative'
-                        : 'ra-entry__icon--positive')
-                    }
-                    aria-hidden="true"
-                  >
-                    {action?.icon ?? allianceAction?.icon ?? (roleAction && '✧')}
-                  </span>
-                  <span className="ra-entry__body">
-                    <span className="ra-entry__action-tag">
-                      {action
-                        ? t(action.title)
-                        : roleAction
-                          ? t(roleAction)
-                          : entry.kind === 'table-pressure'
-                            ? t('Round Table')
-                            : allianceAction && t(allianceAction.execute)}
-                    </span>
-                    <span className="ra-entry__narrative">
-                      {meetingReplies?.length
-                        ? meetingReplies.map((reply) => (
-                            <span className="betrayals-meeting-reply" key={reply.recipientId}>
-                              {exchangeText(reply, actorId, label, t, () => '')}
-                            </span>
-                          ))
-                        : group.length
-                          ? t('You hosted a group chat with {guests}.', {
-                              guests: group.join(', '),
-                            })
-                          : exchangeText(entry, actorId, label, t, (alliance) => {
-                              const position = notes.indexOf(entry)
-                              const relevant = position >= 0 ? notes.slice(0, position + 1) : notes
-                              return castleAllianceTitle(
-                                alliance,
-                                defaultAllianceFounder(alliance, relevant),
-                                t
-                              )
-                            })}
-                    </span>
-                  </span>
-                  <span className="ra-entry__time">{t('Day {day}', { day: entry.day })}</span>
-                  {!showHistory && (
-                    <button
-                      className="ra-entry__dismiss"
-                      type="button"
-                      aria-label={t('Dismiss current result')}
-                      onClick={() => setDismissedResult(resultKey)}
+                <CastleWireEntry
+                  key={entry.meeting?.id ?? entries.length - index}
+                  leading={
+                    <span
+                      className={
+                        'ra-entry__icon ' +
+                        (entry.accepted === false
+                          ? 'ra-entry__icon--negative'
+                          : 'ra-entry__icon--positive')
+                      }
+                      aria-hidden="true"
                     >
-                      ×
-                    </button>
-                  )}
-                </li>
+                      {action?.icon ?? allianceAction?.icon ?? (roleAction && '✧')}
+                    </span>
+                  }
+                  title={
+                    action
+                      ? t(action.title)
+                      : roleAction
+                        ? t(roleAction)
+                        : entry.kind === 'table-pressure'
+                          ? t('Round Table')
+                          : allianceAction && t(allianceAction.execute)
+                  }
+                  trailing={
+                    <>
+                      <span className="ra-entry__time">{t('Day {day}', { day: entry.day })}</span>
+                      {!showHistory && (
+                        <button
+                          className="ra-entry__dismiss"
+                          type="button"
+                          aria-label={t('Dismiss current result')}
+                          onClick={() => setDismissedResult(resultKey)}
+                        >
+                          ×
+                        </button>
+                      )}
+                    </>
+                  }
+                >
+                  {meetingReplies?.length
+                    ? meetingReplies.map((reply) => (
+                        <span className="betrayals-meeting-reply" key={reply.recipientId}>
+                          {exchangeText(reply, actorId, label, t, () => '')}
+                        </span>
+                      ))
+                    : group.length
+                      ? t('You hosted a group chat with {guests}.', {
+                          guests: group.join(', '),
+                        })
+                      : exchangeText(entry, actorId, label, t, (alliance) => {
+                          const position = notes.indexOf(entry)
+                          const relevant = position >= 0 ? notes.slice(0, position + 1) : notes
+                          return castleAllianceTitle(
+                            alliance,
+                            defaultAllianceFounder(alliance, relevant),
+                            t
+                          )
+                        })}
+                </CastleWireEntry>
               )
             })}
           </ul>
@@ -1059,6 +1089,8 @@ export function BetrayalsSocialPanel({
   day = 1,
   phase = 'social',
   initialContact,
+  openingPactContact,
+  renderGuide,
   initialAllianceId,
   initialAction,
   dayContext,
@@ -1464,7 +1496,10 @@ export function BetrayalsSocialPanel({
             <span className="sp2-header__title">{t('Social')}</span>
             <span className="sp2-header__subtitle">{t('Castle relationships')}</span>
           </span>
-          <div className="sp2-header__resources sp2-header__resources--normal">
+          <div
+            className="sp2-header__resources sp2-header__resources--normal"
+            data-social-tour={canAct ? 'resources' : undefined}
+          >
             {canAct && (
               <>
                 <span
@@ -1509,7 +1544,11 @@ export function BetrayalsSocialPanel({
           className={'sp2-body' + (peer && canAct ? ' sp2-body--focused-target' : '')}
         >
           {!peer && !alliance && contacts.length > 0 && (
-            <section className="sp2-hubmates" aria-label={t('Player roster')}>
+            <section
+              className="sp2-hubmates"
+              data-social-tour="roster"
+              aria-label={t('Player roster')}
+            >
               <div className="sp2-section-heading">
                 <span className="sp2-section-heading__title">{t('Choose a guest')}</span>
               </div>
@@ -1597,13 +1636,18 @@ export function BetrayalsSocialPanel({
                     relationshipScale="signed"
                   />
                 </div>
-                <div className="sp2-focus__copy sp2-focus__copy--clearable">
+                <div
+                  className="sp2-focus__copy sp2-focus__copy--clearable"
+                  data-social-tour="profile"
+                >
                   <span className="sp2-focus__eyebrow">{t('Your read on')}</span>
                   <h2>{peer.name}</h2>
                   <div className="sp2-focus__status-line">
                     {allied && <span className="sp2-focus__relationship">{t('Alliance')}</span>}
                     {personalPact && (
-                      <span className="sp2-focus__relationship">{t('Personal pact')}</span>
+                      <span className="sp2-focus__relationship" data-social-pact="true">
+                        {t('Personal pact')}
+                      </span>
                     )}
                     {strained && <span className="sp2-focus__relationship">{t('Strained')}</span>}
                     {!allied && !personalPact && !strained && (
@@ -1994,6 +2038,16 @@ export function BetrayalsSocialPanel({
           </div>
         </footer>
       </div>
+      {peer
+        ? renderGuide?.(
+            personalPact && peer.id === openingPactContact ? 'social-pact' : undefined,
+            'social-profile',
+            canAct ? 'social-resources' : undefined,
+            canAct ? 'social-actions' : undefined
+          )
+        : !alliance && contacts.length > 0
+          ? renderGuide?.('social-roster')
+          : null}
     </dialog>
   )
 }

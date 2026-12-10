@@ -310,11 +310,17 @@
   background: #b78a53;
 }
 
+.betrayals-intro-live-backdrop,
 .betrayals-intro-live-shot {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+}
+
+.betrayals-intro-live-backdrop {
+  object-fit: cover;
+  filter: saturate(0.87) brightness(0.84) contrast(1.075);
 }
 
 .betrayals-intro-film[data-live] .betrayals-intro-shot {

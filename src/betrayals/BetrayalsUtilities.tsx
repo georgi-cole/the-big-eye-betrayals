@@ -17,7 +17,8 @@ export type BetrayalsProfileControls = {
   openProfile: () => void
   openWalletProfile?: () => void
   openDressingRoom: (initialLookId?: BetrayalsLookId) => void
-  openAccount: () => void
+  openAccount: (source?: 'welcome') => void
+  continueWithoutWelcomeOffer?: boolean
   openAdvertisingPrivacy?: () => void
 }
 

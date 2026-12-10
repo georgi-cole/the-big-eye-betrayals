@@ -51,18 +51,11 @@ if (values.VITE_BUILD_TARGET === 'mobile-dev') {
 
 // Account sign-in is part of both store releases. Android must use the same
 // production account services as iOS, rather than silently shipping hidden UI.
-for (const key of [
-  'VITE_SUPABASE_ENABLED',
-  'VITE_PLAYER_ACCOUNTS_ENABLED',
-  'VITE_PLAYER_SIGN_IN_ENABLED',
-]) {
+for (const key of ['VITE_SUPABASE_ENABLED', 'VITE_PLAYER_SIGN_IN_ENABLED']) {
   if (values[key] !== 'true') issues.push(`${key} must be true in a store build.`)
 }
-if (
-  !isProductionHttpsUrl(values.VITE_SUPABASE_URL ?? '') ||
-  /PROJECT_REF|REPLACE_ME/i.test(values.VITE_SUPABASE_URL ?? '')
-) {
-  issues.push('VITE_SUPABASE_URL must be the production account service HTTPS URL.')
+if (values.VITE_SUPABASE_URL !== 'https://cdmimfqlytkdqiryzeat.supabase.co') {
+  issues.push('VITE_SUPABASE_URL must be the dedicated Betrayals production project URL.')
 }
 const publicKey = values.VITE_SUPABASE_PUBLISHABLE_KEY ?? ''
 let validPublicKey =

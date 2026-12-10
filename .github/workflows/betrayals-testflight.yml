@@ -39,13 +39,15 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check:pr
+      - name: Check the first-season pact and intro soundtrack
+        run: npx vitest run src/betrayals/firstSeasonOpening.test.ts src/betrayals/betrayalsSoundtrack.test.ts src/betrayals/BetrayalsSeasonOpening.test.tsx src/betrayals/BetrayalsScreen.test.tsx
       - run: node --test tests/betrayals-qa.mjs tests/betrayals-branding.mjs
 
   upload:
     name: Sign and upload to App Store Connect
     needs: quality
     runs-on: xcode-27
-    timeout-minutes: 55
+    timeout-minutes: 70
     env:
       IOS_BUILD_NUMBER: ${{ github.run_id }}.${{ github.run_attempt }}
       BETRAYALS_BUNDLE_ID: com.georgicole.thebigeye.betrayals
@@ -89,6 +91,8 @@ jobs:
 
       - name: Build and sync the TestFlight commerce and ads bundle
         if: env.BETRAYALS_APP_STORE != 'true'
+        env:
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.BETRAYALS_SUPABASE_PUBLISHABLE_KEY }}
         run: |
           node scripts/build-betrayals-store-test.mjs ios
           npx cap sync ios
@@ -103,7 +107,7 @@ jobs:
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.BETRAYALS_SUPABASE_PUBLISHABLE_KEY }}
           VITE_APP_ENVIRONMENT: production
           VITE_PLAYER_ACCOUNTS_ENABLED: 'false'
-          VITE_PLAYER_SIGN_IN_ENABLED: 'false'
+          VITE_PLAYER_SIGN_IN_ENABLED: 'true'
           VITE_ADMOB_MODE: ${{ vars.BETRAYALS_IOS_ADMOB_MODE || 'off' }}
           VITE_ADMOB_APP_ID: ${{ vars.BETRAYALS_IOS_ADMOB_APP_ID }}
           VITE_ADMOB_INTERSTITIAL_ID: ${{ vars.BETRAYALS_IOS_ADMOB_INTERSTITIAL_ID }}
@@ -129,6 +133,7 @@ jobs:
 
       - name: Verify the app launches on iOS 27
         if: github.event_name == 'workflow_dispatch' && inputs.verify_simulator
+        # This checks startup with the production bundle. The archive uses normal Release optimization.
         timeout-minutes: 25
         run: |
           device=$(xcrun simctl create "Betrayals launch test" com.apple.CoreSimulator.SimDeviceType.iPhone-17 com.apple.CoreSimulator.SimRuntime.iOS-27-2)
@@ -141,6 +146,8 @@ jobs:
             -configuration Release \
             -destination "platform=iOS Simulator,id=$device" \
             ONLY_ACTIVE_ARCH=YES \
+            SWIFT_COMPILATION_MODE=singlefile \
+            SWIFT_OPTIMIZATION_LEVEL=-Onone \
             -derivedDataPath "$derived"
           xcrun simctl bootstatus "$device" -b
           xcrun simctl install "$device" "$derived/Build/Products/Release-iphonesimulator/App.app"

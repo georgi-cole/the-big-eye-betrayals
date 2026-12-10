@@ -30,7 +30,7 @@ export function useBetrayalsTutorialProgress(profileScope: string) {
 
   return {
     seen,
-    acknowledge: (lesson: BetrayalsTutorialLesson) => update(new Set([...seen, lesson])),
+    acknowledge: (...lessons: BetrayalsTutorialLesson[]) => update(new Set([...seen, ...lessons])),
     replay: () => update(new Set()),
   }
 }

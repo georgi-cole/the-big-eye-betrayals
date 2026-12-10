@@ -1,4 +1,14 @@
 export const castleLifeBg: Readonly<Record<string, string>> = {
+  'Kian heard a chair scrape in the dark. Nova keeps coming back to those few seconds.':
+    'В тъмното Киан е чул стържене на стол. Нова не спира да мисли за онези няколко секунди.',
+  'I could see the candles. The rest of the room was a blur. Anyone who says they saw a face should tell us where they were standing.':
+    'Виждах свещите. Всичко останало беше размазано. Който твърди, че е видял нечие лице, да ни каже къде е стоял.',
+  'Stay and listen': 'Остани и изслушай',
+  '{guest} remembers that you stayed to listen after the challenge.':
+    '{guest} помни, че остана да изслушаш разказа след предизвикателството.',
+  'Ask whom they trust in the room': 'Попитай на кого има доверие',
+  '{guest} remembers talking about whom to trust after the Great Hall went dark.':
+    '{guest} помни разговора ви за доверието след затъмнението в Голямата зала.',
   'Sit with me again tomorrow. It’s easier to face that room with someone.':
     'Седни пак до мен утре. По-лесно е да влезеш в онази зала с някого.',
   'I’m glad you stopped. It’s easier to talk when nobody is keeping score.':

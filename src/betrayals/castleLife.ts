@@ -1,3 +1,4 @@
+import { openingContactFollowUp } from './firstSeasonOpening.ts'
 import { getById } from '../data/houseguests.ts'
 import { getCastleCharacter, getCastlePersonality } from './characterPersonality.ts'
 import { mulberry32 } from '../store/rng.ts'
@@ -93,12 +94,24 @@ function visibleMoment(run: Run) {
 
 /** Pick from the period's authored scenes using public facts or the player's own social history. */
 export function openCastleMoment(run: Run, period: CastlePeriod): Run {
+  if (period === 'breakfast' && openingContactFollowUp(run)) return run
   if (!run.dayFlow?.castleDay || run.phase !== momentPhase[period] || momentFor(run, period))
     return run
   const guests = run.seats.filter(({ id, exit }) => !exit && id !== run.humanId)
   if (guests.length < 2) return run
   const random = storyRandom(run, period)
   const histories = run.castleMoments ?? []
+  if (
+    period === 'lunch' &&
+    run.day === 1 &&
+    run.firstSeasonOpening?.hallMurder === 'revealed' &&
+    guests.some(({ id }) => id === 'nova')
+  ) {
+    return {
+      ...run,
+      castleMoments: [...histories, { day: run.day, scene: 'ivy-empty-chair', contactId: 'nova' }],
+    }
+  }
   const visible = getSocialView(run, run.humanId)
   const recent = histories.slice(-5)
   const publicVote = run.lastTable?.blind === false ? run.lastTable : undefined
@@ -130,7 +143,7 @@ export function openCastleMoment(run: Run, period: CastlePeriod): Run {
 
   const candidates = sceneIds.flatMap((id) => {
     const scene = CASTLE_SCENES[id]
-    if (scene.period !== period) return []
+    if (scene.period !== period || scene.context === 'great-hall-murder') return []
     const context = scene.context
     if (
       (context === 'opening' && run.day !== 1) ||

@@ -123,6 +123,14 @@ export function rewindSeason(run: Run): Run | undefined {
     ...checkpoint,
     revision: run.revision + 1,
     economy: run.economy,
+    ...(checkpoint.firstSeasonOpening &&
+      run.firstSeasonOpening && {
+        firstSeasonOpening: {
+          ...checkpoint.firstSeasonOpening,
+          tableResolved: run.firstSeasonOpening.tableResolved,
+          nightResolved: run.firstSeasonOpening.nightResolved,
+        },
+      }),
     private: castleRoles ? { ...checkpoint.private, castleRoles } : checkpoint.private,
     pendingAdBreak: undefined,
     seats: human

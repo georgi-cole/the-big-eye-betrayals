@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core'
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { Ref } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BetrayalsSeasonIntroProps } from '../remotion/betrayalsSeasonIntroTiming'
@@ -218,11 +218,15 @@ describe('Betrayals season opening', () => {
       />
     )
     await screen.findByTestId('opening-film')
+    const opening = screen.getByRole('main', { name: 'Season intro' })
+    await waitFor(() =>
+      expect(Array.from(opening.querySelectorAll('audio'))).toEqual([preparedAudio.element])
+    )
     expect(play).toHaveBeenCalledOnce()
     emitFilmEvent('frameupdate', { frame: 1 })
     expect(play.mock.contexts).toEqual([preparedAudio.element, preparedAudio.element])
     expect(preparedAudio.element.volume).toBeCloseTo(0.66)
-    expect(screen.getByRole('main').querySelectorAll('audio')).toHaveLength(1)
+    expect(Array.from(opening.querySelectorAll('audio'))).toEqual([preparedAudio.element])
     fireEvent.click(screen.getByRole('button', { name: 'Skip season intro' }))
     expect(HTMLMediaElement.prototype.pause).toHaveBeenCalled()
     expect(onComplete).toHaveBeenCalledOnce()

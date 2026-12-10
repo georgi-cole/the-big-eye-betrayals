@@ -25,6 +25,7 @@ const EVENT_FIELDS: Record<string, readonly string[]> = {
   profile_created: [],
   profile_selected: [],
   character_selected: ['character_id', 'character_label'],
+  betrayals_opening_milestone: ['milestone', 'opening_version', 'game_id'],
   season_started: [
     'game_mode',
     'game_mode_label',

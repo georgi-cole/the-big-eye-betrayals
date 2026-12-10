@@ -387,6 +387,27 @@ function HandbookChapter({ chapter }: { chapter: (typeof chapters)[number]['key'
   return (
     <>
       <section className="betrayals-rules__section">
+        <h4>{t('Your first season')}</h4>
+        <p>
+          {t(
+            'In your first season, meet Kian, Nova and Ivy in the Great Hall after the season intro. After you receive your role, you can accept a personal pact with Kian, decline, or approach Nova before the first Immunity Challenge.'
+          )}
+        </p>
+        <p>
+          {t(
+            'Skipping the welcome conversations still takes you through the murder, your role guide and the personal pact offer.'
+          )}
+        </p>
+        <p>
+          {t(
+            'The Big Eye TV shows your private allegiance. Open your role card to review your allegiance and any special power from Drama Mode. When you accept a personal pact, Social opens on your ally and shows the agreement on their profile.'
+          )}
+        </p>
+        <p>
+          {t(
+            'Eligible signed-in players can claim Reality Mode and Drama Mode for their first season. The offer lasts for that season and requires no payment or automatic charge.'
+          )}
+        </p>
         <h4>{t('Breakfast to afternoon')}</h4>
         <p>
           {t(

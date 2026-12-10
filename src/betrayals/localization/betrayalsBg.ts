@@ -1,3 +1,4 @@
+import { firstSeasonOpeningBg } from '../firstSeasonOpeningCopy'
 import { IS_BETRAYALS_QA_BUILD } from '../qaBuild'
 import { characterPersonalityBg } from '../characterPersonality'
 import { numberGuessQuestionsBg } from './numberGuessQuestionsBg'
@@ -143,6 +144,7 @@ export const betrayalsBg: Readonly<Record<string, string>> = {
   ...roleStrategyBg,
   ...roleJudgmentBg,
   ...dayMeetingsBg,
+  ...firstSeasonOpeningBg,
   ...settingsAndStoreBg,
   ...gridOfLuckEventsBg,
   ...((import.meta.env.DEV || IS_BETRAYALS_QA_BUILD) && {
@@ -454,6 +456,8 @@ export const betrayalsBg: Readonly<Record<string, string>> = {
   '2 Night Shields': 'Два нощни щита',
   'Won a Night Shield': 'Спечели нощен щит',
   'Eliminated at Night': 'Отстранен през нощта',
+  'Murdered in the Great Hall': 'Убийство в Голямата зала',
+  '{name} was murdered in the Great Hall.': '{name} стана жертва на убийство в Голямата зала.',
   'Tied in the runoff': 'С равен брой гласове',
   Asleep: 'Спи',
   'These standings show who won the Night Shields. Players can pass them on privately before the first vote.':
