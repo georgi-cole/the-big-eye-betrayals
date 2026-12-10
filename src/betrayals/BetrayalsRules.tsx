@@ -395,6 +395,11 @@ function HandbookChapter({ chapter }: { chapter: (typeof chapters)[number]['key'
         </p>
         <p>
           {t(
+            'The Big Eye TV shows your private allegiance. Open your role card to review your allegiance and any special power from Drama Mode. When you accept a personal pact, Social opens on your ally and shows the agreement on their profile.'
+          )}
+        </p>
+        <p>
+          {t(
             'Eligible signed-in players can claim Reality Mode and Drama Mode for their first season. The offer lasts for that season and requires no payment or automatic charge.'
           )}
         </p>

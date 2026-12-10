@@ -1175,14 +1175,17 @@ describe('Betrayals season review', () => {
     )
     const start = screen.getByRole('button', { name: 'Start season' })
     await waitFor(() => expect(start).toBeEnabled())
-    expect(screen.queryByText(/Sign in to unlock Reality Mode/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Sign in before starting/)).not.toBeInTheDocument()
     await clickAndSave(start)
     const offer = screen.getByRole('dialog', { name: 'Your free first-season upgrade' })
+    expect(offer).toHaveTextContent('Reality Mode and Drama Mode for free')
+    expect(offer).toHaveTextContent('this season starts without the free upgrade')
     await clickAndSave(within(offer).getByRole('button', { name: 'Sign in' }))
     expect(openAccount).toHaveBeenCalledExactlyOnceWith('welcome')
     await clickAndSave(start)
     await clickAndSave(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
-    const confirmation = screen.getByRole('dialog', { name: 'Give up your free upgrade?' })
+    const confirmation = screen.getByRole('dialog', { name: 'Start without the free upgrade?' })
+    expect(confirmation).toHaveTextContent('Starting now skips the free upgrade for this season')
     expect(restoreRun(localStorage, 'profile-welcome-profile').status).toBe('empty')
     await clickAndSave(within(confirmation).getByRole('button', { name: 'Start standard season' }))
     const before = restoreRun(localStorage, 'profile-welcome-profile')
@@ -1310,7 +1313,7 @@ describe('Betrayals season review', () => {
       startRun(
         { id: 'human', name: 'Georgi' },
         BETRAYALS_AI_POOL,
-        { realityMode: 'off' },
+        { realityMode: 'off', castleRoles: true },
         { id: 'tutorial-season', roleSeed: 32, publicSeed: 12 }
       )
     )
@@ -1319,7 +1322,7 @@ describe('Betrayals season review', () => {
       this: HTMLElement
     ) {
       return this.matches(
-        '.betrayals-dock__play, .minigame-rules-btn-start, [data-target="incoming"]'
+        '.betrayals-broadcast, .betrayals-role-shortcut, .betrayals-dock__play, .minigame-rules-btn-start, [data-target="incoming"], [data-target="settings"]'
       )
         ? new DOMRect(140, 540, 80, 48)
         : new DOMRect()
@@ -1327,7 +1330,15 @@ describe('Betrayals season review', () => {
     render(<BetrayalsScreen />)
 
     const spot = (title: string | RegExp) => screen.findByRole('heading', { name: title })
-    await spot(/^Your (Loyal|Betrayer) role$/)
+    await spot('The Big Eye TV')
+    const next = () => fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    next()
+    await spot('Review your Castle Role')
+    fireEvent.click(screen.getByRole('button', { name: 'View your Castle Role' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Close Castle Role' }))
+    await spot('Adjust Drama Mode')
+    next()
+    await spot('Move the season forward')
     await clickAndSave(screen.getByRole('button', { name: 'Play: open Day 1' }))
     expect(restoreRun(localStorage, 'edition-local')).toMatchObject({
       status: 'ready',

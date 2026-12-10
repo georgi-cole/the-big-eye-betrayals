@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Player } from '../types'
+import type { BetrayalsTutorialLesson } from './betrayalsTutorialLessons'
 import type { SocialActionDefinition } from '../social/socialActions'
 import type { RelationshipsMap } from '../social/types'
 import { useHorizontalSwipe } from '../hooks/useHorizontalSwipe'
@@ -376,6 +377,8 @@ type Props = {
   day?: number
   phase?: Phase
   initialContact?: string
+  openingPactContact?: string
+  renderGuide?: (...lessons: (BetrayalsTutorialLesson | undefined)[]) => React.ReactNode
   initialAllianceId?: string
   initialAction?: SocialEntry['kind']
   dayContext?: ReturnType<typeof daySocialContext>
@@ -1086,6 +1089,8 @@ export function BetrayalsSocialPanel({
   day = 1,
   phase = 'social',
   initialContact,
+  openingPactContact,
+  renderGuide,
   initialAllianceId,
   initialAction,
   dayContext,
@@ -1491,7 +1496,10 @@ export function BetrayalsSocialPanel({
             <span className="sp2-header__title">{t('Social')}</span>
             <span className="sp2-header__subtitle">{t('Castle relationships')}</span>
           </span>
-          <div className="sp2-header__resources sp2-header__resources--normal">
+          <div
+            className="sp2-header__resources sp2-header__resources--normal"
+            data-social-tour={canAct ? 'resources' : undefined}
+          >
             {canAct && (
               <>
                 <span
@@ -1536,7 +1544,11 @@ export function BetrayalsSocialPanel({
           className={'sp2-body' + (peer && canAct ? ' sp2-body--focused-target' : '')}
         >
           {!peer && !alliance && contacts.length > 0 && (
-            <section className="sp2-hubmates" aria-label={t('Player roster')}>
+            <section
+              className="sp2-hubmates"
+              data-social-tour="roster"
+              aria-label={t('Player roster')}
+            >
               <div className="sp2-section-heading">
                 <span className="sp2-section-heading__title">{t('Choose a guest')}</span>
               </div>
@@ -1624,13 +1636,18 @@ export function BetrayalsSocialPanel({
                     relationshipScale="signed"
                   />
                 </div>
-                <div className="sp2-focus__copy sp2-focus__copy--clearable">
+                <div
+                  className="sp2-focus__copy sp2-focus__copy--clearable"
+                  data-social-tour="profile"
+                >
                   <span className="sp2-focus__eyebrow">{t('Your read on')}</span>
                   <h2>{peer.name}</h2>
                   <div className="sp2-focus__status-line">
                     {allied && <span className="sp2-focus__relationship">{t('Alliance')}</span>}
                     {personalPact && (
-                      <span className="sp2-focus__relationship">{t('Personal pact')}</span>
+                      <span className="sp2-focus__relationship" data-social-pact="true">
+                        {t('Personal pact')}
+                      </span>
                     )}
                     {strained && <span className="sp2-focus__relationship">{t('Strained')}</span>}
                     {!allied && !personalPact && !strained && (
@@ -2021,6 +2038,16 @@ export function BetrayalsSocialPanel({
           </div>
         </footer>
       </div>
+      {peer
+        ? renderGuide?.(
+            personalPact && peer.id === openingPactContact ? 'social-pact' : undefined,
+            'social-profile',
+            canAct ? 'social-resources' : undefined,
+            canAct ? 'social-actions' : undefined
+          )
+        : !alliance && contacts.length > 0
+          ? renderGuide?.('social-roster')
+          : null}
     </dialog>
   )
 }

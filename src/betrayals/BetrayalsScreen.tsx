@@ -247,6 +247,7 @@ import { fireInstructions, fireRulesFor, fireVerdictCopy, fireVoterIds } from '.
 import { BetrayalsRecruitmentOffer } from './BetrayalsRecruitmentOffer'
 import { applySocialMove, betrayerSocialContacts, getSocialView, socialMoveKinds } from './social'
 import { canRechargeSocialEnergy, rechargeSocialEnergy, socialWalletFor } from './socialResources'
+import { hasPersonalAlliance } from './perception'
 import { abandonRun, restoreRun, saveRun } from './persistence'
 import { Roster } from './Roster'
 import { BetrayalsCastProfile } from './BetrayalsCastProfile'
@@ -393,6 +394,7 @@ export default function BetrayalsScreen({
         guestId?: string
         action?: SocialEntry['kind']
         counterInteractionId?: string
+        openingPact?: true
       }
     | undefined
   >(() => (playtestSetup?.guestId ? { guestId: playtestSetup.guestId } : undefined))
@@ -730,14 +732,13 @@ export default function BetrayalsScreen({
 
   function openSocial(
     guestId?: string,
-    action?: SocialEntry['kind'],
-    counterInteractionId?: string
+    options?: { action?: SocialEntry['kind']; counterInteractionId?: string; openingPact?: true }
   ) {
     if (run?.phase === 'round-table') return
     utilities.playEffect('ui:navigate', 0.45)
     setIncomingOpen(false)
     setPulse(undefined)
-    setSocialEntry({ guestId, action, counterInteractionId })
+    setSocialEntry({ guestId, ...options })
     setSocialOpen(true)
   }
 
@@ -824,11 +825,9 @@ export default function BetrayalsScreen({
         (nextOpening.beat === 'breakfast' || nextOpening.beat === 'immunity')
       ) {
         lessons.push(next.private.betrayers.includes(next.humanId) ? 'betrayer' : 'loyal')
-        if (castleRoleFor(next, next.humanId)) lessons.push('castle-role')
       }
       if (!beforeOpening.breakfastReply && nextOpening.breakfastReply)
         lessons.push('inbox', 'inbox-reply')
-      if (!beforeOpening.socialAction && nextOpening.socialAction) lessons.push('social-actions')
       if (beforeOpening.beat === 'breakfast' && nextOpening.beat === 'immunity')
         lessons.push('breakfast')
       if (beforeOpening.beat === 'immunity' && nextOpening.beat === 'lunch')
@@ -981,6 +980,15 @@ export default function BetrayalsScreen({
     if (next === active || !(await commit(next))) return
     if (active.phase === 'role-reveal' && !isOpeningCinematic(next.firstSeasonOpening?.beat))
       finishSeasonIntro()
+    const pactGuest = active.firstSeasonOpening?.pactGuest
+    if (
+      action.kind === 'pact' &&
+      action.value === 'accept' &&
+      pactGuest &&
+      hasPersonalAlliance(next.social, next.humanId, pactGuest)
+    ) {
+      openSocial(pactGuest, { openingPact: true })
+    }
   }
 
   const enterGreatHall = useEffectEvent(() => {
@@ -2092,8 +2100,8 @@ export default function BetrayalsScreen({
     !run.pendingAdBreak &&
     !pendingPaidNightShieldPurchase(run)
 
-  function tutorialAt(...lessons: (BetrayalsTutorialLesson | undefined)[]) {
-    if (!tutorialAvailable || introducing) return null
+  function showTutorial(guided: boolean, lessons: (BetrayalsTutorialLesson | undefined)[]) {
+    if (!tutorialAvailable || (!guided && introducing)) return null
     const lesson = lessons.find((id) => id && !tutorialProgress.seen.has(id))
     if (!lesson) return null
 
@@ -2101,10 +2109,19 @@ export default function BetrayalsScreen({
       <BetrayalsTutorial
         key={lesson}
         lesson={lesson}
+        guided={guided}
         onDismiss={() => tutorialProgress.acknowledge(lesson)}
         onSkip={() => utilities.updatePreferences({ tutorialOn: false })}
       />
     )
+  }
+
+  function tutorialAt(...lessons: (BetrayalsTutorialLesson | undefined)[]) {
+    return showTutorial(false, lessons)
+  }
+
+  function guidedTutorialAt(...lessons: (BetrayalsTutorialLesson | undefined)[]) {
+    return showTutorial(true, lessons)
   }
 
   if (playing && (canPlay || stage === 'final-challenge') && game) {
@@ -3029,7 +3046,7 @@ export default function BetrayalsScreen({
     return null
   }
 
-  function seasonTutorial({ day, runoffIds }: Run) {
+  function seasonTutorial({ day, runoffIds, options }: Run) {
     if (!tutorialAvailable) return null
     if (cue === 'recruitment-offer') return tutorialAt('recruitment-offer')
     if (votingOnCastleTV && canChooseFire) return tutorialAt('forest-decision')
@@ -3044,7 +3061,7 @@ export default function BetrayalsScreen({
     }
     if (discussionVisible) return tutorialAt('table-discussion')
     if (incomingOpen) return tutorialAt('inbox-reply')
-    if (socialOpen) return canSocialize ? tutorialAt('social-actions') : null
+    if (socialOpen) return null
     if (requiredReply) return tutorialAt('inbox-required')
     if (recruitmentOffer) return tutorialAt('recruitment-offer')
     if (nightRole || dayPower || tablePower || mayorChoice || departure) {
@@ -3055,7 +3072,12 @@ export default function BetrayalsScreen({
     const socialTip = canSocialize ? 'social' : undefined
     switch (stage) {
       case 'role-reveal':
-        return tutorialAt(view.role ?? undefined)
+        return guidedTutorialAt(
+          view.role ?? undefined,
+          options.castleRoles ? 'drama-role-details' : 'role-details',
+          options.castleRoles ? 'drama-settings' : undefined,
+          'opening-play'
+        )
       case 'dawn':
         return tutorialAt(inboxTip, day === 1 ? 'breakfast' : 'dawn')
       case 'immunity':
@@ -3186,7 +3208,7 @@ export default function BetrayalsScreen({
                 role="group"
                 aria-label={t('Season shortcuts')}
               >
-                {humanRole && stage !== 'role-reveal' && (
+                {humanRole && (
                   <CastleRoleShortcut
                     allegiance={humanRole}
                     specialRole={ownCastleRole?.roleId}
@@ -3575,6 +3597,8 @@ export default function BetrayalsScreen({
             canAct={canSocialize}
             phase={stage}
             initialContact={socialEntry?.guestId}
+            openingPactContact={socialEntry?.openingPact ? socialEntry.guestId : undefined}
+            renderGuide={guidedTutorialAt}
             initialAllianceId={socialEntry ? undefined : playtestSetup?.allianceId}
             initialAction={socialEntry?.action}
             dayContext={daySocialContext(run)}
@@ -3676,7 +3700,8 @@ export default function BetrayalsScreen({
             onClose={() => setIncomingOpen(false)}
             onDiscussVote={
               run.dayFlow && (stage === 'after-immunity' || (castleDay && stage === 'social'))
-                ? (id, interactionId) => openSocial(id, 'vote-plan', interactionId)
+                ? (id, interactionId) =>
+                    openSocial(id, { action: 'vote-plan', counterInteractionId: interactionId })
                 : undefined
             }
             onRespond={(id, answer) => {
@@ -3692,7 +3717,7 @@ export default function BetrayalsScreen({
             }}
           />
         )}
-        {humanRole && stage !== 'role-reveal' && castleRoleOpen && (
+        {humanRole && castleRoleOpen && (
           <CastleRoleDialog
             allegiance={humanRole}
             card={roleCard}

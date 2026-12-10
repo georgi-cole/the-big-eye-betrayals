@@ -17,15 +17,16 @@ async function createBetrayalsProfile(page: Page) {
 }
 
 async function startGuestSeason(page: Page) {
-  await expect(page.getByText(/Sign in to unlock Reality Mode/)).toHaveCount(0)
+  await expect(page.getByText(/Sign in before starting/)).toHaveCount(0)
   await page.getByRole('button', { name: 'Start season', exact: true }).click()
   const offer = page.getByRole('dialog', { name: 'Your free first-season upgrade' })
   const intro = page.getByRole('main', { name: 'Season intro' })
   await expect(offer.or(intro)).toBeVisible()
   if (!(await offer.isVisible())) return
+  await expect(offer).toContainText('this season starts without the free upgrade')
   await expect(offer.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible()
   await offer.getByRole('button', { name: 'Cancel', exact: true }).click()
-  const confirm = page.getByRole('dialog', { name: 'Give up your free upgrade?' })
+  const confirm = page.getByRole('dialog', { name: 'Start without the free upgrade?' })
   await confirm.getByRole('button', { name: 'Start standard season' }).click()
 }
 
@@ -53,6 +54,7 @@ for (const viewport of [
     await page.getByRole('button', { name: 'Skip season intro' }).click()
     await page.getByRole('button', { name: 'Skip welcome conversations' }).click()
     await expect(page.getByRole('heading', { name: 'Your role' })).toBeVisible({ timeout: 26000 })
+    await page.getByRole('button', { name: 'Skip tutorial', exact: true }).click()
     const leaveCastle = page.getByRole('dialog', { name: 'Leave the castle?' })
     await page
       .getByRole('navigation', { name: 'Season actions' })
@@ -216,7 +218,7 @@ for (const viewport of [
 test('plays the original intro, Great Hall murder, first challenge and lunch at 320px', async ({
   page,
 }) => {
-  test.setTimeout(150000)
+  test.setTimeout(210000)
   await page.setViewportSize({ width: 320, height: 568 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.route('**/season-intro/great-hall-greeting.webp', (route) => route.abort())
@@ -303,14 +305,40 @@ test('plays the original intro, Great Hall murder, first challenge and lunch at 
 
   const dock = page.getByRole('navigation', { name: 'Season actions' })
   await expect(page.getByRole('button', { name: 'Ivy, Murdered in the Great Hall' })).toBeVisible()
+  const guide = page.getByLabel('Season tutorial', { exact: true })
+  const nextGuide = guide.getByRole('button', { name: 'Next', exact: true })
+  await expect(guide.getByRole('heading', { name: 'The Big Eye TV' })).toBeVisible()
+  await expect(nextGuide).toBeInViewport({ ratio: 1 })
+  await nextGuide.click()
+  await expect(guide.getByRole('heading', { name: 'Review your role' })).toBeVisible()
+  await page.getByRole('button', { name: 'View your Castle Role' }).click()
+  await page.getByRole('button', { name: 'Close Castle Role' }).click()
+  await expect(guide.getByRole('heading', { name: 'Move the season forward' })).toBeVisible()
+  await nextGuide.click()
   await dock.getByRole('button', { name: 'Go to Immunity Challenge' }).click()
   await expect(opening).toHaveAttribute('data-picture', 'pact-kian')
   await expect(opening.getByText('A personal pact')).toBeVisible()
-  await replies.getByRole('button', { name: 'Propose a pact to Nova' }).click()
-  await expect(opening).toHaveAttribute('data-picture', 'pact-nova')
   await page.reload()
-  await expect(opening).toHaveAttribute('data-picture', 'pact-nova')
+  await expect(opening).toHaveAttribute('data-picture', 'pact-kian')
   await replies.getByRole('button', { name: 'Accept the pact' }).click()
+  const pactSocial = page.getByRole('dialog', { name: 'Social', exact: true })
+  await expect(pactSocial.getByRole('heading', { name: 'Kian', exact: true })).toBeVisible()
+  await expect(pactSocial.locator('[data-social-pact="true"]')).toBeVisible()
+  await expect(pactSocial.getByRole('heading', { name: 'Your personal pact' })).toBeVisible()
+  await expect(nextGuide).toBeInViewport({ ratio: 1 })
+  await nextGuide.click()
+  await expect(pactSocial.getByRole('heading', { name: 'Read the relationship' })).toBeVisible()
+  await nextGuide.click()
+  await expect(pactSocial.getByRole('heading', { name: 'Manage your resources' })).toBeVisible()
+  await expect(nextGuide).toBeInViewport({ ratio: 1 })
+  await nextGuide.click()
+  await expect(pactSocial.getByRole('heading', { name: 'Choose and execute a move' })).toBeVisible()
+  await expect(nextGuide).toBeInViewport({ ratio: 1 })
+  await nextGuide.click()
+  await pactSocial.getByRole('button', { name: 'Deselect Kian and show roster' }).click()
+  await expect(pactSocial.getByRole('heading', { name: 'Choose someone to talk to' })).toBeVisible()
+  await nextGuide.click()
+  await pactSocial.getByRole('button', { name: 'Close social panel' }).click()
   await expect(page.getByRole('button', { name: 'Read your breakfast message' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Skip the opening guide' })).toHaveCount(0)
   await dock.getByRole('button', { name: 'Go to Immunity Challenge' }).click()
@@ -322,8 +350,8 @@ test('plays the original intro, Great Hall murder, first challenge and lunch at 
   await page.getByRole('button', { name: 'Lock in answer' }).click()
 
   const prize = dock.getByRole('button', { name: 'Play: bank the challenge prize' })
-  // Play each real round until an elimination or the final scoreboard.
-  for (let turn = 0; turn < 35 && !(await prize.isVisible()); turn++) {
+  // The final dice duel can need several attempts before either player wins.
+  for (let turn = 0; turn < 120 && !(await prize.isVisible()); turn++) {
     const proceed = page
       .getByRole('button', { name: /^(Skip to results|Continue|Finish|Keep this result)$/ })
       .first()

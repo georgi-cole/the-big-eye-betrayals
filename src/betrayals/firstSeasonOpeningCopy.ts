@@ -110,13 +110,13 @@ export const welcomeCopy = {
   ),
   offerTitle: line('Your free first-season upgrade', 'Премиум режими за първия ти сезон'),
   accountOffer: line(
-    'Sign in to unlock Reality Mode and Drama Mode for your entire first season, free of charge. No payment or subscription is required.',
-    'Влез в профила си, за да отключиш режимите „Риалити“ и „Драма“ безплатно за целия си първи сезон. Не се изисква плащане или абонамент.'
+    'Sign in before starting to play your entire first season with Reality Mode and Drama Mode for free. If you continue without signing in, this season starts without the free upgrade.',
+    'Влез в акаунта си, преди да започнеш, за да играеш целия си първи сезон безплатно с режимите „Риалити“ и „Драма“. Ако продължиш без вход, този сезон ще започне без безплатния достъп до тях.'
   ),
-  confirmTitle: line('Give up your free upgrade?', 'Да продължиш без безплатните режими?'),
+  confirmTitle: line('Start without the free upgrade?', 'Да започнеш ли без безплатните режими?'),
   confirmStandard: line(
-    'If you start a standard season now, this offer won’t apply to that run. You can still sign in to play with both modes for free.',
-    'Ако започнеш стандартен сезон сега, офертата няма да важи за този сезон. Все още можеш да влезеш в профила си и да играеш безплатно с двата режима.'
+    'Starting now skips the free upgrade for this season. You can still sign in first to play with both modes for free.',
+    'Ако започнеш сега, този сезон няма да включва безплатния достъп. Все още можеш да влезеш в акаунта си и да играеш безплатно с двата режима.'
   ),
   unavailable: line(
     'We couldn’t activate the free upgrade. Try again or start a standard season.',
