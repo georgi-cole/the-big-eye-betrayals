@@ -37,7 +37,7 @@ test('Betrayals loads its own icon and matches the observatory roof to the windo
   expect(mask.headers()['content-type']).toContain('image/png')
 })
 
-async function startSeason(page: Page) {
+async function openSeasonIntro(page: Page) {
   await page.goto('./#/betrayals')
   await page.getByRole('button', { name: 'Create profile', exact: true }).click()
   await page.getByRole('button', { name: 'Choose this look' }).click()
@@ -51,9 +51,40 @@ async function startSeason(page: Page) {
   await page.getByRole('button', { name: 'Go back', exact: true }).click()
   await page.getByRole('button', { name: 'Start season' }).click()
   const intro = page.getByRole('main', { name: 'Season intro' })
+  const offer = page.getByRole('dialog', { name: 'Your free first-season upgrade' })
+  await expect(intro.or(offer)).toBeVisible()
+  if (await offer.isVisible()) {
+    await offer.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await page.getByRole('button', { name: 'Start standard season' }).click()
+  }
+  return intro
+}
+
+async function startSeason(page: Page) {
+  const intro = await openSeasonIntro(page)
   await expect(intro).toHaveAttribute('data-cut', 'compact')
   await intro.getByRole('button', { name: 'Skip season intro' }).click()
 }
+
+test('keeps the Great Hall artwork visible behind the animated portrait layer', async ({
+  page,
+}) => {
+  test.setTimeout(60_000)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  const intro = await openSeasonIntro(page)
+  const hall = intro.locator('.betrayals-intro-shot--great-hall')
+  const backdrop = hall.locator('.betrayals-intro-live-backdrop')
+  await expect(backdrop).toBeVisible({ timeout: 15_000 })
+  await expect(backdrop).toHaveJSProperty('complete', true)
+  expect(await backdrop.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(
+    0
+  )
+  const opacity = await hall.locator('canvas').evaluate((element: HTMLCanvasElement) => {
+    const context = element.getContext('2d')
+    return context?.getImageData(element.width / 2, 20, 1, 1).data[3]
+  })
+  expect(opacity).toBeLessThan(255)
+})
 
 async function startWallChallenge(page: Page) {
   await startSeason(page)

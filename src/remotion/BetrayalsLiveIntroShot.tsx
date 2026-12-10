@@ -202,9 +202,9 @@ export function BetrayalsLiveIntroShot({
 }: LiveShotProps) {
   const { plate, room } = shot
   const [x, y, zoom] = camera
+  const pivotY = room !== undefined ? 42 : plate === 'approach' ? 52 : plate === 'passage' ? 53 : 50
   const canvas = useRef<HTMLCanvasElement>(null)
   const shadowBuffer = useRef<CanvasRenderingContext2D>(null)
-  const [backdrop, setBackdrop] = useState<HTMLCanvasElement>()
   const [frameArt, setFrameArt] = useState<HTMLCanvasElement>()
   const [faces, setFaces] = useState<Record<string, HTMLCanvasElement>>({})
   const [glassArt, setGlassArt] = useState<Partial<Record<GlassPattern, HTMLImageElement>>>({})
@@ -251,32 +251,25 @@ export function BetrayalsLiveIntroShot({
   }, [assetBase, cast, cues, onSceneError, plate, slots])
 
   useLayoutEffect(() => {
-    if (!backdrop) return
-    const ctx = canvas.current?.getContext('2d', { alpha: false })
+    const ctx = canvas.current?.getContext('2d')
     if (!ctx) {
       onSceneError?.()
       return
     }
-    const pivotY =
-      height *
-      (room !== undefined ? 0.42 : plate === 'approach' ? 0.52 : plate === 'passage' ? 0.53 : 0.5)
     ctx.setTransform(scale, 0, 0, scale, 0, 0)
-    ctx.fillStyle = '#090605'
-    ctx.fillRect(0, 0, width, height)
+    ctx.clearRect(0, 0, width, height)
     ctx.save()
-    ctx.translate(x + width / 2, y + pivotY)
+    const cameraPivot = (height * pivotY) / 100
+    ctx.translate(x + width / 2, y + cameraPivot)
     ctx.scale(zoom, zoom)
-    ctx.translate(-width / 2, -pivotY)
-    ctx.drawImage(backdrop, 0, 0, width, height)
+    ctx.translate(-width / 2, -cameraPivot)
 
     if (room !== undefined && shadow > 0) {
       const dark = (shadowBuffer.current ??= buffer(liveWidth, liveHeight))
       dark.setTransform(scale, 0, 0, scale, 0, 0)
       dark.clearRect(0, 0, width, height)
       paintWallShadow(dark, room, cues, shadow, 0)
-      ctx.globalCompositeOperation = 'multiply'
       ctx.drawImage(dark.canvas, 0, 0, width, height)
-      ctx.globalCompositeOperation = 'source-over'
     }
 
     slots?.forEach((slot, index) => {
@@ -296,7 +289,6 @@ export function BetrayalsLiveIntroShot({
     paintAtmosphere(ctx, frame, plate === 'approach')
     paintLighting(ctx, glow)
   }, [
-    backdrop,
     cast,
     cues,
     faces,
@@ -307,6 +299,7 @@ export function BetrayalsLiveIntroShot({
     lightLoss,
     onSceneError,
     plate,
+    pivotY,
     room,
     shadow,
     short,
@@ -327,26 +320,15 @@ export function BetrayalsLiveIntroShot({
   return (
     <>
       <Img
+        className="betrayals-intro-live-backdrop"
         src={assetBase + plate + '.webp'}
         alt=""
-        style={{ display: 'none' }}
+        style={{
+          transform: `translate(${x}px, ${y}px) scale(${zoom})`,
+          transformOrigin: `50% ${pivotY}%`,
+        }}
         pauseWhenLoading
         onError={onSceneError}
-        onLoad={({ currentTarget }) => {
-          try {
-            setBackdrop(
-              gradedArt(
-                currentTarget,
-                liveWidth,
-                liveHeight,
-                'saturate(0.87) brightness(0.84) contrast(1.075)',
-                0.5
-              )
-            )
-          } catch {
-            onSceneError?.()
-          }
-        }}
       />
       <canvas
         ref={canvas}
