@@ -13,6 +13,7 @@ import { castleRoleFor, type CastleRolePreview } from './castleRoles'
 import { openDayFlow } from './dayFlow'
 import { challengeGame } from './challengeRotation'
 import { challengeContestantIds, resolveChallenge } from './challenges'
+import { advanceOpening, firstSeasonOpening } from './firstSeasonOpening'
 import { investigationFor } from './investigationRecords'
 import { getConclaveView, resolveNightCastleRole } from './night'
 import { restoreRun, saveRun } from './persistence'
@@ -1368,6 +1369,68 @@ describe('Betrayals season review', () => {
       status: 'ready',
       run: { id: run.id, phase: 'immunity' },
     })
+  })
+
+  it.each([
+    ['older tutorial progress', false],
+    ['the device-level tutorial opt-out on a new profile', true],
+  ])('shows the Great Hall guide despite %s and resumes it on reload', async (_, namedProfile) => {
+    const profiles = namedProfile
+      ? {
+          player: { id: 'welcome-smoke', name: 'Georgi', portrait: '/georgi.webp' },
+          openProfile: vi.fn(),
+          openAccount: vi.fn(),
+          openDressingRoom: vi.fn(),
+        }
+      : undefined
+    const saveScope = namedProfile ? 'profile-welcome-smoke' : 'edition-local'
+    localStorage.setItem(
+      'betrayals.preferences.v1',
+      JSON.stringify({ reducedMotion: true, tutorialOn: !namedProfile })
+    )
+    localStorage.setItem(
+      'betrayals.tutorial.v1:edition-local',
+      JSON.stringify(['loyal', 'betrayer', 'role-details', 'opening-play'])
+    )
+    const started = openDayFlow(
+      startRun(
+        { id: 'human', name: 'Georgi' },
+        BETRAYALS_AI_POOL,
+        { realityMode: 'off' },
+        { id: 'great-hall-guide', roleSeed: 32, publicSeed: 12, opening: firstSeasonOpening() }
+      )
+    )
+    const blackout = advanceOpening(started, commandToken(started), { kind: 'skip' })
+    const incident = advanceOpening(blackout, commandToken(blackout), { kind: 'continue' })
+    const role = advanceOpening(incident, commandToken(incident), { kind: 'continue' })
+    saveRun(localStorage, saveScope, role)
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement
+    ) {
+      return this.matches('.betrayals-broadcast, .betrayals-role-shortcut, .betrayals-dock__play')
+        ? new DOMRect(140, 540, 80, 48)
+        : new DOMRect()
+    })
+
+    const opening = render(<BetrayalsScreen profiles={profiles} />)
+    expect(await screen.findByRole('heading', { name: 'The Big Eye TV' })).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(await screen.findByRole('heading', { name: 'Review your role' })).toBeVisible()
+    opening.unmount()
+
+    const resumed = render(<BetrayalsScreen profiles={profiles} />)
+    expect(await screen.findByRole('heading', { name: 'Review your role' })).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'The Big Eye TV' })).toBeNull()
+    expect(restoreRun(localStorage, saveScope)).toMatchObject({
+      status: 'ready',
+      run: { id: role.id, revision: role.revision, phase: 'role-reveal' },
+    })
+    if (namedProfile) {
+      fireEvent.click(screen.getByRole('button', { name: 'Skip tutorial' }))
+      resumed.unmount()
+      render(<BetrayalsScreen profiles={profiles} />)
+      expect(screen.queryByRole('complementary', { name: 'Season tutorial' })).toBeNull()
+    }
   })
 
   it('spots the voting control inside the Round Table dialog and the roster after it closes', async () => {

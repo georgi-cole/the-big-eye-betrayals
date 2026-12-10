@@ -373,6 +373,9 @@ export default function BetrayalsScreen({
   const saveId = playtestRun?.id ?? (player ? 'profile-' + player.id : legacySave)
   const tutorialProgress = useBetrayalsTutorialProgress(saveId)
   const [run, setRun] = useState<Run | null>(() => restore(saveId) ?? playtestRun ?? null)
+  const opening = run?.firstSeasonOpening
+  const openingGuideScope = opening && run ? saveId + ':opening:' + run.id : undefined
+  const openingGuideProgress = useBetrayalsTutorialProgress(openingGuideScope ?? saveId)
   const seats = run?.seats
   const humanId = run?.humanId
   const castNames = useMemo(
@@ -483,7 +486,6 @@ export default function BetrayalsScreen({
   const adInFlight = useRef<string | undefined>(undefined)
   const commerce = useBetrayalsCommerce()
   const access = getBetrayalsRunAccess(commerce, run)
-  const opening = run?.firstSeasonOpening
   const introducing = openingInProgress(opening)
   const waitingForWelcomeFilm = awaitsOpeningFilm(opening?.beat)
   const showingWelcomeCinematic =
@@ -538,7 +540,8 @@ export default function BetrayalsScreen({
   const utilities = useBetrayalsUtilities(
     homeOpen ? undefined : (prize?.phase ?? run?.phase),
     playing || playingOutro || revealingInitialRole || firstCue === 'departure',
-    run?.options
+    run?.options,
+    player?.id
   )
   const systemReducedMotion = usePresentationReducedMotion()
   const playNightFilm = !utilities.preferences.reducedMotion && !systemReducedMotion
@@ -1311,6 +1314,7 @@ export default function BetrayalsScreen({
           seasonState={run ? (run.phase === 'settled' ? 'settled' : 'active') : undefined}
           onReplayTutorial={() => {
             tutorialProgress.replay()
+            if (openingGuideScope) openingGuideProgress.replay()
             utilities.updatePreferences({ tutorialOn: true })
             utilities.closePanel()
           }}
@@ -2098,7 +2102,8 @@ export default function BetrayalsScreen({
 
   function showTutorial(guided: boolean, lessons: (BetrayalsTutorialLesson | undefined)[]) {
     if (!tutorialAvailable || (!guided && introducing)) return null
-    const lesson = lessons.find((id) => id && !tutorialProgress.seen.has(id))
+    const progress = guided && introducing ? openingGuideProgress : tutorialProgress
+    const lesson = lessons.find((id) => id && !progress.seen.has(id))
     if (!lesson) return null
 
     return (
@@ -2106,7 +2111,7 @@ export default function BetrayalsScreen({
         key={lesson}
         lesson={lesson}
         guided={guided}
-        onDismiss={() => tutorialProgress.acknowledge(lesson)}
+        onDismiss={() => progress.acknowledge(lesson)}
         onSkip={() => utilities.updatePreferences({ tutorialOn: false })}
       />
     )

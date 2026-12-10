@@ -24,7 +24,9 @@ type Preferences = {
   seasonRealityMode?: RealityPreset
 }
 
-const DEFAULT_PREFERENCES: Preferences = {
+type StoredPreferences = Preferences & { tutorialDisabledProfiles: string[] }
+
+const DEFAULT_PREFERENCES: StoredPreferences = {
   musicOn: false,
   musicVolume: 0.45,
   soundOn: true,
@@ -32,6 +34,7 @@ const DEFAULT_PREFERENCES: Preferences = {
   reducedMotion: false,
   highContrast: false,
   tutorialOn: true,
+  tutorialDisabledProfiles: [],
   roleCinematics: true,
   lookId: null,
 }
@@ -65,10 +68,10 @@ export function isSeasonRealityMode(value: unknown): value is 'off' | 'casual' |
   return value === 'off' || value === 'casual' || value === 'tv'
 }
 
-function readPreferences(): Preferences {
+function readPreferences(): StoredPreferences {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY)
-    const saved: Partial<Preferences> | null = raw ? JSON.parse(raw) : null
+    const saved: Partial<StoredPreferences> | null = raw ? JSON.parse(raw) : null
     if (!saved) return DEFAULT_PREFERENCES
     return {
       musicOn: saved.musicOn === true,
@@ -78,6 +81,9 @@ function readPreferences(): Preferences {
       reducedMotion: saved.reducedMotion === true,
       highContrast: saved.highContrast === true,
       tutorialOn: saved.tutorialOn !== false,
+      tutorialDisabledProfiles: Array.isArray(saved.tutorialDisabledProfiles)
+        ? saved.tutorialDisabledProfiles.filter((id) => typeof id === 'string')
+        : [],
       roleCinematics: saved.roleCinematics !== false,
       lookId: saved.lookId && isBetrayalsLook(saved.lookId) ? saved.lookId : null,
       seasonDramaMode: saved.seasonDramaMode === true,
@@ -97,7 +103,12 @@ export function applyBetrayalsAccessibility(
   document.body.classList.toggle('betrayals-high-contrast', preferences.highContrast)
 }
 
-export function useBetrayalsUtilities(phase?: Phase, suspended = false, lastSeason?: RunOptions) {
+export function useBetrayalsUtilities(
+  phase?: Phase,
+  suspended = false,
+  lastSeason?: RunOptions,
+  profileId?: string
+) {
   const [preferences, setPreferences] = useState(readPreferences)
   const [panel, setPanel] = useState<UtilityPanel | null>(null)
   const track = phase ? PHASE_MUSIC[phase] : 'nominations'
@@ -162,7 +173,19 @@ export function useBetrayalsUtilities(phase?: Phase, suspended = false, lastSeas
   }, [soundOn, soundVolume])
 
   function updatePreferences(changes: Partial<Preferences>) {
-    setPreferences((current) => ({ ...current, ...changes }))
+    const { tutorialOn, ...sharedChanges } = changes
+    if (!profileId || tutorialOn === undefined) {
+      setPreferences((current) => ({ ...current, ...changes }))
+      return
+    }
+    setPreferences((current) => {
+      const otherProfiles = current.tutorialDisabledProfiles.filter((id) => id !== profileId)
+      return {
+        ...current,
+        ...sharedChanges,
+        tutorialDisabledProfiles: tutorialOn ? otherProfiles : [...otherProfiles, profileId],
+      }
+    })
   }
 
   function toggleMusic() {
@@ -175,7 +198,12 @@ export function useBetrayalsUtilities(phase?: Phase, suspended = false, lastSeas
   }
 
   return {
-    preferences,
+    preferences: {
+      ...preferences,
+      tutorialOn: profileId
+        ? !preferences.tutorialDisabledProfiles.includes(profileId)
+        : preferences.tutorialOn,
+    },
     seasonOptions,
     panel,
     openPanel: setPanel,
