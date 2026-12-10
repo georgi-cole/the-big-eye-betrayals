@@ -312,20 +312,84 @@ it('records Kian’s accepted offer once and keeps the pact after restoring the 
   expect(step(accepted, { kind: 'pact', value: 'accept' })).toBe(accepted)
 })
 
-it('skipping the welcome conversations preserves the Great Hall murder and skips the guide', () => {
-  const blackout = reload(step(next(start(true, undefined, 12, true)), { kind: 'skip' }))
-  expect(blackout.firstSeasonOpening).toMatchObject({
-    beat: 'blackout',
-    skippedConversations: true,
-  })
-  const incident = reload(next(blackout))
-  const skipped = reload(next(incident))
-  expect(skipped.firstSeasonOpening?.beat).toBe('skipped')
-  const immunity = reload(beginDayOne(skipped, commandToken(skipped)))
-  expect(immunity.phase).toBe('immunity')
-  expect(immunity.seats.filter(({ exit }) => exit)).toHaveLength(1)
-  expect(immunity.social).toHaveLength(0)
-})
+const conversationSkips = (
+  ['approach', 'hall', 'greeting', 'reaction', 'contact', 'proposal', 'answer'] as const
+).flatMap((beat) =>
+  (['accept', 'decline', 'nova'] as const).map((choice) => [beat, choice] as const)
+)
+
+it.each(conversationSkips)(
+  'skipping %s keeps the murder, role and %s pact choice through saved boundaries',
+  (beat, choice) => {
+    const started = start(true, 'loyal', 12, true)
+    const greeting = next(started)
+    const reaction = step(greeting, { kind: 'greeting', value: 'kian' })
+    const contact = next(reaction)
+    const proposal = guest(contact, 'nova')
+    const answer = step(proposal, { kind: 'intention', value: 'accept' })
+    const conversations = {
+      approach: started,
+      hall: {
+        ...started,
+        firstSeasonOpening: { ...started.firstSeasonOpening!, beat: 'hall' as const },
+      },
+      greeting,
+      reaction,
+      contact,
+      proposal,
+      answer,
+    }
+    const before = reload(conversations[beat])
+    const blackout = reload(step(before, { kind: 'skip' }))
+    expect(blackout.firstSeasonOpening).toMatchObject({
+      beat: 'blackout',
+      skippedConversations: true,
+    })
+    expect(blackout.social).toEqual(before.social)
+    expect(step(blackout, { kind: 'skip' })).toBe(blackout)
+    const incident = reload(next(blackout))
+    expect(incident.seats.filter(({ exit }) => exit)).toEqual([
+      expect.objectContaining({ id: 'ivy', exit: { cause: 'plain-sight', day: 1 } }),
+    ])
+    expect(advanceOpening(incident, commandToken(blackout), { kind: 'continue' })).toBe(incident)
+    const role = reload(next(incident))
+    expect(role).toMatchObject({ phase: 'role-reveal', firstSeasonOpening: { beat: 'role' } })
+    expect(role.private).toEqual(started.private)
+    const kianOffer = reload(beginDayOne(role, commandToken(role)))
+    expect(kianOffer).toMatchObject({
+      phase: 'dawn',
+      firstSeasonOpening: { beat: 'protection', pactGuest: 'kian' },
+    })
+    expect(advancePreparation(kianOffer, commandToken(kianOffer))).toBe(kianOffer)
+    const offer =
+      choice === 'nova' ? reload(step(kianOffer, { kind: 'pact', value: 'nova' })) : kianOffer
+    expect(offer.firstSeasonOpening?.pactGuest).toBe(choice === 'nova' ? 'nova' : 'kian')
+    const pactAction = { kind: 'pact', value: choice === 'decline' ? 'decline' : 'accept' } as const
+    const decision = reload(step(offer, pactAction))
+    expect(decision.firstSeasonOpening?.beat).toBe('breakfast')
+    expect(hasPersonalAlliance(decision.social, decision.humanId, 'kian')).toBe(choice === 'accept')
+    expect(hasPersonalAlliance(decision.social, decision.humanId, 'nova')).toBe(choice === 'nova')
+    expect(decision.social.filter(({ kind }) => kind === 'alliance')).toHaveLength(
+      choice === 'decline' ? 0 : 1
+    )
+    expect(step(decision, pactAction)).toBe(decision)
+    expect(advanceOpening(decision, commandToken(offer), pactAction)).toBe(decision)
+    const immunity = reload(advancePreparation(decision, commandToken(decision)))
+    expect(immunity).toMatchObject({ phase: 'immunity', firstSeasonOpening: { beat: 'immunity' } })
+    expect(challengeContestantIds(immunity)).not.toContain('ivy')
+    const game = challengeGame(immunity)!
+    const result = reload(
+      resolveChallenge(immunity, commandToken(immunity), scoreField(immunity, game), game.key)
+    )
+    const lunch = reload(bankChallengePrize(result, commandToken(result)))
+    expect(lunch.firstSeasonOpening?.beat).toBe('lunch')
+    const complete = reload(next(lunch))
+    expect(complete.firstSeasonOpening?.beat).toBe('complete')
+    expect(complete.social.filter(({ kind }) => kind === 'alliance')).toEqual(
+      decision.social.filter(({ kind }) => kind === 'alliance')
+    )
+  }
+)
 
 it.each([true, false])('banks a real result once before lunch (the player wins: %s)', (wins) => {
   const run = arriveAtBreakfast(start())

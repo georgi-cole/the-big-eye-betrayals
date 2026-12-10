@@ -7,6 +7,8 @@ import type { PresentationCue, Role, Run } from './run'
 export type BetrayalsMusicScene =
   | 'intro-hub'
   | 'inside-castle'
+  | 'opening-blackout'
+  | 'opening-incident'
   | 'dawn'
   | 'immunity'
   | 'safety'
@@ -59,6 +61,9 @@ export function betrayalsRoleRevealCue(role?: Role | null): string {
 export const BETRAYALS_SOUNDTRACKS: Readonly<Record<BetrayalsMusicScene, SoundtrackDefinition>> = {
   'intro-hub': soundtrack('introhub-main-the-four-note-motif.mp3', 0, true, 0.62),
   'inside-castle': soundtrack('inside-the-castle-quietly-suspenseful.mp3', 0, true, 0.58),
+  // These short scenes must start with the action, without a remote stream or seek.
+  'opening-blackout': bundledTrack('the-conclave-the-hollow-withdrawal.mp3', 0.58),
+  'opening-incident': bundledTrack('the-murder-the-castles-final-bell.mp3', 0.66),
   dawn: bundledTrack('the-castle-wakes.mp3', 0.5),
   immunity: bundledTrack('the-immunity-trial.mp3', 0.55),
   safety: bundledTrack('shields-in-shadow.mp3', 0.52),
@@ -88,6 +93,11 @@ export function resolveBetrayalsSoundtrackScene(
   } = {}
 ): BetrayalsMusicScene {
   if (!run || homeOpen) return 'intro-hub'
+
+  if (run.phase === 'role-reveal') {
+    if (run.firstSeasonOpening?.beat === 'blackout') return 'opening-blackout'
+    if (run.firstSeasonOpening?.beat === 'incident') return 'opening-incident'
+  }
 
   switch (cue) {
     case 'departure':

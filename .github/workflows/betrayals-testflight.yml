@@ -35,6 +35,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check:pr
+      - name: Check the first-season pact and intro soundtrack
+        run: npx vitest run src/betrayals/firstSeasonOpening.test.ts src/betrayals/betrayalsSoundtrack.test.ts src/betrayals/BetrayalsSeasonOpening.test.tsx src/betrayals/BetrayalsScreen.test.tsx
       - run: node --test tests/betrayals-qa.mjs tests/betrayals-branding.mjs
 
   upload:
