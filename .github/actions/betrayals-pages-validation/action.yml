@@ -21,7 +21,12 @@ runs:
       shell: bash
     - run: npx vitest run src/betrayals
       shell: bash
-    - run: npm run build
+    - run: |
+        if [[ "$VITE_PLAYER_SIGN_IN_ENABLED" == 'true' ]] && ! [[ "$VITE_SUPABASE_PUBLISHABLE_KEY" =~ ^sb_publishable_[A-Za-z0-9_-]+$ ]]; then
+          echo '::error::Set the dedicated Betrayals Supabase publishable key in repository variables.'
+          exit 1
+        fi
+        npm run build
       shell: bash
       env:
         VITE_BETRAYALS_EDITION: 'true'

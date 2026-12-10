@@ -8,6 +8,7 @@ import { isPlayerSignInConfigured, isPlayerSignInPreview } from '../../services/
 import { IS_BETRAYALS_EDITION } from '../../betrayals/betrayalsAppearance'
 import {
   deletePlayerAccount,
+  getPlayerOAuthProviders,
   observePlayerAccount,
   playerSignInError,
   requestPlayerEmailCode,
@@ -63,6 +64,7 @@ export default function PlayerAccount() {
   const preview = isPlayerSignInPreview()
   const eligible = !safety || safety.ageBand === 'adult'
   const [account, setAccount] = useState<Account | null | undefined>(undefined)
+  const [oauthProviders, setOAuthProviders] = useState<PlayerSignInProvider[]>([])
   const [emailOpen, setEmailOpen] = useState(false)
   const [email, setEmail] = useState('')
   const [sentTo, setSentTo] = useState('')
@@ -105,6 +107,21 @@ export default function PlayerAccount() {
     () => subscribeAccountProfileSync(() => setProfileSyncStatus(getAccountProfileSyncStatus())),
     []
   )
+
+  useEffect(() => {
+    if (!configured || !eligible || preview || account !== null) return
+    let active = true
+    void getPlayerOAuthProviders()
+      .then((providers) => {
+        if (active) setOAuthProviders(providers)
+      })
+      .catch(() => {
+        if (active) setOAuthProviders([])
+      })
+    return () => {
+      active = false
+    }
+  }, [account, configured, eligible, preview])
 
   function clearError() {
     setError('')
@@ -403,32 +420,34 @@ export default function PlayerAccount() {
                   ['apple', 'Sign in with Apple', appleButton],
                   ['google', 'Sign in with Google', googleButton],
                 ] as const
-              ).map(([provider, label, image]) => {
-                const localizedLabel = t(label)
-                const useLocalizedButton = localizedLabel !== label
-                return (
-                  <button
-                    key={provider}
-                    type="button"
-                    className={
-                      useLocalizedButton ? 'player-account__localized-provider' : undefined
-                    }
-                    disabled={busy}
-                    onClick={() => chooseProvider(provider)}
-                  >
-                    {useLocalizedButton ? (
-                      <>
-                        <span className="player-account__provider-logo" aria-hidden="true">
-                          <img src={image} alt="" width={195} height={44} />
-                        </span>
-                        {localizedLabel}
-                      </>
-                    ) : (
-                      <img src={image} alt={label} width={195} height={44} />
-                    )}
-                  </button>
-                )
-              })}
+              )
+                .filter(([provider]) => preview || oauthProviders.includes(provider))
+                .map(([provider, label, image]) => {
+                  const localizedLabel = t(label)
+                  const useLocalizedButton = localizedLabel !== label
+                  return (
+                    <button
+                      key={provider}
+                      type="button"
+                      className={
+                        useLocalizedButton ? 'player-account__localized-provider' : undefined
+                      }
+                      disabled={busy}
+                      onClick={() => chooseProvider(provider)}
+                    >
+                      {useLocalizedButton ? (
+                        <>
+                          <span className="player-account__provider-logo" aria-hidden="true">
+                            <img src={image} alt="" width={195} height={44} />
+                          </span>
+                          {localizedLabel}
+                        </>
+                      ) : (
+                        <img src={image} alt={label} width={195} height={44} />
+                      )}
+                    </button>
+                  )
+                })}
             </div>
             <button
               type="button"

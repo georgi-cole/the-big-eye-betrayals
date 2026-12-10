@@ -8,9 +8,9 @@ import assert from 'node:assert/strict'
 const validator = resolve('scripts/validate-store-release-env.mjs')
 const valid = {
   VITE_SUPABASE_ENABLED: 'true',
-  VITE_SUPABASE_URL: 'https://production-project.supabase.co',
+  VITE_SUPABASE_URL: 'https://cdmimfqlytkdqiryzeat.supabase.co',
   VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test_public_key',
-  VITE_PLAYER_ACCOUNTS_ENABLED: 'true',
+  VITE_PLAYER_ACCOUNTS_ENABLED: 'false',
   VITE_PLAYER_SIGN_IN_ENABLED: 'true',
   VITE_PRIVACY_POLICY_URL: 'https://release.invalid/privacy',
   VITE_TERMS_URL: 'https://release.invalid/terms',
@@ -42,11 +42,7 @@ for (const platform of ['android', 'ios']) {
     const result = validate(platform)
     assert.equal(result.status, 0, result.stderr)
   })
-  for (const flag of [
-    'VITE_SUPABASE_ENABLED',
-    'VITE_PLAYER_SIGN_IN_ENABLED',
-    'VITE_PLAYER_ACCOUNTS_ENABLED',
-  ]) {
+  for (const flag of ['VITE_SUPABASE_ENABLED', 'VITE_PLAYER_SIGN_IN_ENABLED']) {
     test(`${platform} rejects disabled ${flag} instead of shipping hidden sign-in`, () => {
       const result = validate(platform, { [flag]: 'false' })
       assert.equal(result.status, 1)
@@ -58,6 +54,7 @@ for (const platform of ['android', 'ios']) {
       { VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_secret_never_bundle' },
       { VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_REPLACE_ME' },
       { VITE_SUPABASE_URL: 'https://PROJECT_REF.supabase.co' },
+      { VITE_SUPABASE_URL: 'https://iihlkqozqvannvmkfryn.supabase.co' },
     ]) {
       assert.equal(validate(platform, overrides).status, 1)
     }

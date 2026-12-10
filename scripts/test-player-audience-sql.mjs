@@ -568,7 +568,7 @@ try {
 
   await db.exec(
     await readFile(
-      new URL('../supabase/migrations/202611090001_player_apple_tokens.sql', import.meta.url),
+      new URL('../supabase/migrations/20261210123809_player_apple_tokens.sql', import.meta.url),
       'utf8'
     )
   )

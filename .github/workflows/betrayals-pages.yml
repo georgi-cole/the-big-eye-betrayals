@@ -45,6 +45,12 @@ jobs:
       - uses: actions/configure-pages@v5
       - name: Validate the Pages build
         uses: ./.github/actions/betrayals-pages-validation
+        env:
+          VITE_SUPABASE_ENABLED: 'true'
+          VITE_SUPABASE_URL: https://cdmimfqlytkdqiryzeat.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.BETRAYALS_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_APP_ENVIRONMENT: production
+          VITE_PLAYER_SIGN_IN_ENABLED: 'true'
       - name: Mark the build for public verification
         run: printf '%s\n' "$GITHUB_SHA" > dist/deployed-commit.txt
       - uses: actions/upload-pages-artifact@v3

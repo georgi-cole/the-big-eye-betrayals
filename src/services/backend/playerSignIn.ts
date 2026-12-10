@@ -4,7 +4,7 @@ import { getPlayerSafety } from '../../safety/playerSafety'
 import { getBackendConfig, isPlayerSignInConfigured, isPlayerSignInPreview } from './config'
 import { getBackendClient, withBackendAuthLock } from './supabaseTransport'
 
-export const NATIVE_PLAYER_SIGN_IN_REDIRECT = 'com.georgicole.thebigeye://player-sign-in'
+export const NATIVE_PLAYER_SIGN_IN_REDIRECT = 'com.georgicole.thebigeye.betrayals://player-sign-in'
 const PURPOSE = 'player_account'
 const ATTEMPT_KEY = 'bbmobilenew:player-sign-in-attempt:v1'
 const ATTEMPT_LIFETIME = 15 * 60 * 1000
@@ -91,7 +91,7 @@ function webRedirect() {
 
 const attemptStorage = () => (Capacitor.isNativePlatform() ? localStorage : sessionStorage)
 
-async function assertPlayerProviderEnabled(provider: PlayerSignInProvider) {
+export async function getPlayerOAuthProviders(): Promise<PlayerSignInProvider[]> {
   const config = getBackendConfig()
   if (!config) throw new Error('Player sign-in is unavailable.')
   const controller = new AbortController()
@@ -105,12 +105,9 @@ async function assertPlayerProviderEnabled(provider: PlayerSignInProvider) {
     const settings = (await response.json()) as {
       external?: Partial<Record<PlayerSignInProvider, boolean>>
     }
-    if (settings.external?.[provider] !== true) {
-      const label = provider === 'apple' ? 'Apple' : 'Google'
-      throw new PlayerProviderUnavailable(
-        `${label} sign-in is unavailable right now. Try another sign-in option.`
-      )
-    }
+    return (['apple', 'google'] as const).filter(
+      (provider) => settings.external?.[provider] === true
+    )
   } finally {
     clearTimeout(timeout)
   }
@@ -118,7 +115,13 @@ async function assertPlayerProviderEnabled(provider: PlayerSignInProvider) {
 
 export async function startPlayerOAuth(provider: PlayerSignInProvider) {
   assertCanSignIn()
-  await assertPlayerProviderEnabled(provider)
+  const providers = await getPlayerOAuthProviders()
+  if (!providers.includes(provider)) {
+    const label = provider === 'apple' ? 'Apple' : 'Google'
+    throw new PlayerProviderUnavailable(
+      `${label} sign-in is unavailable right now. Try another sign-in option.`
+    )
+  }
   const native = Capacitor.isNativePlatform()
   await withBackendAuthLock(PURPOSE, async (client) => {
     const { data, error } = await client.auth.signInWithOAuth({
