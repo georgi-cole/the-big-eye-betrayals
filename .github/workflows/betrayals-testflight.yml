@@ -134,7 +134,7 @@ jobs:
       - name: Verify the app launches on iOS 27
         if: github.event_name == 'workflow_dispatch' && inputs.verify_simulator
         # This checks startup with the production bundle. The archive uses normal Release optimization.
-        timeout-minutes: 35
+        timeout-minutes: 25
         run: |
           device=$(xcrun simctl create "Betrayals launch test" com.apple.CoreSimulator.SimDeviceType.iPhone-17 com.apple.CoreSimulator.SimRuntime.iOS-27-2)
           trap 'xcrun simctl shutdown "$device" || true; xcrun simctl delete "$device" || true' EXIT
