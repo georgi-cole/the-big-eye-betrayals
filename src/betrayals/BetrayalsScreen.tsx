@@ -3719,6 +3719,7 @@ export default function BetrayalsScreen({
                   markIncomingRead(interaction.id)
                   if (room) {
                     rememberBetrayalsLiveOpener(room, interaction.speaker.id, t(interaction.text))
+                    respondInInbox(interaction.id, 'live-reply')
                     openIncoming(interaction.id)
                   }
                 }}

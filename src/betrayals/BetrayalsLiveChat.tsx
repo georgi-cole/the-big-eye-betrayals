@@ -26,7 +26,8 @@ import './BetrayalsLiveChat.css'
 
 const copy = {
   en: {
-    allowance: '{room} left here today · {season}/{total} this season',
+    power: 'Power',
+    totalPower: 'Total Power',
     pace: 'More Live turns unlock on the next game day.',
     reserve: 'The remaining turns today are reserved for later rooms.',
     seasonLimit: 'This season’s Live request limit is reached.',
@@ -34,7 +35,6 @@ const copy = {
     initiativeLimit: 'Today’s guest-led exchange has been used.',
     settings: 'AI settings',
     connected: 'Gemini connected.',
-    emptyPrivate: 'Ask what they noticed today, or share a suspicion.',
     emptyGroup: 'Bring up a name or hear what the guests have to say.',
     key: 'Gemini API key',
     connect: 'Connect Gemini',
@@ -46,7 +46,7 @@ const copy = {
     invalidKey: 'Enter a valid Gemini API key.',
     chat: 'Live conversation',
     message: 'Your message',
-    placeholder: 'What do you want to say?',
+    placeholder: 'Write a message…',
     send: 'Send',
     hear: 'Hear the guests',
     check: 'Check connection',
@@ -63,7 +63,8 @@ const copy = {
     atTable: 'Speak at the table',
   },
   bg: {
-    allowance: '{room} хода тук днес · {season}/{total} за сезона',
+    power: 'Сила',
+    totalPower: 'Обща сила',
     pace: 'На следващия ден се отключват още ходове на живо.',
     reserve: 'Останалите ходове днес са запазени за по-късните разговори.',
     seasonLimit: 'Лимитът за разговори на живо за сезона е достигнат.',
@@ -71,7 +72,6 @@ const copy = {
     initiativeLimit: 'Гостите вече започнаха разговор днес.',
     settings: 'Настройки на ИИ',
     connected: 'Gemini е свързан.',
-    emptyPrivate: 'Попитай какво е забелязал гостът днес или сподели подозрение.',
     emptyGroup: 'Предложи име или чуй какво имат да кажат гостите.',
     key: 'API ключ за Gemini',
     connect: 'Свържи Gemini',
@@ -83,7 +83,7 @@ const copy = {
     invalidKey: 'Въведете валиден API ключ за Gemini.',
     chat: 'Разговор на живо',
     message: 'Твоето съобщение',
-    placeholder: 'Какво искаш да кажеш?',
+    placeholder: 'Напиши съобщение…',
     send: 'Изпрати',
     hear: 'Чуй гостите',
     check: 'Провери връзката',
@@ -100,7 +100,8 @@ const copy = {
     atTable: 'Кажи нещо на масата',
   },
   fr: {
-    allowance: '{room} tours ici aujourd’hui · {season}/{total} cette saison',
+    power: 'Puissance',
+    totalPower: 'Puissance totale',
     pace: 'De nouveaux tours seront disponibles le prochain jour de jeu.',
     reserve: 'Les tours restants aujourd’hui sont réservés aux discussions suivantes.',
     seasonLimit: 'La limite des échanges en direct de cette saison est atteinte.',
@@ -108,7 +109,6 @@ const copy = {
     initiativeLimit: 'Les invités ont déjà lancé une discussion aujourd’hui.',
     settings: 'Paramètres IA',
     connected: 'Gemini est connecté.',
-    emptyPrivate: 'Demandez ce que cette personne a remarqué ou partagez un soupçon.',
     emptyGroup: 'Proposez un nom ou écoutez ce que les invités ont à dire.',
     key: 'Clé API Gemini',
     connect: 'Connecter Gemini',
@@ -120,7 +120,7 @@ const copy = {
     invalidKey: 'Saisissez une clé API Gemini valide.',
     chat: 'Conversation en direct',
     message: 'Votre message',
-    placeholder: 'Que voulez-vous dire ?',
+    placeholder: 'Écrivez un message…',
     send: 'Envoyer',
     hear: 'Écouter les invités',
     check: 'Vérifier la connexion',
@@ -139,6 +139,33 @@ const copy = {
 } as const
 
 type Notice = 'limit' | 'unavailable' | 'busy' | 'invalid'
+
+function PowerMeter({
+  label,
+  remaining,
+  total,
+}: {
+  label: string
+  remaining: number
+  total: number
+}) {
+  const fraction = total > 0 ? Math.min(1, remaining / total) : 0
+  return (
+    <div className="betrayals-live-chat__power" data-low={fraction <= 0.2 || undefined}>
+      <span className="betrayals-live-chat__power-label">{label}</span>
+      <div
+        className="betrayals-live-chat__power-track"
+        role="meter"
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(fraction * 100)}
+      >
+        <span style={{ width: `${fraction * 100}%` }} />
+      </div>
+    </div>
+  )
+}
 type PendingAttempt = { key: string; id: string }
 type LiveFallback = { label: string; onOpen: () => void }
 
@@ -246,6 +273,7 @@ function LiveThread({
     unrevealed > 0 ? history[history.length - unrevealed]?.speakerId : thinkingSpeaker
   const typing = table && !!nextSpeaker && (pending || unrevealed > 0)
   const revealedHistory = history.slice(0, history.length - unrevealed)
+  const hasTranscript = tableOpening.length > 0 || history.length > 0 || !!pendingLine || typing
 
   useEffect(() => {
     const controller = new AbortController()
@@ -435,6 +463,8 @@ function LiveThread({
     statusCopy[connection] ||
     (usage?.reason && allowanceCopy[usage.reason]) ||
     (notice && (notice === 'unavailable' ? ui.offline : ui[notice]))
+  const showConnectionControl = !IS_BETRAYALS_LIVE_HOSTED || connection === 'offline'
+  const showCount = draft.length >= liveMessageLimit - 40
 
   return (
     <section
@@ -454,7 +484,7 @@ function LiveThread({
           pending: pendingLine,
           thinkingSpeaker: typing ? nextSpeaker : undefined,
         })
-      ) : (
+      ) : !privateRoom || hasTranscript ? (
         <div
           className="betrayals-live-chat__log"
           role="log"
@@ -462,11 +492,7 @@ function LiveThread({
           ref={log}
           tabIndex={0}
         >
-          {history.length === 0 && tableOpening.length === 0 && !pendingLine && (
-            <p className="betrayals-live-chat__empty">
-              {privateRoom ? ui.emptyPrivate : ui.emptyGroup}
-            </p>
-          )}
+          {!hasTranscript && <p className="betrayals-live-chat__empty">{ui.emptyGroup}</p>}
           {[...tableOpening, ...revealedHistory].map(({ speakerId, text, fromBallot }, index) => {
             const isPlayer = speakerId === livePlayerId
             const name = isPlayer ? ui.player : guests.find(({ id }) => id === speakerId)?.name
@@ -514,20 +540,22 @@ function LiveThread({
             </article>
           )}
         </div>
-      )}
+      ) : null}
       <footer className="betrayals-live-chat__footer">
         {status && (
           <p className="betrayals-live-chat__status" id={statusId} role="status">
             {status}
           </p>
         )}
-        {usage && (
-          <p className="betrayals-live-chat__status betrayals-live-chat__allowance">
-            {ui.allowance
-              .replace('{room}', String(usage.turnsLeft))
-              .replace('{season}', String(usage.seasonLeft))
-              .replace('{total}', String(usage.seasonLimit))}
-          </p>
+        {usage?.powerLimit !== undefined && (
+          <PowerMeter label={ui.power} remaining={usage.turnsLeft} total={usage.powerLimit} />
+        )}
+        {usage && usage.seasonLeft * 10 < usage.seasonLimit && (
+          <PowerMeter
+            label={ui.totalPower}
+            remaining={usage.seasonLeft}
+            total={usage.seasonLimit}
+          />
         )}
         {!IS_BETRAYALS_LIVE_HOSTED && settingsOpen && (
           <section
@@ -587,70 +615,23 @@ function LiveThread({
           <label className="betrayals-live-chat__label" htmlFor={inputId}>
             {ui.message}
           </label>
-          <textarea
-            id={inputId}
-            rows={publicDiscussion ? 1 : 2}
-            maxLength={liveMessageLimit}
-            aria-describedby={status ? statusId : undefined}
-            placeholder={publicDiscussion ? ui.atTable : ui.placeholder}
-            disabled={!ready}
-            value={draft}
-            onChange={(event) => onDraftChange(event.currentTarget.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-                event.preventDefault()
-                void send()
-              }
-            }}
-          />
-          <div className="betrayals-live-chat__toolbar">
-            {IS_BETRAYALS_LIVE_HOSTED ? (
-              connection === 'offline' && (
-                <button
-                  type="button"
-                  className="betrayals-live-chat__secondary"
-                  onClick={() => {
-                    setConnection('checking')
-                    setCheckCount((previous) => previous + 1)
-                  }}
-                >
-                  {ui.check}
-                </button>
-              )
-            ) : (
-              <button
-                type="button"
-                className="betrayals-live-chat__secondary"
-                aria-expanded={settingsOpen}
-                aria-controls={settingsOpen ? settingsId : undefined}
-                onClick={() => setSettingsOpen(!settingsOpen)}
-              >
-                {ui.settings}
-              </button>
-            )}
-            {fallbackAvailable && fallback && (
-              <button
-                type="button"
-                className="betrayals-live-chat__secondary"
-                onClick={fallback.onOpen}
-              >
-                {fallback.label}
-              </button>
-            )}
-            {canListen && (
-              <button
-                type="button"
-                className="betrayals-live-chat__secondary"
-                disabled={!ready || !canInitiate}
-                title={canInitiate ? undefined : ui.initiativeLimit}
-                onClick={() => void send(true)}
-              >
-                {ui.hear}
-              </button>
-            )}
-            <span className="betrayals-live-chat__count">
-              {draft.length}/{liveMessageLimit}
-            </span>
+          <div className="betrayals-live-chat__compose-line">
+            <textarea
+              id={inputId}
+              rows={1}
+              maxLength={liveMessageLimit}
+              aria-describedby={status ? statusId : undefined}
+              placeholder={publicDiscussion ? ui.atTable : ui.placeholder}
+              disabled={!ready}
+              value={draft}
+              onChange={(event) => onDraftChange(event.currentTarget.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+                  event.preventDefault()
+                  void send()
+                }
+              }}
+            />
             <button
               type="submit"
               className="betrayals-live-chat__send"
@@ -660,6 +641,53 @@ function LiveThread({
               {ui.send}
             </button>
           </div>
+          {(showConnectionControl || fallbackAvailable || canListen || showCount) && (
+            <div className="betrayals-live-chat__toolbar">
+              {showConnectionControl && (
+                <button
+                  type="button"
+                  className="betrayals-live-chat__secondary betrayals-live-chat__connection"
+                  aria-expanded={IS_BETRAYALS_LIVE_HOSTED ? undefined : settingsOpen}
+                  aria-controls={settingsOpen ? settingsId : undefined}
+                  onClick={() => {
+                    if (IS_BETRAYALS_LIVE_HOSTED) {
+                      setConnection('checking')
+                      setCheckCount((previous) => previous + 1)
+                    } else {
+                      setSettingsOpen(!settingsOpen)
+                    }
+                  }}
+                >
+                  {IS_BETRAYALS_LIVE_HOSTED ? ui.check : ui.settings}
+                </button>
+              )}
+              {fallbackAvailable && fallback && (
+                <button
+                  type="button"
+                  className="betrayals-live-chat__secondary"
+                  onClick={fallback.onOpen}
+                >
+                  {fallback.label}
+                </button>
+              )}
+              {canListen && (
+                <button
+                  type="button"
+                  className="betrayals-live-chat__secondary"
+                  disabled={!ready || !canInitiate}
+                  title={canInitiate ? undefined : ui.initiativeLimit}
+                  onClick={() => void send(true)}
+                >
+                  {ui.hear}
+                </button>
+              )}
+              {showCount && (
+                <span className="betrayals-live-chat__count">
+                  {draft.length}/{liveMessageLimit}
+                </span>
+              )}
+            </div>
+          )}
         </form>
       </footer>
     </section>

@@ -131,15 +131,6 @@ export function canDiscussIncomingInLive(interaction: IncomingInteraction) {
   )
 }
 
-export function canFollowUpDiscussedIncoming(interaction: IncomingInteraction) {
-  if (interaction.response !== 'discussed-live') return false
-  if (interaction.kind === 'vote-plan') return interaction.voteAgreement !== 'spent'
-  if (interaction.kind === 'castle-moment') return Boolean(interaction.castleMoment?.options.length)
-  return ['alliance', 'castle-role-request', 'shield-question', 'shield-request'].includes(
-    interaction.kind
-  )
-}
-
 export function isCasualLiveIncoming(interaction: IncomingInteraction) {
   return (
     !interaction.required &&
@@ -987,12 +978,7 @@ export function getIncomingInteractions(
 export function resolveIncomingVoteCounter(before: Run, after: Run, interactionId?: string): Run {
   if (before === after || !interactionId) return after
   const encounter = getIncomingInteractions(before).find(({ id }) => id === interactionId)
-  if (
-    encounter?.kind !== 'vote-plan' ||
-    (encounter.response && encounter.response !== 'discussed-live') ||
-    !encounter.target
-  )
-    return after
+  if (encounter?.kind !== 'vote-plan' || encounter.response || !encounter.target) return after
   const originalTarget = encounter.target.id
   const counter = after.social
     .slice(before.social.length)
@@ -1113,6 +1099,7 @@ export function respondToIncomingInteraction(
   if (!isCurrentCommand(run, token)) return run
   const encounter = getIncomingInteractions(run).find(({ id }) => id === interactionId)
   if (!encounter || run.presentation?.length) return run
+  if (encounter.response === 'discussed-live') return run
   if (answer === 'live-reply') {
     if (encounter.response || !canDiscussIncomingInLive(encounter)) return run
     if (encounter.kind === 'castle-moment') {
@@ -1171,11 +1158,7 @@ export function respondToIncomingInteraction(
     }
   }
   if (encounter.kind === 'castle-moment') {
-    if (
-      encounter.response &&
-      (!canFollowUpDiscussedIncoming(encounter) || answer === 'dismiss' || answer === 'decline')
-    )
-      return run
+    if (encounter.response) return run
     if (answer === 'dismiss' || answer === 'decline')
       return recordContact(
         { ...closeCastleMoment(run), revision: run.revision + 1 },
@@ -1198,14 +1181,7 @@ export function respondToIncomingInteraction(
   const reply = INCOMING_ANSWERS.find(
     (reply) => reply === (answer === 'decline' ? 'dismiss' : answer)
   )
-  const canFollowUp =
-    canFollowUpDiscussedIncoming(encounter) &&
-    (encounter.kind !== 'vote-plan' || reply === 'engage')
-  if (
-    !reply ||
-    (encounter.response && !canFollowUp) ||
-    (reply === 'engage' && encounter.voteAgreement === 'spent')
-  )
+  if (!reply || encounter.response || (reply === 'engage' && encounter.voteAgreement === 'spent'))
     return run
   if (encounter.kind === 'castle-role-request') {
     const request = encounter.roleRequest

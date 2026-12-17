@@ -9,6 +9,7 @@ import {
 export const defaultLimits = Object.freeze({
   daily: 30,
   season: 300,
+  openingUnlock: 18,
   unlockPerDay: 12,
   tableReserve: 2,
   afterVoteReserve: 2,
@@ -80,7 +81,7 @@ export function openBetrayalsLedger(file, limits = defaultLimits) {
     const recent = all.filter((entry) => now - entry.at < 60_000)
     const seasonLeft = Math.max(0, limits.season - season.length)
     const dayLeft = Math.max(0, limits.daily - today.length)
-    const unlocked = Math.min(limits.season, day * limits.unlockPerDay)
+    const unlocked = Math.min(limits.season, limits.openingUnlock + (day - 1) * limits.unlockPerDay)
     const unlockedLeft = Math.max(0, unlocked - season.length)
     // Evening conversations and the Conclave keep their turns during the Round Table.
     const reservedTable =
@@ -94,6 +95,7 @@ export function openBetrayalsLedger(file, limits = defaultLimits) {
     const reservedConclave =
       room !== 'conclave' && !today.some((entry) => entry.room === 'conclave') ? 1 : 0
     const reserved = reservedTable + reservedAfterVote + reservedConclave
+    const powerLimit = Math.max(0, Math.min(limits.daily, unlockedLeft + today.length) - reserved)
     const turnsLeft = Math.max(0, Math.min(dayLeft, unlockedLeft) - reserved)
     const reason =
       seasonLeft === 0
@@ -113,6 +115,7 @@ export function openBetrayalsLedger(file, limits = defaultLimits) {
         : undefined
     return {
       turnsLeft,
+      powerLimit,
       seasonLeft,
       seasonLimit: limits.season,
       initiativeAvailable:

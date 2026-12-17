@@ -241,12 +241,18 @@ test('paces all 300 turns over 25 days and reserves the Round Table and evening 
   const { send, file, lines } = await setup(t, { now: () => time })
   for (let day = 1; day <= 25; day += 1) {
     time += 60_001
-    for (let turn = 1; turn <= 7; turn += 1) {
+    const opening = await send(undefined, {}, `status?seasonId=season-1&day=${day}&room=private`)
+    const privateTurns = day === 1 ? 13 : day === 25 ? 1 : 7
+    assert.equal(opening.data.usage.turnsLeft, privateTurns)
+    assert.equal(opening.data.usage.powerLimit, privateTurns)
+    for (let turn = 1; turn <= privateTurns; turn += 1) {
+      time += 60_001
       assert.equal((await send(payload({ day, requestId: `private-${day}-${turn}` }))).status, 200)
     }
     const privateLimit = await send(payload({ day, requestId: `private-limit-${day}` }))
     assert.equal(privateLimit.status, 429)
     assert.equal(privateLimit.data.usage.reason, 'room-reserve')
+    assert.equal(privateLimit.data.usage.powerLimit, privateTurns)
     assert.equal(
       (await send(payload({ day, requestId: `table-${day}`, room: 'table' }))).status,
       200
@@ -277,7 +283,7 @@ test('paces all 300 turns over 25 days and reserves the Round Table and evening 
     )
     const status = await send(undefined, {}, `status?seasonId=season-1&day=${day}&room=private`)
     assert.equal(status.data.usage.turnsLeft, 0)
-    assert.equal(status.data.usage.seasonLeft, 300 - 12 * day)
+    assert.equal(status.data.usage.seasonLeft, Math.max(0, 294 - 12 * day))
   }
 
   let calls = 0

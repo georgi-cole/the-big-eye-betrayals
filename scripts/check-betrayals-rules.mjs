@@ -7,6 +7,7 @@ const rulesSources = [
   'server/live/betrayalsLedger.mjs',
   'supabase/functions/betrayals-live/dialogue.mjs',
   'supabase/migrations/20261217152408_betrayals_live_allowance.sql',
+  'supabase/migrations/20261217164345_betrayals_opening_power.sql',
   'src/betrayals/BetrayalsLiveChat.tsx',
   'src/betrayals/BetrayalsConclave.tsx',
   'src/betrayals/BetrayalsSocialPanel.tsx',

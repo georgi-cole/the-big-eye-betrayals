@@ -300,18 +300,6 @@
   font-size: 1.15rem;
 }
 
-.betrayals-inbox__retry-live {
-  min-height: 44px;
-  padding: 0.32rem 0.65rem;
-  border: 1px solid #a78661;
-  border-radius: 0.45rem;
-  color: #ffe0bb;
-  background: #473226;
-  font: inherit;
-  font-weight: 650;
-  cursor: pointer;
-}
-
 .betrayals-inbox__live {
   display: flex;
   flex: 1;
@@ -321,23 +309,11 @@
 }
 
 .betrayals-inbox__live > .betrayals-live-chat {
-  flex: 1 0 auto;
-  min-height: min(19rem, 55dvh);
+  flex: 1 1 auto;
 }
 
 .betrayals-inbox__live .betrayals-live-chat__log {
   max-height: min(45dvh, 23rem);
-}
-
-.betrayals-inbox__live-decisions {
-  padding: 0.5rem;
-}
-
-.betrayals-inbox__live-decisions summary {
-  min-height: 44px;
-  padding: 0.65rem 0.45rem;
-  color: #ffe0bb;
-  cursor: pointer;
 }
 
 @keyframes betrayals-incoming-rise {

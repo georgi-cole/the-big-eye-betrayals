@@ -85,6 +85,33 @@ describe('Betrayals Live chat', () => {
     fireEvent.click(button)
   }
 
+  it('depletes Power on a Live reply and reveals Total Power below one tenth', async () => {
+    const usage = {
+      turnsLeft: 10,
+      powerLimit: 13,
+      seasonLeft: 30,
+      seasonLimit: 300,
+      initiativeAvailable: false,
+    }
+    vi.mocked(fetch).mockResolvedValueOnce(json({ available: true, usage }))
+    post.mockImplementationOnce(async () => {
+      vi.mocked(fetch).mockResolvedValueOnce(
+        json({ available: true, usage: { ...usage, turnsLeft: 9, seasonLeft: 29 } })
+      )
+      return json({ lines: [{ speakerId: 'kian', text: 'I heard the same.' }] })
+    })
+    render(<BetrayalsLiveChat room={privateRoom} />)
+    expect(await screen.findByRole('meter', { name: 'Power' })).toHaveAttribute(
+      'aria-valuenow',
+      '77'
+    )
+    expect(screen.queryByRole('meter', { name: 'Total Power' })).toBeNull()
+    await send('What did you hear?')
+    expect(await screen.findByRole('meter', { name: 'Total Power' })).toBeVisible()
+    expect(screen.getByRole('meter', { name: 'Power' })).toHaveAttribute('aria-valuenow', '69')
+    expect(screen.queryByText(/29\/300/)).toBeNull()
+  })
+
   it('starts beta chat using a guest session and presents no key setup', async () => {
     beta.hosted = true
     localStorage.setItem(PLAYER_SAFETY_KEY, JSON.stringify({ version: 1, ageBand: 'adult' }))
@@ -179,6 +206,7 @@ describe('Betrayals Live chat', () => {
   it('offers classic actions when Live runs out and resets availability on the next day', async () => {
     const usage = {
       turnsLeft: 1,
+      powerLimit: 13,
       seasonLeft: 194,
       seasonLimit: 200,
       initiativeAvailable: false,
@@ -197,11 +225,12 @@ describe('Betrayals Live chat', () => {
     const fallback = { label: 'Castle actions', onOpen }
     const { rerender } = render(<BetrayalsLiveChat room={privateRoom} fallback={fallback} />)
     await readyToChat()
-    expect(screen.getByText('1 left here today · 194/200 this season')).toBeVisible()
+    expect(screen.getByRole('meter', { name: 'Power' })).toHaveAttribute('aria-valuenow', '8')
     expect(screen.queryByRole('button', { name: 'Castle actions' })).toBeNull()
 
     await send('Who do you suspect?')
     const classic = await screen.findByRole('button', { name: 'Castle actions' })
+    expect(screen.getByRole('meter', { name: 'Power' })).toHaveAttribute('aria-valuenow', '0')
     expect(screen.getByRole('textbox', { name: 'Your message' })).toBeDisabled()
     fireEvent.click(classic)
     expect(onOpen).toHaveBeenCalledOnce()

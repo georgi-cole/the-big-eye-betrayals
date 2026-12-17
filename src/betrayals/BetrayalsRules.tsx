@@ -183,7 +183,7 @@ function HandbookSpecials() {
           </p>
           <p>
             {t(
-              'A reply in Live chat moves the invitation to History. Use the reply buttons to confirm a pact, a vote plan, or what you tell a guest about your Night Shield.'
+              'Opening a Live conversation moves the invitation to History. Choose a scripted reply from the Inbox to confirm a pact, a vote plan, or what you tell a guest about your Night Shield.'
             )}
           </p>
           <p>
@@ -198,7 +198,7 @@ function HandbookSpecials() {
           </p>
           <p>
             {t(
-              'Live conversations share a season allowance. More turns unlock each castle day, with turns set aside for the Round Table, private chats after the vote, and the Conclave. The public discussion and its reply buttons are always available during the debate.'
+              'Power shows how much Live conversation is available in the room. More Power unlocks each castle day, with some held for the Round Table, private chats after the vote, and the Conclave. Total Power appears when the season allowance is nearly spent. Public discussion and scripted replies remain available during the debate.'
             )}
           </p>
           <p>

@@ -61,7 +61,7 @@ describe('Betrayals incoming inbox', () => {
     context: 'Follow up on the vote.',
   })
 
-  it('opens the exact Live thread from the list and keeps formal decisions explicit', async () => {
+  it('opens the exact Live thread and closes the request without making a formal decision', async () => {
     const onRespond = vi.fn()
     const onLiveReply = vi.fn()
     const fetch = vi.fn(async (_url: string, options?: RequestInit) =>
@@ -88,6 +88,7 @@ describe('Betrayals incoming inbox', () => {
     expect(messages.getByRole('button', { name: 'Decline' })).toBeVisible()
     expect(messages.getAllByRole('button')).toHaveLength(4)
     fireEvent.click(messages.getByRole('button', { name: 'Open conversation' }))
+    expect(onRespond).toHaveBeenCalledExactlyOnceWith(vote.id, 'live-reply')
     const chat = within(screen.getByRole('region', { name: 'Live conversation' }))
     expect(chat.getByText(vote.text)).toBeVisible()
     const input = chat.getByRole('textbox', { name: 'Your message' })
@@ -100,12 +101,8 @@ describe('Betrayals incoming inbox', () => {
       expect.any(String),
       'warmer'
     )
-    expect(onRespond).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByText('Reply to the request'))
-    fireEvent.click(screen.getByRole('button', { name: 'Agree to the plan' }))
-    expect(onRespond).toHaveBeenCalledWith(vote.id, 'engage')
-    fireEvent.click(screen.getByRole('button', { name: 'Back to inbox' }))
-    expect(screen.getByText('2 to answer')).toBeVisible()
+    expect(screen.queryByText('Reply to the request')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Agree to the plan' })).toBeNull()
   })
 
   it.each([false, true])(
@@ -167,6 +164,7 @@ describe('Betrayals incoming inbox', () => {
       render(<Inbox />)
       if (!recover) {
         fireEvent.click(screen.getByRole('button', { name: 'Open conversation' }))
+        expect(latest.castleMoments?.[0].response?.result).toBe('live')
         const chat = within(screen.getByRole('region', { name: 'Live conversation' }))
         fireEvent.change(chat.getByRole('textbox', { name: 'Your message' }), {
           target: { value: 'Have a seat.' },
@@ -174,6 +172,7 @@ describe('Betrayals incoming inbox', () => {
         await waitFor(() => expect(chat.getByRole('button', { name: 'Send' })).toBeEnabled())
         fireEvent.click(chat.getByRole('button', { name: 'Send' }))
         await chat.findByText('Thanks for making room.')
+        expect(screen.queryByText('Reply to the request')).toBeNull()
         fireEvent.click(screen.getByRole('button', { name: 'Back to inbox' }))
       }
       expect(await screen.findByText('All caught up')).toBeVisible()
@@ -188,7 +187,7 @@ describe('Betrayals incoming inbox', () => {
     }
   )
 
-  it('files a Live vote-plan reply in History and accepts the plan only on confirmation', () => {
+  it('files a Live vote-plan reply in History without allowing a second answer', () => {
     const run: Run = {
       ...startRun(
         { id: 'human', name: 'Georgi' },
@@ -223,21 +222,14 @@ describe('Betrayals incoming inbox', () => {
     expect(screen.getByText('All caught up')).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Open conversation' })).toBeNull()
     fireEvent.click(screen.getByText(/History/))
-    fireEvent.click(screen.getByRole('button', { name: 'Agree to the plan' }))
-    expect(onRespond).toHaveBeenCalledWith(plan.id, 'engage')
+    expect(screen.queryByRole('button', { name: 'Agree to the plan' })).toBeNull()
     const agreed = respondToIncomingInteraction(
       saved.run,
       commandToken(saved.run),
       plan.id,
       'engage'
     )
-    expect(agreed.incomingResponses?.[plan.id]).toBe('engage')
-    expect(agreed.social.at(-1)).toMatchObject({
-      kind: 'vote-plan',
-      accepted: true,
-      actorId: plan.speaker.id,
-      suspectId: plan.target?.id,
-    })
+    expect(agreed).toBe(saved.run)
   })
 
   it('recovers a Night Shield conversation, saves it as answered, and keeps disclosure explicit', () => {
@@ -294,14 +286,11 @@ describe('Betrayals incoming inbox', () => {
     })
 
     fireEvent.click(screen.getByText(/History/))
-    fireEvent.click(screen.getByRole('button', { name: 'Say I have none' }))
-    expect(updated.incomingResponses?.[question.id]).toBe('listen')
-    expect(updated.social.at(-1)).toMatchObject({
-      kind: 'ask-shield',
-      actorId: question.speaker.id,
-      recipientId: run.humanId,
-      shieldReply: 'none',
-    })
+    expect(screen.queryByRole('button', { name: 'Say I have none' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Request the shield' })).toBeNull()
+    expect(
+      respondToIncomingInteraction(updated, commandToken(updated), question.id, 'listen')
+    ).toBe(updated)
   })
 
   it('shows the same four reply options in the popup when the private room is available', async () => {

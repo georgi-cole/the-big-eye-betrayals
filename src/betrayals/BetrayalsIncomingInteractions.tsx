@@ -12,12 +12,7 @@ import StoreProductIcon from '../components/StoreProductModal/StoreProductIcon'
 import { BetrayalsEnergyRecharge, type EnergyRechargeOffer } from './BetrayalsEnergyRecharge'
 import { BetrayalsResourceCosts } from './BetrayalsResourceCosts'
 import { confrontationDialogue } from './confrontationDialogue'
-import {
-  canDiscussIncomingInLive,
-  canFollowUpDiscussedIncoming,
-  type IncomingAction,
-  type IncomingInteraction,
-} from './incoming'
+import { canDiscussIncomingInLive, type IncomingAction, type IncomingInteraction } from './incoming'
 import { isPremiumCastleChoice } from './premiumAccess'
 import type { IncomingAnswer, LiveConnectionOutcome } from './run'
 import { BetrayalsLiveChat } from './BetrayalsLiveChat'
@@ -228,7 +223,11 @@ const shieldPlanReplies = {
 }
 
 function hasOpenFollowUp({ response, shieldFollowUp }: IncomingInteraction) {
-  return response !== 'dismiss' && (shieldFollowUp?.canRequest || shieldFollowUp?.canAskPlans)
+  return (
+    response !== 'dismiss' &&
+    response !== 'discussed-live' &&
+    (shieldFollowUp?.canRequest || shieldFollowUp?.canAskPlans)
+  )
 }
 
 function InboxVipEye({ feature }: { feature: 'Reality Mode' | 'My Pulse' }) {
@@ -256,20 +255,18 @@ function IncomingReplies({
 }) {
   const { t } = useBetrayalsLanguage()
   const { kind, response, shieldFollowUp, castleMoment, confrontation, roleRequest } = interaction
-  const canFollowUp = canFollowUpDiscussedIncoming(interaction)
-  const canAnswer = !response || canFollowUp
+  const canAnswer = !response
   const mixed = Boolean(onOpenLive && !response)
   if (!canAnswer && !hasOpenFollowUp(interaction)) return null
 
   const choices = interaction.welcomeBreakfast?.pact ? welcomeCopy.pactAnswers : cards[kind].choices
-  const answers: readonly IncomingAnswer[] =
-    confrontation || (castleMoment && canFollowUp)
-      ? []
-      : (canFollowUp && kind === 'vote-plan') || interaction.policy === 'acknowledgement-required'
-        ? ['engage']
-        : castleMoment
-          ? ['dismiss']
-          : ['engage', 'listen', 'dismiss']
+  const answers: readonly IncomingAnswer[] = confrontation
+    ? []
+    : interaction.policy === 'acknowledgement-required'
+      ? ['engage']
+      : castleMoment
+        ? ['dismiss']
+        : ['engage', 'listen', 'dismiss']
   const directReplies = (canAnswer ? answers : []).flatMap((answer) => {
     if (answer === 'engage' && interaction.voteAgreement === 'spent') return []
     let label = choices[answer]
@@ -739,7 +736,6 @@ export function BetrayalsIncomingInteractions({
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [blockedReply, setBlockedReply] = useState<BlockedReply>()
   const [selectedId, setSelectedId] = useState(initialLiveInteraction)
-  const [showScripted, setShowScripted] = useState(false)
   const [localReadIds, setLocalReadIds] = useState<ReadonlySet<string>>(() => new Set())
   const [recentIds, setRecentIds] = useState<ReadonlySet<string>>(() => new Set())
   const markRead = useCallback(
@@ -780,10 +776,7 @@ export function BetrayalsIncomingInteractions({
 
   const pendingCount = interactions.filter(({ response }) => !response).length
   const current = interactions.filter(
-    (entry) =>
-      !entry.response ||
-      recentIds.has(entry.id) ||
-      (entry.response !== 'discussed-live' && hasOpenFollowUp(entry))
+    (entry) => !entry.response || recentIds.has(entry.id) || hasOpenFollowUp(entry)
   )
   const alliances = current.filter(({ kind }) => kind === 'alliance')
   const messages = current.filter(({ kind }) => kind !== 'alliance')
@@ -794,16 +787,13 @@ export function BetrayalsIncomingInteractions({
   function openConversation(interaction: IncomingInteraction, room: BetrayalsLiveRoom) {
     rememberBetrayalsLiveOpener(room, interaction.speaker.id, t(interaction.text))
     markRead(interaction.id)
-    setShowScripted(false)
+    onRespond(interaction.id, 'live-reply')
     setSelectedId(interaction.id)
   }
 
-  const renderMessage = (interaction: IncomingInteraction, allowLive = true) => {
+  const renderMessage = (interaction: IncomingInteraction) => {
     const room =
-      allowLive &&
-      !interaction.response &&
-      canDiscussIncomingInLive(interaction) &&
-      liveRoomFor?.(interaction)
+      !interaction.response && canDiscussIncomingInLive(interaction) && liveRoomFor?.(interaction)
     return (
       <InboxMessage
         key={interaction.id}
@@ -840,47 +830,19 @@ export function BetrayalsIncomingInteractions({
           closeLabel={t(selected && selectedRoom ? 'Back to inbox' : 'Close inbox')}
           summary={
             selected && selectedRoom
-              ? t(showScripted ? 'Castle conversation' : 'Live conversation')
+              ? t('Live conversation')
               : pendingCount
                 ? t('{count} to answer', { count: pendingCount })
                 : t('All caught up')
-          }
-          headerAction={
-            selected &&
-            selectedRoom &&
-            showScripted && (
-              <button
-                type="button"
-                className="betrayals-inbox__retry-live"
-                onClick={() => setShowScripted(false)}
-              >
-                {t('Try Live chat')}
-              </button>
-            )
           }
           onClose={selected && selectedRoom ? () => setSelectedId(undefined) : onClose}
         />
         {selected && selectedRoom ? (
           <div className="betrayals-inbox__live">
-            {!showScripted && (
-              <BetrayalsLiveChat
-                room={selectedRoom}
-                fallback={{ label: t('Reply with a choice'), onOpen: () => setShowScripted(true) }}
-                onReply={(requestId, outcome) => onLiveReply?.(selected, requestId, outcome)}
-              />
-            )}
-            {showScripted ? (
-              <div className="betrayals-inbox__live-decisions" role="list">
-                {renderMessage(selected, false)}
-              </div>
-            ) : canFollowUpDiscussedIncoming(selected) ||
-              hasOpenFollowUp(selected) ||
-              !selected.response ? (
-              <details className="betrayals-inbox__live-decisions">
-                <summary>{t('Reply to the request')}</summary>
-                <div role="list">{renderMessage(selected, false)}</div>
-              </details>
-            ) : null}
+            <BetrayalsLiveChat
+              room={selectedRoom}
+              onReply={(requestId, outcome) => onLiveReply?.(selected, requestId, outcome)}
+            />
           </div>
         ) : (
           <div className="inbox-list">

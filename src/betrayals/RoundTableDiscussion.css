@@ -167,10 +167,6 @@
   border-top: 1px solid #e9b97b40;
 }
 
-.round-table-room .betrayals-live-chat--at-table textarea {
-  min-height: 44px;
-}
-
 .round-table-room .betrayals-live-chat--at-table .betrayals-live-chat__settings {
   max-height: 22dvh;
   overflow: auto;

@@ -47,6 +47,7 @@ type LiveResult =
 
 export type BetrayalsLiveUsage = {
   turnsLeft: number
+  powerLimit?: number
   seasonLeft: number
   seasonLimit: number
   initiativeAvailable: boolean
@@ -233,8 +234,15 @@ export type GeminiConnectionError =
 
 function liveUsage(raw: unknown): BetrayalsLiveUsage | undefined {
   if (!raw || typeof raw !== 'object') return
-  const { turnsLeft, seasonLeft, seasonLimit, initiativeAvailable, reason, retryAfterMs } =
-    raw as Partial<BetrayalsLiveUsage>
+  const {
+    turnsLeft,
+    powerLimit,
+    seasonLeft,
+    seasonLimit,
+    initiativeAvailable,
+    reason,
+    retryAfterMs,
+  } = raw as Partial<BetrayalsLiveUsage>
   if (
     typeof turnsLeft !== 'number' ||
     !Number.isInteger(turnsLeft) ||
@@ -250,6 +258,10 @@ function liveUsage(raw: unknown): BetrayalsLiveUsage | undefined {
     return
   return {
     turnsLeft,
+    powerLimit:
+      typeof powerLimit === 'number' && Number.isInteger(powerLimit) && powerLimit >= turnsLeft
+        ? powerLimit
+        : undefined,
     seasonLeft,
     seasonLimit,
     initiativeAvailable,
