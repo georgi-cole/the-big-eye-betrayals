@@ -559,4 +559,6 @@ export const betrayalsBg: Readonly<Record<string, string>> = {
   'Scene media could not load.': 'Сцената не можа да се зареди.',
   'Retry scene': 'Опитай отново',
   'Play scene': 'Пусни сцената',
+  'Live discussion': 'Разговор на живо',
+  'Castle discussion': 'Разговор в замъка',
 }

@@ -4,6 +4,20 @@ import { readFileSync, writeFileSync } from 'node:fs'
 const repo = new URL('../', import.meta.url)
 const reviewFile = new URL('src/betrayals/rules-review.json', repo)
 const rulesSources = [
+  'server/live/betrayalsLedger.mjs',
+  'supabase/functions/betrayals-live/dialogue.mjs',
+  'supabase/migrations/20261217152408_betrayals_live_allowance.sql',
+  'src/betrayals/BetrayalsLiveChat.tsx',
+  'src/betrayals/BetrayalsConclave.tsx',
+  'src/betrayals/BetrayalsSocialPanel.tsx',
+  'src/betrayals/BetrayalsIncomingInteractions.tsx',
+  'src/betrayals/RoundTableDiscussion.tsx',
+  'src/betrayals/betrayalsLivePrivate.ts',
+  'src/betrayals/betrayalsLiveClient.ts',
+  'src/betrayals/betrayalsLiveBallots.ts',
+  'src/betrayals/betrayalsLiveGroup.ts',
+  'src/betrayals/betrayalsLiveReactions.ts',
+  'src/betrayals/perception.ts',
   'src/betrayals/BetrayalsRules.tsx',
   'src/betrayals/BetrayalsGeneralActions.tsx',
   'src/betrayals/BetrayalsRecruitmentOffer.tsx',

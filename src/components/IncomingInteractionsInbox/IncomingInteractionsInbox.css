@@ -67,6 +67,13 @@
 }
 
 .inbox-header__top,
+.inbox-header__actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.4rem;
+}
+
 .inbox-header__meta {
   justify-content: space-between;
   gap: 0.65rem;

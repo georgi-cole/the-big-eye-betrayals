@@ -24,6 +24,9 @@ Object.assign(process.env, {
   VITE_APP_ENVIRONMENT: 'production',
   VITE_PLAYER_ACCOUNTS_ENABLED: 'false',
   VITE_PLAYER_SIGN_IN_ENABLED: 'true',
+  VITE_BETRAYALS_LIVE_HOSTED: String(
+    platform === 'ios' && process.env.BETRAYALS_TESTFLIGHT_LIVE === 'true'
+  ),
 })
 
 const run = (...args) => execFileSync(process.execPath, args, { stdio: 'inherit' })

@@ -164,6 +164,16 @@
   padding: clamp(0.66rem, 3vw, 1.25rem);
 }
 
+.betrayals-conclave-dialog__discussion {
+  align-self: end;
+  width: min(100%, 36rem);
+  max-height: 100%;
+  min-height: 0;
+  justify-self: center;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
 .betrayals-conclave-dialog__caption {
   margin-block-end: 0.65rem;
   border: 0;

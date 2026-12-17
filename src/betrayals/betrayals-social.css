@@ -100,6 +100,25 @@
   flex: 0 0 auto;
 }
 
+.betrayals-social-dialog [hidden] {
+  display: none;
+}
+
+.betrayals-social-dialog .sp2-body > .betrayals-live-chat {
+  flex: 0 0 auto;
+  align-self: stretch;
+  border: 1px solid #6f563e80;
+  border-radius: 0.65rem;
+}
+
+.betrayals-social-dialog .betrayals-live-chat__log {
+  max-height: min(28dvh, 15rem);
+}
+
+.betrayals-social-dialog .sp2-focus__meter[data-negative] > span {
+  background: #d6857a;
+}
+
 .betrayals-social-dialog .sp2-body > .sp2-focus {
   align-self: stretch;
   max-height: none;

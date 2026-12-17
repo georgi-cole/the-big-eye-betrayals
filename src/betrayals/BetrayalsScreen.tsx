@@ -16,7 +16,8 @@ import {
 import { betrayalsCastNames } from './localization/castNamesBg'
 import type { ReactNode } from 'react'
 import type { QaAdvance } from './castleQa'
-import { IS_BETRAYALS_QA_BUILD } from './qaBuild'
+import { canUseAdultServices } from '../safety/playerSafety'
+import { IS_BETRAYALS_LIVE_HOSTED, IS_BETRAYALS_LIVE_LOCAL, IS_BETRAYALS_QA_BUILD } from './qaBuild'
 import { useBetrayalsCommerce } from './commerce/useBetrayalsCommerce'
 import type { BetrayalsStoreProps, BetrayalsStoreSection } from './BetrayalsStore'
 import { betrayalsStoreSectionForProduct, type BetrayalsStoreFocus } from './betrayalsNavigation'
@@ -137,8 +138,22 @@ import { BetrayalsRewardActions } from './BetrayalsRewardActions'
 import { BetrayalsPulse, type PulseLocation } from './BetrayalsPulse'
 import { gameLogFor, recordGameActivity } from './gameLog'
 import { recordSeasonCheckpoints, rewindOffer, rewindSeason } from './seasonRewards'
-import { BetrayalsIncomingInteractions } from './BetrayalsIncomingInteractions'
+import {
+  BetrayalsIncomingInteractions,
+  BetrayalsLiveIncomingNotice,
+} from './BetrayalsIncomingInteractions'
+import {
+  forgetBetrayalsLiveHistorySince,
+  rememberBetrayalsLiveOpener,
+  type BetrayalsLiveRoom,
+} from './betrayalsLiveClient'
 import { BetrayalsSocialPanel } from './BetrayalsSocialPanel'
+import { BetrayalsLiveChat } from './BetrayalsLiveChat'
+import {
+  buildBetrayalsLivePrivateRoom,
+  recordBetrayalsLiveConnection,
+} from './betrayalsLivePrivate'
+import { buildBetrayalsLiveConclaveRoom, buildBetrayalsLiveTableRoom } from './betrayalsLiveGroup'
 import {
   applyCastleAllianceChange,
   applyGeneralSocialMove,
@@ -146,7 +161,7 @@ import {
 } from './generalSocial'
 import { BetrayalsUtilityPanel, type BetrayalsProfileControls } from './BetrayalsUtilities'
 import { getBetrayalsPortrait, useBetrayalsUtilities } from './betrayalsPreferences'
-import type { Run, Phase, PresentationCue, RealityPreset, SocialEntry } from './run'
+import type { CommandToken, Run, Phase, PresentationCue, RealityPreset, SocialEntry } from './run'
 import { commandToken, eligibleBanishmentTargets, startRun, viewFor } from './run'
 import { BETRAYALS_AI_POOL } from './cast'
 import { castleExteriorAngles, clearMoonSky } from './castleNightfallArt'
@@ -173,7 +188,10 @@ import { challengeRewindKey, readChallengeRewind } from './challengeRewind'
 import type { ReactMinigameCompletion } from '../minigames/competitionResult'
 import { BriefRosterExit, CinematicScene, type CinematicCompletion } from './CinematicScene'
 import {
+  canDiscussIncomingInLive,
   getIncomingInteractions,
+  type IncomingAction,
+  type IncomingInteraction,
   resolveIncomingVoteCounter,
   respondToIncomingInteraction,
 } from './incoming'
@@ -222,12 +240,14 @@ import {
   buildTableBallots,
   mayorChoiceFor,
   listenToTable,
+  recordLiveTableReaction,
   recordTableExchange,
   recordTableSway,
   resolveMayorChoice,
   resolveTable,
   sleepRoundTable,
   revealTable,
+  startTableDiscussionClock,
   tableDiscussionOpen,
   tableTargets,
 } from './table'
@@ -406,6 +426,12 @@ export default function BetrayalsScreen({
   const recharging = useRef(false)
   const [rechargeNotice, setRechargeNotice] = useState<string>()
   const [incomingOpen, setIncomingOpen] = useState(playtestSetup?.panel === 'inbox')
+  const [initialLiveIncoming, setInitialLiveIncoming] = useState<string>()
+  const [replyNotice, setReplyNotice] = useState<{
+    key: string
+    interaction: IncomingInteraction
+    room: BetrayalsLiveRoom
+  }>()
   const [pulse, setPulse] = useState<PulseLocation>()
   const [homeOpen, setHomeOpen] = useState(false)
   const [seasonIntro, setSeasonIntro] = useState<{ id: string; audio?: SeasonOpeningAudio }>()
@@ -543,6 +569,8 @@ export default function BetrayalsScreen({
     run?.options,
     player?.id
   )
+  const liveChatEnabled =
+    IS_BETRAYALS_LIVE_LOCAL || (IS_BETRAYALS_LIVE_HOSTED && canUseAdultServices())
   const systemReducedMotion = usePresentationReducedMotion()
   const playNightFilm = !utilities.preferences.reducedMotion && !systemReducedMotion
   useEffect(() => {
@@ -721,11 +749,12 @@ export default function BetrayalsScreen({
     showingWelcomeCinematic,
   ])
 
-  function openIncoming() {
+  function openIncoming(liveInteractionId?: string) {
     if (run?.phase === 'round-table') return
     utilities.playEffect('ui:navigate', 0.45)
     setSocialOpen(false)
     setPulse(undefined)
+    setInitialLiveIncoming(liveInteractionId)
     setIncomingOpen(true)
   }
 
@@ -813,6 +842,7 @@ export default function BetrayalsScreen({
         return false
       }
     }
+    if (liveChatEnabled && rewinding) forgetBetrayalsLiveHistorySince(next.id, next.day)
     const beforeOpening = before?.firstSeasonOpening
     const nextOpening = next.firstSeasonOpening
     if (saved && normalProfile && nextOpening && before?.id !== next.id)
@@ -1662,6 +1692,17 @@ export default function BetrayalsScreen({
   const canSocialize = participating && !quietDay && moveKinds.length > 0
   const socialResources = socialWalletFor(run, run.humanId)
   const incoming = getIncomingInteractions(run, t)
+  function respondInInbox(id: string, answer: IncomingAction) {
+    const choice = CASTLE_CHOICES.find((choice) => choice === answer)
+    if (
+      choice &&
+      incoming.some((entry) => entry.id === id && entry.kind === 'castle-moment') &&
+      !access.realityMode &&
+      isPremiumCastleChoice(choice)
+    )
+      return openUpgrade('realityMode')
+    return apply((active) => respondToIncomingInteraction(active, token, id, answer))
+  }
   const inboxCanRecharge =
     participating &&
     incoming.some(
@@ -1672,6 +1713,56 @@ export default function BetrayalsScreen({
   const requiredReply = pendingIncoming.some(({ required }) => required)
   const readIncoming = new Set(inboxReads?.runId === run.id ? inboxReads.ids : [])
   const unreadIncoming = pendingIncoming.filter(({ id }) => !readIncoming.has(id))
+
+  const liveRoomForIncoming = (interaction: IncomingInteraction) => {
+    if (!liveChatEnabled || !canSocialize || cue || !canDiscussIncomingInLive(interaction))
+      return null
+    const room = buildBetrayalsLivePrivateRoom(run, interaction.speaker.id, language)
+    return (
+      room && {
+        ...room,
+        revision: run.revision,
+        context:
+          'You started this conversation with the following message to the player: ' +
+          t(interaction.text) +
+          ' ' +
+          room.context,
+      }
+    )
+  }
+
+  const liveIncomingWindow = 'live-window:' + run.day + ':' + stage
+  const liveIncomingKey = run.id + ':' + liveIncomingWindow
+  const pinnedNotice = replyNotice?.key === liveIncomingKey ? replyNotice : undefined
+  const liveIncomingNotice =
+    liveChatEnabled &&
+    canSocialize &&
+    !introducing &&
+    !cue &&
+    !socialOpen &&
+    !incomingOpen &&
+    !prize &&
+    !qaOpen &&
+    !pulse &&
+    !leaveOpen &&
+    !castleRoleOpen &&
+    !utilities.panel &&
+    !adBreak.active &&
+    !pendingPaidNightShieldPurchase(run) &&
+    (pinnedNotice || !readIncoming.has(liveIncomingWindow))
+      ? pinnedNotice
+        ? {
+            room: pinnedNotice.room,
+            interaction: incoming.find(({ id }) => id === pinnedNotice.interaction.id) ?? {
+              ...pinnedNotice.interaction,
+              response: run.incomingResponses?.[pinnedNotice.interaction.id],
+            },
+          }
+        : [...unreadIncoming]
+            .sort((a, b) => Number(Boolean(b.required)) - Number(Boolean(a.required)))
+            .map((interaction) => ({ interaction, room: liveRoomForIncoming(interaction) }))
+            .find(({ room }) => room)
+      : undefined
   const availableRewind = rewindOffer(run)
   const rewindTarget =
     prize ||
@@ -1710,6 +1801,23 @@ export default function BetrayalsScreen({
       : undefined
   const conclaveVerdict =
     cue === 'conclave-seal' ? describeConclaveVerdict(run, viewerId, t, castName) : undefined
+  const visibleConclaveGuests =
+    (conclaveChoice || conclaveVerdict) && !showSealedBallot && !sealedVerdict
+      ? conclaveGuests(run, viewerId).map(presentGuest)
+      : []
+  const conclaveLiveRoom =
+    liveChatEnabled &&
+    participating &&
+    !cue &&
+    !nightRole &&
+    !requiredReply &&
+    !run.pendingAdBreak &&
+    !adBreak.active &&
+    !pendingPaidNightShieldPurchase(run) &&
+    !recruitmentTargets &&
+    conclaveLine
+      ? buildBetrayalsLiveConclaveRoom(run, conclave, visibleConclaveGuests, language, castName)
+      : undefined
   const showConclaveDialog =
     !prize &&
     !qaOpen &&
@@ -1717,6 +1825,7 @@ export default function BetrayalsScreen({
     Boolean(
       showSealedBallot ||
       (recruitmentTargets && !cue) ||
+      conclaveLiveRoom ||
       (playNightFilm &&
         ((conclaveChoice && !conclave?.sealed && (!cue || openingConclave)) || conclaveVerdict))
     )
@@ -1724,6 +1833,10 @@ export default function BetrayalsScreen({
   const discussionKey = run.id + ':' + run.day
   const discussionVisible =
     !prize && discussion && !cue && !qaOpen && closedDiscussion !== discussionKey
+  const tableLiveRoom =
+    liveChatEnabled && participating && discussionVisible
+      ? buildBetrayalsLiveTableRoom(run, language, t, castName)
+      : undefined
   const cinematicSource =
     shownCue &&
     !forestOverlay &&
@@ -1840,6 +1953,26 @@ export default function BetrayalsScreen({
     }
     const next = transform(active)
     if (next !== active) return commit(next)
+  }
+
+  function applyAtTable(transform: (active: Run, command: CommandToken) => Run) {
+    const active = current.current
+    if (
+      !active ||
+      active.id !== token.runId ||
+      active.day !== run?.day ||
+      (run.tableDeadline !== undefined && active.tableDeadline !== run.tableDeadline) ||
+      !tableDiscussionOpen(active) ||
+      active.presentation?.length ||
+      active.pendingAdBreak ||
+      active.pendingChallengePrize ||
+      pendingPaidNightShieldPurchase(active) ||
+      prize
+    )
+      return
+    // The clock or a Live reply may have been saved since the table controls rendered.
+    const updated = transform(active, commandToken(active))
+    if (updated !== active) return commit(updated, false, false, active)
   }
 
   function skipSeasonChallenge(active: Run): Run {
@@ -1968,6 +2101,9 @@ export default function BetrayalsScreen({
       notice: rechargeNotice,
     }
   }
+
+  const inboxRecharge =
+    inboxCanRecharge && canRechargeSocialEnergy(run) ? energyRechargeOffer('inbox') : undefined
 
   function confirmNightRole() {
     void apply((active) => {
@@ -3564,8 +3700,40 @@ export default function BetrayalsScreen({
             disabled: Boolean(prize) || atRoundTable || !participating || quietDay,
             count: canSocialize ? socialResources.energy : undefined,
           }}
+          incomingNotice={
+            liveIncomingNotice?.room && (
+              <BetrayalsLiveIncomingNotice
+                key={liveIncomingKey}
+                interaction={liveIncomingNotice.interaction}
+                room={liveIncomingNotice.room}
+                hasRealityMode={access.realityMode}
+                availableEnergy={socialResources.energy}
+                energyRecharge={inboxRecharge}
+                onLater={() => {
+                  setReplyNotice(undefined)
+                  markIncomingRead(liveIncomingWindow)
+                }}
+                onOpenLive={() => {
+                  const { interaction, room } = liveIncomingNotice
+                  markIncomingRead(liveIncomingWindow)
+                  markIncomingRead(interaction.id)
+                  if (room) {
+                    rememberBetrayalsLiveOpener(room, interaction.speaker.id, t(interaction.text))
+                    openIncoming(interaction.id)
+                  }
+                }}
+                onRespond={(answer) => {
+                  const { interaction, room } = liveIncomingNotice
+                  if (room && respondInInbox(interaction.id, answer)) {
+                    setReplyNotice({ key: liveIncomingKey, interaction, room })
+                    markIncomingRead(interaction.id)
+                  }
+                }}
+              />
+            )
+          }
           incoming={{
-            onClick: openIncoming,
+            onClick: () => openIncoming(),
             active: incomingOpen,
             disabled: Boolean(prize) || atRoundTable,
             count: prize ? 0 : pendingIncoming.length,
@@ -3596,6 +3764,31 @@ export default function BetrayalsScreen({
             hasMyPulse={access.myPulse}
             onUpgrade={openUpgrade}
             canAct={canSocialize}
+            renderLiveChat={
+              liveChatEnabled && canSocialize && !cue
+                ? (guestId) => {
+                    const room = buildBetrayalsLivePrivateRoom(run, guestId, language)
+                    return (
+                      room && (
+                        <BetrayalsLiveChat
+                          room={{ ...room, revision: run.revision }}
+                          onReply={(requestId, outcome) =>
+                            apply((active) =>
+                              recordBetrayalsLiveConnection(
+                                active,
+                                token,
+                                guestId,
+                                requestId,
+                                outcome
+                              )
+                            )
+                          }
+                        />
+                      )
+                    )
+                  }
+                : undefined
+            }
             phase={stage}
             initialContact={socialEntry?.guestId}
             openingPactContact={socialEntry?.openingPact ? socialEntry.guestId : undefined}
@@ -3687,12 +3880,27 @@ export default function BetrayalsScreen({
         {!prize && incomingOpen && !atRoundTable && (
           <BetrayalsIncomingInteractions
             interactions={incoming}
+            initialLiveInteraction={initialLiveIncoming}
+            liveRoomFor={liveChatEnabled ? liveRoomForIncoming : undefined}
+            onLiveReply={(interaction, requestId, outcome) => {
+              apply((active) => {
+                const next = recordBetrayalsLiveConnection(
+                  active,
+                  token,
+                  interaction.speaker.id,
+                  requestId,
+                  outcome
+                )
+                return respondToIncomingInteraction(
+                  next,
+                  commandToken(next),
+                  interaction.id,
+                  'live-reply'
+                )
+              })
+            }}
             resources={socialResources}
-            energyRecharge={
-              inboxCanRecharge && canRechargeSocialEnergy(run)
-                ? energyRechargeOffer('inbox')
-                : undefined
-            }
+            energyRecharge={inboxRecharge}
             hasRealityMode={access.realityMode}
             hasMyPulse={access.myPulse}
             readIds={readIncoming}
@@ -3705,17 +3913,7 @@ export default function BetrayalsScreen({
                     openSocial(id, { action: 'vote-plan', counterInteractionId: interactionId })
                 : undefined
             }
-            onRespond={(id, answer) => {
-              const choice = CASTLE_CHOICES.find((choice) => choice === answer)
-              if (
-                choice &&
-                incoming.some((entry) => entry.id === id && entry.kind === 'castle-moment') &&
-                !access.realityMode &&
-                isPremiumCastleChoice(choice)
-              )
-                return openUpgrade('realityMode')
-              return apply((active) => respondToIncomingInteraction(active, token, id, answer))
-            }}
+            onRespond={respondInInbox}
           />
         )}
         {humanRole && castleRoleOpen && (
@@ -3736,9 +3934,8 @@ export default function BetrayalsScreen({
         <ConclaveDiscussion
           key={conclaveKey}
           subphase={subphase}
-          cast={
-            showSealedBallot || sealedVerdict ? [] : conclaveGuests(run, viewerId).map(presentGuest)
-          }
+          cast={visibleConclaveGuests}
+          liveRoom={conclaveLiveRoom}
           view={view}
           vote={conclave ?? undefined}
           recruitmentTargets={recruitmentTargets}
@@ -3778,6 +3975,7 @@ export default function BetrayalsScreen({
           key={discussionKey}
           run={run}
           open={discussionVisible}
+          liveRoom={tableLiveRoom}
           art={artBase + 'council.jpg'}
           reducedMotion={utilities.preferences.reducedMotion}
           onBack={() => {
@@ -3787,20 +3985,28 @@ export default function BetrayalsScreen({
           hasRealityMode={access.realityMode}
           onUpgrade={() => openUpgrade('realityMode')}
           onSleepTable={
-            sleepyTable && !requiredReply
-              ? () => apply((active) => sleepRoundTable(active, token))
-              : undefined
+            sleepyTable && !requiredReply ? () => applyAtTable(sleepRoundTable) : undefined
           }
           onOpenQa={CastleQaDialog ? () => setQaOpen(true) : undefined}
-          onListen={() => apply((active) => listenToTable(active, token))}
+          onStartClock={() =>
+            applyAtTable((active, command) =>
+              startTableDiscussionClock(active, command, Date.now())
+            )
+          }
+          onLiveReaction={(exchange) =>
+            applyAtTable((active, command) =>
+              recordLiveTableReaction(active, command, exchange, Date.now())
+            )
+          }
+          onListen={() => applyAtTable(listenToTable)}
           onSway={(choice) => {
             if (!canUseBetrayalsTableSway(choice, access.realityMode))
               return openUpgrade('realityMode')
             utilities.playEffect('ui:risk_wheel_click', 0.5)
-            apply((active) =>
+            applyAtTable((active, command) =>
               choice
-                ? recordTableExchange(active, token, choice)
-                : recordTableSway(active, token, null)
+                ? recordTableExchange(active, command, choice)
+                : recordTableSway(active, command, null)
             )
           }}
         />

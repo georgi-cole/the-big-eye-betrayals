@@ -48,7 +48,13 @@ import {
   recruitmentAnswerFor,
   recruitmentFor,
 } from './recruitment.ts'
-import { activeBetrayerIds } from './run.ts'
+import {
+  activeBetrayerIds,
+  isLiveConnectionOutcome,
+  isLiveConnectionRequestId,
+  isLiveTableReaction,
+  liveConnectionDailyLimit,
+} from './run.ts'
 import { fireRulesFor } from './fireRules.ts'
 import { prepareVotePlans } from './votePlans.ts'
 import {
@@ -278,6 +284,48 @@ function validVotePlans(value: unknown, ids: Set<string>, day: number, humanId: 
   )
 }
 
+function validLiveConnections(entries: unknown[], ids: Set<string>, day: number, humanId: string) {
+  const requests = new Set<string>()
+  const dailyCounts = new Map<string, number>()
+  for (const record of entries) {
+    const entry = asObject(record)
+    const table = entry?.kind === 'live-table'
+    if (!table && entry?.kind !== 'live-conversation') {
+      if (entry?.liveConnection !== undefined || entry?.liveTable !== undefined) return false
+      continue
+    }
+    const connection = asObject(table ? entry.liveTable : entry.liveConnection)
+    if (
+      !onOrBefore(entry.day, day) ||
+      entry.actorId !== humanId ||
+      typeof entry.recipientId !== 'string' ||
+      entry.recipientId === humanId ||
+      !ids.has(entry.recipientId) ||
+      !isLiveConnectionRequestId(connection?.requestId) ||
+      requests.has(connection.requestId)
+    )
+      return false
+
+    requests.add(connection.requestId)
+    if (table) {
+      if (
+        entry.liveConnection !== undefined ||
+        !isLiveTableReaction(connection.reaction) ||
+        (connection.directed !== undefined && connection.directed !== true) ||
+        (connection.reaction === 'challenging' && !connection.directed)
+      )
+        return false
+      continue
+    }
+    if (entry.liveTable !== undefined || !isLiveConnectionOutcome(connection.outcome)) return false
+    const key = JSON.stringify([entry.day, entry.recipientId])
+    const count = (dailyCounts.get(key) ?? 0) + 1
+    if (count > liveConnectionDailyLimit) return false
+    dailyCounts.set(key, count)
+  }
+  return true
+}
+
 function validTablePressure(entries: unknown[], ids: Set<string>, day: number) {
   const recorded = new Set<string>()
   for (const record of entries) {
@@ -319,7 +367,7 @@ function validIncomingResponses(
           Number(roleRequest[1]) <= day &&
           ids.has(roleRequest[2]) &&
           isRoleStrategyId(roleRequest[3]) &&
-          INCOMING_ANSWERS.some((valid) => answer === valid)
+          (answer === 'discussed-live' || INCOMING_ANSWERS.some((valid) => answer === valid))
         )
       const match =
         /^([1-9]\d*):(social:[12]|after-immunity:[12]|round-table:1|shield-(?:question|request)|shield-note:[1-9]\d*|(?:table-aftermath|quiet-castle):[1-9]\d*)$/.exec(
@@ -328,7 +376,8 @@ function validIncomingResponses(
       return (
         match &&
         Number(match[1]) <= day &&
-        (INCOMING_ANSWERS.some((valid) => answer === valid) ||
+        (answer === 'discussed-live' ||
+          INCOMING_ANSWERS.some((valid) => answer === valid) ||
           (answer === 'countered' &&
             (match[2].startsWith('social:') || match[2].startsWith('after-immunity:'))))
       )
@@ -1115,7 +1164,7 @@ function validCastleMoments(
         response.result !== 'shared')
     )
       return false
-    if (response.result === 'passed')
+    if (response.result === 'passed' || response.result === 'live')
       return response.choice === undefined && response.reportId === undefined
     if (!scene.choices.some(({ action }) => action === response.choice)) return false
     if (response.choice === 'ask' || response.choice === 'observe') {
@@ -1722,10 +1771,19 @@ function isRun(value: unknown): value is Run {
         lastShieldSave.day <= item.day)) &&
     validShieldConversations(item.social, ids, item.day) &&
     validTablePressure(item.social, ids, item.day) &&
+    validLiveConnections(item.social, ids, item.day, item.humanId) &&
     validRoleDisclosures(item.social, ids, item.day, item.humanId, hidden.castleRoles) &&
     (item.runoffIds === undefined || validIds(item.runoffIds, ids, 2, CAST_SIZE)) &&
     (item.tableRound === undefined || validTableRound(item.tableRound)) &&
     validTableCount(item.tableCount, ids) &&
+    (item.tableDeadline === undefined ||
+      (typeof item.tableDeadline === 'number' &&
+        Number.isSafeInteger(item.tableDeadline) &&
+        item.tableDeadline > 0 &&
+        item.phase === 'round-table' &&
+        item.tableSway === undefined &&
+        item.tableCount === undefined &&
+        item.runoffIds === undefined)) &&
     (lastTable?.revealedBallots === undefined ||
       (Array.isArray(lastTable.revealedBallots) &&
         validTableCount({ round: 1, ballots: lastTable.revealedBallots, tiedIds: [] }, ids))) &&

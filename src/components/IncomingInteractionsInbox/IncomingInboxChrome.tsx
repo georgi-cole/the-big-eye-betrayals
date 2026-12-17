@@ -11,6 +11,7 @@ type InboxHeaderProps = {
   closeLabel?: string
   mode?: string
   reputation?: ReactNode
+  headerAction?: ReactNode
   onClose: () => void
 }
 
@@ -20,6 +21,7 @@ export function IncomingInboxHeader({
   closeLabel = 'Close inbox',
   mode,
   reputation,
+  headerAction,
   onClose,
 }: InboxHeaderProps) {
   return (
@@ -30,7 +32,14 @@ export function IncomingInboxHeader({
           <span className="inbox-header__title-text">{heading}</span>
           {mode && <span className="inbox-header__mode">{mode}</span>}
         </div>
-        <GameBackButton className="inbox-header__close" label={closeLabel} onClick={onClose} />
+        {headerAction ? (
+          <div className="inbox-header__actions">
+            {headerAction}
+            <GameBackButton className="inbox-header__close" label={closeLabel} onClick={onClose} />
+          </div>
+        ) : (
+          <GameBackButton className="inbox-header__close" label={closeLabel} onClick={onClose} />
+        )}
       </div>
       <div className="inbox-header__meta">
         {reputation}

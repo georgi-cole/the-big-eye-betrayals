@@ -1,0 +1,402 @@
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { BetrayalsLiveChat } from './BetrayalsLiveChat'
+import { PLAYER_SAFETY_KEY } from '../safety/playerSafety'
+import {
+  forgetBetrayalsLiveHistorySince,
+  keepLiveHistory,
+  type BetrayalsLiveRoom,
+} from './betrayalsLiveClient'
+
+const beta = vi.hoisted(() => ({ hosted: false }))
+
+vi.mock('./qaBuild', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./qaBuild')>()),
+  get IS_BETRAYALS_LIVE_HOSTED() {
+    return beta.hosted
+  },
+}))
+
+vi.mock('../services/backend/config', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../services/backend/config')>()),
+  getBackendConfig: () => ({
+    url: 'https://betrayals.example.invalid',
+    key: 'sb_publishable_test',
+  }),
+}))
+
+vi.mock('../services/backend/supabaseTransport', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../services/backend/supabaseTransport')>()),
+  authenticatedBackend: async () => ({
+    client: {
+      auth: { getSession: async () => ({ data: { session: { access_token: 'guest-test' } } }) },
+    },
+  }),
+}))
+
+const privateRoom: BetrayalsLiveRoom = {
+  seasonId: 'live-season-one',
+  day: 2,
+  room: 'private',
+  locale: 'en',
+  scope: 'kian',
+  speakers: [{ id: 'kian', name: 'Kian', context: 'Careful and loyal to his friends.' }],
+  context: 'The guests are gathering before dinner.',
+}
+
+const tableRoom: BetrayalsLiveRoom = {
+  ...privateRoom,
+  room: 'table',
+  scope: 'table:2',
+  speakers: [...privateRoom.speakers, { id: 'ivy', name: 'Ivy', context: 'Direct and decisive.' }],
+}
+
+function json(data: unknown, status = 200) {
+  return new Response(JSON.stringify(data), { status })
+}
+
+describe('Betrayals Live chat', () => {
+  const post = vi.fn<(input: RequestInit) => Promise<Response>>()
+
+  beforeEach(() => {
+    localStorage.clear()
+    post.mockReset()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) =>
+        init?.method === 'POST' ? post(init) : json({ available: true })
+      )
+    )
+  })
+
+  afterEach(() => {
+    beta.hosted = false
+    vi.unstubAllGlobals()
+  })
+
+  const readyToChat = () =>
+    waitFor(() => expect(screen.getByRole('textbox', { name: 'Your message' })).toBeEnabled())
+
+  async function send(text: string) {
+    const field = screen.getByRole('textbox', { name: 'Your message' })
+    fireEvent.change(field, { target: { value: text } })
+    const button = screen.getByRole('button', { name: 'Send' })
+    expect(button).toBeEnabled()
+    fireEvent.click(button)
+  }
+
+  it('starts beta chat using a guest session and presents no key setup', async () => {
+    beta.hosted = true
+    localStorage.setItem(PLAYER_SAFETY_KEY, JSON.stringify({ version: 1, ageBand: 'adult' }))
+    post.mockResolvedValueOnce(json({ lines: [{ speakerId: 'kian', text: 'I heard the same.' }] }))
+
+    render(<BetrayalsLiveChat room={privateRoom} />)
+    await readyToChat()
+    expect(screen.queryByRole('button', { name: 'AI settings' })).toBeNull()
+    expect(screen.queryByLabelText('Gemini API key')).toBeNull()
+    await send('Did you hear the same rumor?')
+    expect(await screen.findByText('I heard the same.')).toBeVisible()
+    const [url, options] = vi.mocked(fetch).mock.calls.find(([, init]) => init?.method === 'POST')!
+    expect(url).toBe('https://betrayals.example.invalid/functions/v1/betrayals-live/chat')
+    expect(new Headers(options?.headers).get('authorization')).toBe('Bearer guest-test')
+  })
+
+  it('uses the recorded voters to correct earlier chat without spending a Live turn', async () => {
+    const paxRoom: BetrayalsLiveRoom = {
+      ...privateRoom,
+      scope: 'private:pax',
+      day: 3,
+      speakers: [{ id: 'pax', name: 'Pax', context: '' }],
+      ballotMemory: {
+        humanId: 'human',
+        guests: [
+          { id: 'human', name: 'Georgi', originalName: 'Georgi' },
+          { id: 'rey', name: 'Rey', originalName: 'Rey' },
+          { id: 'lux', name: 'Lux', originalName: 'Lux' },
+        ],
+        tables: [
+          {
+            day: 2,
+            blind: false,
+            ballots: [
+              { voterId: 'human', targetId: 'rey' },
+              { voterId: 'lux', targetId: 'rey' },
+            ],
+          },
+        ],
+      },
+    }
+    keepLiveHistory(
+      paxRoom,
+      [],
+      [
+        { speakerId: 'player', text: 'Yeah but yesterday, do u remember who voted for Ret?' },
+        { speakerId: 'pax', text: 'I thought Kian and Lux pushed the vote.' },
+      ]
+    )
+    const onReply = vi.fn()
+    const { unmount } = render(<BetrayalsLiveChat room={paxRoom} onReply={onReply} />)
+    await readyToChat()
+    await send('There were only 2 votes agains Rey. Do u recall who voted for him')
+    const correction = 'On Day 2, the votes for Rey came from you and Lux.'
+    expect(await screen.findByText(correction)).toBeVisible()
+    expect(screen.getByText('Vote record')).toBeVisible()
+    expect(onReply).toHaveBeenCalledWith(expect.any(String), undefined)
+    expect(post).not.toHaveBeenCalled()
+    unmount()
+    render(<BetrayalsLiveChat room={paxRoom} />)
+    expect(screen.getByText(correction)).toBeVisible()
+  })
+
+  it('connects a dedicated Gemini key in the current room and clears the password field', async () => {
+    const fetchMock = vi.mocked(fetch)
+    fetchMock.mockResolvedValueOnce(json({ available: false, reason: 'key-required' }))
+    post.mockResolvedValueOnce(json({ error: 'key-rejected' }, 422))
+    post.mockResolvedValueOnce(json({ available: true }))
+    post.mockResolvedValueOnce(json({ lines: [{ speakerId: 'kian', text: 'I hear you.' }] }))
+
+    render(<BetrayalsLiveChat room={privateRoom} />)
+    expect(screen.queryByLabelText('Gemini API key')).toBeNull()
+    fireEvent.click(await screen.findByRole('button', { name: 'AI settings' }))
+    const connect = await screen.findByRole('button', { name: 'Connect Gemini' })
+    const keyField = screen.getByLabelText('Gemini API key')
+    const message = screen.getByRole('textbox', { name: 'Your message' })
+    expect(message).toBeDisabled()
+    fireEvent.change(keyField, { target: { value: 'fixture-key-rejected' } })
+    fireEvent.click(connect)
+    expect(await screen.findByText(/Gemini rejected this key/)).toBeVisible()
+    expect(keyField).toHaveValue('')
+    fireEvent.change(keyField, { target: { value: 'fixture-key-for-betrayals' } })
+    fireEvent.click(connect)
+    await readyToChat()
+    expect(screen.queryByLabelText('Gemini API key')).toBeNull()
+    await send('Hello Kian')
+    expect(await screen.findByText('I hear you.')).toBeVisible()
+    expect(fetchMock.mock.calls[2][0]).toBe('/api/betrayals-live/connect')
+    expect(JSON.stringify(localStorage)).not.toContain('fixture-key-for-betrayals')
+  })
+
+  it('offers classic actions when Live runs out and resets availability on the next day', async () => {
+    const usage = {
+      turnsLeft: 1,
+      seasonLeft: 194,
+      seasonLimit: 200,
+      initiativeAvailable: false,
+    }
+    vi.mocked(fetch).mockResolvedValueOnce(json({ available: true, usage }))
+    post.mockResolvedValueOnce(
+      json(
+        {
+          error: 'limit',
+          usage: { ...usage, turnsLeft: 0, reason: 'room-reserve' },
+        },
+        429
+      )
+    )
+    const onOpen = vi.fn()
+    const fallback = { label: 'Castle actions', onOpen }
+    const { rerender } = render(<BetrayalsLiveChat room={privateRoom} fallback={fallback} />)
+    await readyToChat()
+    expect(screen.getByText('1 left here today · 194/200 this season')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Castle actions' })).toBeNull()
+
+    await send('Who do you suspect?')
+    const classic = await screen.findByRole('button', { name: 'Castle actions' })
+    expect(screen.getByRole('textbox', { name: 'Your message' })).toBeDisabled()
+    fireEvent.click(classic)
+    expect(onOpen).toHaveBeenCalledOnce()
+
+    rerender(<BetrayalsLiveChat room={{ ...privateRoom, day: 3 }} fallback={fallback} />)
+    await readyToChat()
+    expect(screen.queryByRole('button', { name: 'Castle actions' })).toBeNull()
+  })
+
+  it('lets a directly addressed guest outside the opening group answer first', async () => {
+    let finishReply!: (response: Response) => void
+    const reply = new Promise<Response>((resolve) => {
+      finishReply = resolve
+    })
+    post.mockReturnValueOnce(reply)
+    const room: BetrayalsLiveRoom = {
+      ...tableRoom,
+      opening: [{ speakerId: 'kian', text: 'I want to hear where everyone stands.' }],
+      tableGuests: [...tableRoom.speakers, { id: 'noa', name: 'Noa', context: 'Patient.' }],
+    }
+    const discussion = render(<BetrayalsLiveChat room={room} />)
+    await readyToChat()
+    expect(screen.getByText('I want to hear where everyone stands.')).toBeVisible()
+    await send('Noa, care to elaborate?')
+    const thinking = screen.getByRole('status', { name: /The guests are thinking/ })
+    expect(thinking).toHaveTextContent('Noa')
+    expect(
+      JSON.parse(String(post.mock.calls[0][0].body)).speakers.map(({ id }: { id: string }) => id)
+    ).toEqual(['noa', 'kian'])
+
+    await act(async () =>
+      finishReply(
+        json({
+          lines: [
+            { speakerId: 'noa', text: 'I saw him leave early.' },
+            { speakerId: 'kian', text: 'That could still mean nothing.' },
+          ],
+        })
+      )
+    )
+    expect(screen.queryByText('I saw him leave early.')).toBeNull()
+    expect(await screen.findByText('I saw him leave early.')).toBeVisible()
+    expect(screen.queryByText('That could still mean nothing.')).toBeNull()
+    expect(thinking).toHaveTextContent('Kian')
+    expect(await screen.findByText('That could still mean nothing.')).toBeVisible()
+    expect(thinking).not.toBeInTheDocument()
+
+    discussion.unmount()
+    render(<BetrayalsLiveChat room={room} />)
+    const savedReply = screen.getByText('I saw him leave early.').closest('article')
+    expect(savedReply).toHaveTextContent('Noa')
+  })
+
+  it('leaves player-led chat available when today’s guest-led exchange is used', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      json({
+        available: true,
+        usage: { turnsLeft: 2, seasonLeft: 190, seasonLimit: 200, initiativeAvailable: false },
+      })
+    )
+    render(<BetrayalsLiveChat room={{ ...tableRoom, room: 'conclave' }} />)
+    await readyToChat()
+    expect(screen.getByRole('button', { name: 'Hear the guests' })).toBeDisabled()
+  })
+
+  it('keeps unsent drafts with their guest while switching conversations', async () => {
+    const { rerender } = render(<BetrayalsLiveChat room={privateRoom} />)
+    await readyToChat()
+    fireEvent.change(screen.getByRole('textbox', { name: 'Your message' }), {
+      target: { value: 'Could I trust you with something?' },
+    })
+
+    rerender(
+      <BetrayalsLiveChat
+        room={{ ...privateRoom, scope: 'ivy', speakers: [tableRoom.speakers[1]] }}
+      />
+    )
+    expect(screen.getByRole('textbox', { name: 'Your message' })).toHaveValue('')
+    rerender(<BetrayalsLiveChat room={privateRoom} />)
+    expect(screen.getByRole('textbox', { name: 'Your message' })).toHaveValue(
+      'Could I trust you with something?'
+    )
+  })
+
+  it('remembers private lines across reopen and across days for the same guest', async () => {
+    post.mockResolvedValue(json({ lines: [{ speakerId: 'kian', text: 'I remember our pact.' }] }))
+    const first = render(<BetrayalsLiveChat room={privateRoom} />)
+    await readyToChat()
+    await send('Will you stick with me?')
+
+    const log = await screen.findByRole('log', { name: 'Live conversation' })
+    expect(within(log).getByText('I remember our pact.')).toBeVisible()
+    expect(within(log).getByText('Live')).toBeVisible()
+    expect(within(log).getByText('Will you stick with me?')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Hear the guests' })).toBeNull()
+
+    first.unmount()
+    const { rerender } = render(<BetrayalsLiveChat room={{ ...privateRoom, day: 3 }} />)
+    expect(screen.getByText('I remember our pact.')).toBeVisible()
+    rerender(<BetrayalsLiveChat room={{ ...privateRoom, seasonId: 'other-save' }} />)
+    expect(screen.queryByText('I remember our pact.')).toBeNull()
+  })
+
+  it('forgets abandoned dialogue when the player rewinds to the start of a day', async () => {
+    post
+      .mockResolvedValueOnce(
+        json({ lines: [{ speakerId: 'kian', text: 'Our first conversation.' }] })
+      )
+      .mockResolvedValueOnce(json({ lines: [{ speakerId: 'kian', text: 'My future reply.' }] }))
+    const { rerender } = render(<BetrayalsLiveChat room={{ ...privateRoom, day: 1 }} />)
+    await readyToChat()
+    await send('Hello Kian')
+    await screen.findByText('Our first conversation.')
+
+    rerender(<BetrayalsLiveChat room={privateRoom} />)
+    await readyToChat()
+    await send('Do you remember me?')
+    await screen.findByText('My future reply.')
+    expect(JSON.parse(String(post.mock.calls[1][0].body)).history).toEqual([
+      { speakerId: 'player', text: 'Hello Kian' },
+      { speakerId: 'kian', text: 'Our first conversation.' },
+    ])
+
+    forgetBetrayalsLiveHistorySince(privateRoom.seasonId, privateRoom.day)
+    rerender(<BetrayalsLiveChat room={{ ...privateRoom, revision: 70 }} />)
+    expect(await screen.findByText('Our first conversation.')).toBeVisible()
+    expect(screen.queryByText('My future reply.')).toBeNull()
+  })
+
+  it('lets guests address each other in one request without a player message', async () => {
+    post.mockResolvedValue(
+      json({
+        lines: [
+          { speakerId: 'kian', text: 'Ivy, my account came from the breakfast table.' },
+          { speakerId: 'ivy', text: 'Kian, that would explain the timing.' },
+        ],
+      })
+    )
+    render(<BetrayalsLiveChat room={{ ...tableRoom, room: 'conclave' }} />)
+    await readyToChat()
+    fireEvent.click(screen.getByRole('button', { name: 'Hear the guests' }))
+
+    const log = await screen.findByRole('log')
+    expect(
+      await within(log).findByText('Kian, that would explain the timing.', {}, { timeout: 2500 })
+    ).toBeVisible()
+    expect(within(log).getAllByRole('article')).toHaveLength(2)
+    expect(within(log).queryByText('You')).toBeNull()
+    expect(post).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(String(post.mock.calls[0][0].body))).toMatchObject({
+      room: 'conclave',
+      initiative: true,
+      message: '',
+      history: [],
+    })
+  })
+
+  it('holds a draft and reuses the turn ID after a dropped response', async () => {
+    post.mockRejectedValueOnce(new Error('dropped'))
+    post.mockResolvedValueOnce(json({ lines: [{ speakerId: 'kian', text: 'I heard you.' }] }))
+    render(<BetrayalsLiveChat room={privateRoom} />)
+    await readyToChat()
+    await send('One more thing')
+
+    expect(await screen.findByText(/Live chat is unavailable/)).toBeVisible()
+    expect(screen.getByRole('textbox')).toHaveValue('One more thing')
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    expect(await screen.findByText('I heard you.')).toBeVisible()
+    expect(post.mock.calls[1][0].body).toBe(post.mock.calls[0][0].body)
+  })
+
+  it('drops pending lines when the room audience changes', async () => {
+    let finish!: (response: Response) => void
+    post.mockImplementation(() => new Promise((resolve) => (finish = resolve)))
+    const { rerender } = render(<BetrayalsLiveChat room={tableRoom} />)
+    await readyToChat()
+    await send('What were you saying?')
+    const button = screen.getByRole('button', { name: 'Send' })
+    expect(button).toBeDisabled()
+    fireEvent.click(button)
+    expect(post).toHaveBeenCalledTimes(1)
+
+    rerender(<BetrayalsLiveChat room={{ ...tableRoom, speakers: [tableRoom.speakers[1]] }} />)
+    await act(async () => {
+      finish(
+        json({
+          lines: [
+            { speakerId: 'kian', text: 'Keep this in the room.' },
+            { speakerId: 'ivy', text: 'Agreed.' },
+          ],
+        })
+      )
+    })
+    expect(post.mock.calls[0][0].signal?.aborted).toBe(true)
+    expect(screen.queryByText('Keep this in the room.')).toBeNull()
+    expect(within(screen.getByRole('log')).queryByRole('article')).toBeNull()
+  })
+})

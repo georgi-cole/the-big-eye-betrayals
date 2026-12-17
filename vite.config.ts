@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { execFileSync } from 'node:child_process'
-import { defineConfig } from 'vitest/config'
+import { defineConfig, type ViteUserConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import { excludeBetrayalsUnusedAssets } from './scripts/lib/betrayals-unused-assets.mjs'
 import { excludeMobileCinematicAssets } from './scripts/lib/mobile-cinematic-assets.mjs'
@@ -39,7 +39,7 @@ const ignoredDevelopmentRoots = [
   'artifacts',
 ].map((directory) => normalizeWatchPath(resolve(process.cwd(), directory)))
 
-export default defineConfig(({ mode }) => ({
+const configFor = (mode: string, localLive: boolean): ViteUserConfig => ({
   base:
     mode === 'betrayals-qa'
       ? '/'
@@ -54,6 +54,7 @@ export default defineConfig(({ mode }) => ({
   define: {
     ...(isBetrayalsBuild(mode) && { 'import.meta.env.VITE_BETRAYALS_EDITION': '"true"' }),
     'import.meta.env.VITE_APP_VERSION': JSON.stringify(appVersion),
+    'import.meta.env.VITE_BETRAYALS_LIVE_LOCAL': JSON.stringify(localLive ? 'true' : 'false'),
     'import.meta.env.VITE_NATIVE_BUILD': JSON.stringify(isNativeBuild(mode) ? 'true' : 'false'),
     'import.meta.env.VITE_CINEMATIC_PACK_EXTERNAL': JSON.stringify(
       isNativeBuild(mode) && !isBetrayalsBuild(mode) ? 'true' : 'false'
@@ -63,6 +64,23 @@ export default defineConfig(({ mode }) => ({
   css: { postcss: { plugins: [betrayalsMinigameCss] } },
   plugins: [
     react(),
+    ...(localLive
+      ? [
+          {
+            name: 'betrayals-live-loopback',
+            configureServer(server: import('vite').ViteDevServer) {
+              server.middlewares.use('/api/betrayals-live', (request, response, next) => {
+                if (request.socket.remoteAddress === '127.0.0.1') {
+                  next()
+                  return
+                }
+                response.writeHead(403)
+                response.end()
+              })
+            },
+          },
+        ]
+      : []),
     {
       name: 'check-vip-cinematic-pack',
       apply: 'build',
@@ -128,6 +146,12 @@ export default defineConfig(({ mode }) => ({
       },
     },
     proxy: {
+      ...(localLive && {
+        '/api/betrayals-live': {
+          target: 'http://127.0.0.1:8782',
+          changeOrigin: false,
+        },
+      }),
       '/api': {
         target: 'http://localhost:4000',
         changeOrigin: true,
@@ -146,4 +170,14 @@ export default defineConfig(({ mode }) => ({
       tsconfig: './tsconfig.test.json',
     },
   },
-}))
+})
+
+export default defineConfig(({ mode, command, isPreview }) =>
+  configFor(
+    mode,
+    command === 'serve' &&
+      !isPreview &&
+      mode === 'betrayals-qa' &&
+      process.env.BETRAYALS_LIVE_LOCAL === 'true'
+  )
+)

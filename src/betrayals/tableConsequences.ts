@@ -13,6 +13,64 @@ export const TABLE_PRESSURE = {
 } as const
 export type TablePressure = keyof typeof TABLE_PRESSURE
 
+export function liveTableBond(entry: SocialEntry, observerId: string, peerId: string) {
+  const { liveTable, actorId, recipientId } = entry
+  const listenerId = actorId === peerId ? observerId : actorId === observerId ? peerId : undefined
+  if (!liveTable || !listenerId) return 0
+  const traits = getCastlePersonality(listenerId)
+  const personal = Boolean(liveTable.directed && recipientId === listenerId)
+  switch (liveTable.reaction) {
+    case 'supportive':
+      return personal ? 0.06 + traits.loyalty * 0.06 : 0.012 * traits.warmth
+    case 'reconciling':
+      return recipientId === listenerId ? 0.04 + traits.forgiveness * 0.09 : 0
+    case 'challenging':
+      return personal ? -0.025 * traits.emotionalReactivity : 0
+    case 'hostile':
+      return personal
+        ? -0.1 - traits.emotionalReactivity * 0.09
+        : -0.06 + traits.publicConflictComfort * 0.04
+    case 'disruptive':
+      return -0.045 + traits.publicConflictComfort * 0.027
+  }
+}
+
+export function liveTableDisruption(
+  entries: readonly SocialEntry[],
+  day: number,
+  candidateId: string,
+  voterId: string
+) {
+  let weight = 0
+  for (const { day: heardDay, actorId, recipientId, liveTable } of entries) {
+    if (heardDay !== day || actorId !== candidateId || !liveTable) continue
+    if (liveTable.reaction === 'hostile')
+      weight += liveTable.directed && recipientId === voterId ? 0.34 : 0.19
+    if (liveTable.reaction === 'disruptive') weight += 0.14
+    if (liveTable.reaction === 'reconciling' && recipientId === voterId)
+      weight = Math.max(0, weight - 0.16)
+  }
+  if (!weight) return 0
+  const traits = getCastlePersonality(voterId)
+  return Math.min(0.65, weight) * (1.13 - traits.publicConflictComfort * 0.42)
+}
+
+export function liveTableArguments(run: Run): TableArgument[] {
+  return run.social.flatMap(({ day, actorId, recipientId, liveTable }) => {
+    if (day !== run.day || !liveTable?.directed) return []
+    if (liveTable.reaction !== 'challenging' && liveTable.reaction !== 'supportive') return []
+    return [
+      {
+        speakerId: actorId,
+        targetId: recipientId,
+        tone: 'careful',
+        basis: 'impression',
+        ...(liveTable.reaction === 'supportive' && { stance: 'defend' }),
+      },
+    ]
+  })
+}
+
 function addTablePressure(
   day: number,
   social: SocialEntry[],

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import GameBackButton from '../components/ui/GameBackButton/GameBackButton'
 import { usePresentationReducedMotion } from '../services/presentation/usePresentationReducedMotion'
@@ -18,6 +18,26 @@ type RoundTableFeedProps = {
 }
 
 const visibleLeaders = 5
+
+function BallotGuest({
+  seat,
+  name,
+  children,
+}: {
+  seat?: Seat
+  name: string
+  children?: ReactNode
+}) {
+  return (
+    <strong className="round-table-ballot__guest">
+      {seat?.portrait && <img src={seat.portrait} alt="" decoding="async" />}
+      <span>
+        {name}
+        {children}
+      </span>
+    </strong>
+  )
+}
 
 function featuredBallot(ballots: readonly Ballot[], start: number, stop: number) {
   const leadersAt = (end: number) => {
@@ -205,12 +225,17 @@ function CountFeed({
                   <ol className="round-table-ballot__votes" aria-label={t('All ballots')}>
                     {ballots.map(({ voterId, targetId, weight }) => (
                       <li key={voterId}>
-                        <strong>{cast.get(voterId)?.name ?? t('Contestant')}</strong>
+                        <BallotGuest
+                          seat={cast.get(voterId)}
+                          name={cast.get(voterId)?.name ?? t('Contestant')}
+                        />
                         <span>{t('voted for')}</span>
-                        <strong>
-                          {cast.get(targetId)?.name ?? t('Contestant')}
-                          {weight === 2 && <small aria-label={t('double vote')}> ×2</small>}
-                        </strong>
+                        <BallotGuest
+                          seat={cast.get(targetId)}
+                          name={cast.get(targetId)?.name ?? t('Contestant')}
+                        >
+                          {weight === 2 && <small aria-label={t('double vote')}> x2</small>}
+                        </BallotGuest>
                       </li>
                     ))}
                   </ol>
@@ -239,9 +264,10 @@ function CountFeed({
                   {voter && nominee ? (
                     <div className="round-table-ballot__card" key={shot} aria-live="polite">
                       <p>
-                        <strong>{voter.name}</strong> {t('voted for')}{' '}
-                        <strong>{nominee.name}</strong>
-                        {ballot?.weight === 2 && <small aria-label={t('double vote')}> ×2</small>}
+                        <BallotGuest seat={voter} name={voter.name} /> {t('voted for')}{' '}
+                        <BallotGuest seat={nominee} name={nominee.name}>
+                          {ballot?.weight === 2 && <small aria-label={t('double vote')}> x2</small>}
+                        </BallotGuest>
                       </p>
                     </div>
                   ) : (

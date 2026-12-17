@@ -16,6 +16,10 @@ on:
         description: Run the iOS simulator startup check
         type: boolean
         default: false
+      live_chat:
+        description: Include integrated Live conversations in the internal beta
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -42,6 +46,7 @@ jobs:
       - name: Check the first-season pact and intro soundtrack
         run: npx vitest run src/betrayals/firstSeasonOpening.test.ts src/betrayals/betrayalsSoundtrack.test.ts src/betrayals/BetrayalsSeasonOpening.test.tsx src/betrayals/BetrayalsScreen.test.tsx
       - run: node --test tests/betrayals-qa.mjs tests/betrayals-branding.mjs
+      - run: node --test server/live/betrayals.test.mjs server/live/betrayalsHosted.test.mjs
 
   upload:
     name: Sign and upload to App Store Connect
@@ -93,6 +98,7 @@ jobs:
         if: env.BETRAYALS_APP_STORE != 'true'
         env:
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.BETRAYALS_SUPABASE_PUBLISHABLE_KEY }}
+          BETRAYALS_TESTFLIGHT_LIVE: ${{ github.event_name == 'workflow_dispatch' && inputs.live_chat }}
         run: |
           node scripts/build-betrayals-store-test.mjs ios
           npx cap sync ios

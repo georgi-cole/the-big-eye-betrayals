@@ -1,7 +1,12 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getBackendConfig } from './config'
 
-export type BackendPurpose = 'profile_backup' | 'analytics' | 'audience_admin' | 'player_account'
+export type BackendPurpose =
+  | 'profile_backup'
+  | 'analytics'
+  | 'audience_admin'
+  | 'player_account'
+  | 'betrayals_live'
 const clients = new Map<BackendPurpose, Promise<SupabaseClient>>()
 const authentications = new Map<
   BackendPurpose,
@@ -127,8 +132,10 @@ export function withBackendAuthLock<T>(
   return pending
 }
 
-/** Player backup/analytics stay anonymous; audience administration uses a separate explicit session. */
-export async function authenticatedBackend(purpose: 'profile_backup' | 'analytics') {
+/** Use a separate anonymous session for backup, analytics and Live chat. */
+export async function authenticatedBackend(
+  purpose: 'profile_backup' | 'analytics' | 'betrayals_live'
+) {
   let pending = authentications.get(purpose)
   if (!pending) {
     pending = withBackendAuthLock(purpose, async (client) => {

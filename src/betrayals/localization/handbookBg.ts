@@ -1,6 +1,23 @@
 import { BETRAYALS_RESOURCE_HELP } from '../socialResourcePresentation'
 
 export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
+  'Backing someone or clearing the air can build trust. Personal attacks and disruptive behavior can strain relationships and make guests more willing to vote against you.':
+    'Подкрепата или изглаждането на спор могат да изградят доверие. Личните нападки и преченето на разговора могат да обтегнат отношенията и да склонят гостите да гласуват срещу вас.',
+  'The Round Table discussion lasts up to {minutes} minutes. Choose Voting to begin sooner. When time runs out, the ballot opens and you choose whom to banish. The votes are revealed before the verdict.':
+    'Обсъждането на Кръглата маса трае до {minutes} минути. Изберете „Гласуване“, за да започнете по-рано. Когато времето изтече, посочвате кого да прогоните. Гласовете се разкриват преди присъдата.',
+  'In the Inbox, use Open conversation to write your own reply or choose a quick answer. Quick answers use any listed Castle resources and save your Live turns.':
+    'Във входящите отворете разговор, за да напишете свой отговор, или изберете бърз отговор. Бързите отговори използват посочените ресурси на замъка и пестят ходовете за разговор на живо.',
+  'A reply in Live chat moves the invitation to History. Use the reply buttons to confirm a pact, a vote plan, or what you tell a guest about your Night Shield.':
+    'Отговорът в разговора на живо премества поканата в историята. Използвайте бутоните за отговор, за да потвърдите пакт, план за гласуване или какво ще кажете на госта за своя нощен щит.',
+  'Read the public Round Table discussion and use its reply buttons freely. Send your own message to get Live replies in the same discussion. Address a guest by name to invite them to answer.':
+    'Следете публичния разговор на Кръглата маса и използвайте бутоните за отговор. Напишете свое съобщение, за да получите отговори на живо в същия разговор. Обърнете се към гост по име, за да му дадете думата.',
+  'Ask who voted for a guest to check the public Round Table record. Secret ballots remain private.':
+    'Попитайте кой е гласувал за даден гост, за да проверите публичния запис от Кръглата маса. Тайните гласове остават скрити.',
+  'Live conversations': 'Разговори на живо',
+  'Choose a guest in Social to see your connection, use Castle actions, or write your own message. Free-text replies are generated online. Keep your messages in character.':
+    'Избери гост в „Общуване“, за да видиш отношенията ви, да предприемеш действие или да напишеш свое съобщение. Отговорите на свободен текст се генерират онлайн. Пиши от името на своя герой.',
+  'Live conversations share a season allowance. More turns unlock each castle day, with turns set aside for the Round Table, private chats after the vote, and the Conclave. The public discussion and its reply buttons are always available during the debate.':
+    'Разговорите на живо имат общ лимит за сезона. Всеки ден получавате още ходове, като част са запазени за Кръглата маса, разговорите насаме след вота и Конклава. Публичният разговор и бутоните за отговор са достъпни през цялото обсъждане.',
   'Your first season': 'Първият ти сезон',
   'In your first season, meet Kian, Nova and Ivy in the Great Hall after the season intro. After you receive your role, you can accept a personal pact with Kian, decline, or approach Nova before the first Immunity Challenge.':
     'В първия си сезон ще се запознаеш с Киан, Нова и Айви в Голямата зала след интрото. След като научиш ролята си, можеш да приемеш личен пакт с Киан, да откажеш или да предложиш пакт на Нова преди първото предизвикателство за имунитет.',

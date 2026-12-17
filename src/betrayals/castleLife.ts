@@ -381,7 +381,7 @@ export function playCastleChoice(run: Run, token: CommandToken, choice: CastleCh
     !isCurrentCommand(run, token) ||
     run.presentation?.length ||
     !moment ||
-    moment.response ||
+    (moment.response && moment.response.result !== 'live') ||
     !isActiveGuest(run, run.humanId) ||
     !isActiveGuest(run, moment.contactId) ||
     !CASTLE_SCENES[moment.scene].choices.some(({ action }) => action === choice)
@@ -457,6 +457,13 @@ export function playCastleChoice(run: Run, token: CommandToken, choice: CastleCh
     reportId: report?.id,
     ...(firstConfidence ? { confidence: true } : {}),
   })
+}
+
+export function completeCastleMomentInLive(run: Run, interactionId: string): Run {
+  const moment = visibleMoment(run)
+  if (!moment || moment.response || interactionId !== moment.day + ':castle:' + moment.scene)
+    return run
+  return remember({ ...run, revision: run.revision + 1 }, moment, { result: 'live' })
 }
 
 /** The other guests use the time even if the player spends it elsewhere. */
@@ -694,30 +701,31 @@ export function castleSocialMoment(run: Run, t?: CastleMomentTranslate) {
       ? getCastleCharacter(moment.contactId)?.confidence.en
       : undefined,
     callbackGuestId: callbackReport ? callbackReport.guestId : undefined,
-    options: response
-      ? []
-      : scene.choices.flatMap(({ action, label }) => {
-          const recalled = Boolean(recalledReply(run, moment, action))
-          const block = choiceBlock(run, moment, action, recalled)
-          if (typeof block === 'string') return []
-          return [
-            {
-              action,
-              label: copyFor(
-                run,
-                moment,
-                teammates && action === 'debrief' ? 'Review the last public vote' : label,
-                t
-              ),
-              cost: recalled
-                ? { energy: 0, influence: 0, info: 0 }
-                : action === 'ask' || action === 'observe'
-                  ? { energy: INVESTIGATION_ENERGY_COST, influence: 0, info: 0 }
-                  : socialMoveCost(action, run.options.realityMode),
-              shortfall: block?.resource,
-            },
-          ]
-        }),
+    options:
+      response && response.result !== 'live'
+        ? []
+        : scene.choices.flatMap(({ action, label }) => {
+            const recalled = Boolean(recalledReply(run, moment, action))
+            const block = choiceBlock(run, moment, action, recalled)
+            if (typeof block === 'string') return []
+            return [
+              {
+                action,
+                label: copyFor(
+                  run,
+                  moment,
+                  teammates && action === 'debrief' ? 'Review the last public vote' : label,
+                  t
+                ),
+                cost: recalled
+                  ? { energy: 0, influence: 0, info: 0 }
+                  : action === 'ask' || action === 'observe'
+                    ? { energy: INVESTIGATION_ENERGY_COST, influence: 0, info: 0 }
+                    : socialMoveCost(action, run.options.realityMode),
+                shortfall: block?.resource,
+              },
+            ]
+          }),
     response: response?.result,
     ...(reply && { reply }),
     reportGuestId: report?.guestId,

@@ -27,6 +27,7 @@ export interface BetrayalsDockProps {
   home?: DockAction
   social?: DockAction
   incoming?: DockAction
+  incomingNotice?: ReactNode
   settings?: DockAction
   utility?: ReactNode
 }
@@ -146,6 +147,7 @@ export function BetrayalsDock({
   home,
   social,
   incoming,
+  incomingNotice,
   settings,
   utility,
 }: BetrayalsDockProps) {
@@ -153,6 +155,7 @@ export function BetrayalsDock({
   return (
     <nav className="betrayals-dock" aria-label={t('Season actions')}>
       {utility && <div className="betrayals-dock__utility">{utility}</div>}
+      {incomingNotice}
       <div className="betrayals-dock__shell">
         {home && <DockButton target="home" label="Home" action={home} />}
         {social && <DockButton target="social" label="Social" action={social} />}
