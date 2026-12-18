@@ -4,7 +4,7 @@ const projects = {
     'iihlkqozqvannvmkfryn',
   ],
   'georgi-cole/the-big-eye-betrayals': [
-    'release/testflight-betrayals-live-vip-20261218',
+    'release/testflight-betrayals-live-vip-20261218-android',
     'cdmimfqlytkdqiryzeat',
   ],
 }

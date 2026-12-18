@@ -207,7 +207,8 @@ async function main() {
   const validInternal =
     internalBuild &&
     process.env.GITHUB_EVENT_NAME === 'push' &&
-    process.env.GITHUB_REF === 'refs/heads/release/testflight-betrayals-live-vip-20261218' &&
+    process.env.GITHUB_REF ===
+      'refs/heads/release/testflight-betrayals-live-vip-20261218-android' &&
     process.env.ANDROID_DISTRIBUTION === 'internal'
   if (
     process.env.GITHUB_ACTIONS === 'true' &&
