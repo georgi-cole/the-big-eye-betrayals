@@ -954,7 +954,7 @@ export type CastleMoment = {
   incidentId?: string
   response?: {
     choice?: CastleChoice
-    result: 'shared' | 'guarded' | 'firsthand' | 'hearsay' | 'observed' | 'passed'
+    result: 'shared' | 'guarded' | 'firsthand' | 'hearsay' | 'observed' | 'passed' | 'live'
     reportId?: string
     confidence?: true
   }

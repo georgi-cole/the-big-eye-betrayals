@@ -238,6 +238,23 @@
   color: #ffe0ab;
 }
 
+.round-table-ballot__guest {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+.round-table-ballot__guest img {
+  flex: 0 0 1.65rem;
+  width: 1.65rem;
+  aspect-ratio: 1;
+  border: 1px solid #b18b5d;
+  border-radius: 0.32rem;
+  object-fit: cover;
+}
+
 .round-table-ballot .round-table-feed__utility,
 .round-table-ballot__advance {
   min-height: 44px;
@@ -329,6 +346,7 @@
 }
 
 .round-table-ballot__votes li > :first-child {
+  justify-content: flex-end;
   text-align: end;
 }
 

@@ -93,3 +93,52 @@ npm run dev
 - **Never** commit your `.env` file or expose `OPENAI_API_KEY` to the browser.
 - In production, use HTTPS and tighten rate-limit values.
 - Consider adding authentication (e.g., a shared secret header) to restrict access to the endpoint.
+
+## Betrayals Live Mode local playtest
+
+Create a Gemini API key in a dedicated Betrayals Google Cloud project to give
+Betrayals its own project quota. Start the gateway from the repository root
+with Node 22 or later.
+
+```powershell
+node --env-file-if-exists=server/.env server/live/betrayals.mjs
+```
+
+Enter the Betrayals key under **AI settings → Connect Gemini** in Live chat. The gateway
+keeps it in memory until restart. For a persistent local setup, put the key
+in the ignored `server/.env` file as `BETRAYALS_GEMINI_API_KEY` and restart the
+gateway. It uses this dedicated variable for Betrayals.
+
+In a separate PowerShell terminal at the repository root, start the game.
+
+```powershell
+$env:BETRAYALS_LIVE_LOCAL = 'true'
+npm run dev -- --mode betrayals-qa
+```
+
+Open http://127.0.0.1:4392 and turn on **Live Mode (local test)** in Settings.
+You can toggle it during an existing season. Extend a private chat from a
+guest's Social panel, or join the discussion at the Round Table or the Conclave.
+**Hear the guests** starts an AI-only exchange in a group with two or more AI
+speakers. Use the existing Social actions and ballot controls to make game
+decisions. If a chat is unavailable, you can continue with the Castle discussion
+or the regular controls.
+
+Each turn sends up to eight recent lines and the room's game context to Gemini.
+A group turn uses one request for up to three guests. The gateway allows up to
+30 turns per game day, 200 requests per season and 15 dispatches per minute
+across the local gateway. Eight season turns unlock per game day and unused
+turns carry forward. The Round Table and Conclave each get an opening turn
+before earlier rooms can spend those turns. **Hear the guests** can start one
+guest-led exchange per game day across the two rooms. Live chat shows room
+and season balances. Castle actions and scripted discussion are available if
+Live chat hits a limit or is unavailable. The game can proceed to its ballots.
+
+Dispatched calls count toward the limit if the provider fails. The ledger
+preserves the counts across gateway restarts and season rewinds. These are
+game limits. The Gemini project also has its own provider quotas.
+
+Recent dialogue is stored in this browser by season and room. The local ledger
+stores request hashes, usage counters and validated model replies. The default
+Windows ledger is `%LOCALAPPDATA%/BetrayalsLive/requests.jsonl`. Set
+`BETRAYALS_LIVE_LEDGER` to an absolute path to choose its location for your test.

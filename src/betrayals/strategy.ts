@@ -11,7 +11,7 @@ import { getSocialView, hasAlliance, relationship } from './perception.ts'
 import { hashId, viewFor } from './run.ts'
 import type { Ballot, Phase, Role, Run, SocialEntry, TableArgument } from './run.ts'
 import { conclaveMeetingHistory, isConclaveVoteAgenda } from './dayMeetings.ts'
-import { tableRevengeWeight } from './tableConsequences.ts'
+import { liveTableDisruption, tableRevengeWeight } from './tableConsequences.ts'
 
 type Perspective = {
   actorId: string
@@ -332,11 +332,16 @@ function scoreChoice(
   const revenge = tableRevengeWeight(ownConversations, seed, day, id, actorId)
   const confrontation =
     perspective.confrontation?.targetId === id ? perspective.confrontation.pressure : 0
+  const disruption =
+    context === 'table' && perspective.phase === 'round-table'
+      ? liveTableDisruption(ownConversations, day, id, actorId)
+      : 0
   const read =
     uncertainty +
     suspicion +
     revenge +
     confrontation +
+    disruption +
     (perspective.disengagement?.targetId === id ? perspective.disengagement.pressure : 0) -
     teammateCost -
     bond * (0.22 + personality.loyalty * 0.28)

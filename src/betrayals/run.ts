@@ -67,7 +67,7 @@ export type Seat = Contestant & {
 export type RunOptions = { realityMode: RealityPreset; castleRoles?: boolean }
 export const INCOMING_ANSWERS = ['engage', 'listen', 'dismiss'] as const
 export type IncomingAnswer = (typeof INCOMING_ANSWERS)[number]
-export type IncomingResponse = IncomingAnswer | 'countered'
+export type IncomingResponse = IncomingAnswer | 'countered' | 'discussed-live'
 export const NIGHT_SHIELD_MOVES = [
   'shield-gift',
   'shield-claim',
@@ -101,12 +101,38 @@ export type CastleAlliance = {
   closed?: boolean
 }
 
+export type LiveConnectionOutcome = 'warmer' | 'strained'
+export const liveConnectionDailyLimit = 2
+export const ROUND_TABLE_DISCUSSION_MINUTES = 5
+export const LIVE_TABLE_REACTIONS = [
+  'supportive',
+  'reconciling',
+  'challenging',
+  'hostile',
+  'disruptive',
+] as const
+export type LiveTableReaction = (typeof LIVE_TABLE_REACTIONS)[number]
+
+export function isLiveTableReaction(value: unknown): value is LiveTableReaction {
+  return LIVE_TABLE_REACTIONS.some((reaction) => reaction === value)
+}
+
+export function isLiveConnectionOutcome(value: unknown): value is LiveConnectionOutcome {
+  return value === 'warmer' || value === 'strained'
+}
+
+export function isLiveConnectionRequestId(value: unknown): value is string {
+  return typeof value === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(value)
+}
+
 export type SocialEntry = {
   day: number
   actorId: string
   recipientId: string
   kind:
     | 'rapport'
+    | 'live-conversation'
+    | 'live-table'
     | 'question'
     | 'alliance'
     | 'end-pact'
@@ -144,6 +170,8 @@ export type SocialEntry = {
     | (typeof BETRAYER_SOCIAL_MOVES)[number]
     | (typeof NIGHT_SHIELD_MOVES)[number]
   suspectId?: string
+  liveConnection?: { requestId: string; outcome: LiveConnectionOutcome }
+  liveTable?: { requestId: string; reaction: LiveTableReaction; directed?: true }
   tablePressure?: import('./tableConsequences.ts').TablePressure
   roleClaim?: CastleRoleId | 'loyal' | 'withheld'
   roleReadingNight?: number
@@ -326,6 +354,7 @@ export type Run = {
   tableRound?: number
   tableCount?: TableCount
   tableSway?: TableSway | null
+  tableDeadline?: number
   tableArguments?: TableArgument[]
   caseReviews?: CaseReview[]
   lastTable?: TableReceipt

@@ -8,11 +8,15 @@ import {
   eligibleBanishmentTargets,
   hashId,
   isCurrentCommand,
+  isLiveConnectionRequestId,
+  isLiveTableReaction,
+  ROUND_TABLE_DISCUSSION_MINUTES,
 } from './run.ts'
 import type {
   Ballot,
   CaseReview,
   CommandToken,
+  LiveTableReaction,
   Run,
   TableArgument,
   TableReceipt,
@@ -52,7 +56,7 @@ import {
   unsealSecretBetrayer,
 } from './castleRoleEvents.ts'
 import { aiBadWitchDelay, aiMayorDouble } from './castleRoleDecisions.ts'
-import { rememberOpenBallot, rememberTableSpeech } from './tableConsequences.ts'
+import { liveTableArguments, rememberOpenBallot, rememberTableSpeech } from './tableConsequences.ts'
 import { fulfillRoleStrategy } from './roleStrategyEffects.ts'
 
 export type { Ballot } from './run.ts'
@@ -89,6 +93,7 @@ function cancelTable(run: Run, witchId: string): Run {
     phase: used.dayFlow?.castleDay ? 'cocktail' : 'night',
     tableArguments: undefined,
     tableSway: undefined,
+    tableDeadline: undefined,
     tableRound: undefined,
   }
   const resolved = finishOpeningBoundary(next, 'tableResolved')
@@ -96,7 +101,12 @@ function cancelTable(run: Run, witchId: string): Run {
 }
 
 export function sleepRoundTable(run: Run, token: CommandToken): Run {
-  if (!isCurrentCommand(run, token) || run.presentation?.length) return run
+  if (
+    !isCurrentCommand(run, token) ||
+    run.presentation?.length ||
+    tableDiscussionTimedOut(run, Date.now())
+  )
+    return run
   return cancelTable(run, run.humanId)
 }
 
@@ -108,6 +118,25 @@ export function tableDiscussionOpen(run: Run): boolean {
   return (
     run.phase === 'round-table' && !run.runoffIds && !run.tableCount && run.tableSway === undefined
   )
+}
+
+export function startTableDiscussionClock(run: Run, token: CommandToken, now: number): Run {
+  if (
+    !isCurrentCommand(run, token) ||
+    !tableDiscussionOpen(run) ||
+    run.presentation?.length ||
+    run.tableDeadline !== undefined
+  )
+    return run
+  return {
+    ...run,
+    revision: run.revision + 1,
+    tableDeadline: now + ROUND_TABLE_DISCUSSION_MINUTES * 60_000,
+  }
+}
+
+export function tableDiscussionTimedOut(run: Pick<Run, 'tableDeadline'>, now: number) {
+  return run.tableDeadline !== undefined && now >= run.tableDeadline
 }
 
 function mayorBallotOpen(run: Run): boolean {
@@ -324,7 +353,12 @@ export function moreTableGuests(run: Run): boolean {
 }
 
 export function listenToTable(run: Run, token: CommandToken): Run {
-  if (!isCurrentCommand(run, token) || !tableDiscussionOpen(run)) return run
+  if (
+    !isCurrentCommand(run, token) ||
+    !tableDiscussionOpen(run) ||
+    tableDiscussionTimedOut(run, Date.now())
+  )
+    return run
   const heard = argumentsAtTable(run)
   const next = nextTableBatch(run, heard)
   return next.length
@@ -341,6 +375,53 @@ export function recordTableSway(run: Run, token: CommandToken, choice: TableSway
   return updateDiscussion(run, token, choice, false)
 }
 
+export function recordLiveTableReaction(
+  run: Run,
+  token: CommandToken,
+  exchange: {
+    requestId: string
+    reaction: LiveTableReaction
+    responderId: string
+    targetId?: string
+  },
+  now: number
+): Run {
+  const { requestId, reaction, responderId, targetId } = exchange
+  const audience = run.seats.filter(({ exit }) => !exit).map(({ id }) => id)
+  const recipientId = targetId ?? responderId
+  if (
+    !isCurrentCommand(run, token) ||
+    !tableDiscussionOpen(run) ||
+    tableDiscussionTimedOut(run, now) ||
+    run.presentation?.length ||
+    !audience.includes(run.humanId) ||
+    !audience.includes(responderId) ||
+    !audience.includes(recipientId) ||
+    responderId === run.humanId ||
+    recipientId === run.humanId ||
+    !isLiveConnectionRequestId(requestId) ||
+    !isLiveTableReaction(reaction) ||
+    (!targetId && reaction === 'challenging') ||
+    run.social.some(({ liveTable }) => liveTable?.requestId === requestId)
+  )
+    return run
+  return {
+    ...run,
+    revision: run.revision + 1,
+    tableArguments: argumentsAtTable(run),
+    social: [
+      ...run.social,
+      {
+        kind: 'live-table',
+        day: run.day,
+        actorId: run.humanId,
+        recipientId,
+        liveTable: { requestId, reaction, ...(targetId && { directed: true as const }) },
+      },
+    ],
+  }
+}
+
 function updateDiscussion(
   run: Run,
   token: CommandToken,
@@ -350,7 +431,8 @@ function updateDiscussion(
   if (!isCurrentCommand(run, token) || !tableDiscussionOpen(run)) return run
   if (
     choice &&
-    (!tableTargets(run, run.humanId).includes(choice.targetId) ||
+    (tableDiscussionTimedOut(run, Date.now()) ||
+      !tableTargets(run, run.humanId).includes(choice.targetId) ||
       (choice.tone !== 'careful' && choice.tone !== 'forceful') ||
       (choice.stance !== undefined && choice.stance !== 'question' && choice.stance !== 'defend') ||
       (choice.evidence !== undefined &&
@@ -409,6 +491,7 @@ function updateDiscussion(
     revision: run.revision + 1,
     tableArguments,
     tableSway: keepOpen ? undefined : choice ? { ...choice } : null,
+    tableDeadline: keepOpen ? run.tableDeadline : undefined,
     social,
   }
 }
@@ -506,6 +589,8 @@ export function tableSwayResponse(run: Run, t = formatInvestigationMessage): str
 
 export function buildTableBallots(run: Run, humanTarget?: string): Ballot[] {
   const tableArguments = argumentsAtTable(run)
+  const positionsAtTable =
+    run.phase === 'round-table' ? [...tableArguments, ...liveTableArguments(run)] : tableArguments
   // The debate can move tonight's ballot, but personal fallout affects later votes.
   const debate = {
     ...run,
@@ -514,7 +599,7 @@ export function buildTableBallots(run: Run, humanTarget?: string): Ballot[] {
   }
   // Only spoken positions can create momentum. The count reveals the sealed ballots later.
   const heard = new Map<string, TableArgument[]>()
-  for (const statement of tableArguments) {
+  for (const statement of positionsAtTable) {
     if (statement.evidence || statement.investigation) continue
     const { targetId } = statement
     const positions = heard.get(targetId) ?? []
@@ -535,7 +620,7 @@ export function buildTableBallots(run: Run, humanTarget?: string): Ballot[] {
             {
               ...resolutionPerspective(debate, voterId, eligible),
               tableRound: run.runoffIds ? tableRoundNumber(run) : undefined,
-              tablePressure: tableArgumentPressure(debate, voterId, tableArguments),
+              tablePressure: tableArgumentPressure(debate, voterId, positionsAtTable),
               tableDebate,
             },
             'table'
@@ -655,7 +740,14 @@ export function resolveTable(run: Run, token: CommandToken, ballots: readonly Ba
     tiedIds: tied.length > 1 ? tied : [],
   }
   if (tied.length > 1 && round < MAX_TABLE_ROUNDS) {
-    return { ...votingRun, revision, runoffIds: tied, tableCount, tableArguments }
+    return {
+      ...votingRun,
+      revision,
+      runoffIds: tied,
+      tableCount,
+      tableArguments,
+      tableDeadline: undefined,
+    }
   }
 
   const receipt: TableReceipt = {
@@ -671,6 +763,7 @@ export function resolveTable(run: Run, token: CommandToken, ballots: readonly Ba
     runoffIds: undefined,
     tableCount,
     tableArguments,
+    tableDeadline: undefined,
     private: { ...votingRun.private, pendingTable: receipt },
   }
 }
@@ -777,6 +870,7 @@ export function revealTable(run: Run, token: CommandToken): Run {
     tableRound: undefined,
     tableCount: undefined,
     tableSway: undefined,
+    tableDeadline: undefined,
     tableArguments: undefined,
     immunityId: continuingTonight ? run.immunityId : undefined,
     private: {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type RefObject } from 'react'
 import GameBackButton from '../components/ui/GameBackButton/GameBackButton'
 import { usePacedReveal } from '../hooks/usePacedReveal'
 import { usePresentationReducedMotion } from '../services/presentation/usePresentationReducedMotion'
@@ -9,7 +9,13 @@ import {
   tableInteractions,
   tableTargets,
 } from './table'
-import { MAX_TABLE_INTERACTIONS, type Run, type Seat, type TableSway } from './run'
+import {
+  MAX_TABLE_INTERACTIONS,
+  ROUND_TABLE_DISCUSSION_MINUTES,
+  type Run,
+  type Seat,
+  type TableSway,
+} from './run'
 import { leadForPlayer } from './intel'
 import { RoundTableShot } from './RoundTableShot'
 import { PortraitGallery } from './PortraitGallery'
@@ -20,6 +26,12 @@ import { witnessReply } from './investigationRecords'
 import { BetrayalsPremiumButton } from './BetrayalsPremiumButton'
 import { canUseBetrayalsTableSway } from './premiumAccess'
 import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
+import {
+  BetrayalsLiveChat,
+  type LiveTableExchange,
+  type LiveTableTranscript,
+} from './BetrayalsLiveChat'
+import { livePlayerId, readLiveHistory, type BetrayalsLiveRoom } from './betrayalsLiveClient'
 import './betrayals-pulse.css'
 import './RoundTableDiscussion.css'
 import './ceremonyActions.css'
@@ -30,12 +42,15 @@ type Props = {
   art: string
   reducedMotion?: boolean
   hasRealityMode?: boolean
+  liveRoom?: BetrayalsLiveRoom
   onUpgrade?: () => void
   onSleepTable?: () => void
   onOpenQa?: () => void
   onBack: () => void
   onListen: () => void
   onSway: (choice: TableSway | null) => void
+  onStartClock?: () => void
+  onLiveReaction?: (exchange: LiveTableExchange) => void
 }
 
 function tableReadingDelay(line: string | undefined) {
@@ -53,18 +68,118 @@ function Portrait({ guest }: { guest?: Seat }) {
   )
 }
 
+function TableTranscript({
+  rows,
+  pending,
+  thinkingSpeaker,
+  scriptedThinking,
+  visible,
+  followLatestRef,
+  transcriptRef,
+  seats,
+  humanId,
+  onBehind,
+}: LiveTableTranscript & {
+  scriptedThinking: boolean
+  visible: boolean
+  followLatestRef: RefObject<boolean>
+  transcriptRef: RefObject<HTMLDivElement | null>
+  seats: ReadonlyMap<string, Seat>
+  humanId: string
+  onBehind: (behind: boolean) => void
+}) {
+  const { t } = useBetrayalsLanguage()
+  useEffect(() => {
+    const transcript = transcriptRef.current
+    if (visible && transcript && followLatestRef.current)
+      transcript.scrollTop = transcript.scrollHeight
+  }, [followLatestRef, rows, scriptedThinking, thinkingSpeaker, transcriptRef, visible])
+
+  const thinking = thinkingSpeaker && seats.get(thinkingSpeaker)
+  return (
+    <div
+      ref={transcriptRef}
+      className="round-table-room__transcript"
+      role="log"
+      aria-label={t('Round Table conversation')}
+      aria-live="polite"
+      tabIndex={0}
+      onScroll={(event) => {
+        const log = event.currentTarget
+        const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 42
+        onBehind(!atEnd)
+      }}
+    >
+      {rows.map((row, index) => {
+        const player = row.speakerId === livePlayerId
+        const guest = seats.get(player ? humanId : row.speakerId)
+        const scripted = 'targetId' in row
+        return (
+          <article
+            key={row.speakerId + ':' + index + ':' + row.text}
+            data-current={index === rows.length - 1 || undefined}
+            data-pending={row === pending || undefined}
+          >
+            <Portrait guest={guest} />
+            <div>
+              <header>
+                <strong>{player ? t('You') : guest?.name}</strong>
+                {scripted ? (
+                  <span>
+                    {' '}
+                    {t(row.verb ?? 'names')} {seats.get(row.targetId)?.name}
+                  </span>
+                ) : (
+                  !player && (
+                    <span className="betrayals-live-chat__source">
+                      {t(row.fromBallot ? 'Vote record' : 'Live')}
+                    </span>
+                  )
+                )}
+              </header>
+              <p>{row.text}</p>
+            </div>
+          </article>
+        )
+      })}
+      {(thinking || scriptedThinking) && (
+        <div
+          className="round-table-room__typing"
+          role="status"
+          aria-label={
+            thinking
+              ? t('{name} is thinking.', { name: thinking.name })
+              : t('A guest takes the floor…')
+          }
+        >
+          {thinking && <strong aria-hidden="true">{thinking.name}</strong>}
+          <span aria-hidden="true" />
+          <span aria-hidden="true" />
+          <span aria-hidden="true" />
+        </div>
+      )}
+      {!scriptedThinking && !rows.length && (
+        <p className="round-table-room__waiting">{t('The room is silent.')}</p>
+      )}
+    </div>
+  )
+}
+
 export function RoundTableDiscussion({
   run,
   open,
   art,
   reducedMotion,
   hasRealityMode = false,
+  liveRoom,
   onUpgrade,
   onSleepTable,
   onOpenQa,
   onBack,
   onListen,
   onSway,
+  onStartClock,
+  onLiveReaction,
 }: Props) {
   const { t, castName } = useBetrayalsLanguage()
   const dialogRef = useRef<HTMLDialogElement>(null)
@@ -72,7 +187,25 @@ export function RoundTableDiscussion({
   const caseHeading = useRef<HTMLHeadingElement>(null)
   const followLatest = useRef(true)
   const speeches = useMemo(() => tableDiscussion(run, t), [run, t])
+  const publicLines = useMemo(
+    () =>
+      speeches.map(({ speakerId, targetId, argument, verb }) => ({
+        speakerId,
+        targetId,
+        text: argument,
+        verb,
+      })),
+    [speeches]
+  )
   const [caseOpen, setCaseOpen] = useState(false)
+  const [clockTime, setClockTime] = useState(() => Date.now())
+  const secondsLeft =
+    run.tableDeadline === undefined
+      ? ROUND_TABLE_DISCUSSION_MINUTES * 60
+      : Math.min(
+          ROUND_TABLE_DISCUSSION_MINUTES * 60,
+          Math.max(0, Math.ceil((run.tableDeadline - clockTime) / 1000))
+        )
   const lead = hasRealityMode ? leadForPlayer(run) : undefined
   const [targetId, setTargetId] = useState(
     () =>
@@ -88,7 +221,9 @@ export function RoundTableDiscussion({
   const [behind, setBehind] = useState(false)
   const prefersReducedMotion = usePresentationReducedMotion()
   const motionReduced = reducedMotion || prefersReducedMotion
-  const [heardOnOpen] = useState(() => (run.tableArguments ? speeches.length : 0))
+  const [heardOnOpen] = useState(() =>
+    run.tableArguments || (liveRoom && readLiveHistory(liveRoom).length) ? speeches.length : 0
+  )
   const [batchStart, setBatchStart] = useState(heardOnOpen)
   const firstLineDelay = 550
   const preview = usePacedReveal(speeches.length - heardOnOpen, {
@@ -109,7 +244,7 @@ export function RoundTableDiscussion({
   const featuredIds = speeches.slice(shotStart, shotStart + 4).map(({ speakerId }) => speakerId)
   const speakerId = speeches[visible - 1]?.speakerId
   const interactions = tableInteractions(run)
-  const canInteract = interactions < MAX_TABLE_INTERACTIONS
+  const canInteract = secondsLeft > 0 && interactions < MAX_TABLE_INTERACTIONS
   const canListen = moreTableGuests(run)
   const candidates = tableTargets(run, run.humanId)
   const target = candidates.includes(targetId) ? seats.get(targetId) : undefined
@@ -161,12 +296,32 @@ export function RoundTableDiscussion({
     return () => dialog.removeAttribute('open')
   }, [open])
 
+  const startClock = useEffectEvent(() => onStartClock?.())
+  const openBallot = useEffectEvent(() => onSway(null))
+  const deadline = run.tableDeadline
   useEffect(() => {
-    const transcript = transcriptRef.current
-    if (open && !caseOpen && transcript && followLatest.current) {
-      transcript.scrollTop = transcript.scrollHeight
+    if (open && deadline === undefined) startClock()
+  }, [open, deadline])
+  useEffect(() => {
+    if (deadline === undefined) return
+    let nextBallotAttempt = deadline
+    const tick = () => {
+      const now = Date.now()
+      setClockTime(now)
+      if (now >= nextBallotAttempt) {
+        nextBallotAttempt = now + 1000
+        openBallot()
+      }
     }
-  }, [caseOpen, open, visible])
+    const expiry = window.setTimeout(tick, Math.max(0, deadline - Date.now()))
+    const clock = window.setInterval(tick, 1000)
+    window.addEventListener('focus', tick)
+    return () => {
+      window.clearTimeout(expiry)
+      window.clearInterval(clock)
+      window.removeEventListener('focus', tick)
+    }
+  }, [deadline])
 
   useEffect(() => {
     if (caseOpen && open) caseHeading.current?.focus()
@@ -187,8 +342,30 @@ export function RoundTableDiscussion({
     if (choice && (!canInteract || tableChoiceUsed(run, choice))) return
     setCaseOpen(false)
     catchUp()
-    if (choice) setBatchStart(speeches.length)
+    if (choice) {
+      setBatchStart(speeches.length)
+    }
     onSway(choice)
+  }
+
+  function renderTranscript({ rows, pending, thinkingSpeaker }: LiveTableTranscript) {
+    return (
+      <TableTranscript
+        rows={rows}
+        pending={pending}
+        thinkingSpeaker={thinkingSpeaker}
+        scriptedThinking={!complete}
+        visible={open && !caseOpen}
+        followLatestRef={followLatest}
+        transcriptRef={transcriptRef}
+        seats={seats}
+        humanId={run.humanId}
+        onBehind={(behind) => {
+          followLatest.current = !behind
+          setBehind(behind)
+        }}
+      />
+    )
   }
 
   return (
@@ -202,13 +379,24 @@ export function RoundTableDiscussion({
         onBack()
       }}
     >
-      <div className="round-table-room__frame" data-case={caseOpen || undefined}>
+      <div
+        className="round-table-room__frame"
+        data-case={caseOpen || undefined}
+        data-live={Boolean(liveRoom) || undefined}
+      >
         <div className="round-table-room__camera" aria-hidden="true">
           <img src={art} alt="" />
         </div>
         <header className="round-table-room__head">
           <div className="round-table-room__topline">
             <span>{t('Day {day}', { day: run.day })}</span>
+            <span
+              className="round-table-room__clock"
+              role="timer"
+              aria-label={t('Time left in discussion')}
+            >
+              {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, '0')}
+            </span>
             {(import.meta.env.DEV || import.meta.env.MODE === 'betrayals-qa') && onOpenQa && (
               <button
                 className="betrayals-ceremony-action--compact round-table-room__qa"
@@ -264,60 +452,28 @@ export function RoundTableDiscussion({
             </span>
             {caseOpen ? (
               <button type="button" onClick={() => setCaseOpen(false)}>
-                {t('Public discussion')}
+                {t('Back to discussion')}
               </button>
             ) : (
               <span>{t('{visible} / {total} heard', { visible, total: speeches.length })}</span>
             )}
           </div>
-          <div
-            ref={transcriptRef}
-            className="round-table-room__transcript"
-            role="log"
-            aria-label={t('Round Table conversation')}
-            aria-live="polite"
-            tabIndex={0}
-            hidden={caseOpen}
-            onScroll={(event) => {
-              const log = event.currentTarget
-              const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 42
-              followLatest.current = atEnd
-              setBehind(!atEnd)
-            }}
-          >
-            {speeches
-              .slice(0, visible)
-              .map(({ speakerId, targetId: nomination, argument, verb }, index) => (
-                <article
-                  key={speakerId + ':' + index}
-                  data-current={index === visible - 1 || undefined}
-                >
-                  <Portrait guest={seats.get(speakerId)} />
-                  <div>
-                    <header>
-                      <strong>{seats.get(speakerId)?.name}</strong>
-                      <span>
-                        {' '}
-                        {t(verb ?? 'names')} {seats.get(nomination)?.name}
-                      </span>
-                    </header>
-                    <p>{argument}</p>
-                  </div>
-                </article>
-              ))}
-            {!complete && (
-              <div
-                className="round-table-room__typing"
-                role="status"
-                aria-label={t('A guest takes the floor…')}
-              >
-                <span aria-hidden="true" />
-                <span aria-hidden="true" />
-                <span aria-hidden="true" />
-              </div>
-            )}
-            {complete && !speeches.length && (
-              <p className="round-table-room__waiting">{t('The room is silent.')}</p>
+
+          <div className="round-table-room__discussion" hidden={caseOpen}>
+            {open && liveRoom ? (
+              <BetrayalsLiveChat
+                room={liveRoom}
+                publicDiscussion={{
+                  speeches: publicLines,
+                  visible,
+                  revealAll: preview.revealAll,
+                  renderTranscript,
+                  deadline: run.tableDeadline,
+                  onReaction: onLiveReaction,
+                }}
+              />
+            ) : (
+              renderTranscript({ rows: publicLines.slice(0, visible) })
             )}
           </div>
 
@@ -462,7 +618,7 @@ export function RoundTableDiscussion({
                   {t('Latest')}
                 </button>
               )}
-              {complete && canListen && (
+              {complete && canListen && secondsLeft > 0 && (
                 <button
                   className="betrayals-ceremony-action--secondary"
                   type="button"

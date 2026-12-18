@@ -1,7 +1,9 @@
 import { useState } from 'react'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RoundTableDiscussion } from './RoundTableDiscussion'
+import { buildBetrayalsLiveTableRoom } from './betrayalsLiveGroup'
+import { formatInvestigationMessage } from './investigationRecords'
 import { commandToken, startRun, type Run } from './run'
 import { restoreRun, saveRun } from './persistence'
 import {
@@ -9,6 +11,7 @@ import {
   moreTableGuests,
   recordTableExchange,
   recordTableSway,
+  startTableDiscussionClock,
   tableDiscussion,
   tableDiscussionOpen,
   tableInteractions,
@@ -69,6 +72,136 @@ describe('Round Table premium interactions', () => {
     ) {
       this.removeAttribute('open')
     })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
+
+  it('uses one public transcript and only requests Live replies after the player types a line', async () => {
+    const initial = discussionRun()
+    const addressed = initial.seats[3]
+    const livePosts = vi.fn<(options: RequestInit) => Response>()
+    livePosts.mockImplementation((options) => {
+      const { speakers } = JSON.parse(String(options.body)) as { speakers: { id: string }[] }
+      return Response.json({
+        lines: speakers.map(({ id }, index) => ({ speakerId: id, text: 'Live reply ' + index })),
+        tableReaction: { tone: 'supportive', targetId: addressed.id },
+      })
+    })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, options?: RequestInit) =>
+        options?.method === 'POST' ? livePosts(options) : Response.json({ available: true })
+      )
+    )
+    const onLiveReaction = vi.fn()
+    function Room() {
+      const [run, setRun] = useState(initial)
+      return (
+        <RoundTableDiscussion
+          run={run}
+          open
+          art="/table.webp"
+          reducedMotion
+          liveRoom={buildBetrayalsLiveTableRoom(
+            run,
+            'en',
+            formatInvestigationMessage,
+            (_id, name) => name
+          )}
+          onBack={vi.fn()}
+          onListen={() => setRun(listenToTable(run, commandToken(run)))}
+          onSway={vi.fn()}
+          onLiveReaction={onLiveReaction}
+        />
+      )
+    }
+    render(<Room />)
+    const transcript = within(screen.getByRole('log', { name: 'Round Table conversation' }))
+    const opening = transcript.getAllByRole('article').length
+    expect(opening).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { name: 'Live discussion' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Hear the guests' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Listen to more' }))
+    expect(transcript.getAllByRole('article').length).toBeGreaterThan(opening)
+    expect(livePosts).not.toHaveBeenCalled()
+
+    const textbox = screen.getByRole('textbox', { name: 'Your message' })
+    await waitFor(() => expect(textbox).toBeEnabled())
+    const message = addressed.name + ', I believe you.'
+    fireEvent.change(textbox, { target: { value: message } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    expect(transcript.getByText(message)).toBeVisible()
+    expect(
+      await transcript.findByRole('status', { name: addressed.name + ' is thinking.' })
+    ).toBeVisible()
+    const first = await transcript.findByText('Live reply 0')
+    expect(first.closest('article')).toHaveTextContent(addressed.name)
+    expect(first.closest('article')).toHaveTextContent('Live')
+    expect(
+      first.closest('article')?.querySelector('img, .round-table-room__initial')
+    ).not.toBeNull()
+    expect(transcript.queryByText('Live reply 1')).toBeNull()
+    await transcript.findByText('Live reply 1', {}, { timeout: 2500 })
+    expect(livePosts).toHaveBeenCalledOnce()
+    expect(onLiveReaction).toHaveBeenCalledWith(
+      expect.objectContaining({ reaction: 'supportive', targetId: addressed.id })
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Listen to more' }))
+    expect(transcript.getAllByRole('article').at(-1)).not.toHaveTextContent('Live reply 1')
+    expect(livePosts).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the five-minute deadline when you step out and opens the ballot without casting a vote', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-07-07T12:00:00Z'))
+    let active = discussionRun()
+    const onBallot = vi.fn()
+    function Room() {
+      const [run, setRun] = useState(active)
+      const [present, setPresent] = useState(true)
+      return tableDiscussionOpen(run) ? (
+        <RoundTableDiscussion
+          run={run}
+          open={present}
+          art="/table.webp"
+          reducedMotion
+          onStartClock={() => {
+            active = startTableDiscussionClock(run, commandToken(run), Date.now())
+            setRun(active)
+          }}
+          onBack={() => setPresent(false)}
+          onListen={vi.fn()}
+          onSway={(choice) => {
+            onBallot(choice)
+            active = recordTableSway(run, commandToken(run), choice)
+            setRun(active)
+          }}
+        />
+      ) : (
+        <p>Select a contestant to banish.</p>
+      )
+    }
+    render(<Room />)
+    expect(screen.getByRole('timer')).toHaveTextContent('5:00')
+    expect(active.tableDeadline).toBe(Date.now() + 300_000)
+    saveRun(localStorage, 'table-clock', active)
+    expect(restoreRun(localStorage, 'table-clock')).toMatchObject({
+      status: 'ready',
+      run: { tableDeadline: active.tableDeadline },
+    })
+    act(() => vi.advanceTimersByTime(299_000))
+    expect(screen.getByRole('timer')).toHaveTextContent('0:01')
+    fireEvent.click(screen.getByRole('button', { name: 'Back to castle' }))
+    expect(onBallot).not.toHaveBeenCalled()
+    act(() => vi.advanceTimersByTime(1000))
+    expect(onBallot).toHaveBeenCalledExactlyOnceWith(null)
+    expect(screen.getByText('Select a contestant to banish.')).toBeVisible()
+    expect(active.tableCount).toBeUndefined()
+    expect(active.tableDeadline).toBeUndefined()
   })
 
   it('lets regular players hear successive groups and exchange three replies before voting', () => {
@@ -164,6 +297,46 @@ describe('Round Table premium interactions', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Voting' }))
     expect(onVote).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the public discussion and ballot available when the Live composer is offline', async () => {
+    const run = discussionRun()
+    const onSway = vi.fn()
+    const [, first, second] = run.seats
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ available: false }))
+    )
+    await act(async () => {
+      render(
+        <RoundTableDiscussion
+          run={run}
+          open
+          art="/table.webp"
+          reducedMotion
+          liveRoom={{
+            seasonId: run.id,
+            day: run.day,
+            room: 'table',
+            scope: 'round-table:1',
+            locale: 'en',
+            speakers: [first, second].map(({ id, name }) => ({ id, name, context: '' })),
+            context: '',
+          }}
+          onBack={vi.fn()}
+          onListen={vi.fn()}
+          onSway={onSway}
+        />
+      )
+    })
+    expect(screen.getByRole('log', { name: 'Round Table conversation' })).toBeVisible()
+    expect(screen.getByRole('textbox', { name: 'Your message' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Ask at the table' }))
+    expect(screen.queryByRole('log', { name: 'Round Table conversation' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Back to discussion' }))
+    expect(screen.getByRole('log', { name: 'Round Table conversation' })).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Voting' }))
+    expect(onSway).toHaveBeenCalledWith(null)
   })
 
   it('shows typing dots and leaves time to read before the next speaker', () => {

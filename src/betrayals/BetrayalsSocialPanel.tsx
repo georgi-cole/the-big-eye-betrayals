@@ -379,6 +379,7 @@ type Props = {
   initialContact?: string
   openingPactContact?: string
   renderGuide?: (...lessons: (BetrayalsTutorialLesson | undefined)[]) => React.ReactNode
+  renderLiveChat?: (guestId: string) => React.ReactNode
   initialAllianceId?: string
   initialAction?: SocialEntry['kind']
   dayContext?: ReturnType<typeof daySocialContext>
@@ -447,6 +448,24 @@ function exchangeText(
     return t('{person} says, "{reply}"', { person, reply })
   }
   switch (entry.kind) {
+    case 'live-conversation':
+      return t(
+        entry.liveConnection?.outcome === 'warmer'
+          ? 'Your conversation brought you closer to {person}.'
+          : 'Your conversation strained things with {person}.',
+        { person }
+      )
+    case 'live-table': {
+      const reaction = entry.liveTable?.reaction
+      if (reaction === 'supportive' && entry.liveTable?.directed)
+        return t('You backed {person} at the Round Table.', { person })
+      if (reaction === 'challenging')
+        return t('You made a case against {person} at the Round Table.', { person })
+      if (reaction === 'reconciling') return t('You tried to clear the air at the Round Table.')
+      if (reaction === 'hostile' || reaction === 'disruptive')
+        return t('Things got tense at the Round Table.')
+      return t('You spoke up at the Round Table.')
+    }
     case 'table-pressure':
       return t(
         entry.tablePressure === 'ballot'
@@ -1091,6 +1110,7 @@ export function BetrayalsSocialPanel({
   initialContact,
   openingPactContact,
   renderGuide,
+  renderLiveChat,
   initialAllianceId,
   initialAction,
   dayContext,
@@ -1176,8 +1196,9 @@ export function BetrayalsSocialPanel({
   const affinity = peer && relationships[actorId][peer.id].affinity
   const strained =
     peer &&
-    hasSocialStrain(notes, actorId, peer.id) &&
-    publicTableMemory(notes, actorId, peer.id).strain >= 0.13
+    ((affinity ?? 0) < 0 ||
+      (hasSocialStrain(notes, actorId, peer.id) &&
+        publicTableMemory(notes, actorId, peer.id).strain >= 0.13))
   const allied = peer && sharesGroup(peer.id)
   const personalPact = peer && hasPersonalAlliance(notes, actorId, peer.id)
   const alliance = groups.find(({ id }) => id === allianceChoice?.id)
@@ -1473,6 +1494,113 @@ export function BetrayalsSocialPanel({
         ? t('Offer to vote for {name} in return', { name: label(donor.voteTargetId) })
         : undefined
 
+  const focusedGuestCard = peer && (
+    <>
+      <button
+        className="sp2-focus__clear"
+        type="button"
+        aria-label={t('Deselect {name} and show roster', { name: peer.name })}
+        title={t('Close guest profile')}
+        onClick={() => chooseContact(undefined)}
+      >
+        ×
+      </button>
+      <div
+        className="sp2-focus__portrait"
+        {...swipe}
+        style={{ touchAction: 'pan-y' }}
+        tabIndex={0}
+        role="group"
+        aria-label={t('Browse guests with left and right arrows')}
+        onKeyDown={(event) => {
+          if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+          event.preventDefault()
+          browse(event.key === 'ArrowLeft' ? -1 : 1)
+        }}
+      >
+        <PlayerAvatar player={peer} size="lg" affinity={affinity} relationshipScale="signed" />
+      </div>
+      <div className="sp2-focus__copy sp2-focus__copy--clearable" data-social-tour="profile">
+        <span className="sp2-focus__eyebrow">{t('Your read on')}</span>
+        <h2>{peer.name}</h2>
+        <div className="sp2-focus__status-line">
+          {allied && <span className="sp2-focus__relationship">{t('Alliance')}</span>}
+          {personalPact && (
+            <span className="sp2-focus__relationship" data-social-pact="true">
+              {t('Personal pact')}
+            </span>
+          )}
+          {strained && <span className="sp2-focus__relationship">{t('Strained')}</span>}
+          {!allied && !personalPact && !strained && (
+            <span className="sp2-focus__relationship">
+              {t((affinity ?? 0) > 0 ? 'Trust earned' : 'Uncertain')}
+            </span>
+          )}
+          <span className="sp2-focus__status">{t('In the castle')}</span>
+        </div>
+        {pact && (
+          <div className="sp2-focus__commitments" aria-label={t('Shared commitments')}>
+            <span>
+              {t(
+                pact.witnessReportId
+                  ? 'Vote pact · {name} if the witness speaks'
+                  : 'Vote pact · {name}',
+                {
+                  name: label(pact.suspectId),
+                }
+              )}
+            </span>
+          </div>
+        )}
+        {needsCover && (
+          <div className="sp2-focus__commitments" aria-label={t('Witness condition')}>
+            <span>{t('Will testify if protected at Night.')}</span>
+          </div>
+        )}
+        {moveKinds.includes('ask-shield') && publicNightShieldWinnerIds.includes(peer.id) && (
+          <div className="sp2-focus__commitments" aria-label={t('Public Night Shield win')}>
+            <span>{t('Won a Night Shield. They may have passed it on.')}</span>
+          </div>
+        )}
+        {peerShieldReport && moveKinds.includes('ask-shield') && (
+          <div className="sp2-focus__commitments" aria-label={t('Night Shield report')}>
+            <span>
+              {t(
+                peerShieldReport.changedStory
+                  ? 'Mixed messages about their shield'
+                  : peerShieldReport.witnessedGift
+                    ? 'You gave them a Night Shield'
+                    : peerShieldReport.claim === 'has'
+                      ? 'Says they have a Night Shield'
+                      : 'Says they have no Night Shield'
+              )}
+            </span>
+          </div>
+        )}
+        <div
+          className="sp2-focus__meter"
+          aria-label={t('Trust')}
+          role="meter"
+          aria-valuemin={-30}
+          aria-valuemax={100}
+          aria-valuenow={affinity ?? 0}
+          data-negative={(affinity ?? 0) < 0 || undefined}
+        >
+          <span style={{ width: `${Math.max(6, Math.abs(affinity ?? 0))}%` }} />
+        </div>
+        {!canAct && <p>{t(seasonEndedHint)}</p>}
+      </div>
+      {profile && (
+        <BetrayalsGuestProfile
+          key={peer.id}
+          profile={profile}
+          locked={!hasRealityMode}
+          onUnlock={!hasRealityMode ? () => onUpgrade?.('realityMode') : undefined}
+        />
+      )}
+    </>
+  )
+
   return (
     <dialog
       ref={dialog}
@@ -1606,121 +1734,7 @@ export function BetrayalsSocialPanel({
           )}
           <section className={'sp2-focus' + (peer ? ' sp2-focus--active' : '')} hidden={!!alliance}>
             {peer ? (
-              <>
-                <button
-                  className="sp2-focus__clear"
-                  type="button"
-                  aria-label={t('Deselect {name} and show roster', { name: peer.name })}
-                  title={t('Close guest profile')}
-                  onClick={() => chooseContact(undefined)}
-                >
-                  ×
-                </button>
-                <div
-                  className="sp2-focus__portrait"
-                  {...swipe}
-                  style={{ touchAction: 'pan-y' }}
-                  tabIndex={0}
-                  role="group"
-                  aria-label={t('Browse guests with left and right arrows')}
-                  onKeyDown={(event) => {
-                    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-                    event.preventDefault()
-                    browse(event.key === 'ArrowLeft' ? -1 : 1)
-                  }}
-                >
-                  <PlayerAvatar
-                    player={peer}
-                    size="lg"
-                    affinity={affinity}
-                    relationshipScale="signed"
-                  />
-                </div>
-                <div
-                  className="sp2-focus__copy sp2-focus__copy--clearable"
-                  data-social-tour="profile"
-                >
-                  <span className="sp2-focus__eyebrow">{t('Your read on')}</span>
-                  <h2>{peer.name}</h2>
-                  <div className="sp2-focus__status-line">
-                    {allied && <span className="sp2-focus__relationship">{t('Alliance')}</span>}
-                    {personalPact && (
-                      <span className="sp2-focus__relationship" data-social-pact="true">
-                        {t('Personal pact')}
-                      </span>
-                    )}
-                    {strained && <span className="sp2-focus__relationship">{t('Strained')}</span>}
-                    {!allied && !personalPact && !strained && (
-                      <span className="sp2-focus__relationship">
-                        {t((affinity ?? 0) > 0 ? 'Trust earned' : 'Uncertain')}
-                      </span>
-                    )}
-                    <span className="sp2-focus__status">{t('In the castle')}</span>
-                  </div>
-                  {pact && (
-                    <div className="sp2-focus__commitments" aria-label={t('Shared commitments')}>
-                      <span>
-                        {t(
-                          pact.witnessReportId
-                            ? 'Vote pact · {name} if the witness speaks'
-                            : 'Vote pact · {name}',
-                          {
-                            name: label(pact.suspectId),
-                          }
-                        )}
-                      </span>
-                    </div>
-                  )}
-                  {needsCover && (
-                    <div className="sp2-focus__commitments" aria-label={t('Witness condition')}>
-                      <span>{t('Will testify if protected at Night.')}</span>
-                    </div>
-                  )}
-                  {moveKinds.includes('ask-shield') &&
-                    publicNightShieldWinnerIds.includes(peer.id) && (
-                      <div
-                        className="sp2-focus__commitments"
-                        aria-label={t('Public Night Shield win')}
-                      >
-                        <span>{t('Won a Night Shield. They may have passed it on.')}</span>
-                      </div>
-                    )}
-                  {peerShieldReport && moveKinds.includes('ask-shield') && (
-                    <div className="sp2-focus__commitments" aria-label={t('Night Shield report')}>
-                      <span>
-                        {t(
-                          peerShieldReport.changedStory
-                            ? 'Mixed messages about their shield'
-                            : peerShieldReport.witnessedGift
-                              ? 'You gave them a Night Shield'
-                              : peerShieldReport.claim === 'has'
-                                ? 'Says they have a Night Shield'
-                                : 'Says they have no Night Shield'
-                        )}
-                      </span>
-                    </div>
-                  )}
-                  <div
-                    className="sp2-focus__meter"
-                    aria-label={t('Trust')}
-                    role="meter"
-                    aria-valuemin={-30}
-                    aria-valuemax={100}
-                    aria-valuenow={affinity ?? 0}
-                  >
-                    <span style={{ width: `${Math.max(6, affinity ?? 0)}%` }} />
-                  </div>
-                  {!canAct && <p>{t(seasonEndedHint)}</p>}
-                </div>
-                {profile && (
-                  <BetrayalsGuestProfile
-                    key={peer.id}
-                    profile={profile}
-                    locked={!hasRealityMode}
-                    onUnlock={!hasRealityMode ? () => onUpgrade?.('realityMode') : undefined}
-                  />
-                )}
-              </>
+              focusedGuestCard
             ) : (
               <>
                 <span className="sp2-focus__empty-mark" aria-hidden="true" />
@@ -1746,6 +1760,7 @@ export function BetrayalsSocialPanel({
               </>
             )}
           </section>
+          {peer && canAct && !alliance && !openingPactContact && renderLiveChat?.(peer.id)}
 
           {!peer && !alliance && investigation && (
             <button

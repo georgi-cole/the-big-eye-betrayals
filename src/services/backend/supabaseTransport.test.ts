@@ -21,6 +21,7 @@ const sessions: Record<BackendPurpose, TestSession | null> = {
   analytics: null,
   audience_admin: null,
   player_account: null,
+  betrayals_live: null,
 }
 
 function fakeClient(purpose: BackendPurpose) {

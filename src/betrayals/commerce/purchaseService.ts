@@ -29,6 +29,36 @@ import {
 } from './catalog'
 import { mutateBetrayalsCommerceLedger, readBetrayalsCommerceLedger } from './storage'
 
+export type LiveVipPurchaseProof = {
+  platform: 'ios' | 'android'
+  productId: string
+  proof: string
+}
+
+export async function getLiveVipPurchaseProof(): Promise<LiveVipPurchaseProof | null> {
+  const store = platform()
+  if (!store) return null
+  const { purchases } = await withNativeBilling(
+    () =>
+      NativePurchases.getPurchases({
+        productType: PURCHASE_TYPE.INAPP,
+        onlyCurrentEntitlements: true,
+      }),
+    { retryDisconnected: true }
+  )
+  for (const purchase of purchases) {
+    if (
+      findBetrayalsProduct(purchase.productIdentifier)?.key !== 'vip' ||
+      !isCompletedBetrayalsTransaction(purchase, store) ||
+      (store === 'android' && purchase.isAcknowledged !== true)
+    )
+      continue
+    const proof = store === 'ios' ? purchase.jwsRepresentation : purchase.purchaseToken
+    if (proof) return { platform: store, productId: purchase.productIdentifier, proof }
+  }
+  return null
+}
+
 export interface BetrayalsNativeProduct {
   productId: string
   price: string

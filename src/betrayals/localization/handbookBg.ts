@@ -1,6 +1,29 @@
 import { BETRAYALS_RESOURCE_HELP } from '../socialResourcePresentation'
 
 export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
+  'Choose a guest in Social to see your connection. Use a Castle action or talk to them in real time in your own words. Either can build trust or put a relationship under strain.':
+    'Избери гост в „Общуване“, за да видиш отношенията ви. Използвай действие в замъка или говори с госта в реално време със свои думи. И двата начина могат да укрепят доверието или да обтегнат отношенията ви.',
+  'Keep Live conversations respectful. The Big Eye gives a warning, then a final warning. A third breach suspends Live Chat. You can still play with Castle actions and quick replies.':
+    'Пази добрия тон в разговорите на живо. Голямото око дава предупреждение, а след това и последно предупреждение. При трето нарушение достъпът до чата на живо се спира. Можеш да продължиш с действията в замъка и бързите отговори.',
+  'Backing someone or clearing the air can build trust. Personal attacks and disruptive behavior can strain relationships and make guests more willing to vote against you.':
+    'Подкрепата или изглаждането на спор могат да изградят доверие. Личните нападки и преченето на разговора могат да обтегнат отношенията и да склонят гостите да гласуват срещу вас.',
+  'The Round Table discussion lasts up to {minutes} minutes. Choose Voting to begin sooner. When time runs out, the ballot opens and you choose whom to banish. The votes are revealed before the verdict.':
+    'Обсъждането на Кръглата маса трае до {minutes} минути. Изберете „Гласуване“, за да започнете по-рано. Когато времето изтече, посочвате кого да прогоните. Гласовете се разкриват преди присъдата.',
+  'In the Inbox, use Open conversation to write your own reply or choose a quick answer. Quick answers use any listed Castle resources and save your Live turns.':
+    'Във входящите отворете разговор, за да напишете свой отговор, или изберете бърз отговор. Бързите отговори използват посочените ресурси на замъка и пестят ходовете за разговор на живо.',
+  'Opening a Live conversation moves the invitation to History. Choose a scripted reply from the Inbox to confirm a pact, a vote plan, or what you tell a guest about your Night Shield.':
+    'Отварянето на разговор на живо премества поканата в историята. Избери готов отговор в пощата, за да потвърдиш пакт, план за гласуване или какво ще кажеш за нощния си щит.',
+  'Read the public Round Table discussion and use its reply buttons freely. Send your own message to get Live replies in the same discussion. Address a guest by name to invite them to answer.':
+    'Следете публичния разговор на Кръглата маса и използвайте бутоните за отговор. Напишете свое съобщение, за да получите отговори на живо в същия разговор. Обърнете се към гост по име, за да му дадете думата.',
+  'Ask who voted for a guest to check the public Round Table record. Secret ballots remain private.':
+    'Попитайте кой е гласувал за даден гост, за да проверите публичния запис от Кръглата маса. Тайните гласове остават скрити.',
+  'You get five free Live Chat interactions per castle day. VIP unlocks more within your Power allowance. Fold Live Chat whenever you want to reach your Castle actions.':
+    'Имаш пет безплатни разговора на живо за всеки ден в замъка. С VIP получаваш още според наличната Сила. Свий чата по всяко време, за да стигнеш до действията в замъка.',
+  'Live conversations': 'Разговори на живо',
+  'Choose a guest in Social to see your connection, use Castle actions, or write your own message. Free-text replies are generated online. Keep your messages in character.':
+    'Избери гост в „Общуване“, за да видиш отношенията ви, да предприемеш действие или да напишеш свое съобщение. Отговорите на свободен текст се генерират онлайн. Пиши от името на своя герой.',
+  'Power shows how much Live conversation is available in the room. More Power unlocks each castle day, with some held for the Round Table, private chats after the vote, and the Conclave. Total Power appears when the season allowance is nearly spent. Public discussion and scripted replies remain available during the debate.':
+    'Лентата „Сила“ показва колко още можеш да общуваш на живо в стаята. Всеки ден получаваш още сила, като част от нея е запазена за Кръглата маса, разговорите след гласуването и Конклава. „Обща сила“ се появява, когато запасът за сезона е почти изчерпан. Публичната дискусия и готовите отговори са достъпни по време на дебата.',
   'Your first season': 'Първият ти сезон',
   'In your first season, meet Kian, Nova and Ivy in the Great Hall after the season intro. After you receive your role, you can accept a personal pact with Kian, decline, or approach Nova before the first Immunity Challenge.':
     'В първия си сезон ще се запознаеш с Киан, Нова и Айви в Голямата зала след интрото. След като научиш ролята си, можеш да приемеш личен пакт с Киан, да откажеш или да предложиш пакт на Нова преди първото предизвикателство за имунитет.',

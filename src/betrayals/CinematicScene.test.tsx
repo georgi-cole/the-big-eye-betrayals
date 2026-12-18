@@ -308,6 +308,51 @@ describe('Betrayals cinematic scenes', () => {
     expect(props.onFinishFilm).toHaveBeenLastCalledWith('played')
   })
 
+  it('lets a Live Conclave open the ballot with cinematics off', async () => {
+    const run = startRun(
+      { id: 'human', name: 'Georgi' },
+      BETRAYALS_AI_POOL,
+      { realityMode: 'off' },
+      { id: 'live-conclave', roleSeed: 32, publicSeed: 12 }
+    )
+    const [, guest, candidate] = run.seats
+    const line = { speakerId: guest.id, speakerName: guest.name, argument: 'What about Finn?' }
+    const props = {
+      cast: [guest],
+      view: viewFor(run, run.humanId),
+      vote: { targetIds: [candidate.id], proposals: [], discussion: [line] },
+      showFilm: false,
+      step: 0,
+      total: 1,
+      onSelect: vi.fn(),
+      onAdvance: vi.fn(),
+      onBack: vi.fn(),
+      onSkip: vi.fn(),
+      onFinishFilm: vi.fn(),
+      liveRoom: {
+        seasonId: run.id,
+        day: run.day,
+        room: 'conclave' as const,
+        scope: 'conclave:1',
+        locale: 'en' as const,
+        speakers: [{ id: guest.id, name: guest.name, context: '' }],
+        context: '',
+      },
+    }
+    const { rerender } = render(<ConclaveDiscussion {...props} line={line} />)
+    expect(screen.getByRole('region', { name: 'Live conversation' })).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Fold Live Chat' }))
+    expect(screen.getByText(line.argument)).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Expand Live Chat' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Open ballot' }))
+    expect(props.onAdvance).toHaveBeenCalledOnce()
+    expect(props.onSkip).not.toHaveBeenCalled()
+
+    rerender(<ConclaveDiscussion {...props} step={1} />)
+    expect(screen.queryByRole('region', { name: 'Live conversation' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Lock Night choice' })).toBeDisabled()
+  })
+
   it('queues every night’s conclave for active Betrayers and omits secret and banished identities', () => {
     const run = startRun(
       { id: 'human', name: 'Georgi' },

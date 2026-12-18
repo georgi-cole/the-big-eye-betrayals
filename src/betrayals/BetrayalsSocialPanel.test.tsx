@@ -40,6 +40,34 @@ describe('Betrayals private conversations', () => {
 
   afterEach(() => vi.restoreAllMocks())
 
+  it('keeps the guest profile and castle actions alongside the Live composer', () => {
+    const panel = (canAct: boolean) => (
+      <BetrayalsSocialPanel
+        actorId="human"
+        prospects={prospects}
+        resources={resources}
+        initialContact="ren"
+        renderLiveChat={(id) => <p>Message {id}</p>}
+        canAct={canAct}
+        onClose={vi.fn()}
+        onMove={vi.fn()}
+      />
+    )
+    const { rerender } = render(panel(true))
+    expect(screen.getByText('Message ren')).toBeVisible()
+    expect(screen.getByRole('region', { name: 'Social actions' })).toBeVisible()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Deselect Ren and show roster' }))
+    const roster = screen.getByRole('region', { name: 'Player roster' })
+    fireEvent.click(within(roster).getByRole('button', { name: /Sable/ }))
+    expect(screen.getByText('Message sable')).toBeVisible()
+    expect(screen.queryByText('Message ren')).toBeNull()
+    expect(screen.getByRole('region', { name: 'Social actions' })).toBeVisible()
+
+    rerender(panel(false))
+    expect(screen.queryByText('Message sable')).toBeNull()
+  })
+
   it('asks an eligible guest privately only in Drama Mode and labels their reply as a claim', () => {
     const onMove = vi.fn()
     const panel = (enabled: boolean, answered = false) => (

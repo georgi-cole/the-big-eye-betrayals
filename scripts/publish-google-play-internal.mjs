@@ -4,7 +4,7 @@ import { appendFile, stat } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-export const PLAY_PACKAGE = 'com.georgicole.thebigeye'
+export const PLAY_PACKAGE = 'com.georgicole.thebigeye.betrayals'
 export const PLAY_TRACK = 'internal'
 const API = 'https://androidpublisher.googleapis.com/androidpublisher/v3'
 const UPLOAD = 'https://androidpublisher.googleapis.com/upload/androidpublisher/v3'
@@ -203,7 +203,18 @@ async function main() {
       )
     return
   }
-  if (process.env.GITHUB_ACTIONS === 'true' && process.env.GITHUB_REF !== 'refs/heads/main')
+  const internalBuild = process.argv.includes('--betrayals-live-internal')
+  const validInternal =
+    internalBuild &&
+    process.env.GITHUB_EVENT_NAME === 'push' &&
+    process.env.GITHUB_REF ===
+      'refs/heads/release/testflight-betrayals-live-vip-20261218-android' &&
+    process.env.ANDROID_DISTRIBUTION === 'internal'
+  if (
+    process.env.GITHUB_ACTIONS === 'true' &&
+    !validInternal &&
+    process.env.GITHUB_REF !== 'refs/heads/main'
+  )
     throw new Error('Automatic Google Play releases are restricted to main.')
   const result = await publishPlayInternal({
     token: process.env.GOOGLE_PLAY_ACCESS_TOKEN,

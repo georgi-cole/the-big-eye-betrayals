@@ -876,3 +876,8 @@ store listings or change configured prices.
   season. The grant belongs to that run and requires no purchase or renewal.
   Players can dismiss the offer and start a standard season. The Great Hall
   opening and first challenge are available in both cases.
+
+- 2026-12-18. Reviewed the Live Chat allowance in internal testing. Five player
+  interactions per game day are included for everyone. The existing permanent
+  VIP purchase provides the higher allowance. The Marketplace uses the same
+  checkout and purchase restoration flows.

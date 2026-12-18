@@ -459,6 +459,13 @@ export function playCastleChoice(run: Run, token: CommandToken, choice: CastleCh
   })
 }
 
+export function completeCastleMomentInLive(run: Run, interactionId: string): Run {
+  const moment = visibleMoment(run)
+  if (!moment || moment.response || interactionId !== moment.day + ':castle:' + moment.scene)
+    return run
+  return remember({ ...run, revision: run.revision + 1 }, moment, { result: 'live' })
+}
+
 /** The other guests use the time even if the player spends it elsewhere. */
 export function closeCastleMoment(run: Run): Run {
   const moment = visibleMoment(run)

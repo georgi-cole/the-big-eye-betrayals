@@ -9,6 +9,8 @@ import { INBOX_RECHARGE_ENERGY, SOCIAL_RECHARGE_ENERGY } from './socialResources
 import { BETRAYALS_SOCIAL_RECHARGE_DAILY_LIMIT } from '../services/ads/adDailyUsage'
 import { castleRoleDescription } from './localization/castleRoleText'
 import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
+import { IS_BETRAYALS_LIVE_HOSTED, IS_BETRAYALS_LIVE_LOCAL } from './qaBuild'
+import { ROUND_TABLE_DISCUSSION_MINUTES } from './run'
 import './betrayalsRules.css'
 
 const chapters = [
@@ -166,6 +168,56 @@ function HandbookSpecials() {
           )}
         </p>
       </section>
+      {(IS_BETRAYALS_LIVE_HOSTED || IS_BETRAYALS_LIVE_LOCAL) && (
+        <section className="betrayals-rules__section">
+          <h4>{t('Live conversations')}</h4>
+          <p>
+            {t(
+              'You get five free Live Chat interactions per castle day. VIP unlocks more within your Power allowance. Fold Live Chat whenever you want to reach your Castle actions.'
+            )}
+          </p>
+          <p>
+            {t(
+              'Choose a guest in Social to see your connection. Use a Castle action or talk to them in real time in your own words. Either can build trust or put a relationship under strain.'
+            )}
+          </p>
+          <p>
+            {t(
+              'In the Inbox, use Open conversation to write your own reply or choose a quick answer. Quick answers use any listed Castle resources and save your Live turns.'
+            )}
+          </p>
+          <p>
+            {t(
+              'Opening a Live conversation moves the invitation to History. Choose a scripted reply from the Inbox to confirm a pact, a vote plan, or what you tell a guest about your Night Shield.'
+            )}
+          </p>
+          <p>
+            {t(
+              'Read the public Round Table discussion and use its reply buttons freely. Send your own message to get Live replies in the same discussion. Address a guest by name to invite them to answer.'
+            )}
+          </p>
+          <p>
+            {t(
+              'Ask who voted for a guest to check the public Round Table record. Secret ballots remain private.'
+            )}
+          </p>
+          <p>
+            {t(
+              'Power shows how much Live conversation is available in the room. More Power unlocks each castle day, with some held for the Round Table, private chats after the vote, and the Conclave. Total Power appears when the season allowance is nearly spent. Public discussion and scripted replies remain available during the debate.'
+            )}
+          </p>
+          <p>
+            {t(
+              'Backing someone or clearing the air can build trust. Personal attacks and disruptive behavior can strain relationships and make guests more willing to vote against you.'
+            )}
+          </p>
+          <p>
+            {t(
+              'Keep Live conversations respectful. The Big Eye gives a warning, then a final warning. A third breach suspends Live Chat. You can still play with Castle actions and quick replies.'
+            )}
+          </p>
+        </section>
+      )}
       <section className="betrayals-rules__section">
         <h4>{t('Alliances and discussion')}</h4>
         <p>
@@ -207,6 +259,12 @@ function HandbookSpecials() {
         <p>
           {t(
             'Everyone hears the Round Table discussion. Arrange witnesses, consult allies and trade Night Shields before the Table opens. You can call a prepared witness during the public discussion.'
+          )}
+        </p>
+        <p>
+          {t(
+            'The Round Table discussion lasts up to {minutes} minutes. Choose Voting to begin sooner. When time runs out, the ballot opens and you choose whom to banish. The votes are revealed before the verdict.',
+            { minutes: ROUND_TABLE_DISCUSSION_MINUTES }
           )}
         </p>
       </section>

@@ -1,4 +1,7 @@
 export const settingsAndStoreBg: Readonly<Record<string, string>> = {
+  'Live Mode (local test)': 'Жив режим (локален тест)',
+  'Chat with AI guests using your connected AI provider.':
+    'Разговаряйте с гостите чрез свързаната услуга за ИИ.',
   'Game controls': 'Управление на играта',
   Music: 'Музика',
   Store: 'Магазин',

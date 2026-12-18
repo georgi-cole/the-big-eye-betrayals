@@ -1,8 +1,20 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
-import { useState } from 'react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { useEffect, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { BetrayalsIncomingInteractions } from './BetrayalsIncomingInteractions'
-import type { IncomingInteraction } from './incoming'
+import {
+  BetrayalsIncomingInteractions,
+  BetrayalsLiveIncomingNotice,
+} from './BetrayalsIncomingInteractions'
+import {
+  getIncomingInteractions,
+  respondToIncomingInteraction,
+  type IncomingAction,
+  type IncomingInteraction,
+} from './incoming'
+import { keepLiveHistory, type BetrayalsLiveRoom } from './betrayalsLiveClient'
+import { BETRAYALS_AI_POOL } from './cast'
+import { restoreRun, saveRun } from './persistence'
+import { commandToken, startRun, type Run } from './run'
 
 const offer: IncomingInteraction = {
   id: 'alliance',
@@ -33,7 +45,366 @@ describe('Betrayals incoming inbox', () => {
     })
   })
 
-  afterEach(() => vi.restoreAllMocks())
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
+
+  const liveRoom = (item: IncomingInteraction): BetrayalsLiveRoom => ({
+    room: 'private',
+    scope: 'private:' + item.speaker.id,
+    locale: 'en',
+    day: 1,
+    seasonId: 'live-incoming-test',
+    speakers: [{ id: item.speaker.id, name: item.speaker.name, context: '' }],
+    context: 'Follow up on the vote.',
+  })
+
+  it('opens the exact Live thread and closes the request without making a formal decision', async () => {
+    const onRespond = vi.fn()
+    const onLiveReply = vi.fn()
+    const fetch = vi.fn(async (_url: string, options?: RequestInit) =>
+      options?.method === 'POST'
+        ? Response.json({
+            lines: [{ speakerId: vote.speaker.id, text: 'I heard what you said.' }],
+            relationship: 'warmer',
+          })
+        : Response.json({ available: true })
+    )
+    vi.stubGlobal('fetch', fetch)
+    render(
+      <BetrayalsIncomingInteractions
+        interactions={[offer, { ...vote, required: true }]}
+        onClose={vi.fn()}
+        onRespond={onRespond}
+        liveRoomFor={liveRoom}
+        onLiveReply={onLiveReply}
+      />
+    )
+    const messages = within(screen.getByRole('region', { name: 'Messages' }))
+    expect(messages.getByRole('button', { name: 'Agree to the plan' })).toBeVisible()
+    expect(messages.getByRole('button', { name: 'Hear them out' })).toBeVisible()
+    expect(messages.getByRole('button', { name: 'Decline' })).toBeVisible()
+    expect(messages.getAllByRole('button')).toHaveLength(4)
+    fireEvent.click(messages.getByRole('button', { name: 'Open conversation' }))
+    expect(onRespond).toHaveBeenCalledExactlyOnceWith(vote.id, 'live-reply')
+    const chat = within(screen.getByRole('region', { name: 'Live conversation' }))
+    expect(chat.getByText(vote.text)).toBeVisible()
+    const input = chat.getByRole('textbox', { name: 'Your message' })
+    fireEvent.change(input, { target: { value: 'What did Opal do?' } })
+    await waitFor(() => expect(chat.getByRole('button', { name: 'Send' })).toBeEnabled())
+    fireEvent.click(chat.getByRole('button', { name: 'Send' }))
+    expect(await chat.findByText('I heard what you said.')).toBeVisible()
+    expect(onLiveReply).toHaveBeenCalledWith(
+      expect.objectContaining({ id: vote.id }),
+      expect.any(String),
+      'warmer'
+    )
+    expect(screen.queryByText('Reply to the request')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Agree to the plan' })).toBeNull()
+  })
+
+  it.each([false, true])(
+    'clears a completed breakfast invitation on returning to Inbox (recovery %s)',
+    async (recover) => {
+      const kai = BETRAYALS_AI_POOL.find(({ id }) => id === 'kai')!
+      const cast = [kai, ...BETRAYALS_AI_POOL.filter(({ id }) => id !== kai.id).slice(0, 23)]
+      const run: Run = {
+        ...startRun(
+          { id: 'human', name: 'Georgi' },
+          cast,
+          { realityMode: 'off' },
+          { id: 'kai-live-breakfast', publicSeed: 12, roleSeed: 22 }
+        ),
+        phase: 'dawn',
+        castleMoments: [{ day: 1, scene: 'fresh-place', contactId: 'kai' }],
+      }
+      const invite = getIncomingInteractions(run).find(({ kind }) => kind === 'castle-moment')!
+      expect(invite.text).toContain('Everyone made it down')
+      let latest = run
+      if (recover)
+        keepLiveHistory(
+          liveRoom(invite),
+          [],
+          [
+            { speakerId: 'kai', text: invite.text },
+            { speakerId: 'player', text: 'Have a seat.' },
+            { speakerId: 'kai', text: 'Thanks for making room.' },
+          ]
+        )
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (_url: string, options?: RequestInit) =>
+          options?.method === 'POST'
+            ? Response.json({ lines: [{ speakerId: 'kai', text: 'Thanks for making room.' }] })
+            : Response.json({ available: true })
+        )
+      )
+      function Inbox() {
+        const [active, setActive] = useState(run)
+        useEffect(() => {
+          latest = active
+        }, [active])
+        function respond(id: string, answer: IncomingAction) {
+          setActive((current) =>
+            respondToIncomingInteraction(current, commandToken(current), id, answer)
+          )
+        }
+        return (
+          <BetrayalsIncomingInteractions
+            interactions={getIncomingInteractions(active).filter(({ id }) => id === invite.id)}
+            onClose={vi.fn()}
+            onRespond={respond}
+            liveRoomFor={liveRoom}
+            onLiveReply={(interaction) => respond(interaction.id, 'live-reply')}
+          />
+        )
+      }
+      render(<Inbox />)
+      if (!recover) {
+        fireEvent.click(screen.getByRole('button', { name: 'Open conversation' }))
+        expect(latest.castleMoments?.[0].response?.result).toBe('live')
+        const chat = within(screen.getByRole('region', { name: 'Live conversation' }))
+        fireEvent.change(chat.getByRole('textbox', { name: 'Your message' }), {
+          target: { value: 'Have a seat.' },
+        })
+        await waitFor(() => expect(chat.getByRole('button', { name: 'Send' })).toBeEnabled())
+        fireEvent.click(chat.getByRole('button', { name: 'Send' }))
+        await chat.findByText('Thanks for making room.')
+        expect(screen.queryByText('Reply to the request')).toBeNull()
+        fireEvent.click(screen.getByRole('button', { name: 'Back to inbox' }))
+      }
+      expect(await screen.findByText('All caught up')).toBeVisible()
+      expect(screen.queryByRole('button', { name: 'Open conversation' })).toBeNull()
+      expect(latest.social).toEqual(run.social)
+      expect(latest.socialWallets).toEqual(run.socialWallets)
+      saveRun(localStorage, 'kai-test', latest)
+      expect(restoreRun(localStorage, 'kai-test')).toMatchObject({
+        status: 'ready',
+        run: { castleMoments: [{ response: { result: 'live' } }] },
+      })
+    }
+  )
+
+  it('files a Live vote-plan reply in History without allowing a second answer', () => {
+    const run: Run = {
+      ...startRun(
+        { id: 'human', name: 'Georgi' },
+        BETRAYALS_AI_POOL,
+        { realityMode: 'tv' },
+        { id: 'live-vote-test', publicSeed: 12, roleSeed: 22 }
+      ),
+      phase: 'social',
+    }
+    const plan = getIncomingInteractions(run).find(({ kind }) => kind === 'vote-plan')
+    if (!plan) throw new Error('Expected a vote-plan invitation')
+    const discussed = respondToIncomingInteraction(run, commandToken(run), plan.id, 'live-reply')
+    expect(discussed.social).toEqual(run.social)
+    expect(
+      respondToIncomingInteraction(discussed, commandToken(discussed), plan.id, 'live-reply')
+    ).toBe(discussed)
+    saveRun(localStorage, 'live-vote-test', discussed)
+    const saved = restoreRun(localStorage, 'live-vote-test')
+    if (saved.status !== 'ready') throw new Error('Expected the vote-plan receipt to restore')
+    const savedPlan = getIncomingInteractions(saved.run).find(({ id }) => id === plan.id)
+    expect(savedPlan).toMatchObject({ response: 'discussed-live' })
+
+    const onRespond = vi.fn()
+    render(
+      <BetrayalsIncomingInteractions
+        interactions={savedPlan ? [savedPlan] : []}
+        onClose={vi.fn()}
+        onRespond={onRespond}
+        liveRoomFor={liveRoom}
+      />
+    )
+    expect(screen.getByText('All caught up')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Open conversation' })).toBeNull()
+    fireEvent.click(screen.getByText(/History/))
+    expect(screen.queryByRole('button', { name: 'Agree to the plan' })).toBeNull()
+    const agreed = respondToIncomingInteraction(
+      saved.run,
+      commandToken(saved.run),
+      plan.id,
+      'engage'
+    )
+    expect(agreed).toBe(saved.run)
+  })
+
+  it('recovers a Night Shield conversation, saves it as answered, and keeps disclosure explicit', () => {
+    const initial = startRun(
+      { id: 'human', name: 'Georgi' },
+      BETRAYALS_AI_POOL,
+      { realityMode: 'off' },
+      { id: 'live-shield-question', publicSeed: 12, roleSeed: 22 }
+    )
+    const run: Run = {
+      ...initial,
+      phase: 'shield-deals',
+      private: { ...initial.private, nightShieldIds: [initial.seats[1].id] },
+    }
+    const question = getIncomingInteractions(run).find(({ kind }) => kind === 'shield-question')
+    if (!question) throw new Error('Expected a Night Shield question')
+    keepLiveHistory(
+      liveRoom(question),
+      [],
+      [
+        { speakerId: question.speaker.id, text: question.text },
+        { speakerId: 'player', text: 'No, do you?' },
+        { speakerId: question.speaker.id, text: 'I do not.' },
+      ]
+    )
+    let updated = run
+    function Inbox() {
+      const [active, setActive] = useState(run)
+      useEffect(() => {
+        updated = active
+      }, [active])
+      return (
+        <BetrayalsIncomingInteractions
+          interactions={getIncomingInteractions(active)}
+          onClose={vi.fn()}
+          onRespond={(id, action) =>
+            setActive((current) =>
+              respondToIncomingInteraction(current, commandToken(current), id, action)
+            )
+          }
+          liveRoomFor={liveRoom}
+        />
+      )
+    }
+    render(<Inbox />)
+    expect(screen.getByText('All caught up')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Open conversation' })).toBeNull()
+    expect(updated.incomingResponses?.[question.id]).toBe('discussed-live')
+    expect(updated.social).toEqual(run.social)
+    saveRun(localStorage, 'live-shield-test', updated)
+    expect(restoreRun(localStorage, 'live-shield-test')).toMatchObject({
+      status: 'ready',
+      run: { incomingResponses: { [question.id]: 'discussed-live' } },
+    })
+
+    fireEvent.click(screen.getByText(/History/))
+    expect(screen.queryByRole('button', { name: 'Say I have none' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Request the shield' })).toBeNull()
+    expect(
+      respondToIncomingInteraction(updated, commandToken(updated), question.id, 'listen')
+    ).toBe(updated)
+  })
+
+  it('shows the same four reply options in the popup when the private room is available', async () => {
+    const actions = { onOpenLive: vi.fn(), onRespond: vi.fn(), onLater: vi.fn() }
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ available: false, reason: 'key-required' }))
+      .mockResolvedValueOnce(Response.json({ available: true }))
+    vi.stubGlobal('fetch', fetch)
+    const { rerender } = render(
+      <BetrayalsLiveIncomingNotice
+        interaction={vote}
+        room={liveRoom(vote)}
+        hasRealityMode
+        {...actions}
+      />
+    )
+    await waitFor(() => expect(fetch).toHaveBeenCalledOnce())
+    expect(screen.queryByRole('button', { name: 'Open conversation' })).toBeNull()
+    rerender(
+      <BetrayalsLiveIncomingNotice
+        interaction={vote}
+        room={{ ...liveRoom(vote), day: 2 }}
+        hasRealityMode
+        {...actions}
+      />
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Open conversation' }))
+    expect(actions.onOpenLive).toHaveBeenCalledOnce()
+    const notice = within(screen.getByRole('region', { name: 'Incoming message' }))
+    const { getByRole, getAllByRole } = notice
+    expect(getAllByRole('button').filter((button) => button.ariaLabel !== 'Later')).toHaveLength(4)
+    fireEvent.click(getByRole('button', { name: 'Hear them out' }))
+    expect(actions.onRespond).toHaveBeenCalledWith('listen')
+    fireEvent.click(getByRole('button', { name: 'Later' }))
+    expect(actions.onLater).toHaveBeenCalledOnce()
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it.each([
+    ['shield', 'Say I have none', 'listen'],
+    ['last-pour', 'Share a drink', 'rapport'],
+    ['courtyard-lap', 'Take a lap together', 'rapport'],
+  ] as const)(
+    'resolves a %s quick reply through the game without a Live request',
+    (scene, label, action) => {
+      const initial = startRun(
+        { id: 'human', name: 'Georgi' },
+        BETRAYALS_AI_POOL,
+        { realityMode: 'off' },
+        { id: 'quick-incoming-' + scene, publicSeed: 12, roleSeed: 22 }
+      )
+      const run: Run = {
+        ...initial,
+        phase: scene === 'shield' ? 'shield-deals' : scene === 'last-pour' ? 'cocktail' : 'social',
+        private: { ...initial.private, nightShieldIds: [initial.seats[1].id] },
+        lastTable:
+          scene === 'last-pour'
+            ? {
+                blind: false,
+                banishedId: initial.seats[3].id,
+                tiedByDraw: false,
+                tally: { [initial.seats[3].id]: 1 },
+              }
+            : undefined,
+        castleMoments:
+          scene === 'shield'
+            ? undefined
+            : [
+                {
+                  day: initial.day,
+                  scene,
+                  contactId: initial.seats[1].id,
+                  subjectId: initial.seats[2].id,
+                },
+              ],
+      }
+      const interaction = getIncomingInteractions(run).find(
+        ({ kind }) => kind === (scene === 'shield' ? 'shield-question' : 'castle-moment')
+      )
+      if (!interaction) throw new Error('Expected the quick reply invitation')
+
+      const fetch = vi.fn()
+      vi.stubGlobal('fetch', fetch)
+      let updated = run
+      const { rerender } = render(
+        <BetrayalsIncomingInteractions
+          interactions={[interaction]}
+          onClose={vi.fn()}
+          onRespond={(id, choice) => {
+            expect(choice).toBe(action)
+            updated = respondToIncomingInteraction(updated, commandToken(updated), id, choice)
+          }}
+          liveRoomFor={liveRoom}
+        />
+      )
+      const card = within(screen.getByRole('listitem'))
+      expect(card.getByRole('button', { name: 'Open conversation' })).toBeVisible()
+      expect(card.getAllByRole('button')).toHaveLength(4)
+      fireEvent.click(card.getByRole('button', { name: new RegExp('^' + label) }))
+      expect(fetch).not.toHaveBeenCalled()
+      const answered = getIncomingInteractions(updated).find(({ id }) => id === interaction.id)
+      expect(answered?.response).toBe(scene === 'shield' ? 'listen' : 'engage')
+      rerender(
+        <BetrayalsIncomingInteractions
+          interactions={answered ? [answered] : []}
+          onClose={vi.fn()}
+          onRespond={vi.fn()}
+          liveRoomFor={liveRoom}
+        />
+      )
+      expect(screen.getByText('All caught up')).toBeVisible()
+    }
+  )
 
   it('shows separate alliance decisions and messages with the original inbox chrome', () => {
     const onMove = vi.fn()

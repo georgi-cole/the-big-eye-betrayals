@@ -1,0 +1,23 @@
+.marketplace-vip-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border: 1px solid #d5965c8a;
+  border-radius: 0.6rem;
+  background: linear-gradient(105deg, #742a3a66, #46202c80);
+  color: #ffdb91;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.marketplace-vip-button > span {
+  font-size: 1.3rem;
+  line-height: 1;
+}
+
+@media (hover: hover) {
+  .marketplace-vip-button:hover {
+    border-color: #d6b27e85;
+  }
+}

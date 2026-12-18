@@ -23,9 +23,18 @@ import { commandToken, startRun } from './run'
 import { resolveEndVote, settleRun } from './settlement'
 import { recordSeasonCheckpoints } from './seasonRewards'
 import { applySocialMove } from './social'
+import { socialWalletFor } from './socialResources'
 import { resolveTable, revealTable } from './table'
 import { preparePaidNightShieldPurchase, recordBetrayalsEconomy } from './economy'
 import type { IntroPortrait } from '../remotion/betrayalsSeasonIntroTiming'
+
+const qaFlags = vi.hoisted(() => ({ liveLocal: false }))
+vi.mock('./qaBuild', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./qaBuild')>()),
+  get IS_BETRAYALS_LIVE_LOCAL() {
+    return qaFlags.liveLocal
+  },
+}))
 
 // The Christmas HomeHub suite covers the seasonal calendar and entry animation.
 vi.mock('./useBetrayalsChristmas', async (importOriginal) => ({
@@ -471,7 +480,61 @@ describe('Betrayals season review', () => {
     })
   })
 
-  afterEach(() => vi.restoreAllMocks())
+  afterEach(() => {
+    qaFlags.liveLocal = false
+    vi.restoreAllMocks()
+  })
+
+  it('keeps the incoming popup open with the saved scripted reply until continued', async () => {
+    qaFlags.liveLocal = true
+    localStorage.setItem('betrayals.preferences.v1', JSON.stringify({ roleCinematics: false }))
+    const fetch = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(Response.json({ available: true }))
+    const initial = startRun(
+      { id: 'human', name: 'Georgi' },
+      BETRAYALS_AI_POOL,
+      { realityMode: 'off' },
+      { id: 'incoming-bread-popup', roleSeed: 32, publicSeed: 12 }
+    )
+    const [, guest, subject] = initial.seats
+    const run = {
+      ...initial,
+      phase: 'after-immunity' as const,
+      castleMoments: [
+        {
+          day: initial.day,
+          scene: 'bread-basket' as const,
+          contactId: guest.id,
+          subjectId: subject.id,
+        },
+      ],
+    }
+    saveRun(localStorage, 'edition-local', run)
+    render(<BetrayalsScreen />)
+
+    const element = await screen.findByRole('region', { name: 'Incoming message' })
+    const popup = within(element)
+    await clickAndSave(popup.getByRole('button', { name: /^Share the bread with/ }))
+    const reply = await popup.findByLabelText('Response')
+    expect(reply).toHaveTextContent(/glad you stopped/)
+    expect(element).toBeVisible()
+    expect(popup.queryByRole('button', { name: /^Share the bread with/ })).toBeNull()
+    const saved = restoreRun(localStorage, 'edition-local')
+    expect(saved).toMatchObject({
+      status: 'ready',
+      run: { castleMoments: [{ response: { choice: 'rapport' } }] },
+    })
+    if (saved.status !== 'ready') throw new Error('Expected the lunch reply to save')
+    expect(socialWalletFor(saved.run, run.humanId).energy).toBe(
+      socialWalletFor(run, run.humanId).energy - 1
+    )
+    const continueButton = popup.getByRole('button', { name: 'Continue' })
+    expect(continueButton).toHaveFocus()
+    fireEvent.click(continueButton)
+    expect(screen.queryByRole('region', { name: 'Incoming message' })).toBeNull()
+    expect(fetch).toHaveBeenCalledOnce()
+  })
 
   it.each([false, true])('gates the Drama Mode switch by ownership (%s)', async (entitled) => {
     commerce.dramaMode = entitled

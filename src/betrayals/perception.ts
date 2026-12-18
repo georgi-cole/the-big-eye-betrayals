@@ -1,7 +1,7 @@
 import { getSocialPersonality } from '../social/socialPersonalityBank.ts'
 import type { Run, SocialEntry, TableArgument } from './run.ts'
 import { castleAlliances, socialEntryVisibleTo } from './allianceRecords.ts'
-import { publicTableMemory } from './tableConsequences.ts'
+import { liveTableBond, publicTableMemory } from './tableConsequences.ts'
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value))
 
@@ -50,15 +50,26 @@ const checkInTrust = [0.12, 0.12, 0.09, 0.06, 0.03]
 export function relationship(entries: readonly SocialEntry[], observerId: string, peerId: string) {
   let connection = 0
   let reliability = 0
+  let liveConnection = 0
+  let publicConnection = 0
   let receivedShield = false
   const checkInsByDay = new Map<string, number>()
   for (const entry of entries) {
+    if (entry.kind === 'live-table') {
+      publicConnection += liveTableBond(entry, observerId, peerId)
+      continue
+    }
     if (!between(entry, observerId, peerId)) continue
     if (entry.kind === 'rapport') {
       const slot = entry.day.toString() + ':' + entry.actorId
       const checkIns = checkInsByDay.get(slot) ?? 0
       connection += checkInTrust[checkIns] ?? 0
       checkInsByDay.set(slot, checkIns + 1)
+    }
+    if (entry.kind === 'live-conversation') {
+      const outcome = entry.liveConnection?.outcome
+      if (outcome === 'warmer') liveConnection += checkInTrust[0]
+      if (outcome === 'strained') liveConnection -= checkInTrust[0]
     }
     if (entry.kind === 'group-chat') connection += 0.08
     if (entry.kind === 'table-pressure' && entry.tablePressure === 'defense') {
@@ -88,12 +99,20 @@ export function relationship(entries: readonly SocialEntry[], observerId: string
     }
   }
   const bond =
-    clamp(connection + (receivedShield ? 0.14 : 0), 0, 0.6) +
+    clamp(connection + Math.max(0, liveConnection) + (receivedShield ? 0.14 : 0), 0, 0.6) +
     (hasAlliance(entries, observerId, peerId) ? 0.24 : 0)
   const suffered = publicTableMemory(entries, peerId, observerId).strain
   const inflicted = publicTableMemory(entries, observerId, peerId).strain
   return {
-    bond: clamp(bond - suffered - inflicted * 0.8, -0.75, 0.84),
+    bond: clamp(
+      bond +
+        clamp(liveConnection, -0.6, 0) +
+        clamp(publicConnection, -0.38, 0.24) -
+        suffered -
+        inflicted * 0.8,
+      -0.75,
+      0.84
+    ),
     reliability: clamp(reliability - suffered * 0.28, -0.53, 0.24),
   }
 }

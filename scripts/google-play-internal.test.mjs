@@ -95,12 +95,12 @@ test('publishes the signed artifact only to internal, commits without cancelling
   try {
     const result = await f.publish()
     assert.deepEqual(result, {
-      packageName: 'com.georgicole.thebigeye',
+      packageName: 'com.georgicole.thebigeye.betrayals',
       track: 'internal',
       versionCode: '20',
       alreadyReleased: false,
     })
-    assert.equal(PLAY_PACKAGE, 'com.georgicole.thebigeye')
+    assert.equal(PLAY_PACKAGE, 'com.georgicole.thebigeye.betrayals')
     assert.equal(PLAY_TRACK, 'internal')
     assert.equal(
       f.calls.filter(

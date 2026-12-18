@@ -37,6 +37,8 @@ const actionEconomy: Record<
     resourceAction: { id: 'proposeAlliance', kind: 'intel_spend' },
     cost: { energy: 2, influence: 0, info: 0 },
   },
+  'live-conversation': freeConversation,
+  'live-table': freeConversation,
   'end-pact': { cost: { energy: 0, influence: 0, info: 0 } },
   'vote-plan': {
     resourceAction: { id: 'rally_votes_against', kind: 'political_spend' },
