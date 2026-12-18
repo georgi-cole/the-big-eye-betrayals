@@ -42,6 +42,7 @@ export const BETRAYALS_PRODUCTS: readonly BetrayalsProduct[] = [
       'Reality Mode: full guest profiles and advanced social actions',
       'Drama Mode: Castle Roles and private role reveals',
       'Every premium challenge version',
+      'More Live Chat interactions each castle day',
       'The full current changing-room collection',
       'No automatic advertising breaks',
     ],

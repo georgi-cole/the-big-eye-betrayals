@@ -17,6 +17,8 @@ export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
     'Следете публичния разговор на Кръглата маса и използвайте бутоните за отговор. Напишете свое съобщение, за да получите отговори на живо в същия разговор. Обърнете се към гост по име, за да му дадете думата.',
   'Ask who voted for a guest to check the public Round Table record. Secret ballots remain private.':
     'Попитайте кой е гласувал за даден гост, за да проверите публичния запис от Кръглата маса. Тайните гласове остават скрити.',
+  'You get five free Live Chat interactions per castle day. VIP unlocks more within your Power allowance. Fold Live Chat whenever you want to reach your Castle actions.':
+    'Имаш пет безплатни разговора на живо за всеки ден в замъка. С VIP получаваш още според наличната Сила. Свий чата по всяко време, за да стигнеш до действията в замъка.',
   'Live conversations': 'Разговори на живо',
   'Choose a guest in Social to see your connection, use Castle actions, or write your own message. Free-text replies are generated online. Keep your messages in character.':
     'Избери гост в „Общуване“, за да видиш отношенията ви, да предприемеш действие или да напишеш свое съобщение. Отговорите на свободен текст се генерират онлайн. Пиши от името на своя герой.',

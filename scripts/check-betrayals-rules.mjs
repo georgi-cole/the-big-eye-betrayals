@@ -10,6 +10,7 @@ const rulesSources = [
   'supabase/migrations/20261217152408_betrayals_live_allowance.sql',
   'supabase/migrations/20261217164345_betrayals_opening_power.sql',
   'supabase/migrations/20261218200000_live_chat_safety.sql',
+  'supabase/migrations/20261218204000_live_chat_vip.sql',
   'src/betrayals/BetrayalsLiveChat.tsx',
   'src/betrayals/BetrayalsConclave.tsx',
   'src/betrayals/BetrayalsSocialPanel.tsx',

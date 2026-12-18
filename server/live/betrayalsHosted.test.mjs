@@ -56,7 +56,7 @@ function setup({
         safety.push(body)
         return Response.json(decideSafety(body))
       }
-      assert.equal(url, `${backend}/rest/v1/rpc/betrayals_live_allowance`)
+      assert.equal(url, `${backend}/rest/v1/rpc/betrayals_live_vip_allowance`)
       rpc.push(body)
       return Response.json(body.p_request ? allowance : { kind: 'status', usage })
     },

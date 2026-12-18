@@ -1,3 +1,4 @@
+import type { LiveVipPurchaseProof } from './commerce/purchaseService'
 import { liveBallotContext, type LiveBallotMemory } from './betrayalsLiveBallots'
 import { getBackendConfig } from '../services/backend/config'
 import { authenticatedBackend } from '../services/backend/supabaseTransport'
@@ -52,7 +53,7 @@ export type BetrayalsLiveUsage = {
   seasonLeft: number
   seasonLimit: number
   initiativeAvailable: boolean
-  reason?: 'season' | 'day' | 'pace' | 'room-reserve' | 'rate' | 'capacity'
+  reason?: 'season' | 'day' | 'pace' | 'room-reserve' | 'rate' | 'capacity' | 'vip'
   retryAfterMs?: number
 }
 
@@ -78,6 +79,15 @@ async function liveFetch(path: string, options: RequestInit) {
   headers.set('apikey', config.key)
   headers.set('Authorization', `Bearer ${token}`)
   return fetch(`${config.url}/functions/v1/betrayals-live${path}`, { ...options, headers })
+}
+
+export function verifyBetrayalsLiveVip(proof: LiveVipPurchaseProof, signal: AbortSignal) {
+  return liveFetch('/vip', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(proof),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+  })
 }
 
 export function mixTableLines(
@@ -272,7 +282,8 @@ function liveUsage(raw: unknown): BetrayalsLiveUsage | undefined {
     seasonLimit,
     initiativeAvailable,
     reason:
-      reason && ['season', 'day', 'pace', 'room-reserve', 'rate', 'capacity'].includes(reason)
+      reason &&
+      ['season', 'day', 'pace', 'room-reserve', 'rate', 'capacity', 'vip'].includes(reason)
         ? reason
         : undefined,
     retryAfterMs:

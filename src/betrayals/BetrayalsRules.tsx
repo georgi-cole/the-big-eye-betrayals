@@ -173,6 +173,11 @@ function HandbookSpecials() {
           <h4>{t('Live conversations')}</h4>
           <p>
             {t(
+              'You get five free Live Chat interactions per castle day. VIP unlocks more within your Power allowance. Fold Live Chat whenever you want to reach your Castle actions.'
+            )}
+          </p>
+          <p>
+            {t(
               'Choose a guest in Social to see your connection. Use a Castle action or talk to them in real time in your own words. Either can build trust or put a relationship under strain.'
             )}
           </p>

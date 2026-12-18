@@ -85,6 +85,24 @@ describe('Betrayals Live chat', () => {
     fireEvent.click(button)
   }
 
+  it('keeps chat folded after a season revision while preserving the draft', async () => {
+    const { rerender } = render(<BetrayalsLiveChat room={privateRoom} />)
+    await readyToChat()
+    fireEvent.change(screen.getByRole('textbox', { name: 'Your message' }), {
+      target: { value: 'Could we talk after dinner?' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Fold Live Chat' }))
+    rerender(<BetrayalsLiveChat room={{ ...privateRoom, revision: 1 }} />)
+    const expand = screen.getByRole('button', { name: 'Expand Live Chat' })
+    expect(expand).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('textbox', { name: 'Your message' })).toBeNull()
+    fireEvent.click(expand)
+    await readyToChat()
+    expect(screen.getByRole('textbox', { name: 'Your message' })).toHaveValue(
+      'Could we talk after dinner?'
+    )
+  })
+
   it('shows both warnings and switches to Castle actions with appeal instructions on suspension', async () => {
     post
       .mockResolvedValueOnce(json({ error: 'live-chat-warning' }, 422))

@@ -25,7 +25,8 @@ Object.assign(process.env, {
   VITE_PLAYER_ACCOUNTS_ENABLED: 'false',
   VITE_PLAYER_SIGN_IN_ENABLED: 'true',
   VITE_BETRAYALS_LIVE_HOSTED: String(
-    platform === 'ios' && process.env.BETRAYALS_TESTFLIGHT_LIVE === 'true'
+    (platform === 'ios' && process.env.BETRAYALS_TESTFLIGHT_LIVE === 'true') ||
+      (platform === 'android' && process.env.BETRAYALS_LIVE_INTERNAL_ANDROID === 'true')
   ),
 })
 

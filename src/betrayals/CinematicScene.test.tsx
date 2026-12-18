@@ -341,12 +341,12 @@ describe('Betrayals cinematic scenes', () => {
     }
     const { rerender } = render(<ConclaveDiscussion {...props} line={line} />)
     expect(screen.getByRole('region', { name: 'Live conversation' })).toBeVisible()
-    fireEvent.click(await screen.findByRole('button', { name: 'Castle discussion' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Fold Live Chat' }))
     expect(screen.getByText(line.argument)).toBeVisible()
-    fireEvent.click(screen.getByRole('button', { name: 'Live discussion' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Expand Live Chat' }))
     fireEvent.click(screen.getByRole('button', { name: 'Open ballot' }))
-    expect(props.onSkip).toHaveBeenCalledOnce()
-    expect(props.onAdvance).not.toHaveBeenCalled()
+    expect(props.onAdvance).toHaveBeenCalledOnce()
+    expect(props.onSkip).not.toHaveBeenCalled()
 
     rerender(<ConclaveDiscussion {...props} step={1} />)
     expect(screen.queryByRole('region', { name: 'Live conversation' })).not.toBeInTheDocument()

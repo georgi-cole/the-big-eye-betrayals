@@ -2,7 +2,7 @@ name: Build Betrayals for TestFlight or App Store
 
 on:
   push:
-    branches: [main]
+    branches: [main, release/testflight-betrayals-live-vip-20261218]
   workflow_dispatch:
     inputs:
       distribution:
@@ -30,7 +30,7 @@ concurrency:
 
 jobs:
   quality:
-    if: github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && inputs.distribution == 'internal-qa' && startsWith(github.ref, 'refs/heads/release/testflight-'))
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/testflight-betrayals-live-vip-20261218' || (github.event_name == 'workflow_dispatch' && inputs.distribution == 'internal-qa' && startsWith(github.ref, 'refs/heads/release/testflight-'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -98,7 +98,7 @@ jobs:
         if: env.BETRAYALS_APP_STORE != 'true'
         env:
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.BETRAYALS_SUPABASE_PUBLISHABLE_KEY }}
-          BETRAYALS_TESTFLIGHT_LIVE: ${{ github.event_name == 'workflow_dispatch' && inputs.live_chat }}
+          BETRAYALS_TESTFLIGHT_LIVE: ${{ github.ref == 'refs/heads/release/testflight-betrayals-live-vip-20261218' || (github.event_name == 'workflow_dispatch' && inputs.live_chat) }}
         run: |
           node scripts/build-betrayals-store-test.mjs ios
           npx cap sync ios

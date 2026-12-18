@@ -6,12 +6,12 @@ import {
   parseBetrayalsUsageQuery,
 } from './protocol.mjs'
 
-const nativeOrigin = 'capacitor://localhost'
+const nativeOrigins = new Set(['capacitor://localhost', 'https://localhost'])
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 
-async function readTurn(request) {
+async function readBody(request, limit = maxRequestBytes) {
   if (
-    Number(request.headers.get('content-length')) > maxRequestBytes ||
+    Number(request.headers.get('content-length')) > limit ||
     request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !==
       'application/json' ||
     !request.body
@@ -25,13 +25,13 @@ async function readTurn(request) {
   try {
     for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
       bytes += chunk.value.byteLength
-      if (bytes > maxRequestBytes) {
+      if (bytes > limit) {
         await reader.cancel()
         return null
       }
       body += decoder.decode(chunk.value, { stream: true })
     }
-    return parseBetrayalsDialogueRequest(JSON.parse(body + decoder.decode()))
+    return JSON.parse(body + decoder.decode())
   } catch {
     return null
   } finally {
@@ -44,6 +44,7 @@ export function createBetrayalsLiveHandler({
   publishableKey,
   serviceKey,
   geminiKey,
+  verifyVip,
   fetchBackend = fetch,
   fetchProvider = fetch,
 }) {
@@ -77,7 +78,7 @@ export function createBetrayalsLiveHandler({
   }
 
   function checkAllowance(player, scope, requestId) {
-    return rpc('betrayals_live_allowance', {
+    return rpc('betrayals_live_vip_allowance', {
       p_player: player,
       p_season: scope.seasonId,
       p_day: scope.day,
@@ -94,27 +95,43 @@ export function createBetrayalsLiveHandler({
       'cache-control': 'no-store',
       'x-content-type-options': 'nosniff',
       vary: 'Origin',
-      ...(origin === nativeOrigin && {
-        'access-control-allow-origin': nativeOrigin,
+      ...(nativeOrigins.has(origin) && {
+        'access-control-allow-origin': origin,
         'access-control-allow-headers': 'authorization, apikey, content-type',
         'access-control-allow-methods': 'GET, POST, OPTIONS',
       }),
     }
     const json = (body, status = 200) => Response.json(body, { status, headers })
-    if (origin && origin !== nativeOrigin) return json({ error: 'invalid' }, 403)
+    if (origin && !nativeOrigins.has(origin)) return json({ error: 'invalid' }, 403)
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers })
 
     const { pathname, searchParams } = new URL(request.url)
     const status = request.method === 'GET' && pathname.endsWith('/betrayals-live/status')
     const chat = request.method === 'POST' && pathname.endsWith('/betrayals-live/chat')
     const screenOnly = request.method === 'POST' && pathname.endsWith('/betrayals-live/screen')
-    if (!status && !chat && !screenOnly) return json({ error: 'invalid' }, 404)
+    const vipSync = request.method === 'POST' && pathname.endsWith('/betrayals-live/vip')
+    if (!status && !chat && !screenOnly && !vipSync) return json({ error: 'invalid' }, 404)
     if (!ready) return status ? json({ available: false }) : json({ error: 'unavailable' }, 503)
 
     try {
       const player = await getPlayer(request.headers.get('authorization'))
       if (!player) return json({ error: 'unavailable' }, 401)
-      const scope = status ? parseBetrayalsUsageQuery(searchParams) : await readTurn(request)
+      if (vipSync) {
+        if ((await rpc('live_chat_has_vip', { p_player: player })) === true)
+          return json({ active: true })
+        const body = await readBody(request, 24_000)
+        const purchaseHash = body ? await verifyVip?.(player, body) : null
+        const active =
+          purchaseHash &&
+          (await rpc('live_chat_record_vip', {
+            p_player: player,
+            p_purchase_hash: purchaseHash,
+          })) === true
+        return json({ active: !!active }, active ? 200 : 403)
+      }
+      const scope = status
+        ? parseBetrayalsUsageQuery(searchParams)
+        : parseBetrayalsDialogueRequest(await readBody(request))
       if (!scope) return json({ error: 'invalid' }, 400)
       const safety = await rpc(
         'live_chat_moderate',

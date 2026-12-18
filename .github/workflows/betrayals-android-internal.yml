@@ -1,0 +1,99 @@
+name: Betrayals Live Chat for Google Play Internal Testing
+
+on:
+  push:
+    branches: [release/testflight-betrayals-live-vip-20261218]
+    paths:
+      - .github/workflows/betrayals-android-internal.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: betrayals-play-internal
+  cancel-in-progress: false
+
+jobs:
+  internal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      ANDROID_DISTRIBUTION: internal
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+      - run: npm ci
+      - name: Configure Android VIP verification
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          LIVE_VIP_GOOGLE_PLAY_KEY: ${{ secrets.LIVE_VIP_GOOGLE_PLAY_KEY || secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+        run: node scripts/configure-live-vip-verifier.mjs
+      - name: Build and synchronize the internal app
+        env:
+          BETRAYALS_LIVE_INTERNAL_ANDROID: 'true'
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.BETRAYALS_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          echo "ANDROID_VERSION_CODE=$(date +%s)" >> "$GITHUB_ENV"
+          node scripts/build-betrayals-store-test.mjs android
+          npx cap sync android
+      - name: Restore and verify the existing upload key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_UPLOAD_CERTIFICATE_SHA1: ${{ vars.BETRAYALS_ANDROID_UPLOAD_CERTIFICATE_SHA1 }}
+        run: |
+          test -n "$ANDROID_KEYSTORE_BASE64"
+          umask 077
+          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/betrayals-upload.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
+          if [[ -n "$ANDROID_UPLOAD_CERTIFICATE_SHA1" ]]; then
+            node scripts/verify-android-upload-certificate.mjs
+          fi
+          echo "ANDROID_KEYSTORE_PATH=$ANDROID_KEYSTORE_PATH" >> "$GITHUB_ENV"
+      - name: Sign the internal bundle
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew bundleRelease --no-daemon
+          jarsigner -verify app/build/outputs/bundle/release/app-release.aab | grep -q 'jar verified'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: betrayals-internal-${{ env.ANDROID_VERSION_CODE }}
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+      - name: Check Google Play publisher configuration
+        id: play_connection
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+        run: node scripts/publish-google-play-internal.mjs --check-connection
+      - name: Authenticate for Google Play Internal Testing
+        id: play_auth
+        if: steps.play_connection.outputs.configured == 'true'
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
+        with:
+          credentials_json: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          service_account: ${{ steps.play_connection.outputs.service_account }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          create_credentials_file: false
+          export_environment_variables: false
+      - name: Publish and verify the Betrayals internal release
+        env:
+          GOOGLE_PLAY_ACCESS_TOKEN: ${{ steps.play_auth.outputs.access_token }}
+        run: node scripts/publish-google-play-internal.mjs --betrayals-live-internal
+      - name: Remove the temporary upload key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/betrayals-upload.jks"

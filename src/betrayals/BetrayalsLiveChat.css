@@ -365,3 +365,39 @@
     animation: none;
   }
 }
+
+.betrayals-live-chat__fold-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.4rem;
+}
+
+.betrayals-live-chat__fold {
+  display: grid;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  place-items: center;
+  padding: 0;
+  border: 1px solid rgba(212, 185, 140, 0.3);
+  border-radius: 0.65rem;
+  background: rgba(28, 20, 33, 0.7);
+  color: #f0dcad;
+}
+
+.betrayals-live-chat__fold span {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-inline-end: 2px solid currentColor;
+  border-block-end: 2px solid currentColor;
+  transform: translateY(0.1rem) rotate(225deg);
+}
+
+.betrayals-live-chat__fold[aria-expanded='false'] span {
+  transform: translateY(-0.1rem) rotate(45deg);
+}
+
+.betrayals-live-chat__log[hidden],
+.betrayals-live-chat__footer[hidden] {
+  display: none;
+}

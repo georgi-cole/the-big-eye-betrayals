@@ -1,3 +1,4 @@
+import LiveVipGate from '../vip/LiveVipGate'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { answerLiveBallotQuestion } from './betrayalsLiveBallots'
 import { explicitLiveReaction } from './betrayalsLiveReactions'
@@ -14,6 +15,7 @@ import {
   prepareBetrayalsLiveTurn,
   readLiveHistory,
   sendBetrayalsLiveTurn,
+  verifyBetrayalsLiveVip,
   type BetrayalsLiveRoom,
   type BetrayalsLiveLine,
   type BetrayalsLiveStatus,
@@ -46,6 +48,9 @@ const copy = {
     unreachable: 'The gateway couldn’t verify access to this Gemini model.',
     invalidKey: 'Enter a valid Gemini API key.',
     chat: 'Live conversation',
+    vip: 'You used your five free Live Chat interactions for this castle day. VIP unlocks more.',
+    fold: 'Fold Live Chat',
+    expand: 'Expand Live Chat',
     message: 'Your message',
     placeholder: 'Write a message…',
     send: 'Send',
@@ -83,6 +88,9 @@ const copy = {
     unreachable: 'Локалният сървър не можа да потвърди достъпа до този модел на Gemini.',
     invalidKey: 'Въведете валиден API ключ за Gemini.',
     chat: 'Разговор на живо',
+    vip: 'Използва петте си безплатни разговора за този ден в замъка. За още е нужен VIP.',
+    fold: 'Свий чата',
+    expand: 'Разгъни чата',
     message: 'Твоето съобщение',
     placeholder: 'Напиши съобщение…',
     send: 'Изпрати',
@@ -120,6 +128,9 @@ const copy = {
     unreachable: 'La passerelle n’a pas pu vérifier l’accès à ce modèle Gemini.',
     invalidKey: 'Saisissez une clé API Gemini valide.',
     chat: 'Conversation en direct',
+    vip: 'Vous avez utilisé vos cinq interactions gratuites pour cette journée au château. Le VIP permet de continuer.',
+    fold: 'Replier le chat en direct',
+    expand: 'Déplier le chat en direct',
     message: 'Votre message',
     placeholder: 'Écrivez un message…',
     send: 'Envoyer',
@@ -236,6 +247,7 @@ export function BetrayalsLiveChat({
   publicDiscussion?: PublicDiscussion
 }) {
   const [drafts, setDrafts] = useState<Record<string, string>>({})
+  const [folded, setFolded] = useState(false)
   const thread = liveThreadKey(room)
   // An old request can never arrive in a different room, day or audience.
   return (
@@ -246,6 +258,8 @@ export function BetrayalsLiveChat({
       onReply={onReply}
       publicDiscussion={publicDiscussion}
       draft={drafts[thread] ?? ''}
+      folded={folded}
+      onToggleFold={() => setFolded((previous) => !previous)}
       onDraftChange={(value) => setDrafts((previous) => ({ ...previous, [thread]: value }))}
     />
   )
@@ -257,6 +271,8 @@ function LiveThread({
   onReply,
   publicDiscussion,
   draft,
+  folded,
+  onToggleFold,
   onDraftChange,
 }: {
   room: BetrayalsLiveRoom
@@ -264,6 +280,8 @@ function LiveThread({
   onReply?: LiveReply
   publicDiscussion?: PublicDiscussion
   draft: string
+  folded: boolean
+  onToggleFold: () => void
   onDraftChange: (value: string) => void
 }) {
   const ui = copy[room.locale]
@@ -271,6 +289,7 @@ function LiveThread({
   const inputId = useId()
   const statusId = useId()
   const settingsId = useId()
+  const chatBodyId = useId()
   const log = useRef<HTMLDivElement>(null)
   const pendingRequest = useRef<AbortController | null>(null)
   const previousAttempt = useRef<PendingAttempt | null>(null)
@@ -480,6 +499,7 @@ function LiveThread({
     season: ui.seasonLimit,
     rate: ui.rate,
     capacity: ui.limit,
+    vip: ui.vip,
   }
   const fallbackAvailable =
     connection === 'offline' ||
@@ -512,6 +532,27 @@ function LiveThread({
       }
       aria-label={ui.chat}
     >
+      <div className="betrayals-live-chat__fold-row">
+        <button
+          type="button"
+          className="betrayals-live-chat__fold"
+          aria-label={folded ? ui.expand : ui.fold}
+          aria-expanded={!folded}
+          aria-controls={chatBodyId}
+          onClick={onToggleFold}
+        >
+          <span aria-hidden="true" />
+        </button>
+        {folded && fallback && (
+          <button
+            type="button"
+            className="betrayals-live-chat__secondary"
+            onClick={fallback.onOpen}
+          >
+            {fallback.label}
+          </button>
+        )}
+      </div>
       {publicDiscussion ? (
         publicDiscussion.renderTranscript({
           rows: mixTableLines(
@@ -524,6 +565,7 @@ function LiveThread({
       ) : !privateRoom || hasTranscript ? (
         <div
           className="betrayals-live-chat__log"
+          hidden={folded}
           role="log"
           aria-label={ui.chat}
           ref={log}
@@ -578,7 +620,7 @@ function LiveThread({
           )}
         </div>
       ) : null}
-      <footer className="betrayals-live-chat__footer">
+      <footer id={chatBodyId} className="betrayals-live-chat__footer" hidden={folded}>
         {status && (
           <p
             className="betrayals-live-chat__status"
@@ -588,6 +630,17 @@ function LiveThread({
             {showSafetyHost && <strong>{safety.host} </strong>}
             {status}
           </p>
+        )}
+        {usage?.reason === 'vip' && (
+          <LiveVipGate
+            locale={room.locale}
+            href="#/store/vip"
+            sync={verifyBetrayalsLiveVip}
+            onVerified={() => {
+              setNotice(null)
+              setCheckCount((previous) => previous + 1)
+            }}
+          />
         )}
         {usage?.powerLimit !== undefined && (
           <PowerMeter label={ui.power} remaining={usage.turnsLeft} total={usage.powerLimit} />
