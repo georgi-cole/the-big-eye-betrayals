@@ -6,7 +6,7 @@
   "supabase/migrations/20261217164345_betrayals_opening_power.sql": "52283a448c70562d469a233b4a8bd1f15e84fda9d4f669cd928d62ba31784eb2",
   "supabase/migrations/20261218200000_live_chat_safety.sql": "2f5c425320bed3dcbdb20d24beb0cf578ea30c5ebb14ce0f0704c2d4418823b0",
   "supabase/migrations/20261218204000_live_chat_vip.sql": "8b3909d9f8d118c5aa70d00b7d97b81062d1827b8a128d0357e54f4d928320ca",
-  "src/betrayals/BetrayalsLiveChat.tsx": "358a3b0d6f8dfce00780d855b37fec892d68df5b9ad6546ff133126e16280ec7",
+  "src/betrayals/BetrayalsLiveChat.tsx": "188d593dfbb24f7d951e33aa5ac9f418cea84f56ada888d6af33b0b1e101b9e2",
   "src/betrayals/BetrayalsConclave.tsx": "f7fc0cfd58658dde05ec56aa55fd7fbaa7a5d6497dec86cc6d09c74b6304a807",
   "src/betrayals/BetrayalsSocialPanel.tsx": "de546040db60faf76a8bdbc56f160bef38ca23bccd84a7fe2104d79fff1392d4",
   "src/betrayals/BetrayalsIncomingInteractions.tsx": "7fc18c5b7f4f79cc19e51a999504cc1828c00502c237ddbe77560613c993f2b6",

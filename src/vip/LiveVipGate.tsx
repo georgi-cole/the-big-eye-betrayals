@@ -1,31 +1,41 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { useSyncExternalStore } from 'react'
+import { useEffect, useEffectEvent, useId, useRef, useState, useSyncExternalStore } from 'react'
+import StoreProductIcon from '../components/StoreProductModal/StoreProductIcon'
 import {
   getBetrayalsCommerceSnapshot,
-  subscribeBetrayalsCommerce,
   getLiveVipPurchaseProof,
+  subscribeBetrayalsCommerce,
   type LiveVipPurchaseProof,
 } from '../betrayals/commerce/purchaseService'
 import './LiveVipGate.css'
+import './marketplaceVipButton.css'
 
 const copy = {
   en: {
-    store: 'View VIP',
-    verify: 'Verify VIP',
-    checking: 'Checking VIP…',
-    missing: 'VIP couldn’t be verified. Restore purchases in the Marketplace and try again.',
+    title: 'Live Chat pauses here',
+    detail: 'Your free Live Chats return next castle day.',
+    store: 'Explore VIP',
+    verify: 'Already VIP?',
+    retry: 'Check again',
+    checking: 'Checking your VIP…',
+    missing: 'Restore purchases in the Marketplace, then check again.',
   },
   bg: {
-    store: 'Виж VIP',
-    verify: 'Провери VIP',
-    checking: 'Проверяваме VIP…',
-    missing: 'Не успяхме да потвърдим VIP. Възстанови покупките в магазина и опитай отново.',
+    title: 'Чатът на живо е в пауза',
+    detail: 'Безплатният ти чат на живо се връща на следващия ден в замъка.',
+    store: 'Разгледай VIP',
+    verify: 'Вече имаш VIP?',
+    retry: 'Провери отново',
+    checking: 'Проверяваме твоя VIP…',
+    missing: 'Възстанови покупките в магазина и провери отново.',
   },
   fr: {
-    store: 'Voir le VIP',
-    verify: 'Vérifier le VIP',
-    checking: 'Vérification du VIP…',
-    missing: 'VIP introuvable. Restaurez vos achats dans la boutique, puis réessayez.',
+    title: 'Pause du chat en direct',
+    detail: 'Le chat en direct gratuit reprend le prochain jour au château.',
+    store: 'Découvrir le VIP',
+    verify: 'Déjà VIP ?',
+    retry: 'Vérifier à nouveau',
+    checking: 'Vérification de votre accès VIP…',
+    missing: 'Restaurez vos achats dans la boutique, puis vérifiez à nouveau.',
   },
 }
 
@@ -41,6 +51,7 @@ export default function LiveVipGate({
   onVerified: () => void
 }) {
   const ui = copy[locale]
+  const titleId = useId()
   const { vip: ownsVip } = useSyncExternalStore(
     subscribeBetrayalsCommerce,
     getBetrayalsCommerceSnapshot
@@ -77,14 +88,37 @@ export default function LiveVipGate({
   }, [ownsVip])
 
   return (
-    <div className="live-vip-gate">
-      <div>
-        {!ownsVip && <a href={href}>{ui.store}</a>}
-        <button type="button" onClick={() => void verify()} disabled={state === 'checking'}>
-          {state === 'checking' ? ui.checking : ui.verify}
+    <section className="live-vip-gate" aria-labelledby={titleId}>
+      <div className="live-vip-gate__intro" role="status">
+        <span className="live-vip-gate__seal" aria-hidden="true">
+          <StoreProductIcon name="vip" />
+        </span>
+        <div>
+          <h4 id={titleId}>{ui.title}</h4>
+          <p>{ui.detail}</p>
+        </div>
+      </div>
+      <div className="live-vip-gate__actions">
+        {(!ownsVip || state === 'failed') && (
+          <a className="marketplace-vip-button live-vip-gate__offer" href={href}>
+            {ui.store} <span aria-hidden="true">›</span>
+          </a>
+        )}
+        <button
+          type="button"
+          className="live-vip-gate__restore"
+          onClick={() => void verify()}
+          disabled={state === 'checking'}
+          aria-busy={state === 'checking'}
+        >
+          {state === 'checking' ? ui.checking : state === 'failed' ? ui.retry : ui.verify}
         </button>
       </div>
-      {state === 'failed' && <p role="status">{ui.missing}</p>}
-    </div>
+      {state === 'failed' && (
+        <p className="live-vip-gate__notice" role="status">
+          {ui.missing}
+        </p>
+      )}
+    </section>
   )
 }

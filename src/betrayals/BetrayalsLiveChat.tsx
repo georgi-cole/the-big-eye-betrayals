@@ -48,7 +48,6 @@ const copy = {
     unreachable: 'The gateway couldn’t verify access to this Gemini model.',
     invalidKey: 'Enter a valid Gemini API key.',
     chat: 'Live conversation',
-    vip: 'You used your five free Live Chat interactions for this castle day. VIP unlocks more.',
     fold: 'Fold Live Chat',
     expand: 'Expand Live Chat',
     message: 'Your message',
@@ -88,7 +87,6 @@ const copy = {
     unreachable: 'Локалният сървър не можа да потвърди достъпа до този модел на Gemini.',
     invalidKey: 'Въведете валиден API ключ за Gemini.',
     chat: 'Разговор на живо',
-    vip: 'Използва петте си безплатни разговора за този ден в замъка. За още е нужен VIP.',
     fold: 'Свий чата',
     expand: 'Разгъни чата',
     message: 'Твоето съобщение',
@@ -128,7 +126,6 @@ const copy = {
     unreachable: 'La passerelle n’a pas pu vérifier l’accès à ce modèle Gemini.',
     invalidKey: 'Saisissez une clé API Gemini valide.',
     chat: 'Conversation en direct',
-    vip: 'Vous avez utilisé vos cinq interactions gratuites pour cette journée au château. Le VIP permet de continuer.',
     fold: 'Replier le chat en direct',
     expand: 'Déplier le chat en direct',
     message: 'Votre message',
@@ -492,6 +489,7 @@ function LiveThread({
   }
   const privateRoom = room.room === 'private'
   const canConnect = connection === 'key-required' || connection === 'ready'
+  const vipRequired = connection === 'ready' && usage?.reason === 'vip'
   const allowanceCopy = {
     day: ui.pace,
     pace: ui.pace,
@@ -499,7 +497,6 @@ function LiveThread({
     season: ui.seasonLimit,
     rate: ui.rate,
     capacity: ui.limit,
-    vip: ui.vip,
   }
   const fallbackAvailable =
     connection === 'offline' ||
@@ -514,14 +511,15 @@ function LiveThread({
     (connectionError && connectionCopy[connectionError]) ||
     (pending && !table && (privateRoom ? ui.waitingPrivate : ui.waiting)) ||
     statusCopy[connection] ||
-    (usage?.reason && allowanceCopy[usage.reason]) ||
+    (usage?.reason && usage.reason !== 'vip' && allowanceCopy[usage.reason]) ||
     (notice && (notice === 'unavailable' ? ui.offline : { ...ui, ...safety }[notice]))
   const showSafetyHost =
     connection === 'live-chat-revoked' ||
     notice === 'live-chat-warning' ||
     notice === 'live-chat-final-warning'
   const showConnectionControl = !IS_BETRAYALS_LIVE_HOSTED || connection === 'offline'
-  const showCount = draft.length >= liveMessageLimit - 40
+  const showCount = !vipRequired && draft.length >= liveMessageLimit - 40
+  const showListen = !vipRequired && canListen
 
   return (
     <section
@@ -631,17 +629,6 @@ function LiveThread({
             {status}
           </p>
         )}
-        {usage?.reason === 'vip' && (
-          <LiveVipGate
-            locale={room.locale}
-            href="#/store/vip"
-            sync={verifyBetrayalsLiveVip}
-            onVerified={() => {
-              setNotice(null)
-              setCheckCount((previous) => previous + 1)
-            }}
-          />
-        )}
         {usage?.powerLimit !== undefined && (
           <PowerMeter label={ui.power} remaining={usage.turnsLeft} total={usage.powerLimit} />
         )}
@@ -700,90 +687,102 @@ function LiveThread({
             )}
           </section>
         )}
-        <form
-          className="betrayals-live-chat__composer"
-          onSubmit={(event) => {
-            event.preventDefault()
-            void send()
-          }}
-        >
-          <label className="betrayals-live-chat__label" htmlFor={inputId}>
-            {ui.message}
-          </label>
-          <div className="betrayals-live-chat__compose-line">
-            <textarea
-              id={inputId}
-              rows={1}
-              maxLength={liveMessageLimit}
-              aria-describedby={status ? statusId : undefined}
-              placeholder={publicDiscussion ? ui.atTable : ui.placeholder}
-              disabled={!ready}
-              value={draft}
-              onChange={(event) => onDraftChange(event.currentTarget.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-                  event.preventDefault()
-                  void send()
-                }
-              }}
-            />
-            <button
-              type="submit"
-              className="betrayals-live-chat__send"
-              disabled={!ready || !draft.trim()}
-              aria-busy={pending}
-            >
-              {ui.send}
-            </button>
-          </div>
-          {(showConnectionControl || fallbackAvailable || canListen || showCount) && (
-            <div className="betrayals-live-chat__toolbar">
-              {showConnectionControl && (
-                <button
-                  type="button"
-                  className="betrayals-live-chat__secondary betrayals-live-chat__connection"
-                  aria-expanded={IS_BETRAYALS_LIVE_HOSTED ? undefined : settingsOpen}
-                  aria-controls={settingsOpen ? settingsId : undefined}
-                  onClick={() => {
-                    if (IS_BETRAYALS_LIVE_HOSTED) {
-                      setConnection('checking')
-                      setCheckCount((previous) => previous + 1)
-                    } else {
-                      setSettingsOpen(!settingsOpen)
-                    }
-                  }}
-                >
-                  {IS_BETRAYALS_LIVE_HOSTED ? ui.check : ui.settings}
-                </button>
-              )}
-              {fallbackAvailable && fallback && (
-                <button
-                  type="button"
-                  className="betrayals-live-chat__secondary"
-                  onClick={fallback.onOpen}
-                >
-                  {fallback.label}
-                </button>
-              )}
-              {canListen && (
-                <button
-                  type="button"
-                  className="betrayals-live-chat__secondary"
-                  disabled={!ready || !canInitiate}
-                  title={canInitiate ? undefined : ui.initiativeLimit}
-                  onClick={() => void send(true)}
-                >
-                  {ui.hear}
-                </button>
-              )}
-              {showCount && (
-                <span className="betrayals-live-chat__count">
-                  {draft.length}/{liveMessageLimit}
-                </span>
-              )}
+        {vipRequired ? (
+          <LiveVipGate
+            locale={room.locale}
+            href="#/store/vip"
+            sync={verifyBetrayalsLiveVip}
+            onVerified={() => {
+              setNotice(null)
+              setCheckCount((previous) => previous + 1)
+            }}
+          />
+        ) : (
+          <form
+            className="betrayals-live-chat__composer"
+            onSubmit={(event) => {
+              event.preventDefault()
+              void send()
+            }}
+          >
+            <label className="betrayals-live-chat__label" htmlFor={inputId}>
+              {ui.message}
+            </label>
+            <div className="betrayals-live-chat__compose-line">
+              <textarea
+                id={inputId}
+                rows={1}
+                maxLength={liveMessageLimit}
+                aria-describedby={status ? statusId : undefined}
+                placeholder={publicDiscussion ? ui.atTable : ui.placeholder}
+                disabled={!ready}
+                value={draft}
+                onChange={(event) => onDraftChange(event.currentTarget.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+                    event.preventDefault()
+                    void send()
+                  }
+                }}
+              />
+              <button
+                type="submit"
+                className="betrayals-live-chat__send"
+                disabled={!ready || !draft.trim()}
+                aria-busy={pending}
+              >
+                {ui.send}
+              </button>
             </div>
-          )}
-        </form>
+          </form>
+        )}
+        {(showConnectionControl || fallbackAvailable || showListen || showCount) && (
+          <div className="betrayals-live-chat__toolbar">
+            {showConnectionControl && (
+              <button
+                type="button"
+                className="betrayals-live-chat__secondary betrayals-live-chat__connection"
+                aria-expanded={IS_BETRAYALS_LIVE_HOSTED ? undefined : settingsOpen}
+                aria-controls={settingsOpen ? settingsId : undefined}
+                onClick={() => {
+                  if (IS_BETRAYALS_LIVE_HOSTED) {
+                    setConnection('checking')
+                    setCheckCount((previous) => previous + 1)
+                  } else {
+                    setSettingsOpen(!settingsOpen)
+                  }
+                }}
+              >
+                {IS_BETRAYALS_LIVE_HOSTED ? ui.check : ui.settings}
+              </button>
+            )}
+            {fallbackAvailable && fallback && (
+              <button
+                type="button"
+                className="betrayals-live-chat__secondary"
+                onClick={fallback.onOpen}
+              >
+                {fallback.label}
+              </button>
+            )}
+            {showListen && (
+              <button
+                type="button"
+                className="betrayals-live-chat__secondary"
+                disabled={!ready || !canInitiate}
+                title={canInitiate ? undefined : ui.initiativeLimit}
+                onClick={() => void send(true)}
+              >
+                {ui.hear}
+              </button>
+            )}
+            {showCount && (
+              <span className="betrayals-live-chat__count">
+                {draft.length}/{liveMessageLimit}
+              </span>
+            )}
+          </div>
+        )}
       </footer>
     </section>
   )

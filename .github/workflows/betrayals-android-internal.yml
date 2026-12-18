@@ -3,8 +3,6 @@ name: Betrayals Live Chat for Google Play Internal Testing
 on:
   push:
     branches: [release/testflight-betrayals-live-vip-20261218-android]
-    paths:
-      - .github/workflows/betrayals-android-internal.yml
 
 permissions:
   contents: read

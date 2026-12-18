@@ -103,6 +103,42 @@ describe('Betrayals Live chat', () => {
     )
   })
 
+  it('uses a single VIP offer and keeps Castle actions available after the free chats', async () => {
+    post.mockImplementationOnce(async () => {
+      vi.mocked(fetch).mockResolvedValueOnce(
+        json({
+          available: true,
+          usage: {
+            turnsLeft: 0,
+            powerLimit: 5,
+            seasonLeft: 99,
+            seasonLimit: 120,
+            initiativeAvailable: false,
+            reason: 'vip',
+          },
+        })
+      )
+      return json({ lines: [{ speakerId: 'kian', text: 'Meet me after dinner.' }] })
+    })
+    render(
+      <BetrayalsLiveChat
+        room={privateRoom}
+        fallback={{ label: 'Castle actions', onOpen: vi.fn() }}
+      />
+    )
+    await readyToChat()
+    await send('Could we talk after dinner?')
+    const gate = await screen.findByRole('region', { name: 'Live Chat pauses here' })
+    expect(screen.getByText('Meet me after dinner.')).toBeVisible()
+    expect(within(gate).getByRole('link', { name: 'Explore VIP' })).toHaveAttribute(
+      'href',
+      '#/store/vip'
+    )
+    expect(within(gate).getByRole('button', { name: 'Already VIP?' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Castle actions' })).toBeEnabled()
+    expect(screen.queryByRole('textbox', { name: 'Your message' })).not.toBeInTheDocument()
+  })
+
   it('shows both warnings and switches to Castle actions with appeal instructions on suspension', async () => {
     post
       .mockResolvedValueOnce(json({ error: 'live-chat-warning' }, 422))

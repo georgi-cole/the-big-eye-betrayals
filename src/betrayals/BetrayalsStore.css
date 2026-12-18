@@ -282,23 +282,10 @@
   line-height: 1.5;
 }
 .betrayals-market__explore {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   grid-column: 1 / -1;
   min-height: 2.75rem;
   padding: 0.5rem 0.75rem;
-  border: 1px solid #d5965c8a;
-  border-radius: 0.6rem;
-  background: linear-gradient(105deg, #742a3a66, #46202c80);
-  color: #ffdb91;
-  font: inherit;
   font-size: 0.8rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-.betrayals-market__explore > span {
-  font-size: 1.3rem;
 }
 .betrayals-market__destinations {
   display: grid;
@@ -788,8 +775,7 @@
   .betrayals-market__wallet-entry:hover,
   .betrayals-market__destination:hover,
   .betrayals-market__looks:hover,
-  .betrayals-market__balance-link:hover,
-  .betrayals-market__explore:hover {
+  .betrayals-market__balance-link:hover {
     border-color: #d6b27e85;
   }
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Capacitor } from '@capacitor/core'
 import StoreProductIcon from '../components/StoreProductModal/StoreProductIcon'
+import '../vip/marketplaceVipButton.css'
 import { formatEyeoleans } from '../economy/eyeoleans'
 import type { EyeoleanTransaction } from '../store/profilesSlice'
 import {
@@ -334,7 +335,7 @@ export default function BetrayalsStore({
             </div>
             <button
               type="button"
-              className="betrayals-market__explore"
+              className="marketplace-vip-button betrayals-market__explore"
               onClick={() => openSection('vip')}
             >
               {commerce.vip ? t('View VIP benefits') : t('Explore VIP')}{' '}
