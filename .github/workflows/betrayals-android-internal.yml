@@ -19,6 +19,7 @@ jobs:
     timeout-minutes: 50
     env:
       ANDROID_DISTRIBUTION: internal
+      ANDROID_UPLOAD_CERTIFICATE_SHA1: ${{ vars.BETRAYALS_ANDROID_UPLOAD_CERTIFICATE_SHA1 || '46:9A:46:43:D9:AD:ED:45:69:B6:41:81:26:66:DF:C7:94:4D:AA:4F' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -29,6 +30,26 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Restore and verify the existing upload key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing Betrayals Android signing secret: $name."
+              exit 1
+            fi
+          done
+          umask 077
+          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/betrayals-upload.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
+          keytool -J-Duser.language=en -list -v -keystore "$ANDROID_KEYSTORE_PATH" \
+            -storepass:env ANDROID_KEYSTORE_PASSWORD -alias "$ANDROID_KEY_ALIAS" \
+            > "$RUNNER_TEMP/betrayals-upload-certificate.txt"
+          node scripts/verify-android-upload-certificate.mjs "$RUNNER_TEMP/betrayals-upload-certificate.txt"
+          echo "ANDROID_KEYSTORE_PATH=$ANDROID_KEYSTORE_PATH" >> "$GITHUB_ENV"
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
@@ -46,21 +67,6 @@ jobs:
           echo "ANDROID_VERSION_CODE=$(date +%s)" >> "$GITHUB_ENV"
           node scripts/build-betrayals-store-test.mjs android
           npx cap sync android
-      - name: Restore and verify the existing upload key
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_UPLOAD_CERTIFICATE_SHA1: ${{ vars.BETRAYALS_ANDROID_UPLOAD_CERTIFICATE_SHA1 }}
-        run: |
-          test -n "$ANDROID_KEYSTORE_BASE64"
-          umask 077
-          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/betrayals-upload.jks"
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
-          if [[ -n "$ANDROID_UPLOAD_CERTIFICATE_SHA1" ]]; then
-            node scripts/verify-android-upload-certificate.mjs
-          fi
-          echo "ANDROID_KEYSTORE_PATH=$ANDROID_KEYSTORE_PATH" >> "$GITHUB_ENV"
       - name: Sign the internal bundle
         working-directory: android
         env:
@@ -70,7 +76,13 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew bundleRelease --no-daemon
-          jarsigner -verify app/build/outputs/bundle/release/app-release.aab | grep -q 'jar verified'
+      - name: Verify the signed bundle
+        run: |
+          bundle=android/app/build/outputs/bundle/release/app-release.aab
+          jarsigner -J-Duser.language=en -verify "$bundle" > "$RUNNER_TEMP/betrayals-bundle-signature.txt"
+          grep -q 'jar verified' "$RUNNER_TEMP/betrayals-bundle-signature.txt"
+          keytool -J-Duser.language=en -printcert -jarfile "$bundle" > "$RUNNER_TEMP/betrayals-bundle-certificate.txt"
+          node scripts/verify-android-upload-certificate.mjs "$RUNNER_TEMP/betrayals-bundle-certificate.txt"
       - uses: actions/upload-artifact@v4
         with:
           name: betrayals-internal-${{ env.ANDROID_VERSION_CODE }}
