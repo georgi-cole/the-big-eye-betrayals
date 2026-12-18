@@ -6,8 +6,10 @@ const reviewFile = new URL('src/betrayals/rules-review.json', repo)
 const rulesSources = [
   'server/live/betrayalsLedger.mjs',
   'supabase/functions/betrayals-live/dialogue.mjs',
+  'supabase/functions/betrayals-live/liveChatSafety.mjs',
   'supabase/migrations/20261217152408_betrayals_live_allowance.sql',
   'supabase/migrations/20261217164345_betrayals_opening_power.sql',
+  'supabase/migrations/20261218200000_live_chat_safety.sql',
   'src/betrayals/BetrayalsLiveChat.tsx',
   'src/betrayals/BetrayalsConclave.tsx',
   'src/betrayals/BetrayalsSocialPanel.tsx',

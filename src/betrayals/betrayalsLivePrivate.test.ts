@@ -91,14 +91,20 @@ describe('Betrayals Live private rooms', () => {
       recordBetrayalsLiveConnection(active, commandToken(active), guest, requestId, outcome)
 
     const warm = update(initial, 'reply-one', 'warmer')
-    expect(bond(warm)).toBeCloseTo(0.06)
+    const scripted = relationship(
+      [{ ...warm.social.at(-1)!, kind: 'rapport', liveConnection: undefined }],
+      initial.humanId,
+      guest
+    )
+    expect(bond(warm)).toBeCloseTo(scripted.bond)
+    expect(bond(update(initial, 'hostile-reply', 'strained'))).toBeCloseTo(-scripted.bond)
     expect(update(warm, 'reply-one', 'warmer')).toBe(warm)
     expect(update(warm, 'reply-two', 'unchanged')).toBe(warm)
     expect(
       recordBetrayalsLiveConnection(warm, commandToken(initial), guest, 'stale-reply', 'strained')
     ).toBe(warm)
     const mixed = update(warm, 'reply-two', 'strained')
-    expect(bond(mixed)).toBeCloseTo(-0.02)
+    expect(bond(mixed)).toBeCloseTo(0)
     expect(update(mixed, 'reply-three', 'warmer')).toBe(mixed)
     expect(mixed.socialWallets).toEqual(initial.socialWallets)
 
@@ -111,6 +117,6 @@ describe('Betrayals Live private rooms', () => {
     const restored = restoreRun(storage, 'profile')
     expect(restored.status).toBe('ready')
     if (restored.status !== 'ready') throw new Error('Expected the Live save to restore')
-    expect(bond(restored.run)).toBeCloseTo(-0.02)
+    expect(bond(restored.run)).toBeCloseTo(0)
   })
 })

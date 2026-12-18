@@ -68,8 +68,8 @@ export function relationship(entries: readonly SocialEntry[], observerId: string
     }
     if (entry.kind === 'live-conversation') {
       const outcome = entry.liveConnection?.outcome
-      if (outcome === 'warmer') liveConnection += 0.06
-      if (outcome === 'strained') liveConnection -= 0.08
+      if (outcome === 'warmer') liveConnection += checkInTrust[0]
+      if (outcome === 'strained') liveConnection -= checkInTrust[0]
     }
     if (entry.kind === 'group-chat') connection += 0.08
     if (entry.kind === 'table-pressure' && entry.tablePressure === 'defense') {
@@ -99,14 +99,14 @@ export function relationship(entries: readonly SocialEntry[], observerId: string
     }
   }
   const bond =
-    clamp(connection + (receivedShield ? 0.14 : 0), 0, 0.6) +
+    clamp(connection + Math.max(0, liveConnection) + (receivedShield ? 0.14 : 0), 0, 0.6) +
     (hasAlliance(entries, observerId, peerId) ? 0.24 : 0)
   const suffered = publicTableMemory(entries, peerId, observerId).strain
   const inflicted = publicTableMemory(entries, observerId, peerId).strain
   return {
     bond: clamp(
       bond +
-        clamp(liveConnection, -0.24, 0.24) +
+        clamp(liveConnection, -0.6, 0) +
         clamp(publicConnection, -0.38, 0.24) -
         suffered -
         inflicted * 0.8,

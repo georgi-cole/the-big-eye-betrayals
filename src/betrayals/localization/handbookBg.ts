@@ -1,6 +1,10 @@
 import { BETRAYALS_RESOURCE_HELP } from '../socialResourcePresentation'
 
 export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
+  'Choose a guest in Social to see your connection. Use a Castle action or talk to them in real time in your own words. Either can build trust or put a relationship under strain.':
+    'Избери гост в „Общуване“, за да видиш отношенията ви. Използвай действие в замъка или говори с госта в реално време със свои думи. И двата начина могат да укрепят доверието или да обтегнат отношенията ви.',
+  'Keep Live conversations respectful. The Big Eye gives a warning, then a final warning. A third breach suspends Live Chat. You can still play with Castle actions and quick replies.':
+    'Пази добрия тон в разговорите на живо. Голямото око дава предупреждение, а след това и последно предупреждение. При трето нарушение достъпът до чата на живо се спира. Можеш да продължиш с действията в замъка и бързите отговори.',
   'Backing someone or clearing the air can build trust. Personal attacks and disruptive behavior can strain relationships and make guests more willing to vote against you.':
     'Подкрепата или изглаждането на спор могат да изградят доверие. Личните нападки и преченето на разговора могат да обтегнат отношенията и да склонят гостите да гласуват срещу вас.',
   'The Round Table discussion lasts up to {minutes} minutes. Choose Voting to begin sooner. When time runs out, the ballot opens and you choose whom to banish. The votes are revealed before the verdict.':

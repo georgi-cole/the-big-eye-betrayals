@@ -85,6 +85,25 @@ describe('Betrayals Live chat', () => {
     fireEvent.click(button)
   }
 
+  it('shows both warnings and switches to Castle actions with appeal instructions on suspension', async () => {
+    post
+      .mockResolvedValueOnce(json({ error: 'live-chat-warning' }, 422))
+      .mockResolvedValueOnce(json({ error: 'live-chat-final-warning' }, 422))
+      .mockResolvedValueOnce(json({ error: 'live-chat-revoked' }, 403))
+    const onOpen = vi.fn()
+    render(<BetrayalsLiveChat room={privateRoom} fallback={{ label: 'Castle actions', onOpen }} />)
+    await readyToChat()
+    await send('First message')
+    expect(await screen.findByRole('alert')).toHaveTextContent('The Big Eye Keep it respectful')
+    await send('Another message')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Final warning')
+    await send('Third message')
+    expect(await screen.findByRole('alert')).toHaveTextContent('support@kolequant.xyz')
+    expect(screen.getByRole('textbox', { name: 'Your message' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Castle actions' }))
+    expect(onOpen).toHaveBeenCalledOnce()
+  })
+
   it('depletes Power on a Live reply and reveals Total Power below one tenth', async () => {
     const usage = {
       turnsLeft: 10,

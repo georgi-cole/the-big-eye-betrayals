@@ -36,7 +36,8 @@ export type BetrayalsLiveRoom = {
 
 type StoredLine = BetrayalsLiveLine & { day: number }
 
-type LiveFailure = 'limit' | 'unavailable' | 'busy' | 'invalid'
+export type LiveSafetyNotice = 'live-chat-warning' | 'live-chat-final-warning' | 'live-chat-revoked'
+type LiveFailure = 'limit' | 'unavailable' | 'busy' | 'invalid' | LiveSafetyNotice
 type LiveResult =
   | {
       lines: BetrayalsLiveLine[]
@@ -224,7 +225,12 @@ export function forgetBetrayalsLiveHistorySince(seasonId: string, day: number) {
   )
 }
 
-export type BetrayalsLiveStatus = 'ready' | 'offline' | 'key-required' | 'ledger-unavailable'
+export type BetrayalsLiveStatus =
+  | 'ready'
+  | 'offline'
+  | 'key-required'
+  | 'ledger-unavailable'
+  | 'live-chat-revoked'
 export type GeminiConnectionError =
   | 'invalid'
   | 'key-rejected'
@@ -303,7 +309,11 @@ export async function getBetrayalsLiveStatus(
     if (!response.ok) return { connection: 'offline' }
     const status: { available?: unknown; reason?: unknown; usage?: unknown } = await response.json()
     if (status?.available === true) return { connection: 'ready', usage: liveUsage(status.usage) }
-    if (status?.reason === 'key-required' || status?.reason === 'ledger-unavailable') {
+    if (
+      status?.reason === 'key-required' ||
+      status?.reason === 'ledger-unavailable' ||
+      status?.reason === 'live-chat-revoked'
+    ) {
       return { connection: status.reason }
     }
     return { connection: 'offline' }
@@ -432,15 +442,17 @@ export function prepareBetrayalsLiveTurn(
 export async function sendBetrayalsLiveTurn(
   turn: ReturnType<typeof prepareBetrayalsLiveTurn>,
   requestId: string,
-  signal: AbortSignal
+  signal: AbortSignal,
+  ballotReply?: BetrayalsLiveLine
 ): Promise<LiveResult> {
+  if (ballotReply && !IS_BETRAYALS_LIVE_HOSTED) return { lines: [ballotReply] }
   const request = new AbortController()
   const abort = () => request.abort(signal.reason)
   signal.addEventListener('abort', abort, { once: true })
   if (signal.aborted) abort()
   const timeout = setTimeout(() => request.abort(), IS_BETRAYALS_LIVE_HOSTED ? 20_000 : 15_000)
   try {
-    const response = await liveFetch('/chat', {
+    const response = await liveFetch(ballotReply ? '/screen' : '/chat', {
       method: 'POST',
       cache: 'no-store',
       headers: { 'Content-Type': 'application/json' },
@@ -450,6 +462,7 @@ export async function sendBetrayalsLiveTurn(
     const body: {
       lines?: unknown
       error?: unknown
+      cleared?: unknown
       usage?: unknown
       relationship?: unknown
       tableReaction?: { tone?: unknown; targetId?: unknown }
@@ -461,11 +474,16 @@ export async function sendBetrayalsLiveTurn(
         case 'unavailable':
         case 'busy':
         case 'invalid':
+        case 'live-chat-warning':
+        case 'live-chat-final-warning':
+        case 'live-chat-revoked':
           return { error: body.error }
         default:
           return { error: 'unavailable', uncertain: true }
       }
     }
+    if (ballotReply)
+      return body.cleared === true ? { lines: [ballotReply] } : { error: 'unavailable' }
     const lines = body?.lines
     if (
       !Array.isArray(lines) ||

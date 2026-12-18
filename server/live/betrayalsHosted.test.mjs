@@ -30,8 +30,13 @@ function request(path, { method = 'GET', authorization = token, body, from = ori
   })
 }
 
-function setup({ geminiKey = 'gemini-fixture', allowance = { kind: 'admitted' } } = {}) {
+function setup({
+  geminiKey = 'gemini-fixture',
+  allowance = { kind: 'admitted' },
+  decideSafety = () => 0,
+} = {}) {
   const rpc = []
+  const safety = []
   const provider = []
   const handler = createBetrayalsLiveHandler({
     url: backend,
@@ -45,9 +50,13 @@ function setup({ geminiKey = 'gemini-fixture', allowance = { kind: 'admitted' } 
           ? Response.json({ role: 'authenticated', id: player })
           : Response.json({}, { status: 401 })
       }
-      assert.equal(url, `${backend}/rest/v1/rpc/betrayals_live_allowance`)
       assert.equal(init.headers.apikey, 'sb_secret_test')
       const body = JSON.parse(init.body)
+      if (url === `${backend}/rest/v1/rpc/live_chat_moderate`) {
+        safety.push(body)
+        return Response.json(decideSafety(body))
+      }
+      assert.equal(url, `${backend}/rest/v1/rpc/betrayals_live_allowance`)
       rpc.push(body)
       return Response.json(body.p_request ? allowance : { kind: 'status', usage })
     },
@@ -73,8 +82,48 @@ function setup({ geminiKey = 'gemini-fixture', allowance = { kind: 'admitted' } 
       })
     },
   })
-  return { handler, rpc, provider }
+  return { handler, rpc, provider, safety }
 }
+
+test('screening can clear a ballot lookup without spending Power or calling Gemini', async () => {
+  const { handler, safety, rpc, provider } = setup()
+  const response = await handler(request('/screen', { method: 'POST', body: turn }))
+  assert.deepEqual(await response.json(), { cleared: true })
+  assert.equal(safety.length, 1)
+  assert.match(safety[0].p_message, /^[0-9a-f]{64}$/)
+  assert.equal(safety[0].p_violation, false)
+  assert.equal(rpc.length, 0)
+  assert.equal(provider.length, 0)
+})
+
+test('strikes prevent provider and ledger usage in both free-text paths and suspend across rooms', async () => {
+  let strikes = 0
+  const { handler, rpc, provider } = setup({
+    decideSafety: (params) => {
+      if (strikes === 3) return 3
+      if (params.p_violation) return ++strikes
+      return 0
+    },
+  })
+  for (const [index, error] of [
+    'live-chat-warning',
+    'live-chat-final-warning',
+    'live-chat-revoked',
+  ].entries()) {
+    const response = await handler(
+      request(index === 0 ? '/screen' : '/chat', {
+        method: 'POST',
+        body: { ...turn, requestId: `strike-${index}`, message: 'Send me nudes.' },
+      })
+    )
+    assert.deepEqual(await response.json(), { error })
+  }
+  const otherRoom = { ...scope, seasonId: 'other-season', room: 'table' }
+  const status = await handler(request('/status?' + new URLSearchParams(otherRoom)))
+  assert.deepEqual(await status.json(), { available: false, reason: 'live-chat-revoked' })
+  assert.equal(rpc.length, 0)
+  assert.equal(provider.length, 0)
+})
 
 test('the hosted app uses authenticated status and native CORS without spending a turn', async () => {
   const { handler, rpc, provider } = setup()

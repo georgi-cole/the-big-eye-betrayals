@@ -173,7 +173,7 @@ function HandbookSpecials() {
           <h4>{t('Live conversations')}</h4>
           <p>
             {t(
-              'Choose a guest in Social to see your connection, use Castle actions, or write your own message. Free-text replies are generated online. Keep your messages in character.'
+              'Choose a guest in Social to see your connection. Use a Castle action or talk to them in real time in your own words. Either can build trust or put a relationship under strain.'
             )}
           </p>
           <p>
@@ -204,6 +204,11 @@ function HandbookSpecials() {
           <p>
             {t(
               'Backing someone or clearing the air can build trust. Personal attacks and disruptive behavior can strain relationships and make guests more willing to vote against you.'
+            )}
+          </p>
+          <p>
+            {t(
+              'Keep Live conversations respectful. The Big Eye gives a warning, then a final warning. A third breach suspends Live Chat. You can still play with Castle actions and quick replies.'
             )}
           </p>
         </section>

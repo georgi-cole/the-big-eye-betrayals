@@ -19,6 +19,7 @@ import {
   type BetrayalsLiveStatus,
   type BetrayalsLiveUsage,
   type GeminiConnectionError,
+  type LiveSafetyNotice,
   type PublicDiscussionLine,
 } from './betrayalsLiveClient'
 import type { LiveConnectionOutcome, LiveTableReaction } from './run'
@@ -138,7 +139,37 @@ const copy = {
   },
 } as const
 
-type Notice = 'limit' | 'unavailable' | 'busy' | 'invalid'
+const safetyCopy = {
+  en: {
+    host: 'The Big Eye',
+    'live-chat-warning':
+      'Keep it respectful. Swearing, offensive messages and spam are against the castle rules. Edit your message to continue.',
+    'live-chat-final-warning':
+      'Final warning. The next breach of the castle rules will remove your access to Live Chat.',
+    'live-chat-revoked':
+      'Your Live Chat access has been suspended. You can continue with scripted actions. If you think this was a mistake, send a screenshot of the chat to support@kolequant.xyz.',
+  },
+  bg: {
+    host: 'Голямото око',
+    'live-chat-warning':
+      'Пази добрия тон. Обиди, неуместни съобщения и спам не са позволени. Промени съобщението си.',
+    'live-chat-final-warning':
+      'Последно предупреждение. При следващо нарушение ще загубиш достъп до чата на живо.',
+    'live-chat-revoked':
+      'Достъпът ти до чата на живо е спрян. Можеш да продължиш с готовите действия. Ако смяташ, че има грешка, изпрати снимка на чата на support@kolequant.xyz.',
+  },
+  fr: {
+    host: 'The Big Eye',
+    'live-chat-warning':
+      'Restez respectueux. Les jurons, les messages offensants et le spam enfreignent les règles du château. Modifiez votre message pour continuer.',
+    'live-chat-final-warning':
+      'Dernier avertissement. La prochaine infraction aux règles du château vous fera perdre l’accès au chat en direct.',
+    'live-chat-revoked':
+      'Votre accès au chat en direct est suspendu. Vous pouvez continuer avec les actions proposées. Si vous pensez qu’il s’agit d’une erreur, envoyez une capture du chat à support@kolequant.xyz.',
+  },
+} as const
+
+type Notice = 'limit' | 'unavailable' | 'busy' | 'invalid' | LiveSafetyNotice
 
 function PowerMeter({
   label,
@@ -236,6 +267,7 @@ function LiveThread({
   onDraftChange: (value: string) => void
 }) {
   const ui = copy[room.locale]
+  const safety = safetyCopy[room.locale]
   const inputId = useId()
   const statusId = useId()
   const settingsId = useId()
@@ -370,14 +402,12 @@ function LiveThread({
       !initiative && speakerId
         ? answerLiveBallotQuestion(room, history, message, speakerId)
         : undefined
-    const result =
-      ballotAnswer && speakerId
-        ? {
-            lines: [{ speakerId, text: ballotAnswer, fromBallot: true as const }],
-            relationship: undefined,
-            tableReaction: undefined,
-          }
-        : await sendBetrayalsLiveTurn(turn, attempt.id, controller.signal)
+    const result = await sendBetrayalsLiveTurn(
+      turn,
+      attempt.id,
+      controller.signal,
+      ballotAnswer && speakerId ? { speakerId, text: ballotAnswer, fromBallot: true } : undefined
+    )
     if (controller.signal.aborted) return
     pendingRequest.current = null
     setPending(false)
@@ -387,6 +417,7 @@ function LiveThread({
       if (!result.uncertain && result.error !== 'busy') previousAttempt.current = null
       if (result.usage) setUsage(result.usage)
       setNotice(result.error === 'limit' && result.usage ? null : result.error)
+      if (result.error === 'live-chat-revoked') setConnection('live-chat-revoked')
       if (result.error === 'unavailable') setCheckCount((previous) => previous + 1)
       return
     }
@@ -435,6 +466,7 @@ function LiveThread({
   const statusCopy = {
     'key-required': IS_BETRAYALS_LIVE_HOSTED ? ui.offline : ui.required,
     'ledger-unavailable': ui.ledger,
+    'live-chat-revoked': safety['live-chat-revoked'],
     checking: ui.checking,
     offline: ui.offline,
     ready: '',
@@ -453,6 +485,7 @@ function LiveThread({
     connection === 'offline' ||
     connection === 'key-required' ||
     connection === 'ledger-unavailable' ||
+    connection === 'live-chat-revoked' ||
     Boolean(usage?.reason) ||
     notice === 'limit' ||
     notice === 'unavailable'
@@ -462,7 +495,11 @@ function LiveThread({
     (pending && !table && (privateRoom ? ui.waitingPrivate : ui.waiting)) ||
     statusCopy[connection] ||
     (usage?.reason && allowanceCopy[usage.reason]) ||
-    (notice && (notice === 'unavailable' ? ui.offline : ui[notice]))
+    (notice && (notice === 'unavailable' ? ui.offline : { ...ui, ...safety }[notice]))
+  const showSafetyHost =
+    connection === 'live-chat-revoked' ||
+    notice === 'live-chat-warning' ||
+    notice === 'live-chat-final-warning'
   const showConnectionControl = !IS_BETRAYALS_LIVE_HOSTED || connection === 'offline'
   const showCount = draft.length >= liveMessageLimit - 40
 
@@ -543,7 +580,12 @@ function LiveThread({
       ) : null}
       <footer className="betrayals-live-chat__footer">
         {status && (
-          <p className="betrayals-live-chat__status" id={statusId} role="status">
+          <p
+            className="betrayals-live-chat__status"
+            id={statusId}
+            role={showSafetyHost ? 'alert' : 'status'}
+          >
+            {showSafetyHost && <strong>{safety.host} </strong>}
             {status}
           </p>
         )}

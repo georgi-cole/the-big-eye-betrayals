@@ -1,4 +1,5 @@
 import { generateBetrayalsDialogue } from './dialogue.mjs'
+import { liveChatSafetyParams } from './liveChatSafety.mjs'
 import {
   maxRequestBytes,
   parseBetrayalsDialogueRequest,
@@ -60,27 +61,31 @@ export function createBetrayalsLiveHandler({
     return role === 'authenticated' && typeof id === 'string' && uuid.test(id) ? id : null
   }
 
-  async function checkAllowance(player, scope, requestId) {
-    const response = await fetchBackend(`${url}/rest/v1/rpc/betrayals_live_allowance`, {
+  async function rpc(name, body) {
+    const response = await fetchBackend(`${url}/rest/v1/rpc/${name}`, {
       method: 'POST',
       headers: {
         apikey: serviceKey,
         ...(serviceKey.startsWith('eyJ') && { Authorization: `Bearer ${serviceKey}` }),
         'content-type': 'application/json',
       },
-      body: JSON.stringify({
-        p_player: player,
-        p_season: scope.seasonId,
-        p_day: scope.day,
-        p_room: scope.room,
-        p_after_vote: scope.afterVote ?? false,
-        p_initiative: scope.initiative ?? false,
-        p_request: requestId ?? null,
-      }),
+      body: JSON.stringify(body),
       redirect: 'error',
       signal: AbortSignal.timeout(3500),
     })
     return response.ok ? response.json() : null
+  }
+
+  function checkAllowance(player, scope, requestId) {
+    return rpc('betrayals_live_allowance', {
+      p_player: player,
+      p_season: scope.seasonId,
+      p_day: scope.day,
+      p_room: scope.room,
+      p_after_vote: scope.afterVote ?? false,
+      p_initiative: scope.initiative ?? false,
+      p_request: requestId ?? null,
+    })
   }
 
   return async (request) => {
@@ -102,7 +107,8 @@ export function createBetrayalsLiveHandler({
     const { pathname, searchParams } = new URL(request.url)
     const status = request.method === 'GET' && pathname.endsWith('/betrayals-live/status')
     const chat = request.method === 'POST' && pathname.endsWith('/betrayals-live/chat')
-    if (!status && !chat) return json({ error: 'invalid' }, 404)
+    const screenOnly = request.method === 'POST' && pathname.endsWith('/betrayals-live/screen')
+    if (!status && !chat && !screenOnly) return json({ error: 'invalid' }, 404)
     if (!ready) return status ? json({ available: false }) : json({ error: 'unavailable' }, 503)
 
     try {
@@ -110,6 +116,29 @@ export function createBetrayalsLiveHandler({
       if (!player) return json({ error: 'unavailable' }, 401)
       const scope = status ? parseBetrayalsUsageQuery(searchParams) : await readTurn(request)
       if (!scope) return json({ error: 'invalid' }, 400)
+      const safety = await rpc(
+        'live_chat_moderate',
+        await liveChatSafetyParams(
+          player,
+          status || scope.initiative
+            ? undefined
+            : {
+                seasonId: scope.seasonId,
+                requestId: scope.requestId,
+                text: scope.message,
+                conversation: scope.room === 'private' ? scope.speakers[0].id : scope.room,
+              }
+        )
+      )
+      if (safety === 3)
+        return status
+          ? json({ available: false, reason: 'live-chat-revoked' })
+          : json({ error: 'live-chat-revoked' }, 403)
+      if (safety === 1) return json({ error: 'live-chat-warning' }, 422)
+      if (safety === 2) return json({ error: 'live-chat-final-warning' }, 422)
+      if (safety === 4) return json({ error: 'invalid' }, 409)
+      if (safety !== 0) return json({ error: 'unavailable' }, 503)
+      if (screenOnly) return json({ cleared: true })
       const allowance = await checkAllowance(player, scope, scope.requestId)
       if (!allowance) return json({ error: 'unavailable' }, 503)
       if (status) return json({ available: true, usage: allowance.usage })
