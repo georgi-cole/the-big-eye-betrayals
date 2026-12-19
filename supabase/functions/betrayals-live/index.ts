@@ -24,7 +24,7 @@ Deno.serve(
     verifyVip: createLiveVipVerifier({
       bundleId: 'com.georgicole.thebigeye.betrayals',
       productIds: liveVipProductIds(Deno.env.get('LIVE_VIP_PRODUCT_ID')),
-      verifyApple: createAppleVipVerifier('com.georgicole.thebigeye.betrayals', 6839538320),
+      verifyApple: createAppleVipVerifier('com.georgicole.thebigeye.betrayals'),
       googleKey: Deno.env.get('LIVE_VIP_GOOGLE_PLAY_KEY'),
     }),
   })
