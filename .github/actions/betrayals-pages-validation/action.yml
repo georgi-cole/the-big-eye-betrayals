@@ -5,6 +5,9 @@ inputs:
   install-browsers:
     description: Install Chromium, WebKit, and their system dependencies on a plain runner
     default: 'true'
+  hosted-live:
+    description: Include hosted Live Chat in the Pages browser build
+    default: 'false'
 
 runs:
   using: composite
@@ -30,6 +33,7 @@ runs:
       shell: bash
       env:
         VITE_BETRAYALS_EDITION: 'true'
+        VITE_BETRAYALS_LIVE_HOSTED: ${{ inputs.hosted-live }}
         VITE_BASE_PATH: /the-big-eye-betrayals/
     - name: Install Chromium and WebKit
       if: inputs.install-browsers == 'true'
