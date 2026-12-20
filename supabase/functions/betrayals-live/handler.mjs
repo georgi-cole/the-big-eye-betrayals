@@ -6,7 +6,11 @@ import {
   parseBetrayalsUsageQuery,
 } from './protocol.mjs'
 
-const nativeOrigins = new Set(['capacitor://localhost', 'https://localhost'])
+const appOrigins = new Set([
+  'capacitor://localhost',
+  'https://localhost',
+  'https://georgi-cole.github.io',
+])
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 
 async function readBody(request, limit = maxRequestBytes) {
@@ -95,14 +99,14 @@ export function createBetrayalsLiveHandler({
       'cache-control': 'no-store',
       'x-content-type-options': 'nosniff',
       vary: 'Origin',
-      ...(nativeOrigins.has(origin) && {
+      ...(appOrigins.has(origin) && {
         'access-control-allow-origin': origin,
         'access-control-allow-headers': 'authorization, apikey, content-type',
         'access-control-allow-methods': 'GET, POST, OPTIONS',
       }),
     }
     const json = (body, status = 200) => Response.json(body, { status, headers })
-    if (origin && !nativeOrigins.has(origin)) return json({ error: 'invalid' }, 403)
+    if (origin && !appOrigins.has(origin)) return json({ error: 'invalid' }, 403)
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers })
 
     const { pathname, searchParams } = new URL(request.url)

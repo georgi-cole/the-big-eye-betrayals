@@ -125,14 +125,20 @@ test('strikes prevent provider and ledger usage in both free-text paths and susp
   assert.equal(provider.length, 0)
 })
 
-test('the hosted app uses authenticated status and native CORS without spending a turn', async () => {
+test('the hosted app accepts native and web origins with authenticated status', async () => {
   const { handler, rpc, provider } = setup()
   const path = '/status?' + new URLSearchParams(scope)
-  const preflight = await handler(request(path, { method: 'OPTIONS', authorization: '' }))
-  assert.equal(preflight.status, 204)
-  assert.equal(preflight.headers.get('access-control-allow-origin'), origin)
+  for (const from of [origin, 'https://localhost', 'https://georgi-cole.github.io']) {
+    const preflight = await handler(request(path, { method: 'OPTIONS', authorization: '', from }))
+    assert.equal(preflight.status, 204)
+    assert.equal(preflight.headers.get('access-control-allow-origin'), from)
+  }
+  assert.equal((await handler(request(path, { from: 'https://example.com' }))).status, 403)
+  const from = 'https://georgi-cole.github.io'
+  assert.equal((await handler(request(path, { from, authorization: '' }))).status, 401)
 
-  const response = await handler(request(path))
+  const response = await handler(request(path, { from }))
+  assert.equal(response.headers.get('access-control-allow-origin'), from)
   assert.deepEqual(await response.json(), { available: true, usage })
   assert.equal(rpc[0].p_player, player)
   assert.equal(rpc[0].p_request, null)
