@@ -50,6 +50,7 @@ jobs:
           VITE_SUPABASE_URL: https://cdmimfqlytkdqiryzeat.supabase.co
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.BETRAYALS_SUPABASE_PUBLISHABLE_KEY }}
           VITE_APP_ENVIRONMENT: production
+          VITE_BETRAYALS_LIVE_HOSTED: 'true'
           VITE_PLAYER_SIGN_IN_ENABLED: 'true'
       - name: Mark the build for public verification
         run: printf '%s\n' "$GITHUB_SHA" > dist/deployed-commit.txt
