@@ -39,3 +39,4 @@ jobs:
       - uses: ./.github/actions/betrayals-pages-validation
         with:
           install-browsers: 'false'
+          hosted-live: 'true'
