@@ -1,4 +1,4 @@
-import { adUsageDay } from '../services/ads/adDailyUsage'
+import { adUsageDay } from '../services/ads/adDailyUsage.ts'
 import type { SocialActionDefinition } from '../social/socialActions'
 import {
   addEarnedEnergy,
