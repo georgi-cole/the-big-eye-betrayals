@@ -1,5 +1,5 @@
 export const BETRAYALS_SOCIAL_RECHARGE_PLACEMENT = 'betrayals_social_energy_recharge'
-export const BETRAYALS_SOCIAL_RECHARGE_DAILY_LIMIT = 3
+export const BETRAYALS_SOCIAL_RECHARGE_DAILY_LIMIT = 5
 
 export type DailyAdUsage = string | { date: string; count: number }
 

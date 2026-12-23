@@ -34,13 +34,24 @@ function setup({
   geminiKey = 'gemini-fixture',
   allowance = { kind: 'admitted' },
   decideSafety = () => 0,
+  providers,
+  providerReply,
+  funded = [],
+  replyAdUnits = [],
+  verifyReplyAd,
 } = {}) {
   const rpc = []
   const safety = []
   const provider = []
+  const settlements = []
+  const reservations = []
+  const budgets = []
   const handler = createBetrayalsLiveHandler({
     url: backend,
     geminiKey,
+    ...providers,
+    replyAdUnits,
+    verifyReplyAd,
     publishableKey: 'sb_publishable_test',
     serviceKey: 'sb_secret_test',
     fetchBackend: async (url, init) => {
@@ -56,13 +67,36 @@ function setup({
         safety.push(body)
         return Response.json(decideSafety(body))
       }
-      assert.equal(url, `${backend}/rest/v1/rpc/betrayals_live_vip_allowance`)
-      rpc.push(body)
-      return Response.json(body.p_request ? allowance : { kind: 'status', usage })
+      switch (url.split('/').at(-1)) {
+        case 'betrayals_live_funded_providers':
+          return Response.json(funded)
+        case 'betrayals_live_reserve_provider':
+          reservations.push(body)
+          return Response.json({
+            id: 'hold-' + reservations.length,
+            projectId: 'proj_Betrayals123',
+          })
+        case 'betrayals_live_settle_provider':
+          budgets.push(body)
+          return Response.json(true)
+        case 'betrayals_live_settle_reply':
+          settlements.push(body)
+          return Response.json(body.p_reply ? { ...body.p_reply, energyCost: 0 } : null)
+        case 'betrayals_live_confirm_ad':
+          return Response.json(body.p_ad_unit === '1234567890' && body.p_claim === player)
+        case 'betrayals_live_reply_allowance':
+          rpc.push(body)
+          return Response.json(
+            body.p_request || body.p_ad_unit ? allowance : { kind: 'status', usage }
+          )
+        default:
+          assert.fail('Unexpected RPC ' + url)
+      }
     },
     fetchProvider: async (url, init) => {
+      provider.push({ url, body: JSON.parse(init.body), headers: init.headers })
+      if (providerReply) return providerReply(provider)
       assert.equal(init.headers['x-goog-api-key'], geminiKey)
-      provider.push({ url, body: JSON.parse(init.body) })
       return Response.json({
         candidates: [
           {
@@ -82,7 +116,7 @@ function setup({
       })
     },
   })
-  return { handler, rpc, provider, safety }
+  return { handler, rpc, provider, safety, settlements, reservations, budgets }
 }
 
 test('screening can clear a ballot lookup without spending Power or calling Gemini', async () => {
@@ -154,7 +188,9 @@ test('a hosted turn is charged to the authenticated player before requesting dia
   assert.deepEqual(await response.json(), {
     lines: [{ speakerId: 'ivy', text: 'I wanted to hear their reason first.' }],
     relationship: 'warmer',
+    energyCost: 0,
   })
+  assert.match(rpc[0].p_fingerprint, /^[0-9a-f]{64}$/)
   assert.deepEqual(rpc, [
     {
       p_player: player,
@@ -163,7 +199,11 @@ test('a hosted turn is charged to the authenticated player before requesting dia
       p_room: scope.room,
       p_after_vote: false,
       p_initiative: false,
+      p_active_guests: 8,
+      p_can_spend_energy: null,
       p_request: turn.requestId,
+      p_fingerprint: rpc[0].p_fingerprint,
+      p_ad_unit: null,
     },
   ])
   assert.equal(provider.length, 1)
@@ -205,4 +245,105 @@ test('project capacity and duplicate turns fall back without another provider re
     if (allowance.usage) assert.deepEqual((await response.json()).usage, allowance.usage)
     assert.equal(provider.length, 0)
   }
+})
+
+test('recovers a truncated reply before settling once, then replays a completed receipt', async () => {
+  const reply = { lines: [{ speakerId: 'ivy', text: 'I remember exactly what you promised.' }] }
+  const { handler, provider, settlements } = setup({
+    providerReply: (attempts) =>
+      Response.json({
+        candidates: [
+          {
+            finishReason: attempts.length === 1 ? 'MAX_TOKENS' : 'STOP',
+            content: {
+              parts: [{ text: attempts.length === 1 ? '{"lines":' : JSON.stringify(reply) }],
+            },
+          },
+        ],
+      }),
+  })
+  const delivered = await handler(request('/chat', { method: 'POST', body: turn }))
+  assert.deepEqual(await delivered.json(), { ...reply, energyCost: 0 })
+  assert.equal(provider.length, 2)
+  assert.equal(
+    provider[1].body.generationConfig.maxOutputTokens,
+    provider[0].body.generationConfig.maxOutputTokens * 2
+  )
+  assert.equal(settlements.length, 1)
+  const replay = setup({ allowance: { kind: 'completed', reply } })
+  assert.deepEqual(
+    await (await replay.handler(request('/chat', { method: 'POST', body: turn }))).json(),
+    reply
+  )
+  assert.equal(replay.provider.length, 0)
+  assert.equal(replay.settlements.length, 0)
+})
+
+test('limits promo recovery to funded, project-pinned requests', async () => {
+  const reply = { lines: [{ speakerId: 'ivy', text: 'I think we should hear them out.' }] }
+  const { handler, provider, reservations, budgets, settlements } = setup({
+    geminiKey: '',
+    providers: { openaiPromoKey: 'fixture-key' },
+    funded: ['openai'],
+    providerReply: (attempts) =>
+      Response.json({
+        model: 'gpt-5.4-mini-2026-03-17',
+        status: attempts.length === 1 ? 'incomplete' : 'completed',
+        output: [
+          {
+            type: 'message',
+            role: 'assistant',
+            content: [{ type: 'output_text', text: JSON.stringify(reply) }],
+          },
+        ],
+        usage: { input_tokens: 300, output_tokens: 30 },
+      }),
+  })
+  const response = await handler(
+    request('/chat', { method: 'POST', body: { ...turn, activeGuests: 4 } })
+  )
+  assert.equal(response.status, 200)
+  assert.equal(reservations.length, 2)
+  assert.equal(budgets.length, 2)
+  assert.equal(settlements.length, 1)
+  for (const call of provider) assert.equal(call.headers['OpenAI-Project'], 'proj_Betrayals123')
+
+  const unfunded = setup({ geminiKey: '', providers: { openaiPromoKey: 'fixture-key' } })
+  const status = await unfunded.handler(request('/status?' + new URLSearchParams(scope)))
+  assert.deepEqual(await status.json(), { available: false, reason: 'funding' })
+  assert.equal(unfunded.provider.length, 0)
+})
+
+test('does not retry a provider refusal and releases an undelivered turn', async () => {
+  const { handler, provider, settlements } = setup({
+    providerReply: () => Response.json({ promptFeedback: { blockReason: 'SAFETY' } }),
+  })
+  const response = await handler(request('/chat', { method: 'POST', body: turn }))
+  assert.equal(response.status, 422)
+  assert.equal(provider.length, 1)
+  assert.equal(settlements[0].p_reply, null)
+})
+
+test('checks the ad allowlist and accepts the verified callback without a player session', async () => {
+  const unit = '1234567890'
+  const { handler, rpc, provider } = setup({
+    allowance: { kind: 'claim', id: player },
+    replyAdUnits: [unit],
+    verifyReplyAd: async (url) =>
+      url.searchParams.has('fixture')
+        ? { claim: player, transactionId: 'ab'.repeat(16), adUnit: unit }
+        : null,
+  })
+  const claimPath = '/reply-ad?' + new URLSearchParams({ ...scope, adUnit: unit })
+  assert.deepEqual(await (await handler(request(claimPath, { method: 'POST' }))).json(), {
+    claim: player,
+  })
+  assert.equal(rpc[0].p_ad_unit, unit)
+  const rejected = await handler(request('/admob-reward', { authorization: '', from: '' }))
+  assert.equal(rejected.status, 400)
+  const accepted = await handler(
+    request('/admob-reward?fixture=1', { authorization: '', from: '' })
+  )
+  assert.deepEqual(await accepted.json(), { credited: true })
+  assert.equal(provider.length, 0)
 })

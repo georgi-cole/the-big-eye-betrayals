@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { buildBetrayalsLiveConclaveRoom, buildBetrayalsLiveTableRoom } from './betrayalsLiveGroup'
+import {
+  buildBetrayalsLiveAllianceRoom,
+  buildBetrayalsLiveConclaveRoom,
+  buildBetrayalsLiveTableRoom,
+} from './betrayalsLiveGroup'
 import { prepareBetrayalsLiveTurn } from './betrayalsLiveClient'
 import { explicitLiveReaction } from './betrayalsLiveReactions'
 import { BETRAYALS_AI_POOL } from './cast'
@@ -28,6 +32,56 @@ function makeRun(): Run {
 }
 
 describe('Betrayals Live group rooms', () => {
+  it('only opens a group to active members and keeps a blind ballot out of its dialogue', () => {
+    const initial = makeRun()
+    const [human, ally, outsider] = initial.seats
+    const group = {
+      id: 'group-one',
+      name: 'Evening Pact',
+      leaderId: ally.id,
+      memberIds: [human.id, ally.id],
+    }
+    const active: Run = {
+      ...initial,
+      phase: 'social',
+      seats: initial.seats.map((seat) =>
+        seat.id === outsider.id ? { ...seat, exit: { cause: 'banished', day: 1 } } : seat
+      ),
+      lastTable: {
+        banishedId: outsider.id,
+        blind: true,
+        tally: {},
+        tiedByDraw: false,
+        revealedBallots: [{ voterId: ally.id, targetId: human.id }],
+      },
+      social: [
+        {
+          day: 1,
+          kind: 'found-alliance',
+          actorId: ally.id,
+          recipientId: ally.id,
+          accepted: true,
+          alliance: group,
+        },
+      ],
+    }
+    const room = buildBetrayalsLiveAllianceRoom(active, group.id, 'en', displayName)
+    expect(room?.speakers.map(({ id }) => id)).toEqual([ally.id])
+    expect(room?.context).not.toContain('voted against')
+    expect(
+      buildBetrayalsLiveAllianceRoom(
+        { ...active, humanId: outsider.id },
+        group.id,
+        'en',
+        displayName
+      )
+    ).toBeUndefined()
+    const publicVote = { ...active, lastTable: { ...active.lastTable!, blind: false } }
+    expect(
+      buildBetrayalsLiveAllianceRoom(publicVote, group.id, 'en', displayName)?.context
+    ).toContain('voted against Georgi')
+  })
+
   it('carries public support and disruption into relationships and actual banishment ballots', () => {
     const initial: Run = { ...makeRun(), phase: 'round-table' }
     const [, guest, observer] = initial.seats

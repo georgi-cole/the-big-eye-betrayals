@@ -1,4 +1,4 @@
-import { generateBetrayalsDialogue } from './dialogue.mjs'
+import { prepareDialogueAttempt } from './dialogue.mjs'
 import { liveChatSafetyParams } from './liveChatSafety.mjs'
 import {
   maxRequestBytes,
@@ -48,11 +48,80 @@ export function createBetrayalsLiveHandler({
   publishableKey,
   serviceKey,
   geminiKey,
+  openaiPromoKey,
+  geminiPromoKey,
+  replyAdUnits = [],
+  verifyReplyAd,
   verifyVip,
   fetchBackend = fetch,
   fetchProvider = fetch,
 }) {
-  const ready = url && publishableKey && serviceKey && geminiKey
+  const ready = url && publishableKey && serviceKey
+  const adRewardsEnabled = !!verifyReplyAd && replyAdUnits.length > 0
+  const promoKeys = { openai: openaiPromoKey, gemini: geminiPromoKey }
+
+  async function getFundedRoutes() {
+    if (!openaiPromoKey && !geminiPromoKey) return geminiKey ? ['freeGemini'] : []
+    const funded = await rpc('betrayals_live_funded_providers', {})
+    return [
+      ...(openaiPromoKey && funded?.includes('openai') ? ['openai'] : []),
+      ...(geminiPromoKey && funded?.includes('gemini') ? ['gemini', 'flashLite', 'flash'] : []),
+      ...(geminiKey ? ['freeGemini'] : []),
+    ]
+  }
+
+  async function generate(scope, routes) {
+    const deadline = AbortSignal.timeout(25_000)
+    async function attempt(route, recovery = false) {
+      if (deadline.aborted) return {}
+      const free = route === 'freeGemini'
+      const family = route === 'openai' ? 'openai' : 'gemini'
+      const planned = prepareDialogueAttempt(scope, free ? 'gemini' : route, recovery)
+      const reservation = free
+        ? null
+        : await rpc('betrayals_live_reserve_provider', {
+            p_provider: family,
+            p_amount: planned.reservation,
+          })
+      if (!free && !reservation?.id) return { budget: true }
+      const result = await planned.generate({
+        apiKey: free ? geminiKey : promoKeys[family],
+        projectId: reservation?.projectId,
+        fetchProvider,
+        signal: AbortSignal.any([deadline, AbortSignal.timeout(7500)]),
+      })
+      let paused = !!result.pause
+      if (reservation) {
+        paused ||= result.cost > planned.reservation
+        const recorded = await rpc('betrayals_live_settle_provider', {
+          p_attempt: reservation.id,
+          p_cost: result.cost ?? null,
+          p_pause: paused,
+        })
+        if (recorded !== true) return { budget: true }
+      }
+      return { ...result, paused }
+    }
+
+    let recovery
+    let funded = false
+    for (const route of routes) {
+      const result = await attempt(route)
+      funded ||= !result.budget
+      if (result.reply || result.filtered) return result
+      if (result.incomplete && !result.paused && !recovery) recovery = route
+      if (
+        result.paused &&
+        recovery &&
+        route !== 'openai' &&
+        route !== 'freeGemini' &&
+        ['gemini', 'flashLite', 'flash'].includes(recovery)
+      )
+        recovery = undefined
+    }
+    if (recovery) return attempt(recovery, true)
+    return { budget: !funded }
+  }
 
   async function getPlayer(authorization) {
     if (!/^Bearer [\w.-]{16,8192}$/.test(authorization ?? '')) return null
@@ -81,15 +150,43 @@ export function createBetrayalsLiveHandler({
     return response.ok ? response.json() : null
   }
 
-  function checkAllowance(player, scope, requestId) {
-    return rpc('betrayals_live_vip_allowance', {
+  async function checkAllowance(player, scope, adUnit = null) {
+    // A request ID can only replay the exact same room, speakers and message.
+    const fingerprint = scope.requestId
+      ? Array.from(
+          new Uint8Array(
+            await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(scope)))
+          ),
+          (byte) => byte.toString(16).padStart(2, '0')
+        ).join('')
+      : null
+    return rpc('betrayals_live_reply_allowance', {
       p_player: player,
       p_season: scope.seasonId,
       p_day: scope.day,
       p_room: scope.room,
       p_after_vote: scope.afterVote ?? false,
       p_initiative: scope.initiative ?? false,
-      p_request: requestId ?? null,
+      p_active_guests: scope.activeGuests,
+      p_can_spend_energy: scope.canSpendEnergy,
+      p_request: scope.requestId ?? null,
+      p_fingerprint: fingerprint,
+      p_ad_unit: adUnit,
+    })
+  }
+
+  function publicUsage(usage) {
+    if (!usage) return undefined
+    const { replyAdAvailable, ...limits } = usage
+    return { ...limits, ...(adRewardsEnabled && replyAdAvailable && { replyAdAvailable }) }
+  }
+
+  function settle(player, scope, reply) {
+    return rpc('betrayals_live_settle_reply', {
+      p_player: player,
+      p_season: scope.seasonId,
+      p_request: scope.requestId,
+      p_reply: reply ?? null,
     })
   }
 
@@ -109,15 +206,31 @@ export function createBetrayalsLiveHandler({
     if (origin && !appOrigins.has(origin)) return json({ error: 'invalid' }, 403)
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers })
 
-    const { pathname, searchParams } = new URL(request.url)
+    const url = new URL(request.url)
+    const { pathname, searchParams } = url
     const status = request.method === 'GET' && pathname.endsWith('/betrayals-live/status')
     const chat = request.method === 'POST' && pathname.endsWith('/betrayals-live/chat')
     const screenOnly = request.method === 'POST' && pathname.endsWith('/betrayals-live/screen')
     const vipSync = request.method === 'POST' && pathname.endsWith('/betrayals-live/vip')
-    if (!status && !chat && !screenOnly && !vipSync) return json({ error: 'invalid' }, 404)
+    const beginAd = request.method === 'POST' && pathname.endsWith('/betrayals-live/reply-ad')
+    const confirmAd = request.method === 'GET' && pathname.endsWith('/betrayals-live/admob-reward')
+    if (!status && !chat && !screenOnly && !vipSync && !beginAd && !confirmAd)
+      return json({ error: 'invalid' }, 404)
     if (!ready) return status ? json({ available: false }) : json({ error: 'unavailable' }, 503)
 
     try {
+      if (confirmAd) {
+        const claim = adRewardsEnabled ? await verifyReplyAd(url) : null
+        if (!claim) return json({ error: 'invalid' }, 400)
+        const credited = await rpc('betrayals_live_confirm_ad', {
+          p_claim: claim.claim,
+          p_transaction: claim.transactionId,
+          p_ad_unit: claim.adUnit,
+        })
+        return typeof credited === 'boolean'
+          ? json({ credited })
+          : json({ error: 'unavailable' }, 503)
+      }
       const player = await getPlayer(request.headers.get('authorization'))
       if (!player) return json({ error: 'unavailable' }, 401)
       if (vipSync) {
@@ -133,15 +246,16 @@ export function createBetrayalsLiveHandler({
           })) === true
         return json({ active: !!active }, active ? 200 : 403)
       }
-      const scope = status
-        ? parseBetrayalsUsageQuery(searchParams)
-        : parseBetrayalsDialogueRequest(await readBody(request))
+      const scope =
+        status || beginAd
+          ? parseBetrayalsUsageQuery(searchParams)
+          : parseBetrayalsDialogueRequest(await readBody(request))
       if (!scope) return json({ error: 'invalid' }, 400)
       const safety = await rpc(
         'live_chat_moderate',
         await liveChatSafetyParams(
           player,
-          status || scope.initiative
+          status || beginAd || scope.initiative
             ? undefined
             : {
                 seasonId: scope.seasonId,
@@ -160,21 +274,47 @@ export function createBetrayalsLiveHandler({
       if (safety === 4) return json({ error: 'invalid' }, 409)
       if (safety !== 0) return json({ error: 'unavailable' }, 503)
       if (screenOnly) return json({ cleared: true })
-      const allowance = await checkAllowance(player, scope, scope.requestId)
-      if (!allowance) return json({ error: 'unavailable' }, 503)
-      if (status) return json({ available: true, usage: allowance.usage })
-      if (allowance.kind === 'limit') return json({ error: 'limit', usage: allowance.usage }, 429)
+      if (beginAd) {
+        const adUnit = searchParams.get('adUnit')
+        if (!adRewardsEnabled || !replyAdUnits.includes(adUnit))
+          return json({ error: 'invalid' }, 400)
+        const claim = await checkAllowance(player, scope, adUnit)
+        return claim?.kind === 'claim' ? json({ claim: claim.id }) : json({ error: 'limit' }, 429)
+      }
+      const routes = await getFundedRoutes()
+      if (status && routes.length === 0)
+        return json({
+          available: false,
+          ...(openaiPromoKey || geminiPromoKey ? { reason: 'funding' } : {}),
+        })
+      const allowance = await checkAllowance(player, scope)
+      if (!allowance) return json({ error: 'unavailable', uncertain: true }, 503)
+      if (status) return json({ available: true, usage: publicUsage(allowance.usage) })
+      if (allowance.kind === 'limit')
+        return json({ error: 'limit', usage: publicUsage(allowance.usage) }, 429)
+      if (allowance.kind === 'invalid') return json({ error: 'invalid' }, 409)
       if (allowance.kind === 'busy') return json({ error: 'busy' }, 409)
+      if (allowance.kind === 'completed' && allowance.reply) return json(allowance.reply)
       if (allowance.kind !== 'admitted') return json({ error: 'unavailable' }, 503)
 
-      const reply = await generateBetrayalsDialogue(scope, {
-        apiKey: geminiKey,
-        signal: AbortSignal.timeout(9000),
-        fetchProvider,
-      })
-      return reply ? json(reply) : json({ error: 'unavailable' }, 503)
+      const result = await generate(scope, routes).catch(() => ({}))
+      const receipt = await settle(player, scope, result.reply)
+      if (receipt) return json(receipt)
+      return json(
+        {
+          error: result.reply
+            ? 'unavailable'
+            : result.filtered
+              ? 'invalid'
+              : result.budget
+                ? 'funding'
+                : 'unavailable',
+          ...(result.reply && { uncertain: true }),
+        },
+        result.filtered ? 422 : 503
+      )
     } catch {
-      return json({ error: 'unavailable' }, 503)
+      return json({ error: 'unavailable', ...(chat && { uncertain: true }) }, 503)
     }
   }
 }

@@ -23,11 +23,12 @@ type BetrayalsLiveSpeaker = { id: string; name: string; context: string; aliases
 export type BetrayalsLiveRoom = {
   seasonId: string
   day: number
-  room: 'private' | 'table' | 'conclave'
+  room: 'private' | 'table' | 'conclave' | 'alliance'
   scope: string
   afterVote?: true
   opening?: BetrayalsLiveLine[]
   locale: 'en' | 'bg' | 'fr'
+  activeGuests?: number
   revision?: string | number
   speakers: BetrayalsLiveSpeaker[]
   tableGuests?: BetrayalsLiveSpeaker[]
@@ -38,10 +39,11 @@ export type BetrayalsLiveRoom = {
 type StoredLine = BetrayalsLiveLine & { day: number }
 
 export type LiveSafetyNotice = 'live-chat-warning' | 'live-chat-final-warning' | 'live-chat-revoked'
-type LiveFailure = 'limit' | 'unavailable' | 'busy' | 'invalid' | LiveSafetyNotice
+type LiveFailure = 'limit' | 'unavailable' | 'funding' | 'busy' | 'invalid' | LiveSafetyNotice
 type LiveResult =
   | {
       lines: BetrayalsLiveLine[]
+      energyCost?: 1
       relationship?: LiveConnectionOutcome
       tableReaction?: LiveTableRead
     }
@@ -53,8 +55,20 @@ export type BetrayalsLiveUsage = {
   seasonLeft: number
   seasonLimit: number
   initiativeAvailable: boolean
-  reason?: 'season' | 'day' | 'pace' | 'room-reserve' | 'rate' | 'capacity' | 'vip'
+  reason?:
+    | 'season'
+    | 'day'
+    | 'utc-day'
+    | 'pace'
+    | 'room-reserve'
+    | 'rate'
+    | 'capacity'
+    | 'vip'
+    | 'energy'
+    | 'initiative'
   retryAfterMs?: number
+  energyCost?: 1
+  replyAdAvailable?: boolean
 }
 
 const route = '/api/betrayals-live'
@@ -224,7 +238,28 @@ export function hasBetrayalsLiveIncomingReply(
   })
 }
 
+const pendingKeyPrefix = (seasonId: string) =>
+  'betrayals-live:pending:' + JSON.stringify(seasonId) + ':'
+
+export function liveAttemptKey(room: BetrayalsLiveRoom) {
+  return (
+    pendingKeyPrefix(room.seasonId) +
+    room.day +
+    ':' +
+    JSON.stringify([liveThreadKey(room), room.locale])
+  )
+}
+
 export function forgetBetrayalsLiveHistorySince(seasonId: string, day: number) {
+  try {
+    const prefix = pendingKeyPrefix(seasonId)
+    for (const key of Object.keys(sessionStorage)) {
+      if (key.startsWith(prefix) && Number(key.slice(prefix.length).split(':', 1)[0]) >= day)
+        sessionStorage.removeItem(key)
+    }
+  } catch {
+    // The local transcript can still be pruned when session storage is disabled.
+  }
   const seasonKey = '[' + JSON.stringify(seasonId) + ','
   writeArchive(
     readArchive().flatMap(([key, saved]): [string, unknown][] => {
@@ -238,6 +273,7 @@ export function forgetBetrayalsLiveHistorySince(seasonId: string, day: number) {
 export type BetrayalsLiveStatus =
   | 'ready'
   | 'offline'
+  | 'funding'
   | 'key-required'
   | 'ledger-unavailable'
   | 'live-chat-revoked'
@@ -258,6 +294,8 @@ function liveUsage(raw: unknown): BetrayalsLiveUsage | undefined {
     initiativeAvailable,
     reason,
     retryAfterMs,
+    energyCost,
+    replyAdAvailable,
   } = raw as Partial<BetrayalsLiveUsage>
   if (
     typeof turnsLeft !== 'number' ||
@@ -283,9 +321,22 @@ function liveUsage(raw: unknown): BetrayalsLiveUsage | undefined {
     initiativeAvailable,
     reason:
       reason &&
-      ['season', 'day', 'pace', 'room-reserve', 'rate', 'capacity', 'vip'].includes(reason)
+      [
+        'season',
+        'day',
+        'utc-day',
+        'pace',
+        'room-reserve',
+        'rate',
+        'capacity',
+        'vip',
+        'energy',
+        'initiative',
+      ].includes(reason)
         ? reason
         : undefined,
+    ...(energyCost === 1 && { energyCost }),
+    ...(replyAdAvailable === true && { replyAdAvailable }),
     retryAfterMs:
       typeof retryAfterMs === 'number' && Number.isFinite(retryAfterMs) && retryAfterMs > 0
         ? Math.min(retryAfterMs, 60_000)
@@ -293,17 +344,45 @@ function liveUsage(raw: unknown): BetrayalsLiveUsage | undefined {
   }
 }
 
+type LiveScope = Pick<BetrayalsLiveRoom, 'seasonId' | 'day' | 'room' | 'afterVote' | 'activeGuests'>
+
+function liveQuery(room: LiveScope) {
+  return new URLSearchParams({
+    seasonId: room.seasonId,
+    day: String(room.day),
+    room: room.room,
+    ...(room.afterVote && { afterVote: 'true' }),
+    ...(room.activeGuests !== undefined && { activeGuests: String(room.activeGuests) }),
+  })
+}
+
+export async function beginBetrayalsReplyAd(room: LiveScope, adUnit: string) {
+  const query = liveQuery(room)
+  query.set('adUnit', adUnit)
+  try {
+    const response = await liveFetch('/reply-ad?' + query, {
+      method: 'POST',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(6000),
+    })
+    const body: { claim?: unknown } = await response.json()
+    if (
+      response.ok &&
+      typeof body.claim === 'string' &&
+      /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(body.claim)
+    )
+      return body.claim
+  } catch {
+    // The room can still use its regular controls when the ad service is unavailable.
+  }
+}
+
 export async function getBetrayalsLiveStatus(
-  room: Pick<BetrayalsLiveRoom, 'seasonId' | 'day' | 'room' | 'afterVote'>,
+  room: LiveScope,
   signal: AbortSignal
 ): Promise<{ connection: BetrayalsLiveStatus; usage?: BetrayalsLiveUsage }> {
   try {
-    const query = new URLSearchParams({
-      seasonId: room.seasonId,
-      day: String(room.day),
-      room: room.room,
-      ...(room.afterVote && { afterVote: 'true' }),
-    })
+    const query = liveQuery(room)
     const options: RequestInit = {
       cache: 'no-store',
       signal: AbortSignal.any([
@@ -321,6 +400,7 @@ export async function getBetrayalsLiveStatus(
     const status: { available?: unknown; reason?: unknown; usage?: unknown } = await response.json()
     if (status?.available === true) return { connection: 'ready', usage: liveUsage(status.usage) }
     if (
+      status?.reason === 'funding' ||
       status?.reason === 'key-required' ||
       status?.reason === 'ledger-unavailable' ||
       status?.reason === 'live-chat-revoked'
@@ -394,7 +474,8 @@ export function prepareBetrayalsLiveTurn(
   history: BetrayalsLiveLine[],
   message: string,
   initiative: boolean,
-  publicSpeeches?: readonly PublicDiscussionLine[]
+  publicSpeeches?: readonly PublicDiscussionLine[],
+  canSpendEnergy?: boolean
 ) {
   const { seasonId, room: roomKind, day, locale, speakers, context } = room
   const table = roomKind === 'table'
@@ -433,6 +514,8 @@ export function prepareBetrayalsLiveTurn(
     room: roomKind,
     locale,
     message: initiative ? '' : message.trim(),
+    ...(room.activeGuests !== undefined && { activeGuests: room.activeGuests }),
+    ...(canSpendEnergy !== undefined && { canSpendEnergy }),
     speakers: (table ? ordered.slice(0, 2) : ordered).map(
       ({ id, name, context: speakerContext }) => ({
         id,
@@ -461,7 +544,7 @@ export async function sendBetrayalsLiveTurn(
   const abort = () => request.abort(signal.reason)
   signal.addEventListener('abort', abort, { once: true })
   if (signal.aborted) abort()
-  const timeout = setTimeout(() => request.abort(), IS_BETRAYALS_LIVE_HOSTED ? 20_000 : 15_000)
+  const timeout = setTimeout(() => request.abort(), IS_BETRAYALS_LIVE_HOSTED ? 42_000 : 15_000)
   try {
     const response = await liveFetch(ballotReply ? '/screen' : '/chat', {
       method: 'POST',
@@ -474,6 +557,8 @@ export async function sendBetrayalsLiveTurn(
       lines?: unknown
       error?: unknown
       cleared?: unknown
+      uncertain?: unknown
+      energyCost?: unknown
       usage?: unknown
       relationship?: unknown
       tableReaction?: { tone?: unknown; targetId?: unknown }
@@ -483,12 +568,13 @@ export async function sendBetrayalsLiveTurn(
         case 'limit':
           return { error: 'limit', usage: liveUsage(body.usage) }
         case 'unavailable':
+        case 'funding':
         case 'busy':
         case 'invalid':
         case 'live-chat-warning':
         case 'live-chat-final-warning':
         case 'live-chat-revoked':
-          return { error: body.error }
+          return { error: body.error, ...(body.uncertain === true && { uncertain: true }) }
         default:
           return { error: 'unavailable', uncertain: true }
       }
@@ -516,6 +602,8 @@ export async function sendBetrayalsLiveTurn(
         : undefined
     return {
       lines: replies,
+      ...((turn.room === 'private' || turn.room === 'alliance') &&
+        body.energyCost === 1 && { energyCost: 1 }),
       ...(turn.room === 'private' && isLiveConnectionOutcome(relationship) && { relationship }),
       ...(tableReaction && { tableReaction }),
     }

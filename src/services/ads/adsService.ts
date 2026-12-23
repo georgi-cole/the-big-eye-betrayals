@@ -86,7 +86,10 @@ declare global {
         placement: string,
         beforeShow?: () => Promise<boolean>
       ): void | Promise<boolean>
-      showRewarded(placement: string): void | Promise<boolean>
+      showRewarded(
+        placement: string,
+        verification?: { customData: string }
+      ): void | Promise<boolean>
     }
     onAdRewardGranted?: (placement: string, payload?: Record<string, unknown>) => void
   }
@@ -238,7 +241,11 @@ export function showRewarded(
   state: RootState,
   dispatch: AppDispatch,
   onReward: (payload?: Record<string, unknown>) => void,
-  options?: { isFinal3Week?: boolean; onDismissed?: () => void }
+  options?: {
+    isFinal3Week?: boolean
+    onDismissed?: () => void
+    verification?: { customData: string }
+  }
 ): boolean {
   if (!canShowAd(placement, state, options)) return false
   if (rewardHandlers.has(placement)) {
@@ -291,7 +298,9 @@ export function showRewarded(
   rewardHandlers.set(placement, rewardHandler)
   if (options?.onDismissed) dismissalHandlers.set(placement, options.onDismissed)
   try {
-    const result = window.GameAds.showRewarded(placement)
+    const result = options?.verification
+      ? window.GameAds.showRewarded(placement, options.verification)
+      : window.GameAds.showRewarded(placement)
     if (result) {
       const dismiss = () => {
         if (rewardHandlers.get(placement) !== rewardHandler) return

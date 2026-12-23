@@ -1,13 +1,17 @@
 import LiveVipGate from '../vip/LiveVipGate'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { getVerifiedReplyAdUnit } from '../services/ads/admobBridge'
+import { LIVE_RECHARGE_ENERGY } from './socialResources'
 import { answerLiveBallotQuestion } from './betrayalsLiveBallots'
 import { explicitLiveReaction } from './betrayalsLiveReactions'
 import { IS_BETRAYALS_LIVE_HOSTED } from './qaBuild'
 import {
   addressedTableGuests,
+  beginBetrayalsReplyAd,
   connectBetrayalsGemini,
   getBetrayalsLiveStatus,
   keepLiveHistory,
+  liveAttemptKey,
   liveMessageLimit,
   livePlayerId,
   liveThreadKey,
@@ -55,6 +59,20 @@ const copy = {
     send: 'Send',
     hear: 'Hear the guests',
     check: 'Check connection',
+    checkReply: 'Check reply',
+    interrupted: 'The connection dropped. Check for your reply.',
+    noReply: 'No reply came through. Your message is ready to resend.',
+    day: 'Live Chat returns next castle day.',
+    utcDay: 'Your Live Chat allowance renews at midnight UTC.',
+    funding: 'Live Chat is taking a break. You can keep playing with Castle actions.',
+    energy: 'You need 1 Energy to send your next message.',
+    messageCost: '1 Energy per reply',
+    recharge: `Watch ad for +${LIVE_RECHARGE_ENERGY} Energy`,
+    rechargeReplies: `Watch ad for +3 replies and +${LIVE_RECHARGE_ENERGY} Energy`,
+    rewardPending: 'Checking reward…',
+    rewardWaiting: 'Bonus replies are awaiting confirmation. Check again in a moment.',
+    adsUsed: 'You’ve used today’s ad recharges.',
+    adUnavailable: 'An ad is unavailable right now.',
     checking: 'Connecting to Live chat…',
     waiting: 'The guests are thinking…',
     waitingPrivate: 'Waiting for a reply…',
@@ -94,6 +112,20 @@ const copy = {
     send: 'Изпрати',
     hear: 'Чуй гостите',
     check: 'Провери връзката',
+    checkReply: 'Провери за отговор',
+    interrupted: 'Връзката прекъсна. Провери за отговор.',
+    noReply: 'Няма отговор. Можеш да изпратиш съобщението отново.',
+    day: 'Чатът на живо се връща на следващия ден в замъка.',
+    utcDay: 'Лимитът за чат се подновява в полунощ по UTC.',
+    funding: 'Чатът на живо е в пауза. Можеш да продължиш с действията в замъка.',
+    energy: 'За следващото съобщение ти трябва 1 енергия.',
+    messageCost: '1 енергия за отговор',
+    recharge: `Реклама за +${LIVE_RECHARGE_ENERGY} енергия`,
+    rechargeReplies: `Реклама за +3 отговора и +${LIVE_RECHARGE_ENERGY} енергия`,
+    rewardPending: 'Проверяваме наградата…',
+    rewardWaiting: 'Допълнителните отговори чакат потвърждение. Провери след малко.',
+    adsUsed: 'Използва днешните реклами за презареждане.',
+    adUnavailable: 'В момента няма налична реклама.',
     checking: 'Свързване с чата на живо…',
     waiting: 'Гостите обмислят какво да кажат…',
     waitingPrivate: 'В очакване на отговор…',
@@ -133,6 +165,20 @@ const copy = {
     send: 'Envoyer',
     hear: 'Écouter les invités',
     check: 'Vérifier la connexion',
+    checkReply: 'Chercher la réponse',
+    interrupted: 'La connexion a été coupée. Vérifiez si une réponse est arrivée.',
+    noReply: 'Aucune réponse reçue. Vous pouvez renvoyer votre message.',
+    day: 'Le chat reprend au prochain jour au château.',
+    utcDay: 'Votre quota de chat se renouvelle à minuit UTC.',
+    funding: 'Le chat est en pause. Vous pouvez continuer avec les actions du château.',
+    energy: 'Il vous faut 1 énergie pour envoyer votre prochain message.',
+    messageCost: '1 énergie par réponse',
+    recharge: `Publicité pour +${LIVE_RECHARGE_ENERGY} énergie`,
+    rechargeReplies: `Publicité pour +3 réponses et +${LIVE_RECHARGE_ENERGY} énergie`,
+    rewardPending: 'Vérification du bonus…',
+    rewardWaiting: 'Les réponses bonus attendent une confirmation. Réessayez dans un instant.',
+    adsUsed: 'Vous avez utilisé les recharges publicitaires du jour.',
+    adUnavailable: 'Aucune publicité disponible pour le moment.',
     checking: 'Connexion au chat en direct…',
     waiting: 'Les invités réfléchissent…',
     waitingPrivate: 'En attente d’une réponse…',
@@ -177,7 +223,15 @@ const safetyCopy = {
   },
 } as const
 
-type Notice = 'limit' | 'unavailable' | 'busy' | 'invalid' | LiveSafetyNotice
+type Notice =
+  | 'limit'
+  | 'unavailable'
+  | 'uncertain'
+  | 'no-reply'
+  | 'funding'
+  | 'busy'
+  | 'invalid'
+  | LiveSafetyNotice
 
 function PowerMeter({
   label,
@@ -205,10 +259,44 @@ function PowerMeter({
     </div>
   )
 }
-type PendingAttempt = { key: string; id: string }
+type PendingAttempt = {
+  id: string
+  turn: ReturnType<typeof prepareBetrayalsLiveTurn>
+  ballot?: BetrayalsLiveLine
+  startedAt: number
+}
 type LiveFallback = { label: string; onOpen: () => void }
 
-type LiveReply = (requestId: string, outcome?: LiveConnectionOutcome) => void
+type LiveReply = (requestId: string, outcome?: LiveConnectionOutcome, cost?: 1) => void
+export type LiveRecharge = {
+  watch: (verification?: { customData: string }) => Promise<boolean>
+  pending: boolean
+  dailyLimit: boolean
+  available: boolean
+}
+
+function storedAttempt(key: string): PendingAttempt | null {
+  if (!IS_BETRAYALS_LIVE_HOSTED) return null
+  try {
+    const saved: PendingAttempt | null = JSON.parse(sessionStorage.getItem(key) ?? 'null')
+    if (saved?.id && saved.turn?.message !== undefined && Date.now() - saved.startedAt < 3600_000)
+      return saved
+    sessionStorage.removeItem(key)
+  } catch {
+    // A blocked browser store still allows recovery while this conversation is open.
+  }
+  return null
+}
+
+function saveAttempt(key: string, attempt: PendingAttempt | null) {
+  if (!IS_BETRAYALS_LIVE_HOSTED) return
+  try {
+    if (attempt) sessionStorage.setItem(key, JSON.stringify(attempt))
+    else sessionStorage.removeItem(key)
+  } catch {
+    // The in-memory receipt remains usable.
+  }
+}
 
 export type LiveTableExchange = {
   requestId: string
@@ -237,15 +325,24 @@ export function BetrayalsLiveChat({
   fallback,
   onReply,
   publicDiscussion,
+  energy,
+  recharge,
+  offerAction,
 }: {
   room: BetrayalsLiveRoom
   fallback?: LiveFallback
   onReply?: LiveReply
   publicDiscussion?: PublicDiscussion
+  energy?: number
+  recharge?: LiveRecharge
+  offerAction?: (message: string) => LiveFallback | undefined
 }) {
   const [drafts, setDrafts] = useState<Record<string, string>>({})
+  const [recentAction, setRecentAction] = useState<{ threadDay: string; message: string }>()
+  const [rewardWait, setRewardWait] = useState<{ threadDay: string; until: number }>()
   const [folded, setFolded] = useState(false)
   const thread = liveThreadKey(room)
+  const threadDay = JSON.stringify([thread, room.day])
   // An old request can never arrive in a different room, day or audience.
   return (
     <LiveThread
@@ -254,6 +351,13 @@ export function BetrayalsLiveChat({
       fallback={fallback}
       onReply={onReply}
       publicDiscussion={publicDiscussion}
+      energy={energy}
+      recharge={recharge}
+      offerAction={offerAction}
+      actionMessage={recentAction?.threadDay === threadDay ? recentAction.message : undefined}
+      onActionMessage={(message) => setRecentAction(message ? { threadDay, message } : undefined)}
+      rewardWaitUntil={rewardWait?.threadDay === threadDay ? rewardWait.until : undefined}
+      onRewardWait={(until) => setRewardWait(until ? { threadDay, until } : undefined)}
       draft={drafts[thread] ?? ''}
       folded={folded}
       onToggleFold={() => setFolded((previous) => !previous)}
@@ -267,6 +371,13 @@ function LiveThread({
   fallback,
   onReply,
   publicDiscussion,
+  energy,
+  recharge,
+  offerAction,
+  actionMessage,
+  onActionMessage,
+  rewardWaitUntil,
+  onRewardWait,
   draft,
   folded,
   onToggleFold,
@@ -276,6 +387,13 @@ function LiveThread({
   fallback?: LiveFallback
   onReply?: LiveReply
   publicDiscussion?: PublicDiscussion
+  energy?: number
+  recharge?: LiveRecharge
+  offerAction?: (message: string) => LiveFallback | undefined
+  actionMessage?: string
+  onActionMessage: (message?: string) => void
+  rewardWaitUntil?: number
+  onRewardWait: (until?: number) => void
   draft: string
   folded: boolean
   onToggleFold: () => void
@@ -289,7 +407,12 @@ function LiveThread({
   const chatBodyId = useId()
   const log = useRef<HTMLDivElement>(null)
   const pendingRequest = useRef<AbortController | null>(null)
-  const previousAttempt = useRef<PendingAttempt | null>(null)
+  const attemptKey = liveAttemptKey(room)
+  const [unresolved, setUnresolved] = useState(() => storedAttempt(attemptKey))
+  const previousAttempt = useRef(unresolved)
+  const [rewardNotice, setRewardNotice] = useState<string>()
+  const [confirmingReward, setConfirmingReward] = useState(false)
+  const rewardCheck = useRef<AbortController | null>(null)
   const [history, setHistory] = useState(() => readLiveHistory(room))
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [pendingLine, setPendingLine] = useState<BetrayalsLiveLine>()
@@ -302,18 +425,19 @@ function LiveThread({
   const [connectionError, setConnectionError] = useState<GeminiConnectionError>()
   const [checkCount, setCheckCount] = useState(0)
   const [pending, setPending] = useState(false)
-  const [notice, setNotice] = useState<Notice | null>(null)
-  const ready =
+  const [notice, setNotice] = useState<Notice | null>(unresolved ? 'uncertain' : null)
+  const needsEnergy = usage?.energyCost === 1 && energy === 0
+  const roomReady =
     connection === 'ready' &&
     !pending &&
+    !confirmingReward &&
     unrevealed === 0 &&
     !checkingKey &&
-    notice !== 'limit' &&
-    !usage?.reason &&
     room.speakers.length > 0
+  const ready = roomReady && !unresolved && !needsEnergy && notice !== 'limit' && !usage?.reason
   const canListen = room.room === 'conclave' && room.speakers.length > 1
-  const canInitiate = canListen && usage?.initiativeAvailable !== false
-  const { seasonId, day, room: roomKind, afterVote } = room
+  const canInitiate = roomReady && !unresolved && canListen && usage?.initiativeAvailable !== false
+  const { seasonId, day, room: roomKind, afterVote, activeGuests } = room
   const table = roomKind === 'table'
   const guests = room.tableGuests ?? room.speakers
   const tableOpening = room.opening ?? []
@@ -326,7 +450,7 @@ function LiveThread({
   useEffect(() => {
     const controller = new AbortController()
     void getBetrayalsLiveStatus(
-      { seasonId, day, room: roomKind, afterVote },
+      { seasonId, day, room: roomKind, afterVote, activeGuests },
       controller.signal
     ).then((status) => {
       if (controller.signal.aborted) return
@@ -334,7 +458,22 @@ function LiveThread({
       setUsage(status.usage)
     })
     return () => controller.abort()
-  }, [checkCount, seasonId, day, roomKind, afterVote])
+  }, [checkCount, seasonId, day, roomKind, afterVote, activeGuests])
+
+  useEffect(() => () => rewardCheck.current?.abort(), [])
+
+  useEffect(() => {
+    if (!rewardWaitUntil || usage?.reason !== 'day') return
+    const remaining = rewardWaitUntil - Date.now()
+    const timer = window.setTimeout(
+      () => {
+        if (Date.now() >= rewardWaitUntil) setRewardNotice(ui.rewardWaiting)
+        else setCheckCount((previous) => previous + 1)
+      },
+      Math.max(0, Math.min(remaining, 1500))
+    )
+    return () => window.clearTimeout(timer)
+  }, [rewardWaitUntil, usage, ui.rewardWaiting])
 
   useEffect(() => {
     if (!usage?.retryAfterMs) return
@@ -389,23 +528,50 @@ function LiveThread({
     }
   }
 
-  async function send(initiative = false) {
-    const message = draft.trim()
-    if (!ready || pendingRequest.current || (initiative ? !canInitiate : !message)) return
+  async function send(initiative = false, recovering = false) {
+    const saved = recovering ? previousAttempt.current : null
+    if (
+      pendingRequest.current ||
+      (recovering ? !saved : initiative ? !canInitiate : !ready || !draft.trim())
+    )
+      return
     const deadline = publicDiscussion?.deadline
     if (deadline !== undefined && Date.now() >= deadline) return
     const speeches = publicDiscussion?.speeches
     const mixedHistory = speeches ? mixTableLines(speeches, history) : history
     const position = speeches ? { afterPublicLines: speeches.length } : {}
+    const turn =
+      saved?.turn ??
+      prepareBetrayalsLiveTurn(
+        room,
+        history,
+        draft,
+        initiative,
+        speeches,
+        energy === undefined ? undefined : energy > 0
+      )
+    initiative = turn.initiative === true
+    const message = turn.message
     const playerLine = { speakerId: livePlayerId, text: message, ...position }
-    const turn = prepareBetrayalsLiveTurn(room, history, message, initiative, speeches)
-    const key = JSON.stringify(turn)
-    const attempt =
-      previousAttempt.current?.key === key
-        ? previousAttempt.current
-        : { key, id: crypto.randomUUID() }
+    const speakerId = turn.speakers[0]?.id
+    const ballotAnswer =
+      !saved && !initiative && speakerId
+        ? answerLiveBallotQuestion(room, history, message, speakerId)
+        : undefined
+    const attempt = saved ?? {
+      id:
+        previousAttempt.current &&
+        JSON.stringify(previousAttempt.current.turn) === JSON.stringify(turn)
+          ? previousAttempt.current.id
+          : crypto.randomUUID(),
+      startedAt: Date.now(),
+      turn,
+      ...(ballotAnswer &&
+        speakerId && { ballot: { speakerId, text: ballotAnswer, fromBallot: true as const } }),
+    }
     const controller = new AbortController()
     previousAttempt.current = attempt
+    saveAttempt(attemptKey, attempt)
     pendingRequest.current = controller
     setPending(true)
     setPendingLine(initiative ? undefined : playerLine)
@@ -413,40 +579,53 @@ function LiveThread({
     if (table) setThinkingSpeaker(turn.speakers[0]?.id)
     setNotice(null)
     setConnectionError(undefined)
-    const speakerId = turn.speakers[0]?.id
-    const ballotAnswer =
-      !initiative && speakerId
-        ? answerLiveBallotQuestion(room, history, message, speakerId)
-        : undefined
-    const result = await sendBetrayalsLiveTurn(
-      turn,
-      attempt.id,
-      controller.signal,
-      ballotAnswer && speakerId ? { speakerId, text: ballotAnswer, fromBallot: true } : undefined
-    )
+    const result = await sendBetrayalsLiveTurn(turn, attempt.id, controller.signal, attempt.ballot)
     if (controller.signal.aborted) return
     pendingRequest.current = null
     setPending(false)
     setPendingLine(undefined)
     if (deadline !== undefined && Date.now() >= deadline) return
-    if ('error' in result) {
-      if (!result.uncertain && result.error !== 'busy') previousAttempt.current = null
-      if (result.usage) setUsage(result.usage)
-      setNotice(result.error === 'limit' && result.usage ? null : result.error)
-      if (result.error === 'live-chat-revoked') setConnection('live-chat-revoked')
-      if (result.error === 'unavailable') setCheckCount((previous) => previous + 1)
+    if (
+      'error' in result &&
+      (result.uncertain || result.error === 'busy') &&
+      IS_BETRAYALS_LIVE_HOSTED
+    ) {
+      setUnresolved(attempt)
+      setNotice('uncertain')
       return
     }
-    if (!ballotAnswer) setCheckCount((previous) => previous + 1)
-    previousAttempt.current = null
+    if (!('error' in result) || (!result.uncertain && result.error !== 'busy')) {
+      previousAttempt.current = null
+      saveAttempt(attemptKey, null)
+      setUnresolved(null)
+    }
+    if ('error' in result) {
+      if (recovering && !initiative) onDraftChange(message)
+      if (result.usage) setUsage(result.usage)
+      setNotice(
+        result.error === 'limit' && result.usage
+          ? null
+          : result.error === 'unavailable' && (recovering || IS_BETRAYALS_LIVE_HOSTED)
+            ? 'no-reply'
+            : result.error
+      )
+      if (result.error === 'live-chat-revoked') setConnection('live-chat-revoked')
+      if (result.error === 'unavailable' || result.error === 'funding')
+        setCheckCount((previous) => previous + 1)
+      return
+    }
+    if (!attempt.ballot) setCheckCount((previous) => previous + 1)
     const appended = initiative
       ? result.lines
       : [playerLine, ...result.lines.map((line) => ({ ...line, ...position }))]
     setHistory(keepLiveHistory(room, history, appended))
     if (table) setUnrevealed(result.lines.length)
-    if (!initiative) onDraftChange('')
+    if (!initiative) {
+      onDraftChange('')
+      onActionMessage(attempt.ballot ? undefined : message)
+    }
     const addressed = roomKind === 'private' ? guests[0] : addressedTableGuests(guests, message)[0]
-    const explicit = ballotAnswer ? undefined : explicitLiveReaction(message, addressed?.name)
+    const explicit = attempt.ballot ? undefined : explicitLiveReaction(message, addressed?.name)
     const privateOutcome =
       roomKind === 'private' &&
       (explicit === 'hostile' || explicit === 'disruptive'
@@ -454,7 +633,9 @@ function LiveThread({
         : explicit === 'reconciling' || explicit === 'supportive'
           ? 'warmer'
           : undefined)
-    onReply?.(attempt.id, result.relationship ?? (privateOutcome || undefined))
+    const outcome = result.relationship ?? (privateOutcome || undefined)
+    if (result.energyCost) onReply?.(attempt.id, outcome, result.energyCost)
+    else onReply?.(attempt.id, outcome)
     const reaction = result.tableReaction?.tone ?? explicit
     if (publicDiscussion && speakerId && reaction && reaction !== 'neutral') {
       const recentGuest = [...mixedHistory]
@@ -472,6 +653,35 @@ function LiveThread({
     }
   }
 
+  const adUnit = usage?.replyAdAvailable ? getVerifiedReplyAdUnit() : undefined
+  const withReplies = usage?.reason === 'day' && !!adUnit
+  const showRecharge =
+    connection === 'ready' && (needsEnergy || usage?.reason === 'energy' || withReplies)
+  async function watchRecharge() {
+    if (!recharge || rewardCheck.current || pendingRequest.current) return
+    const controller = new AbortController()
+    rewardCheck.current = controller
+    setRewardNotice(undefined)
+    setConfirmingReward(true)
+    try {
+      const claim = withReplies && adUnit ? await beginBetrayalsReplyAd(room, adUnit) : undefined
+      if (controller.signal.aborted) return
+      if (
+        (withReplies && !claim) ||
+        !(await recharge.watch(claim ? { customData: 'live:' + claim } : undefined))
+      ) {
+        if (!controller.signal.aborted) setRewardNotice(ui.adUnavailable)
+        return
+      }
+      // Granting Energy can advance the saved revision before Google confirms the reply bonus.
+      if (claim) onRewardWait(Date.now() + 10_000)
+      if (!controller.signal.aborted) setCheckCount((previous) => previous + 1)
+    } finally {
+      rewardCheck.current = null
+      if (!controller.signal.aborted) setConfirmingReward(false)
+    }
+  }
+
   const connectionCopy = {
     'key-rejected': ui.rejected,
     'provider-unreachable': ui.unreachable,
@@ -485,13 +695,17 @@ function LiveThread({
     'live-chat-revoked': safety['live-chat-revoked'],
     checking: ui.checking,
     offline: ui.offline,
+    funding: ui.funding,
     ready: '',
   }
   const privateRoom = room.room === 'private'
   const canConnect = connection === 'key-required' || connection === 'ready'
   const vipRequired = connection === 'ready' && usage?.reason === 'vip'
   const allowanceCopy = {
-    day: ui.pace,
+    day: ui.day,
+    'utc-day': ui.utcDay,
+    energy: ui.energy,
+    initiative: ui.initiativeLimit,
     pace: ui.pace,
     'room-reserve': ui.reserve,
     season: ui.seasonLimit,
@@ -500,6 +714,8 @@ function LiveThread({
   }
   const fallbackAvailable =
     connection === 'offline' ||
+    connection === 'funding' ||
+    needsEnergy ||
     connection === 'key-required' ||
     connection === 'ledger-unavailable' ||
     connection === 'live-chat-revoked' ||
@@ -510,16 +726,33 @@ function LiveThread({
     (checkingKey && ui.checkingKey) ||
     (connectionError && connectionCopy[connectionError]) ||
     (pending && !table && (privateRoom ? ui.waitingPrivate : ui.waiting)) ||
+    (notice === 'uncertain' && ui.interrupted) ||
     statusCopy[connection] ||
     (usage?.reason && usage.reason !== 'vip' && allowanceCopy[usage.reason]) ||
-    (notice && (notice === 'unavailable' ? ui.offline : { ...ui, ...safety }[notice]))
+    (needsEnergy && ui.energy) ||
+    (notice &&
+      {
+        ...ui,
+        ...safety,
+        unavailable: ui.offline,
+        uncertain: ui.interrupted,
+        'no-reply': ui.noReply,
+      }[notice])
   const showSafetyHost =
     connection === 'live-chat-revoked' ||
     notice === 'live-chat-warning' ||
     notice === 'live-chat-final-warning'
-  const showConnectionControl = !IS_BETRAYALS_LIVE_HOSTED || connection === 'offline'
-  const showCount = !vipRequired && draft.length >= liveMessageLimit - 40
-  const showListen = !vipRequired && canListen
+  const showConnectionControl =
+    !IS_BETRAYALS_LIVE_HOSTED ||
+    connection === 'offline' ||
+    connection === 'funding' ||
+    (usage?.reason === 'day' && (withReplies || !!rewardNotice))
+  const action = actionMessage ? offerAction?.(actionMessage) : undefined
+  const waitingForReward =
+    withReplies && rewardWaitUntil !== undefined && rewardNotice !== ui.rewardWaiting
+  const displayedDraft = unresolved?.turn.message ?? draft
+  const showCount = !vipRequired && displayedDraft.length >= liveMessageLimit - 40
+  const showListen = canListen
 
   return (
     <section
@@ -687,6 +920,29 @@ function LiveThread({
             )}
           </section>
         )}
+        {showRecharge && recharge && (
+          <div className="betrayals-live-chat__toolbar">
+            {recharge.dailyLimit ? (
+              <small>{ui.adsUsed}</small>
+            ) : (
+              recharge.available && (
+                <button
+                  type="button"
+                  className="betrayals-live-chat__secondary"
+                  disabled={pending || recharge.pending || confirmingReward || waitingForReward}
+                  onClick={() => void watchRecharge()}
+                >
+                  {confirmingReward || recharge.pending || waitingForReward
+                    ? ui.rewardPending
+                    : withReplies
+                      ? ui.rechargeReplies
+                      : ui.recharge}
+                </button>
+              )
+            )}
+            {rewardNotice && usage?.reason === 'day' && <small role="status">{rewardNotice}</small>}
+          </div>
+        )}
         {vipRequired ? (
           <LiveVipGate
             locale={room.locale}
@@ -716,7 +972,7 @@ function LiveThread({
                 aria-describedby={status ? statusId : undefined}
                 placeholder={publicDiscussion ? ui.atTable : ui.placeholder}
                 disabled={!ready}
-                value={draft}
+                value={displayedDraft}
                 onChange={(event) => onDraftChange(event.currentTarget.value)}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -728,7 +984,7 @@ function LiveThread({
               <button
                 type="submit"
                 className="betrayals-live-chat__send"
-                disabled={!ready || !draft.trim()}
+                disabled={!ready || !displayedDraft.trim()}
                 aria-busy={pending}
               >
                 {ui.send}
@@ -736,8 +992,40 @@ function LiveThread({
             </div>
           </form>
         )}
-        {(showConnectionControl || fallbackAvailable || showListen || showCount) && (
+        {(showConnectionControl ||
+          fallbackAvailable ||
+          showListen ||
+          showCount ||
+          unresolved ||
+          usage?.energyCost ||
+          action) && (
           <div className="betrayals-live-chat__toolbar">
+            {action && (
+              <button
+                type="button"
+                className="betrayals-live-chat__secondary"
+                onClick={() => {
+                  onActionMessage(undefined)
+                  onToggleFold()
+                  action.onOpen()
+                }}
+              >
+                {action.label}
+              </button>
+            )}
+            {unresolved && (
+              <button
+                type="button"
+                className="betrayals-live-chat__secondary"
+                disabled={pending}
+                onClick={() => void send(false, true)}
+              >
+                {ui.checkReply}
+              </button>
+            )}
+            {!vipRequired && !needsEnergy && usage?.energyCost === 1 && (
+              <small className="betrayals-live-chat__count">{ui.messageCost}</small>
+            )}
             {showConnectionControl && (
               <button
                 type="button"
@@ -769,7 +1057,7 @@ function LiveThread({
               <button
                 type="button"
                 className="betrayals-live-chat__secondary"
-                disabled={!ready || !canInitiate}
+                disabled={!canInitiate}
                 title={canInitiate ? undefined : ui.initiativeLimit}
                 onClick={() => void send(true)}
               >
@@ -778,7 +1066,7 @@ function LiveThread({
             )}
             {showCount && (
               <span className="betrayals-live-chat__count">
-                {draft.length}/{liveMessageLimit}
+                {displayedDraft.length}/{liveMessageLimit}
               </span>
             )}
           </div>

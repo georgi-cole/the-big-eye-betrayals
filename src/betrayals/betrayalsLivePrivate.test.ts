@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   buildBetrayalsLivePrivateRoom,
   recordBetrayalsLiveConnection,
@@ -6,6 +6,7 @@ import {
 import { getSocialView, relationship } from './perception'
 import { restoreRun, saveRun } from './persistence'
 import { commandToken, startRun, RULES_VERSION, type Run } from './run'
+import { rechargeLiveSocialEnergy, socialWalletFor } from './socialResources'
 
 const run: Run = {
   edition: 'betrayals',
@@ -62,6 +63,80 @@ describe('Betrayals Live private rooms', () => {
     expect(room?.context).not.toContain('Ivy')
     expect(room?.context).not.toContain('Conclave')
     expect(room?.context).not.toContain('betrayer')
+  })
+
+  it('only compares an accepted pact against a publicly revealed vote', () => {
+    const shared = {
+      ...run.social.at(-1)!,
+      day: 1,
+      pledgeResult: { actor: true, recipient: false },
+    }
+    const lastTable = {
+      banishedId: 'ivy',
+      blind: false,
+      tally: { ivy: 2, rae: 1 },
+      tiedByDraw: false,
+      revealedBallots: [{ voterId: 'finn', targetId: 'ivy' }],
+    }
+    const active: Run = {
+      ...run,
+      lastTable,
+      seats: run.seats.map((guest) =>
+        guest.id === 'ivy'
+          ? { ...guest, exit: { cause: 'banished', day: 1, revealedRole: 'loyal' } }
+          : guest
+      ),
+      social: [...run.social.slice(0, -1), shared],
+    }
+    const room = buildBetrayalsLivePrivateRoom(active, 'finn', 'en')
+    expect(room?.context).toContain('Finn broke the shared vote pact about Rae')
+    expect(buildBetrayalsLivePrivateRoom(active, 'nova', 'en')?.context).not.toContain(
+      'broke the shared vote pact'
+    )
+    expect(
+      buildBetrayalsLivePrivateRoom(
+        {
+          ...active,
+          lastTable: { ...lastTable, blind: true },
+        },
+        'finn',
+        'en'
+      )?.context
+    ).not.toContain('broke the shared vote pact')
+  })
+
+  it('uses temporary ad Energy first, expires the remainder and bills a neutral reply once', () => {
+    vi.useFakeTimers()
+    try {
+      vi.setSystemTime(new Date('2026-12-23T23:59:00Z'))
+      const initialEnergy = socialWalletFor(run, run.humanId).energy
+      const boosted = rechargeLiveSocialEnergy(run, true)
+      expect(socialWalletFor(boosted, run.humanId).energy).toBe(initialEnergy + 3)
+      const reply = recordBetrayalsLiveConnection(
+        boosted,
+        commandToken(boosted),
+        'finn',
+        'paid-reply',
+        'unchanged',
+        1
+      )
+      expect(reply.social).toBe(run.social)
+      expect(socialWalletFor(reply, run.humanId).energy).toBe(initialEnergy + 2)
+      expect(
+        recordBetrayalsLiveConnection(
+          reply,
+          commandToken(reply),
+          'finn',
+          'paid-reply',
+          'unchanged',
+          1
+        )
+      ).toBe(reply)
+      vi.setSystemTime(new Date('2026-12-24T00:00:00Z'))
+      expect(socialWalletFor(reply, run.humanId).energy).toBe(initialEnergy)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('rejects closed phases and missing, eliminated or self contacts', () => {

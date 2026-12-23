@@ -53,7 +53,7 @@ describe('adsService bridge guards', () => {
     delete window.onAdRewardGranted
   })
 
-  it('allows three earned Betrayals recharges per real day and restores the count on reload', () => {
+  it('allows five earned Betrayals recharges per real day and restores the count on reload', () => {
     const placement = BETRAYALS_SOCIAL_RECHARGE_PLACEMENT
     const today = adUsageDay()
     let state = makeState({ dailyUsage: { social_energy_recharge: today } })
@@ -75,15 +75,15 @@ describe('adsService bridge guards', () => {
       window.onAdRewardGranted?.(placement)
       window.onAdRewardGranted?.(placement)
     }
-    expect(reward).toHaveBeenCalledTimes(3)
-    expect(dispatch).toHaveBeenCalledTimes(3)
+    expect(reward).toHaveBeenCalledTimes(5)
+    expect(dispatch).toHaveBeenCalledTimes(5)
     expect(dispatch).toHaveBeenLastCalledWith(recordAdShown(placement))
     expect(watch()).toBe(false)
     expect(canShowAd('social_energy_recharge', state)).toBe(false)
 
     saveAdsState(state.ads)
     const reloaded = { ...state, ads: loadAdsState() }
-    expect(reloaded.ads.dailyUsage[placement]).toEqual({ date: today, count: 3 })
+    expect(reloaded.ads.dailyUsage[placement]).toEqual({ date: today, count: 5 })
     expect(canShowAd(placement, reloaded)).toBe(false)
 
     const oldUsage = makeState({ dailyUsage: { [placement]: { date: '2000-01-01', count: 3 } } })
@@ -104,9 +104,13 @@ describe('adsService bridge guards', () => {
     const second = { ...restored, ads: adsReducer(restored.ads, recordAdShown(placement)) }
     expect(second.ads.dailyUsage[placement]).toEqual({ date: today, count: 2 })
     expect(canShowAd(placement, second)).toBe(true)
-    const third = { ...second, ads: adsReducer(second.ads, recordAdShown(placement)) }
-    expect(canShowAd(placement, third)).toBe(false)
-    expect(canShowAd('social_energy_recharge', third)).toBe(true)
+    let state = second
+    for (let count = 2; count < BETRAYALS_SOCIAL_RECHARGE_DAILY_LIMIT; count++) {
+      expect(canShowAd(placement, state)).toBe(true)
+      state = { ...state, ads: adsReducer(state.ads, recordAdShown(placement)) }
+    }
+    expect(canShowAd(placement, state)).toBe(false)
+    expect(canShowAd('social_energy_recharge', state)).toBe(true)
   })
 
   it('does not call an ad bridge for a teen or grant an old pending adult reward', () => {

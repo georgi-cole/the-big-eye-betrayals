@@ -17,8 +17,16 @@ export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
     'Следете публичния разговор на Кръглата маса и използвайте бутоните за отговор. Напишете свое съобщение, за да получите отговори на живо в същия разговор. Обърнете се към гост по име, за да му дадете думата.',
   'Ask who voted for a guest to check the public Round Table record. Secret ballots remain private.':
     'Попитайте кой е гласувал за даден гост, за да проверите публичния запис от Кръглата маса. Тайните гласове остават скрити.',
-  'You get five free Live Chat interactions per castle day. VIP unlocks more within your Power allowance. Fold Live Chat whenever you want to reach your Castle actions.':
-    'Имаш пет безплатни разговора на живо за всеки ден в замъка. С VIP получаваш още според наличната Сила. Свий чата по всяко време, за да стигнеш до действията в замъка.',
+  'You get five free Live Chat replies per castle day. VIP gives you 22 replies with at least eight guests left, 18 with five to seven, and 15 with four or fewer. Social, alliance, Round Table and Conclave chats share that allowance. The real-day limit is 90 replies and resets at midnight UTC.':
+    'Имаш пет безплатни отговора в чата на живо за всеки ден в замъка. С VIP получаваш 22 отговора при поне осем останали гости, 18 при пет до седем и 15 при четирима или по-малко. Личните разговори, съюзите, Кръглата маса и Конклавът ползват общ лимит. Лимитът от 90 отговора за реален ден се подновява в полунощ по UTC.',
+  'Fold Live Chat whenever you want to reach your Castle actions.':
+    'Свий чата по всяко време, за да стигнеш до действията в замъка.',
+  'Your first five Social and alliance replies each castle day are free. Later replies there cost 1 Energy when delivered. Fold Live Chat to reach your Castle actions.':
+    'Първите пет отговора общо в лични разговори и в съюз са безплатни за всеки ден в замъка. Следващите струват по 1 енергия, ако получиш отговор. Сгъни чата, за да стигнеш до действията в замъка.',
+  'A Live Chat ad grants {energy} temporary Energy. At the VIP castle-day limit, a verified ad also adds three replies for that castle day. Temporary Energy expires at midnight UTC.':
+    'Реклама в чата на живо дава {energy} временна енергия. Когато достигнеш дневния VIP лимит в замъка, потвърдената реклама добавя и три отговора за същия ден в замъка. Временната енергия изтича в полунощ по UTC.',
+  'Power shows the Live replies you can still use today. Total Power appears when the season allowance is nearly spent. If a reply is interrupted, check for it in the same conversation. You can keep playing with Castle actions and quick replies.':
+    '„Сила“ показва колко отговора в чата на живо ти остават днес. „Обща сила“ се появява, когато лимитът за сезона е почти изчерпан. Ако връзката прекъсне, провери за отговор в същия разговор. Можеш да продължиш с действията в замъка и готовите отговори.',
   'Live conversations': 'Разговори на живо',
   'Choose a guest in Social to see your connection, use Castle actions, or write your own message. Free-text replies are generated online. Keep your messages in character.':
     'Избери гост в „Общуване“, за да видиш отношенията ви, да предприемеш действие или да напишеш свое съобщение. Отговорите на свободен текст се генерират онлайн. Пиши от името на своя герой.',

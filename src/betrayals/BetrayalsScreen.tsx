@@ -148,12 +148,20 @@ import {
   type BetrayalsLiveRoom,
 } from './betrayalsLiveClient'
 import { BetrayalsSocialPanel } from './BetrayalsSocialPanel'
-import { BetrayalsLiveChat } from './BetrayalsLiveChat'
+import { BetrayalsLiveChat, type LiveRecharge } from './BetrayalsLiveChat'
 import {
   buildBetrayalsLivePrivateRoom,
+  chargeBetrayalsLiveReply,
   recordBetrayalsLiveConnection,
 } from './betrayalsLivePrivate'
-import { buildBetrayalsLiveConclaveRoom, buildBetrayalsLiveTableRoom } from './betrayalsLiveGroup'
+import {
+  buildBetrayalsLiveAllianceRoom,
+  buildBetrayalsLiveConclaveRoom,
+  buildBetrayalsLiveTableRoom,
+} from './betrayalsLiveGroup'
+import { liveAllianceAction, livePrivateAction } from './betrayalsLiveActions'
+import { canManageCastleAlliance, activeCastleAlliances } from './allianceRecords'
+import { allianceActionCards } from './allianceActionCards'
 import {
   applyCastleAllianceChange,
   applyGeneralSocialMove,
@@ -266,7 +274,12 @@ import { fireBallots, resolveEndVote } from './settlement'
 import { fireInstructions, fireRulesFor, fireVerdictCopy, fireVoterIds } from './fireRules'
 import { BetrayalsRecruitmentOffer } from './BetrayalsRecruitmentOffer'
 import { applySocialMove, betrayerSocialContacts, getSocialView, socialMoveKinds } from './social'
-import { canRechargeSocialEnergy, rechargeSocialEnergy, socialWalletFor } from './socialResources'
+import {
+  canRechargeSocialEnergy,
+  rechargeLiveSocialEnergy,
+  rechargeSocialEnergy,
+  socialWalletFor,
+} from './socialResources'
 import { hasPersonalAlliance } from './perception'
 import { abandonRun, restoreRun, saveRun } from './persistence'
 import { Roster } from './Roster'
@@ -1691,6 +1704,9 @@ export default function BetrayalsScreen({
   if (roleQuestionGuests.length) moveKinds.push('ask-special-role')
   const canSocialize = participating && !quietDay && moveKinds.length > 0
   const socialResources = socialWalletFor(run, run.humanId)
+  const liveActionGuests = activeCast
+    .filter(({ id }) => id !== run.humanId)
+    .map(({ id, name }) => ({ id, name, displayName: castName(id, name) }))
   const incoming = getIncomingInteractions(run, t)
   function respondInInbox(id: string, answer: IncomingAction) {
     const choice = CASTLE_CHOICES.find((choice) => choice === answer)
@@ -2052,14 +2068,17 @@ export default function BetrayalsScreen({
     setSpectatorSkipNotice(active.id)
   }
 
-  async function watchEnergyRecharge(source: 'social' | 'inbox'): Promise<boolean> {
+  async function watchEnergyRecharge(
+    source: 'social' | 'inbox' | 'live',
+    verification?: { customData: string }
+  ): Promise<boolean> {
     const offered = current.current
     if (
       recharging.current ||
       !offered ||
       offered !== run ||
-      !(source === 'inbox' ? inboxCanRecharge : canSocialize) ||
-      !canRechargeSocialEnergy(offered) ||
+      !(source === 'inbox' ? inboxCanRecharge : source === 'live' || canSocialize) ||
+      !canRechargeSocialEnergy(offered, !verification) ||
       pendingPaidNightShieldPurchase(offered)
     )
       return false
@@ -2067,7 +2086,9 @@ export default function BetrayalsScreen({
     recharging.current = true
     setRechargeNotice(undefined)
     try {
-      const earned = await rechargeAd.request(BETRAYALS_SOCIAL_RECHARGE_PLACEMENT)
+      const earned = verification
+        ? await rechargeAd.request(BETRAYALS_SOCIAL_RECHARGE_PLACEMENT, verification)
+        : await rechargeAd.request(BETRAYALS_SOCIAL_RECHARGE_PLACEMENT)
       const active = current.current
       if (
         !mounted.current ||
@@ -2081,7 +2102,10 @@ export default function BetrayalsScreen({
         setRechargeNotice(getAdAvailabilityMessage() ?? 'The ad did not finish. Please try again.')
         return false
       }
-      const next = rechargeSocialEnergy(active, source)
+      const next =
+        source === 'live'
+          ? rechargeLiveSocialEnergy(active, !!verification)
+          : rechargeSocialEnergy(active, source)
       if (next === active) return false
       await commit(next, false, false, active)
       return true
@@ -2104,6 +2128,12 @@ export default function BetrayalsScreen({
 
   const inboxRecharge =
     inboxCanRecharge && canRechargeSocialEnergy(run) ? energyRechargeOffer('inbox') : undefined
+  const liveRecharge: LiveRecharge = {
+    watch: (verification) => watchEnergyRecharge('live', verification),
+    pending: rechargeAd.pending,
+    dailyLimit: rechargeAd.dailyLimitReached(BETRAYALS_SOCIAL_RECHARGE_PLACEMENT),
+    available: rechargeAd.available(BETRAYALS_SOCIAL_RECHARGE_PLACEMENT),
+  }
 
   function confirmNightRole() {
     void apply((active) => {
@@ -3767,25 +3797,98 @@ export default function BetrayalsScreen({
             canAct={canSocialize}
             renderLiveChat={
               liveChatEnabled && canSocialize && !cue
-                ? (guestId) => {
+                ? (guestId, selectAction) => {
                     const room = buildBetrayalsLivePrivateRoom(run, guestId, language)
                     return (
                       room && (
                         <BetrayalsLiveChat
                           room={{ ...room, revision: run.revision }}
-                          onReply={(requestId, outcome) =>
+                          energy={socialResources.energy}
+                          recharge={liveRecharge}
+                          offerAction={(message) => {
+                            const action = livePrivateAction(message, liveActionGuests)
+                            if (
+                              !action ||
+                              !moveKinds.includes(action.kind) ||
+                              !canUseBetrayalsAction(action.kind, access.realityMode) ||
+                              (action.targetId &&
+                                !eligibleBanishmentTargets(run, run.humanId).includes(
+                                  action.targetId
+                                ))
+                            )
+                              return
+                            return {
+                              label: t(
+                                action.kind === 'alliance' ? 'Propose Personal Pact' : 'Plan a vote'
+                              ),
+                              onOpen: () => selectAction(action.kind, action.targetId),
+                            }
+                          }}
+                          onReply={(requestId, outcome, cost) =>
                             apply((active) =>
                               recordBetrayalsLiveConnection(
                                 active,
                                 token,
                                 guestId,
                                 requestId,
-                                outcome
+                                outcome,
+                                cost
                               )
                             )
                           }
                         />
                       )
+                    )
+                  }
+                : undefined
+            }
+            renderAllianceLiveChat={
+              liveChatEnabled && access.realityMode && !cue
+                ? (allianceId) => {
+                    const room = buildBetrayalsLiveAllianceRoom(run, allianceId, language, castName)
+                    if (!room) return
+                    return (
+                      <BetrayalsLiveChat
+                        room={room}
+                        energy={socialResources.energy}
+                        recharge={liveRecharge}
+                        onReply={(id, _outcome, cost) => {
+                          if (cost) apply((active) => chargeBetrayalsLiveReply(active, id))
+                        }}
+                        offerAction={(message) => {
+                          const action = liveAllianceAction(message, liveActionGuests)
+                          const group = activeCastleAlliances(
+                            run.social,
+                            new Set(activeCast.map(({ id }) => id))
+                          ).find(({ id }) => id === allianceId)
+                          if (
+                            !group ||
+                            !action ||
+                            !canManageCastleAlliance(
+                              group,
+                              run.humanId,
+                              action.change,
+                              action.targetId
+                            ) ||
+                            (action.change === 'invite' &&
+                              group.memberIds.includes(action.targetId ?? ''))
+                          )
+                            return
+                          return {
+                            label: t(allianceActionCards[action.change].execute),
+                            onOpen: () =>
+                              apply((active) =>
+                                applyCastleAllianceChange(
+                                  active,
+                                  token,
+                                  allianceId,
+                                  action.change,
+                                  action.targetId
+                                )
+                              ),
+                          }
+                        }}
+                      />
                     )
                   }
                 : undefined
@@ -3883,14 +3986,16 @@ export default function BetrayalsScreen({
             interactions={incoming}
             initialLiveInteraction={initialLiveIncoming}
             liveRoomFor={liveChatEnabled ? liveRoomForIncoming : undefined}
-            onLiveReply={(interaction, requestId, outcome) => {
+            liveRecharge={liveRecharge}
+            onLiveReply={(interaction, requestId, outcome, cost) => {
               apply((active) => {
                 const next = recordBetrayalsLiveConnection(
                   active,
                   token,
                   interaction.speaker.id,
                   requestId,
-                  outcome
+                  outcome,
+                  cost
                 )
                 return respondToIncomingInteraction(
                   next,
@@ -3937,6 +4042,7 @@ export default function BetrayalsScreen({
           subphase={subphase}
           cast={visibleConclaveGuests}
           liveRoom={conclaveLiveRoom}
+          liveRecharge={liveRecharge}
           view={view}
           vote={conclave ?? undefined}
           recruitmentTargets={recruitmentTargets}
@@ -3977,6 +4083,7 @@ export default function BetrayalsScreen({
           run={run}
           open={discussionVisible}
           liveRoom={tableLiveRoom}
+          liveRecharge={liveRecharge}
           art={artBase + 'council.jpg'}
           reducedMotion={utilities.preferences.reducedMotion}
           onBack={() => {

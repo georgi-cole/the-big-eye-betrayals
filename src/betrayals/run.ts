@@ -343,6 +343,7 @@ export type Run = {
   investigation?: import('./investigationRecords.ts').Investigation
   witnessLead?: import('./intel.ts').WitnessLead
   socialWallets?: Record<string, SocialWallet>
+  liveEnergyReceipts?: { day: number; ids: string[] }
   engagement?: import('./engagement.ts').EngagementNote[]
   incomingResponses?: Record<string, IncomingResponse>
   presentation?: PresentationCue[]

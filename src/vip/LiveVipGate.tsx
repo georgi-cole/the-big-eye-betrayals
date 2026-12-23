@@ -18,6 +18,7 @@ const copy = {
     retry: 'Check again',
     checking: 'Checking your VIP…',
     missing: 'Restore purchases in the Marketplace, then check again.',
+    owned: 'The Marketplace shows your VIP. Check again to sync it with Live Chat.',
   },
   bg: {
     title: 'Чатът на живо е в пауза',
@@ -27,6 +28,7 @@ const copy = {
     retry: 'Провери отново',
     checking: 'Проверяваме твоя VIP…',
     missing: 'Възстанови покупките в магазина и провери отново.',
+    owned: 'Магазинът показва твоя VIP. Провери отново, за да го свържеш с чата на живо.',
   },
   fr: {
     title: 'Pause du chat en direct',
@@ -36,6 +38,7 @@ const copy = {
     retry: 'Vérifier à nouveau',
     checking: 'Vérification de votre accès VIP…',
     missing: 'Restaurez vos achats dans la boutique, puis vérifiez à nouveau.',
+    owned: 'La boutique affiche votre VIP. Vérifiez à nouveau pour le synchroniser avec le chat.',
   },
 }
 
@@ -99,7 +102,7 @@ export default function LiveVipGate({
         </div>
       </div>
       <div className="live-vip-gate__actions">
-        {(!ownsVip || state === 'failed') && (
+        {!ownsVip && (
           <a className="marketplace-vip-button live-vip-gate__offer" href={href}>
             {ui.store} <span aria-hidden="true">›</span>
           </a>
@@ -116,7 +119,7 @@ export default function LiveVipGate({
       </div>
       {state === 'failed' && (
         <p className="live-vip-gate__notice" role="status">
-          {ui.missing}
+          {ownsVip ? ui.owned : ui.missing}
         </p>
       )}
     </section>

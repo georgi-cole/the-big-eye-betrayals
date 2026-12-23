@@ -881,3 +881,9 @@ store listings or change configured prices.
   interactions per game day are included for everyone. The existing permanent
   VIP purchase provides the higher allowance. The Marketplace uses the same
   checkout and purchase restoration flows.
+
+- 2026-12-23. Reviewed the Betrayals Live Chat allowances. The VIP purchase
+  unlocks up to 22, 18, or 15 replies per castle day depending on the active
+  cast. The account-wide limit is 90 per UTC day. Completed optional ads
+  recharge temporary Energy. At the VIP castle-day cap, an AdMob-confirmed
+  reward also adds three replies within the real-day cap.
