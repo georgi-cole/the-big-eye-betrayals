@@ -5,7 +5,11 @@ import { FINALE_CAST_SIZE, FINAL_SURVIVOR_COUNT, MIN_BETRAYERS } from './seasonP
 import { ULTIMATUM_MIN_CAST } from './recruitment'
 import { BETRAYALS_RESOURCE_HELP } from './socialResourcePresentation'
 import { CONCLAVE_VOTE_PLANS_PER_DAY } from './dayMeetings'
-import { INBOX_RECHARGE_ENERGY, SOCIAL_RECHARGE_ENERGY } from './socialResources'
+import {
+  INBOX_RECHARGE_ENERGY,
+  LIVE_RECHARGE_ENERGY,
+  SOCIAL_RECHARGE_ENERGY,
+} from './socialResources'
 import { BETRAYALS_SOCIAL_RECHARGE_DAILY_LIMIT } from '../services/ads/adDailyUsage'
 import { castleRoleDescription } from './localization/castleRoleText'
 import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
@@ -173,9 +177,18 @@ function HandbookSpecials() {
           <h4>{t('Live conversations')}</h4>
           <p>
             {t(
-              'You get five free Live Chat interactions per castle day. VIP unlocks more within your Power allowance. Fold Live Chat whenever you want to reach your Castle actions.'
+              IS_BETRAYALS_LIVE_HOSTED
+                ? 'You get five free Live Chat replies per castle day. VIP gives you 22 replies with at least eight guests left, 18 with five to seven, and 15 with four or fewer. Social, alliance, Round Table and Conclave chats share that allowance. The real-day limit is 90 replies and resets at midnight UTC.'
+                : 'Fold Live Chat whenever you want to reach your Castle actions.'
             )}
           </p>
+          {IS_BETRAYALS_LIVE_HOSTED && (
+            <p>
+              {t(
+                'Your first five Social and alliance replies each castle day are free. Later replies there cost 1 Energy when delivered. Fold Live Chat to reach your Castle actions.'
+              )}
+            </p>
+          )}
           <p>
             {t(
               'Choose a guest in Social to see your connection. Use a Castle action or talk to them in real time in your own words. Either can build trust or put a relationship under strain.'
@@ -203,7 +216,9 @@ function HandbookSpecials() {
           </p>
           <p>
             {t(
-              'Power shows how much Live conversation is available in the room. More Power unlocks each castle day, with some held for the Round Table, private chats after the vote, and the Conclave. Total Power appears when the season allowance is nearly spent. Public discussion and scripted replies remain available during the debate.'
+              IS_BETRAYALS_LIVE_HOSTED
+                ? 'Power shows the Live replies you can still use today. Total Power appears when the season allowance is nearly spent. If a reply is interrupted, check for it in the same conversation. You can keep playing with Castle actions and quick replies.'
+                : 'Power shows how much Live conversation is available in the room. More Power unlocks each castle day, with some held for the Round Table, private chats after the vote, and the Conclave. Total Power appears when the season allowance is nearly spent. Public discussion and scripted replies remain available during the debate.'
             )}
           </p>
           <p>
@@ -333,6 +348,14 @@ function HandbookSpecials() {
             }
           )}
         </p>
+        {IS_BETRAYALS_LIVE_HOSTED && (
+          <p>
+            {t(
+              'A Live Chat ad grants {energy} temporary Energy. At the VIP castle-day limit, a verified ad also adds three replies for that castle day. Temporary Energy expires at midnight UTC.',
+              { energy: LIVE_RECHARGE_ENERGY }
+            )}
+          </p>
+        )}
       </section>
       <section className="betrayals-rules__section">
         <h4>{t('Rewind, rewards and saving')}</h4>

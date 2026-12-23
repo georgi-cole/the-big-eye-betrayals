@@ -379,7 +379,11 @@ type Props = {
   initialContact?: string
   openingPactContact?: string
   renderGuide?: (...lessons: (BetrayalsTutorialLesson | undefined)[]) => React.ReactNode
-  renderLiveChat?: (guestId: string) => React.ReactNode
+  renderLiveChat?: (
+    guestId: string,
+    selectAction: (kind: 'alliance' | 'vote-plan', targetId?: string) => void
+  ) => React.ReactNode
+  renderAllianceLiveChat?: (allianceId: string) => React.ReactNode
   initialAllianceId?: string
   initialAction?: SocialEntry['kind']
   dayContext?: ReturnType<typeof daySocialContext>
@@ -1111,6 +1115,7 @@ export function BetrayalsSocialPanel({
   openingPactContact,
   renderGuide,
   renderLiveChat,
+  renderAllianceLiveChat,
   initialAllianceId,
   initialAction,
   dayContext,
@@ -1760,7 +1765,18 @@ export function BetrayalsSocialPanel({
               </>
             )}
           </section>
-          {peer && canAct && !alliance && !openingPactContact && renderLiveChat?.(peer.id)}
+          {peer &&
+            canAct &&
+            !alliance &&
+            !openingPactContact &&
+            renderLiveChat?.(peer.id, (kind, targetId) => {
+              if (!phaseActions.some(({ id }) => id === kind)) return
+              setFilter('all')
+              chooseAction(kind)
+              if (kind === 'vote-plan' && targetId && voteTargetIds?.includes(targetId))
+                setTarget(targetId)
+            })}
+          {alliance && canAct && planningOpen && renderAllianceLiveChat?.(alliance.id)}
 
           {!peer && !alliance && investigation && (
             <button

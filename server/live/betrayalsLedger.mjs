@@ -17,7 +17,7 @@ export const defaultLimits = Object.freeze({
   minute: 15,
 })
 
-const groupRooms = ['table', 'conclave']
+const groupRooms = ['table', 'conclave', 'alliance']
 const validRooms = new Set(['private', ...groupRooms])
 
 export function openBetrayalsLedger(file, limits = defaultLimits) {

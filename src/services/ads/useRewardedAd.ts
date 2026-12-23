@@ -1,7 +1,10 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { ReactReduxContext } from 'react-redux'
+import { IS_MOBILE_DEV_BUILD } from '../../config/buildTarget'
+import { IS_BETRAYALS_QA_BUILD } from '../../betrayals/qaBuild'
 import type { AppDispatch, RootState } from '../../store/store'
 import {
+  canShowAd,
   clearRewardHandler,
   isAdDailyLimitReached,
   showRewarded,
@@ -22,7 +25,7 @@ export function useRewardedAd() {
     }
   }, [])
   const request = useCallback(
-    (placement: AdPlacement): Promise<boolean> => {
+    (placement: AdPlacement, verification?: { customData: string }): Promise<boolean> => {
       if (active.current || !context) return Promise.resolve(false)
       active.current = placement
       setPending(true)
@@ -37,7 +40,7 @@ export function useRewardedAd() {
           context.store.getState() as RootState,
           context.store.dispatch as AppDispatch,
           () => finish(true),
-          { onDismissed: () => finish(false) }
+          { onDismissed: () => finish(false), verification }
         )
         if (!started) finish(false)
       })
@@ -46,5 +49,11 @@ export function useRewardedAd() {
   )
   const dailyLimitReached = (placement: AdPlacement) =>
     !!context && isAdDailyLimitReached(placement, context.store.getState() as RootState)
-  return { pending, request, dailyLimitReached }
+  const available = (placement: AdPlacement) =>
+    !!context &&
+    (IS_MOBILE_DEV_BUILD ||
+      IS_BETRAYALS_QA_BUILD ||
+      typeof window.GameAds?.showRewarded === 'function') &&
+    canShowAd(placement, context.store.getState() as RootState)
+  return { pending, request, dailyLimitReached, available }
 }

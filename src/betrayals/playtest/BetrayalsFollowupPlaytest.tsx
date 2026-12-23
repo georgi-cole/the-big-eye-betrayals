@@ -298,6 +298,8 @@ function TestSeason({ scenario, take }: { scenario: FollowupScenario; take: stri
   const store = useStore<RootState>()
   const rechargeAd: BetrayalsPlaytestSetup['rechargeAd'] = {
     pending: false,
+    available: (placement) =>
+      placement === rechargePlacement && !isAdDailyLimitReached(placement, store.getState()),
     dailyLimitReached: (placement) => isAdDailyLimitReached(placement, store.getState()),
     // Test the production allowance and wallet without requesting a real ad or changing privacy settings.
     async request(placement) {

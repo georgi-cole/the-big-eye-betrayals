@@ -1,3 +1,4 @@
+import { adUsageDay } from '../services/ads/adDailyUsage'
 import type { SocialActionDefinition } from '../social/socialActions'
 import {
   addEarnedEnergy,
@@ -11,13 +12,18 @@ import {
 import type { RealityPreset, Run, SocialEntry } from './run.ts'
 
 export type SocialResources = { energy: number; influence: number; info: number }
-export type SocialWallet = SocialResources & { day: number; energySpent: number }
+export type SocialWallet = SocialResources & {
+  day: number
+  energySpent: number
+  liveBonus?: { utcDay: string; remaining: number }
+}
 
 export const CASTLE_EXPLORATION_INFO = 25
 export const EAVESDROP_INFO = 100
 export const GROUP_CHAT_INFLUENCE_PER_GUEST = 2
 export const SOCIAL_RECHARGE_ENERGY = calibration.rewardedRechargeEnergy
 export const INBOX_RECHARGE_ENERGY = 5
+export const LIVE_RECHARGE_ENERGY = 3
 
 const shieldConversationCost = { energy: 1, influence: 0, info: 0 }
 const freeConversation = { cost: { energy: 0, influence: 0, info: 0 } }
@@ -149,10 +155,18 @@ export function socialWalletFor(run: Run, id: string): SocialWallet {
   const stored =
     run.socialWallets && Object.hasOwn(run.socialWallets, id) ? run.socialWallets[id] : undefined
   if (!stored) return startingSocialWallet(run.day, run.options.realityMode)
-  if (stored.day === run.day) return stored
+  const liveBonus = stored.liveBonus?.utcDay === adUsageDay() ? stored.liveBonus : undefined
+  if (stored.day === run.day && stored.liveBonus === liveBonus) return stored
+  const energy = liveBonus
+    ? stored.energy
+    : Math.max(0, stored.energy - (stored.liveBonus?.remaining ?? 0))
+  if (stored.day === run.day) return { ...stored, energy, liveBonus }
+  const bankedBonus = liveBonus?.remaining ?? 0
   return {
     ...stored,
-    energy: addEarnedEnergy(stored.energy, (run.day - stored.day) * allowance, mode),
+    energy:
+      addEarnedEnergy(energy - bankedBonus, (run.day - stored.day) * allowance, mode) + bankedBonus,
+    liveBonus,
     day: run.day,
     energySpent: 0,
   }
@@ -164,14 +178,23 @@ export function recordSocialWallet(
   changes: Partial<SocialResources>,
   energySpent = 0
 ): NonNullable<Run['socialWallets']> {
-  const wallet = socialWalletFor(run, id)
+  const { liveBonus, ...wallet } = socialWalletFor(run, id)
   const energy = changes.energy ?? 0
   const mode = calibrationMode(run.options.realityMode)
+  const bonus = liveBonus?.remaining ?? 0
+  const remainingBonus = Math.max(0, bonus + Math.min(0, energy))
   return {
     ...run.socialWallets,
     [id]: {
       ...wallet,
-      energy: energy < 0 ? wallet.energy + energy : addEarnedEnergy(wallet.energy, energy, mode),
+      energy:
+        energy < 0
+          ? Math.max(0, wallet.energy + energy)
+          : addEarnedEnergy(wallet.energy - bonus, energy, mode) + bonus,
+      ...(liveBonus &&
+        remainingBonus > 0 && {
+          liveBonus: { ...liveBonus, remaining: remainingBonus },
+        }),
       influence: Math.max(0, wallet.influence + (changes.influence ?? 0)),
       info: Math.max(0, wallet.info + (changes.info ?? 0)),
       energySpent: wallet.energySpent + energySpent,
@@ -248,14 +271,14 @@ export function walletAfterSocialMove(
   )
 }
 
-export function canRechargeSocialEnergy(run: Run): boolean {
+export function canRechargeSocialEnergy(run: Run, requireEmpty = true): boolean {
   return (
     !run.result &&
     run.phase !== 'settled' &&
     !run.presentation?.length &&
     !run.pendingAdBreak &&
     run.seats.some(({ id, exit }) => id === run.humanId && !exit) &&
-    socialWalletFor(run, run.humanId).energy === 0
+    (!requireEmpty || socialWalletFor(run, run.humanId).energy === 0)
   )
 }
 
@@ -267,6 +290,26 @@ export function rechargeSocialEnergy(run: Run, source: 'social' | 'inbox' = 'soc
     ...run,
     revision: run.revision + 1,
     socialWallets: recordSocialWallet(run, run.humanId, { energy }),
+  }
+}
+
+export function rechargeLiveSocialEnergy(run: Run, withReplies: boolean): Run {
+  if (!canRechargeSocialEnergy(run, !withReplies)) return run
+  const wallet = socialWalletFor(run, run.humanId)
+  return {
+    ...run,
+    revision: run.revision + 1,
+    socialWallets: {
+      ...run.socialWallets,
+      [run.humanId]: {
+        ...wallet,
+        energy: wallet.energy + LIVE_RECHARGE_ENERGY,
+        liveBonus: {
+          utcDay: adUsageDay(),
+          remaining: (wallet.liveBonus?.remaining ?? 0) + LIVE_RECHARGE_ENERGY,
+        },
+      },
+    },
   }
 }
 

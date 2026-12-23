@@ -1,11 +1,16 @@
+import { activeCastleAlliances } from './allianceRecords'
 import { buildLiveBallotMemory } from './betrayalsLiveBallots'
+import { publicCastleChatFacts } from './betrayalsLiveFacts'
 import type { BetrayalsLiveRoom } from './betrayalsLiveClient'
 import { describeBetrayalsLiveSpeaker } from './betrayalsLivePrivate'
 import type { CinematicCastMember } from './CinematicScene'
 import type { formatInvestigationMessage } from './investigationRecords'
 import type { ConclaveView } from './night'
 import { relationship } from './perception'
-import type { Run } from './run'
+import { viewFor, type Run } from './run'
+import { generalSocialOpen } from './generalSocial'
+import { introvertDay } from './castleRoles'
+import { isKnownConclaveTeammate } from './social'
 import { tableDiscussion, tableDiscussionOpen } from './table'
 
 type CastName = (id: string, fallback: string) => string
@@ -66,6 +71,7 @@ export function buildBetrayalsLiveTableRoom(
   return {
     seasonId: run.id,
     day: run.day,
+    activeGuests: living.length,
     room: 'table',
     scope: `round-table:${run.day}`,
     locale,
@@ -75,9 +81,88 @@ export function buildBetrayalsLiveTableRoom(
     ballotMemory: buildLiveBallotMemory(run, castName),
     context: [
       `The living guests are debating who to banish. The player is ${cast.get(human.id)}.`,
+      publicCastleChatFacts(run, viewFor(run, run.humanId), (id) => {
+        const seat = run.seats.find((guest) => guest.id === id)
+        return seat && castName(seat.id, seat.name)
+      }),
       `Guests still in the castle: ${[...cast.values()].join(', ')}.`,
       'Guests may question or dispute each other. Treat opinions and accusations as uncertain. The ballot is separate from the discussion.',
     ].join('\n'),
+  }
+}
+
+export function buildBetrayalsLiveAllianceRoom(
+  run: Run,
+  allianceId: string,
+  locale: LiveLocale,
+  castName: CastName
+): BetrayalsLiveRoom | undefined {
+  if (
+    !generalSocialOpen(run) ||
+    introvertDay(run, run.humanId) ||
+    run.presentation?.length ||
+    run.pendingAdBreak
+  )
+    return
+  const view = viewFor(run, run.humanId)
+  const active = new Map(view.seats.filter(({ exit }) => !exit).map((guest) => [guest.id, guest]))
+  const group = activeCastleAlliances(run.social, new Set(active.keys())).find(
+    ({ id, memberIds }) => id === allianceId && memberIds.includes(run.humanId)
+  )
+  if (
+    !group ||
+    (group.conclave &&
+      group.memberIds.some((id) => id !== run.humanId && !isKnownConclaveTeammate(run, id)))
+  )
+    return
+
+  const name = (id: string) => {
+    const guest = view.seats.find((seat) => seat.id === id)
+    return guest ? castName(guest.id, guest.name) : undefined
+  }
+  const speakers = group.memberIds
+    .filter((id) => id !== run.humanId)
+    .slice(0, speakerLimit)
+    .flatMap((id) => {
+      const guest = active.get(id)
+      return guest
+        ? [{ id, name: castName(id, guest.name), context: describeBetrayalsLiveSpeaker(id) }]
+        : []
+    })
+  if (!speakers.length) return
+
+  const ballotMemory = buildLiveBallotMemory(run, castName)
+  const latest = ballotMemory.tables.at(-1)
+  const sharedVotes =
+    latest?.blind === false
+      ? (latest.ballots ?? [])
+          .filter(
+            ({ voterId, targetId }) =>
+              group.memberIds.includes(voterId) && group.memberIds.includes(targetId)
+          )
+          .slice(0, 3)
+      : []
+  return {
+    seasonId: run.id,
+    day: run.day,
+    activeGuests: active.size,
+    room: 'alliance',
+    scope: `alliance:${group.id}:${[...group.memberIds].sort().join(',')}`,
+    locale,
+    speakers,
+    ballotMemory,
+    context: [
+      `Private discussion of the ${group.name} alliance. Members present: ${group.memberIds.map(name).join(', ')}.`,
+      `The player is ${name(run.humanId)}. The current phase is ${run.phase}.`,
+      publicCastleChatFacts(run, view, name),
+      ...sharedVotes.map(
+        ({ voterId, targetId }) =>
+          `On the public Day ${latest?.day} ballot, alliance member ${name(voterId)} voted against ${name(targetId)}.`
+      ),
+      'Compare public votes and shared alliance decisions. Keep bilateral promises, concealed roles and unannounced ballots private. Members can argue for a change; the Castle actions handle any formal decision.',
+    ]
+      .filter(Boolean)
+      .join(' '),
   }
 }
 
@@ -117,6 +202,7 @@ export function buildBetrayalsLiveConclaveRoom(
   return {
     seasonId: run.id,
     day: run.day,
+    activeGuests: run.seats.filter(({ exit }) => !exit).length,
     room: 'conclave',
     scope: `conclave:${run.day}`,
     locale,

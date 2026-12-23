@@ -60,6 +60,7 @@ describe('Betrayals Live chat', () => {
 
   beforeEach(() => {
     localStorage.clear()
+    sessionStorage.clear()
     post.mockReset()
     vi.stubGlobal(
       'fetch',
@@ -101,6 +102,33 @@ describe('Betrayals Live chat', () => {
     expect(screen.getByRole('textbox', { name: 'Your message' })).toHaveValue(
       'Could we talk after dinner?'
     )
+  })
+
+  it('recovers the exact hosted turn after reopening and applies its Energy charge once', async () => {
+    beta.hosted = true
+    localStorage.setItem(PLAYER_SAFETY_KEY, JSON.stringify({ version: 1, ageBand: 'adult' }))
+    const onReply = vi.fn()
+    const reply = 'I heard what you said at the table.'
+    post
+      .mockRejectedValueOnce(new Error('Connection interrupted'))
+      .mockResolvedValueOnce(json({ lines: [{ speakerId: 'kian', text: reply }], energyCost: 1 }))
+    const first = render(<BetrayalsLiveChat room={privateRoom} energy={2} onReply={onReply} />)
+    await readyToChat()
+    await send('Did the vote change your mind?')
+    await screen.findByRole('button', { name: 'Check reply' })
+    first.unmount()
+    render(<BetrayalsLiveChat room={privateRoom} energy={2} onReply={onReply} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Check reply' }))
+    expect(await screen.findByText(reply)).toBeVisible()
+    expect(post).toHaveBeenCalledTimes(2)
+    expect(post.mock.calls[0][0].body).toBe(post.mock.calls[1][0].body)
+    expect(onReply).toHaveBeenCalledTimes(1)
+    expect(onReply).toHaveBeenCalledWith(
+      JSON.parse(String(post.mock.calls[0][0].body)).requestId,
+      undefined,
+      1
+    )
+    expect(screen.queryByRole('button', { name: 'Check reply' })).toBeNull()
   })
 
   it('uses a single VIP offer and keeps Castle actions available after the free chats', async () => {

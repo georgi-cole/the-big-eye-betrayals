@@ -704,6 +704,7 @@ function validSocialWallets(value: unknown, ids: Set<string>, day: number): bool
   if (!wallets) return false
   return Object.entries(wallets).every(([id, value]) => {
     const wallet = asObject(value)
+    const liveBonus = asObject(wallet?.liveBonus)
     return (
       ids.has(id) &&
       wallet &&
@@ -711,12 +712,37 @@ function validSocialWallets(value: unknown, ids: Set<string>, day: number): bool
       Number.isSafeInteger(wallet.day) &&
       wallet.day >= 1 &&
       wallet.day <= day &&
+      (wallet.liveBonus === undefined ||
+        (liveBonus &&
+          typeof liveBonus.utcDay === 'string' &&
+          /^\d{4}-\d{2}-\d{2}$/.test(liveBonus.utcDay) &&
+          typeof liveBonus.remaining === 'number' &&
+          Number.isSafeInteger(liveBonus.remaining) &&
+          liveBonus.remaining > 0 &&
+          typeof wallet.energy === 'number' &&
+          liveBonus.remaining <= wallet.energy)) &&
       ['energy', 'influence', 'info', 'energySpent'].every((key) => {
         const balance = wallet[key]
         return typeof balance === 'number' && Number.isSafeInteger(balance) && balance >= 0
       })
     )
   })
+}
+
+function validLiveEnergyReceipts(value: unknown, day: number): boolean {
+  if (value === undefined) return true
+  const receipts = asObject(value)
+  return Boolean(
+    receipts &&
+    typeof receipts.day === 'number' &&
+    Number.isSafeInteger(receipts.day) &&
+    receipts.day >= 1 &&
+    receipts.day <= day &&
+    Array.isArray(receipts.ids) &&
+    receipts.ids.length <= 1500 &&
+    receipts.ids.every(isLiveConnectionRequestId) &&
+    receipts.ids.length === new Set(receipts.ids).size
+  )
 }
 
 function validWitnessLead(value: unknown, ids: Set<string>, day: number): boolean {
@@ -1835,6 +1861,7 @@ function isRun(value: unknown): value is Run {
           )
         }))) &&
     validSocialWallets(item.socialWallets, ids, item.day) &&
+    validLiveEnergyReceipts(item.liveEnergyReceipts, item.day) &&
     (item.fireVotes === undefined ||
       (Array.isArray(item.fireVotes) &&
         (item.fireVotes.length > FINAL_SURVIVOR_COUNT ||

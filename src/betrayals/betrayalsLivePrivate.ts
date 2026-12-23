@@ -1,5 +1,6 @@
 import { getById } from '../data/houseguests'
 import { buildLiveBallotMemory } from './betrayalsLiveBallots'
+import { publicCastleChatFacts, sharedVotePactFacts } from './betrayalsLiveFacts'
 import { introvertDay } from './castleRoles'
 import { getCastleCharacter, getCastlePersonality } from './characterPersonality'
 import { betrayalsCastNames } from './localization/castNamesBg'
@@ -13,7 +14,8 @@ import {
   type CommandToken,
   type Run,
 } from './run'
-import { isKnownConclaveTeammate, latestPact, socialMoveKinds } from './social'
+import { recordSocialWallet } from './socialResources'
+import { isKnownConclaveTeammate, socialMoveKinds } from './social'
 import type { BetrayalsLiveRoom } from './betrayalsLiveClient'
 
 export function describeBetrayalsLiveSpeaker(guestId: string): string {
@@ -38,14 +40,13 @@ export function recordBetrayalsLiveConnection(
   token: CommandToken,
   guestId: string,
   requestId: string,
-  outcome: unknown
+  outcome: unknown,
+  energyCost?: 1
 ): Run {
   if (
     !isCurrentCommand(run, token) ||
     !isLiveConnectionRequestId(requestId) ||
-    !isLiveConnectionOutcome(outcome) ||
-    !buildBetrayalsLivePrivateRoom(run, guestId, 'en') ||
-    run.social.some((entry) => entry.liveConnection?.requestId === requestId)
+    !buildBetrayalsLivePrivateRoom(run, guestId, 'en')
   )
     return run
 
@@ -53,10 +54,15 @@ export function recordBetrayalsLiveConnection(
     (entry) =>
       entry.kind === 'live-conversation' && entry.day === run.day && entry.recipientId === guestId
   )
-  if (today.length >= liveConnectionDailyLimit) return run
+  const charged = energyCost === 1 ? chargeBetrayalsLiveReply(run, requestId) : run
+  const affectsConnection =
+    isLiveConnectionOutcome(outcome) &&
+    today.length < liveConnectionDailyLimit &&
+    !run.social.some((entry) => entry.liveConnection?.requestId === requestId)
+  if (!affectsConnection) return charged
 
   return {
-    ...run,
+    ...charged,
     revision: run.revision + 1,
     social: [
       ...run.social,
@@ -68,6 +74,18 @@ export function recordBetrayalsLiveConnection(
         liveConnection: { requestId, outcome },
       },
     ],
+  }
+}
+
+export function chargeBetrayalsLiveReply(run: Run, requestId: string): Run {
+  if (!isLiveConnectionRequestId(requestId)) return run
+  const receipts = run.liveEnergyReceipts?.day === run.day ? run.liveEnergyReceipts.ids : []
+  if (receipts.includes(requestId)) return run
+  return {
+    ...run,
+    revision: run.revision + 1,
+    socialWallets: recordSocialWallet(run, run.humanId, { energy: -1 }, 1),
+    liveEnergyReceipts: { day: run.day, ids: [...receipts, requestId] },
   }
 }
 
@@ -97,12 +115,9 @@ export function buildBetrayalsLivePrivateRoom(
   )
   const guestName = names.get(guest.id) ?? guest.name
   const notes = getSocialView(run, human.id).filter((entry) => between(entry, human.id, guest.id))
-  const pact = latestPact(notes, human.id, guest.id, run.day)
-  const pledge = pact?.suspectId && names.get(pact.suspectId)
   const { bond, reliability } = relationship(notes, guest.id, human.id)
-  const immunity = active.find(({ fullImmunity }) => fullImmunity)
-  const previousBanishment =
-    run.lastTable && view.seats.find(({ id }) => id === run.lastTable?.banishedId)
+  const name = (id: string) => names.get(id)
+  const ballotMemory = buildLiveBallotMemory(run, (id, original) => name(id) ?? original)
   const recentTopics = notes
     .filter(
       ({ day, kind }) =>
@@ -122,30 +137,24 @@ export function buildBetrayalsLivePrivateRoom(
   return {
     seasonId: run.id,
     day: run.day,
+    activeGuests: active.length,
     room: 'private',
     scope: `private:${guest.id}`,
     ...((run.phase === 'cocktail' || run.phase === 'night') && { afterVote: true as const }),
     locale,
     speakers: [{ id: guest.id, name: guestName, context: describeBetrayalsLiveSpeaker(guest.id) }],
-    ballotMemory: buildLiveBallotMemory(run, (id, name) => names.get(id) ?? name),
+    ballotMemory,
     context: [
       `The player is ${human.name}. The current phase is ${run.phase}.`,
-      `Guests still in the castle: ${active.map(({ id }) => names.get(id)).join(', ')}.`,
-      immunity && `${names.get(immunity.id)} has Full Immunity.`,
-      previousBanishment?.exit &&
-        `${names.get(previousBanishment.id)} was banished${
-          previousBanishment.exit.revealedRole
-            ? ` and publicly revealed as ${previousBanishment.exit.revealedRole}`
-            : ''
-        }.`,
+      publicCastleChatFacts(run, view, name),
       `Your connection with the player is ${bond >= 0.24 ? 'established' : bond > 0 ? 'warming up' : bond < 0 ? 'strained' : 'unproven'}.`,
       reliability < 0 && 'The player has broken commitments to you before.',
       hasPersonalAlliance(notes, human.id, guest.id) && 'You share an active personal pact.',
       isKnownConclaveTeammate(run, guest.id) &&
         'You and the player know each other from the Conclave.',
-      pledge &&
-        `You share a formal vote pact concerning ${pledge}${pact?.witnessReportId ? ' if the witness speaks' : ''}.`,
+      sharedVotePactFacts(notes, ballotMemory, human.id, guest.id, run.day, name),
       ...recentTopics,
+      `Guests still in the castle: ${active.map(({ id }) => names.get(id)).join(', ')}.`,
       'Opinions and allegations are uncertain. A conversation does not apply pacts, cast votes, transfer shields, or change game state.',
     ]
       .filter(Boolean)

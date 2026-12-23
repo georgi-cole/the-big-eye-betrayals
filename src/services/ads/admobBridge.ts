@@ -83,7 +83,8 @@ async function present(
   rewarded: boolean,
   placement: string,
   isAllowed: () => boolean,
-  beforeShow?: () => Promise<boolean>
+  beforeShow?: () => Promise<boolean>,
+  verification?: { customData: string }
 ): Promise<boolean> {
   const contextual = usesContextualAdTreatment()
   const adId = contextual
@@ -112,7 +113,8 @@ async function present(
       isTesting: false,
       npa: true,
     }
-    if (rewarded) await AdMob.prepareRewardVideoAd(options)
+    if (rewarded)
+      await AdMob.prepareRewardVideoAd(verification ? { ...options, ssv: verification } : options)
     else if (beforeShow) await loadInterstitial(options)
     else await AdMob.prepareInterstitial(options)
     const canPresent = () =>
@@ -219,14 +221,23 @@ export function installAdMobBridge(isPlacementAllowed?: (placement: AdPlacement)
         () => isPlacementAllowed?.(placement as AdPlacement) ?? true,
         beforeShow
       ),
-    showRewarded: (placement) =>
+    showRewarded: (placement, verification) =>
       present(
         config,
         true,
         placement,
-        () => isPlacementAllowed?.(placement as AdPlacement) ?? true
+        () => isPlacementAllowed?.(placement as AdPlacement) ?? true,
+        undefined,
+        verification
       ),
   }
+}
+
+export function getVerifiedReplyAdUnit(): string | undefined {
+  const config = resolveAdMobConfig(Capacitor.getPlatform(), import.meta.env)
+  return Capacitor.isNativePlatform() && config?.mode === 'live'
+    ? config.rewardedId.split('/')[1]
+    : undefined
 }
 
 /** A pending ad from an old season must not appear over a newly started run. */

@@ -74,7 +74,7 @@ vi.mock('./roleCinematicPack', () => ({ prepareRoleCinematicMedia }))
 
 const recharge = vi.hoisted(() => ({ request: vi.fn(), dailyLimitReached: vi.fn() }))
 vi.mock('../services/ads/useRewardedAd', () => ({
-  useRewardedAd: () => ({ ...recharge, pending: false }),
+  useRewardedAd: () => ({ ...recharge, pending: false, available: () => true }),
 }))
 
 const commerce = vi.hoisted(() => ({

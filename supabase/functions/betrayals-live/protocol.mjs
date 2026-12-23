@@ -1,7 +1,12 @@
 import { dialogueText } from './dialogue.mjs'
 
+const rooms = ['private', 'table', 'conclave', 'alliance']
 const identifier = /^[a-z\d._:-]+$/i
 export const maxRequestBytes = 16_384
+
+function activeGuestCount(value) {
+  return Number.isInteger(value) && value >= 1 && value <= 100 ? value : 8
+}
 
 function validId(value, maxLength) {
   return typeof value === 'string' && value.length <= maxLength && identifier.test(value)
@@ -16,9 +21,10 @@ export function parseBetrayalsDialogueRequest(input) {
     !Number.isInteger(day) ||
     day < 1 ||
     day > 1000 ||
-    !['private', 'table', 'conclave'].includes(room) ||
+    !rooms.includes(room) ||
     !['en', 'bg', 'fr'].includes(locale) ||
-    (initiative !== undefined && (initiative !== true || room === 'private')) ||
+    (initiative !== undefined &&
+      (initiative !== true || (room !== 'conclave' && room !== 'table'))) ||
     (afterVote !== undefined && (afterVote !== true || room !== 'private'))
   ) {
     return null
@@ -65,6 +71,8 @@ export function parseBetrayalsDialogueRequest(input) {
     day,
     room,
     locale,
+    activeGuests: activeGuestCount(input.activeGuests),
+    canSpendEnergy: typeof input.canSpendEnergy === 'boolean' ? input.canSpendEnergy : null,
     message,
     speakers,
     history,
@@ -83,7 +91,7 @@ export function parseBetrayalsUsageQuery(params) {
     !Number.isInteger(day) ||
     day < 1 ||
     day > 1000 ||
-    !['private', 'table', 'conclave'].includes(room)
+    !rooms.includes(room)
   ) {
     return null
   }
@@ -91,6 +99,8 @@ export function parseBetrayalsUsageQuery(params) {
     seasonId,
     day,
     room,
+    activeGuests: activeGuestCount(Number(params.get('activeGuests'))),
+    canSpendEnergy: params.has('canSpendEnergy') ? params.get('canSpendEnergy') === 'true' : null,
     afterVote: room === 'private' && params.get('afterVote') === 'true',
   }
 }

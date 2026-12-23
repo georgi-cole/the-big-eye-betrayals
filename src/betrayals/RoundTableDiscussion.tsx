@@ -30,6 +30,7 @@ import {
   BetrayalsLiveChat,
   type LiveTableExchange,
   type LiveTableTranscript,
+  type LiveRecharge,
 } from './BetrayalsLiveChat'
 import { livePlayerId, readLiveHistory, type BetrayalsLiveRoom } from './betrayalsLiveClient'
 import './betrayals-pulse.css'
@@ -43,6 +44,7 @@ type Props = {
   reducedMotion?: boolean
   hasRealityMode?: boolean
   liveRoom?: BetrayalsLiveRoom
+  liveRecharge?: LiveRecharge
   onUpgrade?: () => void
   onSleepTable?: () => void
   onOpenQa?: () => void
@@ -172,6 +174,7 @@ export function RoundTableDiscussion({
   reducedMotion,
   hasRealityMode = false,
   liveRoom,
+  liveRecharge,
   onUpgrade,
   onSleepTable,
   onOpenQa,
@@ -463,6 +466,7 @@ export function RoundTableDiscussion({
             {open && liveRoom ? (
               <BetrayalsLiveChat
                 room={liveRoom}
+                recharge={liveRecharge}
                 publicDiscussion={{
                   speeches: publicLines,
                   visible,

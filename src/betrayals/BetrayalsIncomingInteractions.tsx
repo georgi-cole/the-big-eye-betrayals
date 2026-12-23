@@ -15,7 +15,7 @@ import { confrontationDialogue } from './confrontationDialogue'
 import { canDiscussIncomingInLive, type IncomingAction, type IncomingInteraction } from './incoming'
 import { isPremiumCastleChoice } from './premiumAccess'
 import type { IncomingAnswer, LiveConnectionOutcome } from './run'
-import { BetrayalsLiveChat } from './BetrayalsLiveChat'
+import { BetrayalsLiveChat, type LiveRecharge } from './BetrayalsLiveChat'
 import {
   getBetrayalsLiveStatus,
   hasBetrayalsLiveIncomingReply,
@@ -46,10 +46,12 @@ type Props = {
   onOpenIntel?: (guestId: string) => void
   initialLiveInteraction?: string
   liveRoomFor?: (interaction: IncomingInteraction) => BetrayalsLiveRoom | null
+  liveRecharge?: LiveRecharge
   onLiveReply?: (
     interaction: IncomingInteraction,
     requestId: string,
-    outcome?: LiveConnectionOutcome
+    outcome?: LiveConnectionOutcome,
+    cost?: 1
   ) => void
 }
 
@@ -729,6 +731,7 @@ export function BetrayalsIncomingInteractions({
   initialLiveInteraction,
   liveRoomFor,
   onLiveReply,
+  liveRecharge,
   hasRealityMode = false,
   hasMyPulse = false,
 }: Props) {
@@ -841,7 +844,9 @@ export function BetrayalsIncomingInteractions({
           <div className="betrayals-inbox__live">
             <BetrayalsLiveChat
               room={selectedRoom}
-              onReply={(requestId, outcome) => onLiveReply?.(selected, requestId, outcome)}
+              energy={resources?.energy}
+              recharge={liveRecharge}
+              onReply={(...reply) => onLiveReply?.(selected, ...reply)}
             />
           </div>
         ) : (

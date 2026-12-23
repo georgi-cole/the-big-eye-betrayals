@@ -16,7 +16,7 @@ import { PortraitGallery } from './PortraitGallery'
 import { usePresentationReducedMotion } from '../services/presentation/usePresentationReducedMotion'
 import type { ConclaveLine, ConclaveView } from './night'
 import type { viewFor } from './run'
-import { BetrayalsLiveChat } from './BetrayalsLiveChat'
+import { BetrayalsLiveChat, type LiveRecharge } from './BetrayalsLiveChat'
 import type { BetrayalsLiveRoom } from './betrayalsLiveClient'
 import './BetrayalsConclave.css'
 import './ceremonyActions.css'
@@ -80,6 +80,7 @@ export function ConclaveDiscussion({
   recruitmentKind,
   showFilm = true,
   liveRoom,
+  liveRecharge,
   line,
   step,
   total,
@@ -105,6 +106,7 @@ export function ConclaveDiscussion({
   recruitmentKind?: import('./recruitment').RecruitmentKind
   showFilm?: boolean
   liveRoom?: BetrayalsLiveRoom
+  liveRecharge?: LiveRecharge
   line?: ConclaveLine
   step: number
   total: number
@@ -261,7 +263,7 @@ export function ConclaveDiscussion({
           </div>
           {liveAvailable && (
             <section className="betrayals-conclave-dialog__live" aria-label={t('Private Conclave')}>
-              <BetrayalsLiveChat room={liveAvailable} />
+              <BetrayalsLiveChat room={liveAvailable} recharge={liveRecharge} />
             </section>
           )}
         </div>
