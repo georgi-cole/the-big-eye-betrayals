@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
+import { generateKeyPairSync, sign } from 'node:crypto'
 import test from 'node:test'
+import { createBetrayalsAdVerifier } from '../../supabase/functions/betrayals-live/admobReward.ts'
 import { createBetrayalsLiveHandler } from '../../supabase/functions/betrayals-live/handler.mjs'
 
 const origin = 'capacitor://localhost'
@@ -322,6 +324,36 @@ test('does not retry a provider refusal and releases an undelivered turn', async
   assert.equal(response.status, 422)
   assert.equal(provider.length, 1)
   assert.equal(settlements[0].p_reply, null)
+})
+
+test('acknowledges the signed AdMob Console check without calling the reward ledger', async () => {
+  const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' })
+  const verifyReplyAd = createBetrayalsAdVerifier([], async () =>
+    Response.json({
+      keys: [{ keyId: 7, pem: publicKey.export({ type: 'spki', format: 'pem' }) }],
+    })
+  )
+  const handler = createBetrayalsLiveHandler({
+    url: backend,
+    publishableKey: 'sb_publishable_test',
+    serviceKey: 'sb_secret_test',
+    verifyReplyAd,
+    fetchBackend: async () => assert.fail('URL verification must not touch the reward ledger'),
+  })
+  const query = new URLSearchParams({
+    ad_unit: '1234567890',
+    transaction_id: '123456789',
+    custom_data: 'verify:betrayals',
+  }).toString()
+  const signature = sign('sha256', Buffer.from(query), privateKey).toString('base64url')
+  const result = await handler(
+    request('/admob-reward?' + query + '&signature=' + signature + '&key_id=7', {
+      authorization: '',
+      from: '',
+    })
+  )
+  assert.equal(result.status, 200)
+  assert.deepEqual(await result.json(), { verified: true, credited: false })
 })
 
 test('checks the ad allowlist and accepts the verified callback without a player session', async () => {

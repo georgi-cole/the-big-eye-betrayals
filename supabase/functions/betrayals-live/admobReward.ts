@@ -40,10 +40,14 @@ export function createBetrayalsAdVerifier(units: readonly string[], fetchKeys = 
     if (new Set(params.keys()).size !== [...params.keys()].length) return null
     const adUnit = params.get('ad_unit') ?? ''
     const transactionId = params.get('transaction_id') ?? ''
-    const claim = /^live:([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/.exec(
-      params.get('custom_data') ?? ''
-    )?.[1]
-    if (!claim || !units.includes(adUnit) || !/^[0-9a-f]{16,128}$/i.test(transactionId)) return null
+    const customData = params.get('custom_data') ?? ''
+    const verificationOnly = adUnit === '1234567890' && customData === 'verify:betrayals'
+    const claim = /^live:([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/.exec(customData)?.[1]
+    if (
+      !verificationOnly &&
+      (!claim || !units.includes(adUnit) || !/^[0-9a-f]{16,128}$/i.test(transactionId))
+    )
+      return null
 
     const age = Date.now() - fetchedAt
     if (age >= 6 * 60 * 60_000 || (!keys.has(keyId) && age >= 60_000)) {
@@ -58,6 +62,7 @@ export function createBetrayalsAdVerifier(units: readonly string[], fetchKeys = 
       !verify('sha256', Buffer.from(signed, 'utf8'), key, Buffer.from(signature, 'base64url'))
     )
       return null
+    if (verificationOnly) return { verificationOnly: true }
     return { claim, transactionId, adUnit }
   }
 }

@@ -220,8 +220,9 @@ export function createBetrayalsLiveHandler({
 
     try {
       if (confirmAd) {
-        const claim = adRewardsEnabled ? await verifyReplyAd(url) : null
-        if (!claim) return json({ error: 'invalid' }, 400)
+        const claim = await verifyReplyAd?.(url)
+        if (claim?.verificationOnly) return json({ verified: true, credited: false })
+        if (!adRewardsEnabled || !claim) return json({ error: 'invalid' }, 400)
         const credited = await rpc('betrayals_live_confirm_ad', {
           p_claim: claim.claim,
           p_transaction: claim.transactionId,
