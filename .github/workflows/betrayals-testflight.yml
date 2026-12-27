@@ -2,7 +2,7 @@ name: Build Betrayals for TestFlight or App Store
 
 on:
   push:
-    branches: [main, release/testflight-betrayals-live-vip-20261218]
+    branches: [main, release/testflight-betrayals-live-vip-20261218, 'release/betrayals-prod-*']
   workflow_dispatch:
     inputs:
       distribution:
@@ -30,7 +30,7 @@ concurrency:
 
 jobs:
   quality:
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/testflight-betrayals-live-vip-20261218' || (github.event_name == 'workflow_dispatch' && inputs.distribution == 'internal-qa' && startsWith(github.ref, 'refs/heads/release/testflight-'))
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/testflight-betrayals-live-vip-20261218' || startsWith(github.ref, 'refs/heads/release/betrayals-prod-') || (github.event_name == 'workflow_dispatch' && inputs.distribution == 'internal-qa' && startsWith(github.ref, 'refs/heads/release/testflight-'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -56,7 +56,7 @@ jobs:
     env:
       IOS_BUILD_NUMBER: ${{ github.run_id }}.${{ github.run_attempt }}
       BETRAYALS_BUNDLE_ID: com.georgicole.thebigeye.betrayals
-      BETRAYALS_APP_STORE: ${{ github.event_name == 'workflow_dispatch' && inputs.distribution == 'app-store' }}
+      BETRAYALS_APP_STORE: ${{ startsWith(github.ref, 'refs/heads/release/betrayals-prod-') || (github.event_name == 'workflow_dispatch' && inputs.distribution == 'app-store') }}
     steps:
       - uses: actions/checkout@v4
       - uses: maxim-lobanov/setup-xcode@v1
@@ -114,6 +114,7 @@ jobs:
           VITE_APP_ENVIRONMENT: production
           VITE_PLAYER_ACCOUNTS_ENABLED: 'false'
           VITE_PLAYER_SIGN_IN_ENABLED: 'true'
+          VITE_BETRAYALS_LIVE_HOSTED: ${{ startsWith(github.ref, 'refs/heads/release/betrayals-prod-') }}
           VITE_ADMOB_MODE: ${{ vars.BETRAYALS_IOS_ADMOB_MODE || 'off' }}
           VITE_ADMOB_APP_ID: ${{ vars.BETRAYALS_IOS_ADMOB_APP_ID }}
           VITE_ADMOB_INTERSTITIAL_ID: ${{ vars.BETRAYALS_IOS_ADMOB_INTERSTITIAL_ID }}

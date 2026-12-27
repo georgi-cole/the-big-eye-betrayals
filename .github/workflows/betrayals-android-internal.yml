@@ -1,8 +1,8 @@
-name: Betrayals Live Chat for Google Play Internal Testing
+name: Build Betrayals for Google Play
 
 on:
   push:
-    branches: [release/testflight-betrayals-live-vip-20261218-android]
+    branches: [release/testflight-betrayals-live-vip-20261218-android, 'release/betrayals-prod-*']
 
 permissions:
   contents: read
@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 50
     env:
-      ANDROID_DISTRIBUTION: internal
+      ANDROID_DISTRIBUTION: ${{ startsWith(github.ref, 'refs/heads/release/betrayals-prod-') && 'production' || 'internal' }}
       ANDROID_UPLOAD_CERTIFICATE_SHA1: ${{ vars.BETRAYALS_ANDROID_UPLOAD_CERTIFICATE_SHA1 || '46:9A:46:43:D9:AD:ED:45:69:B6:41:81:26:66:DF:C7:94:4D:AA:4F' }}
     steps:
       - uses: actions/checkout@v4
@@ -52,20 +52,55 @@ jobs:
         with:
           packages: platform-tools
       - run: npm ci
+      - name: Set the Android version code
+        run: echo "ANDROID_VERSION_CODE=$(date +%s)" >> "$GITHUB_ENV"
       - name: Configure Android VIP verification
+        if: env.ANDROID_DISTRIBUTION == 'internal'
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           LIVE_VIP_GOOGLE_PLAY_KEY: ${{ secrets.LIVE_VIP_GOOGLE_PLAY_KEY || secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
         run: node scripts/configure-live-vip-verifier.mjs
       - name: Build and synchronize the internal app
+        if: env.ANDROID_DISTRIBUTION == 'internal'
         env:
           BETRAYALS_LIVE_INTERNAL_ANDROID: 'true'
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.BETRAYALS_SUPABASE_PUBLISHABLE_KEY }}
         run: |
-          echo "ANDROID_VERSION_CODE=$(date +%s)" >> "$GITHUB_ENV"
           node scripts/build-betrayals-store-test.mjs android
           npx cap sync android
-      - name: Sign the internal bundle
+      - name: Build and synchronize the production app
+        if: env.ANDROID_DISTRIBUTION == 'production'
+        env:
+          VITE_BETRAYALS_EDITION: 'true'
+          VITE_BETRAYALS_LIVE_HOSTED: 'true'
+          VITE_SUPABASE_ENABLED: 'true'
+          VITE_SUPABASE_URL: https://cdmimfqlytkdqiryzeat.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.BETRAYALS_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_APP_ENVIRONMENT: production
+          VITE_PLAYER_ACCOUNTS_ENABLED: 'false'
+          VITE_PLAYER_SIGN_IN_ENABLED: 'true'
+          VITE_ADMOB_MODE: ${{ vars.BETRAYALS_ANDROID_ADMOB_MODE || 'off' }}
+          VITE_ADMOB_APP_ID: ${{ vars.BETRAYALS_ANDROID_ADMOB_APP_ID }}
+          VITE_ADMOB_INTERSTITIAL_ID: ${{ vars.BETRAYALS_ANDROID_ADMOB_INTERSTITIAL_ID }}
+          VITE_ADMOB_REWARDED_ID: ${{ vars.BETRAYALS_ANDROID_ADMOB_REWARDED_ID }}
+          VITE_ADMOB_CONTEXTUAL_INTERSTITIAL_ID: ${{ vars.BETRAYALS_ANDROID_ADMOB_CONTEXTUAL_INTERSTITIAL_ID }}
+        run: |
+          if ! [[ "$VITE_SUPABASE_PUBLISHABLE_KEY" =~ ^sb_publishable_[A-Za-z0-9_-]+$ ]]; then
+            echo '::error::Set the dedicated Betrayals Supabase publishable key in repository variables.'
+            exit 1
+          fi
+          if [[ "$VITE_ADMOB_MODE" != 'off' && "$VITE_ADMOB_MODE" != 'live' ]]; then
+            echo '::error::Google Play production builds require AdMob mode off or live.'
+            exit 1
+          fi
+          npm run generate:audio
+          npm run generate:after-eye
+          npx vite build --mode android --base ./ --outDir dist
+          test -z "$(find dist/assets -maxdepth 1 -name 'BetrayalsQaDialog-*.js' -print -quit)"
+          npm run check:production-debug-globals
+          node scripts/configure-admob.mjs android
+          npx cap sync android
+      - name: Sign the release bundle
         working-directory: android
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -83,10 +118,11 @@ jobs:
           node scripts/verify-android-upload-certificate.mjs "$RUNNER_TEMP/betrayals-bundle-certificate.txt"
       - uses: actions/upload-artifact@v4
         with:
-          name: betrayals-internal-${{ env.ANDROID_VERSION_CODE }}
+          name: betrayals-${{ env.ANDROID_DISTRIBUTION }}-${{ env.ANDROID_VERSION_CODE }}
           path: android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
       - name: Check Google Play publisher configuration
+        if: env.ANDROID_DISTRIBUTION == 'internal'
         id: play_connection
         env:
           GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
@@ -103,6 +139,7 @@ jobs:
           create_credentials_file: false
           export_environment_variables: false
       - name: Publish and verify the Betrayals internal release
+        if: env.ANDROID_DISTRIBUTION == 'internal'
         env:
           GOOGLE_PLAY_ACCESS_TOKEN: ${{ steps.play_auth.outputs.access_token }}
         run: node scripts/publish-google-play-internal.mjs --betrayals-live-internal
