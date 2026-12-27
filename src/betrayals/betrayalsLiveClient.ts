@@ -2,6 +2,7 @@ import type { LiveVipPurchaseProof } from './commerce/purchaseService'
 import { liveBallotContext, type LiveBallotMemory } from './betrayalsLiveBallots'
 import type { LiveCastleFacts } from './betrayalsLiveFacts'
 import { isLiveClarification } from './betrayalsLiveQuestions'
+import { hasBetrayalsLiveConsent } from './betrayalsLiveConsent'
 import { getBackendConfig } from '../services/backend/config'
 import { authenticatedBackend } from '../services/backend/supabaseTransport'
 import { canUseAdultServices } from '../safety/playerSafety'
@@ -553,6 +554,8 @@ export async function sendBetrayalsLiveTurn(
   signal: AbortSignal,
   groundedReply?: BetrayalsLiveLine
 ): Promise<LiveResult> {
+  if (IS_BETRAYALS_LIVE_HOSTED && !hasBetrayalsLiveConsent(turn.seasonId))
+    return { error: 'unavailable' }
   if (groundedReply && !IS_BETRAYALS_LIVE_HOSTED) return { lines: [groundedReply] }
   const request = new AbortController()
   const abort = () => request.abort(signal.reason)
