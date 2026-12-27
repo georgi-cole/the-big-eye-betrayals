@@ -2,7 +2,7 @@ import LiveVipGate from '../vip/LiveVipGate'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { getVerifiedReplyAdUnit } from '../services/ads/admobBridge'
 import { LIVE_RECHARGE_ENERGY } from './socialResources'
-import { answerLiveBallotQuestion } from './betrayalsLiveBallots'
+import { answerBetrayalsLiveDecision } from './betrayalsLiveDecisions'
 import { explicitLiveReaction } from './betrayalsLiveReactions'
 import { IS_BETRAYALS_LIVE_HOSTED } from './qaBuild'
 import {
@@ -262,7 +262,7 @@ function PowerMeter({
 type PendingAttempt = {
   id: string
   turn: ReturnType<typeof prepareBetrayalsLiveTurn>
-  ballot?: BetrayalsLiveLine
+  groundedReply?: BetrayalsLiveLine
   startedAt: number
 }
 type LiveFallback = { label: string; onOpen: () => void }
@@ -278,9 +278,13 @@ export type LiveRecharge = {
 function storedAttempt(key: string): PendingAttempt | null {
   if (!IS_BETRAYALS_LIVE_HOSTED) return null
   try {
-    const saved: PendingAttempt | null = JSON.parse(sessionStorage.getItem(key) ?? 'null')
-    if (saved?.id && saved.turn?.message !== undefined && Date.now() - saved.startedAt < 3600_000)
-      return saved
+    const saved: (PendingAttempt & { ballot?: BetrayalsLiveLine }) | null = JSON.parse(
+      sessionStorage.getItem(key) ?? 'null'
+    )
+    if (saved?.id && saved.turn?.message !== undefined && Date.now() - saved.startedAt < 3600_000) {
+      const { ballot, ...attempt } = saved
+      return { ...attempt, groundedReply: attempt.groundedReply ?? ballot }
+    }
     sessionStorage.removeItem(key)
   } catch {
     // A blocked browser store still allows recovery while this conversation is open.
@@ -554,9 +558,9 @@ function LiveThread({
     const message = turn.message
     const playerLine = { speakerId: livePlayerId, text: message, ...position }
     const speakerId = turn.speakers[0]?.id
-    const ballotAnswer =
-      !saved && !initiative && speakerId
-        ? answerLiveBallotQuestion(room, history, message, speakerId)
+    const groundedReply =
+      !initiative && speakerId && (!saved || saved.groundedReply)
+        ? (answerBetrayalsLiveDecision(room, history, message, speakerId) ?? saved?.groundedReply)
         : undefined
     const attempt = saved ?? {
       id:
@@ -566,8 +570,7 @@ function LiveThread({
           : crypto.randomUUID(),
       startedAt: Date.now(),
       turn,
-      ...(ballotAnswer &&
-        speakerId && { ballot: { speakerId, text: ballotAnswer, fromBallot: true as const } }),
+      groundedReply,
     }
     const controller = new AbortController()
     previousAttempt.current = attempt
@@ -579,7 +582,7 @@ function LiveThread({
     if (table) setThinkingSpeaker(turn.speakers[0]?.id)
     setNotice(null)
     setConnectionError(undefined)
-    const result = await sendBetrayalsLiveTurn(turn, attempt.id, controller.signal, attempt.ballot)
+    const result = await sendBetrayalsLiveTurn(turn, attempt.id, controller.signal, groundedReply)
     if (controller.signal.aborted) return
     pendingRequest.current = null
     setPending(false)
@@ -614,7 +617,7 @@ function LiveThread({
         setCheckCount((previous) => previous + 1)
       return
     }
-    if (!attempt.ballot) setCheckCount((previous) => previous + 1)
+    if (!groundedReply) setCheckCount((previous) => previous + 1)
     const appended = initiative
       ? result.lines
       : [playerLine, ...result.lines.map((line) => ({ ...line, ...position }))]
@@ -622,10 +625,10 @@ function LiveThread({
     if (table) setUnrevealed(result.lines.length)
     if (!initiative) {
       onDraftChange('')
-      onActionMessage(attempt.ballot ? undefined : message)
+      onActionMessage(groundedReply ? undefined : message)
     }
     const addressed = roomKind === 'private' ? guests[0] : addressedTableGuests(guests, message)[0]
-    const explicit = attempt.ballot ? undefined : explicitLiveReaction(message, addressed?.name)
+    const explicit = groundedReply ? undefined : explicitLiveReaction(message, addressed?.name)
     const privateOutcome =
       roomKind === 'private' &&
       (explicit === 'hostile' || explicit === 'disruptive'

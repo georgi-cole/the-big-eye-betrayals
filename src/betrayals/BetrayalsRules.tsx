@@ -211,7 +211,7 @@ function HandbookSpecials() {
           </p>
           <p>
             {t(
-              'Ask who voted for a guest to check the public Round Table record. Secret ballots remain private.'
+              'Ask about a past vote to check the public Round Table record. In a private chat, you can follow up on a vote pact you made with that guest. Ask who won Night Shields at Safety to check the announced awards. Secret ballots and private shield handoffs stay hidden.'
             )}
           </p>
           <p>

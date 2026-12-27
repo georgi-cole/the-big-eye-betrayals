@@ -276,6 +276,86 @@ describe('Betrayals Live chat', () => {
     expect(screen.getByText(correction)).toBeVisible()
   })
 
+  it('screens a private vote-pact conversation through a plan change and the published vote', async () => {
+    beta.hosted = true
+    localStorage.setItem(PLAYER_SAFETY_KEY, JSON.stringify({ version: 1, ageBand: 'adult' }))
+    post.mockImplementation(async () => json({ cleared: true }))
+    const onReply = vi.fn()
+    const withPact: BetrayalsLiveRoom = {
+      ...privateRoom,
+      castleFacts: {
+        shieldWinners: [],
+        privateVote: { open: true, pact: { target: 'Rey', status: 'agreed' } },
+      },
+    }
+    const { rerender } = render(<BetrayalsLiveChat room={withPact} energy={2} onReply={onReply} />)
+    await readyToChat()
+    await send('Who are you voting for?')
+    const pactReply = 'Our vote pact is for Rey. The ballot is still ahead.'
+    expect(await screen.findByText(pactReply)).toBeVisible()
+
+    await send('Who exactly?')
+    await waitFor(() => expect(screen.getAllByText(pactReply)).toHaveLength(2))
+
+    const immune: BetrayalsLiveRoom = {
+      ...withPact,
+      revision: 1,
+      castleFacts: {
+        shieldWinners: [],
+        privateVote: { open: true, pact: { target: 'Rey', status: 'immune' } },
+      },
+    }
+    rerender(<BetrayalsLiveChat room={immune} energy={2} onReply={onReply} />)
+    await readyToChat()
+    await send('Still?')
+    expect(
+      await screen.findByText('Our pact was about Rey. They have Full Immunity now.')
+    ).toBeVisible()
+
+    post.mockRejectedValueOnce(new Error('Connection interrupted'))
+    await send('Who exactly?')
+    await screen.findByRole('button', { name: 'Check reply' })
+    const afterVote: BetrayalsLiveRoom = {
+      ...immune,
+      revision: 2,
+      afterVote: true,
+      castleFacts: { shieldWinners: [], privateVote: { open: false } },
+      ballotMemory: {
+        humanId: 'human',
+        guests: [{ id: 'ivy', name: 'Ivy', originalName: 'Ivy' }],
+        tables: [
+          { day: privateRoom.day, blind: false, ballots: [{ voterId: 'kian', targetId: 'ivy' }] },
+        ],
+      },
+    }
+    rerender(<BetrayalsLiveChat room={afterVote} energy={2} onReply={onReply} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Check reply' }))
+    expect(await screen.findByText('On Day 2, I voted for Ivy.')).toBeVisible()
+
+    const screens = vi.mocked(fetch).mock.calls.filter(([, options]) => options?.method === 'POST')
+    expect(screens).toHaveLength(5)
+    for (const [url, options] of screens) {
+      expect(url).toBe('https://betrayals.example.invalid/functions/v1/betrayals-live/screen')
+      expect(JSON.parse(String(options?.body))).toMatchObject({ context: '', history: [] })
+    }
+    expect(screens[3][1]?.body).toBe(screens[4][1]?.body)
+    expect(onReply).toHaveBeenCalledTimes(4)
+    expect(onReply.mock.calls.every((args) => args.length === 2 && args[1] === undefined)).toBe(
+      true
+    )
+
+    post.mockResolvedValueOnce(
+      json({ lines: [{ speakerId: 'kian', text: 'Breakfast was quiet.' }] })
+    )
+    await send('How was breakfast?')
+    expect(await screen.findByText('Breakfast was quiet.')).toBeVisible()
+    const [url] = vi
+      .mocked(fetch)
+      .mock.calls.filter(([, options]) => options?.method === 'POST')
+      .at(-1)!
+    expect(url).toBe('https://betrayals.example.invalid/functions/v1/betrayals-live/chat')
+  })
+
   it('connects a dedicated Gemini key in the current room and clears the password field', async () => {
     const fetchMock = vi.mocked(fetch)
     fetchMock.mockResolvedValueOnce(json({ available: false, reason: 'key-required' }))

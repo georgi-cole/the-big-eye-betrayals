@@ -15,8 +15,8 @@ export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
     'Отварянето на разговор на живо премества поканата в историята. Избери готов отговор в пощата, за да потвърдиш пакт, план за гласуване или какво ще кажеш за нощния си щит.',
   'Read the public Round Table discussion and use its reply buttons freely. Send your own message to get Live replies in the same discussion. Address a guest by name to invite them to answer.':
     'Следете публичния разговор на Кръглата маса и използвайте бутоните за отговор. Напишете свое съобщение, за да получите отговори на живо в същия разговор. Обърнете се към гост по име, за да му дадете думата.',
-  'Ask who voted for a guest to check the public Round Table record. Secret ballots remain private.':
-    'Попитайте кой е гласувал за даден гост, за да проверите публичния запис от Кръглата маса. Тайните гласове остават скрити.',
+  'Ask about a past vote to check the public Round Table record. In a private chat, you can follow up on a vote pact you made with that guest. Ask who won Night Shields at Safety to check the announced awards. Secret ballots and private shield handoffs stay hidden.':
+    'Попитай за минал вот, за да провериш публичния запис от Кръглата маса. В личен разговор можеш да се върнеш към уговорката си за гласуване с този гост. Попитай кой е спечелил нощни щитове в изпитанието за защита, за да провериш обявените резултати. Тайните гласове и предаването на щитове насаме остават скрити.',
   'You get five free Live Chat replies per castle day. VIP gives you 22 replies with at least eight guests left, 18 with five to seven, and 15 with four or fewer. Social, alliance, Round Table and Conclave chats share that allowance. The real-day limit is 90 replies and resets at midnight UTC.':
     'Имаш пет безплатни отговора в чата на живо за всеки ден в замъка. С VIP получаваш 22 отговора при поне осем останали гости, 18 при пет до седем и 15 при четирима или по-малко. Личните разговори, съюзите, Кръглата маса и Конклавът ползват общ лимит. Лимитът от 90 отговора за реален ден се подновява в полунощ по UTC.',
   'Fold Live Chat whenever you want to reach your Castle actions.':

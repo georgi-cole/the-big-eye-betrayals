@@ -1,5 +1,7 @@
 import type { LiveVipPurchaseProof } from './commerce/purchaseService'
 import { liveBallotContext, type LiveBallotMemory } from './betrayalsLiveBallots'
+import type { LiveCastleFacts } from './betrayalsLiveFacts'
+import { isLiveClarification } from './betrayalsLiveQuestions'
 import { getBackendConfig } from '../services/backend/config'
 import { authenticatedBackend } from '../services/backend/supabaseTransport'
 import { canUseAdultServices } from '../safety/playerSafety'
@@ -15,6 +17,7 @@ export type BetrayalsLiveLine = {
   speakerId: string
   text: string
   fromBallot?: true
+  fromOpener?: true
   afterPublicLines?: number
 }
 export type PublicDiscussionLine = BetrayalsLiveLine & { targetId: string; verb?: string }
@@ -33,6 +36,7 @@ export type BetrayalsLiveRoom = {
   speakers: BetrayalsLiveSpeaker[]
   tableGuests?: BetrayalsLiveSpeaker[]
   ballotMemory?: LiveBallotMemory
+  castleFacts?: LiveCastleFacts
   context: string
 }
 
@@ -206,7 +210,11 @@ export function rememberBetrayalsLiveOpener(
   speakerId: string,
   text: string
 ) {
-  const opener = { speakerId, text: text.trim().slice(0, liveMessageLimit).trimEnd() }
+  const opener = {
+    speakerId,
+    text: text.trim().slice(0, liveMessageLimit).trimEnd(),
+    fromOpener: true as const,
+  }
   if (!isLine(opener)) return
   const history = readLiveHistory(room)
   if (
@@ -479,16 +487,22 @@ export function prepareBetrayalsLiveTurn(
 ) {
   const { seasonId, room: roomKind, day, locale, speakers, context } = room
   const table = roomKind === 'table'
-  const previous = speakers.findIndex(({ id }) => id === history.at(-1)?.speakerId)
-  const addressed =
-    table && !initiative ? addressedTableGuests(room.tableGuests ?? speakers, message) : []
-  const addressedIds = new Set(addressed.map(({ id }) => id))
-  const firstInRotation = addressed.length
-    ? speakers.findIndex(({ id }) => id === addressed[0].id)
+  const last = history.at(-1)
+  const guests = room.tableGuests ?? speakers
+  const previous = speakers.findIndex(({ id }) => id === last?.speakerId)
+  const addressed = table && !initiative ? addressedTableGuests(guests, message) : []
+  const ballotSpeaker =
+    table && !initiative && !addressed.length && last?.fromBallot && isLiveClarification(message)
+      ? guests.find(({ id }) => id === last.speakerId)
+      : undefined
+  const firstSpeakers = ballotSpeaker ? [ballotSpeaker] : addressed
+  const firstIds = new Set(firstSpeakers.map(({ id }) => id))
+  const firstInRotation = firstSpeakers.length
+    ? speakers.findIndex(({ id }) => id === firstSpeakers[0].id)
     : previous
   const rotation = table ? firstInRotation + 1 : Math.max(0, previous)
   const rotated = [...speakers.slice(rotation), ...speakers.slice(0, rotation)]
-  const ordered = [...addressed, ...rotated.filter(({ id }) => !addressedIds.has(id))]
+  const ordered = [...firstSpeakers, ...rotated.filter(({ id }) => !firstIds.has(id))]
   const scene = [
     addressed.length &&
       'The player is addressing ' +
@@ -537,20 +551,28 @@ export async function sendBetrayalsLiveTurn(
   turn: ReturnType<typeof prepareBetrayalsLiveTurn>,
   requestId: string,
   signal: AbortSignal,
-  ballotReply?: BetrayalsLiveLine
+  groundedReply?: BetrayalsLiveLine
 ): Promise<LiveResult> {
-  if (ballotReply && !IS_BETRAYALS_LIVE_HOSTED) return { lines: [ballotReply] }
+  if (groundedReply && !IS_BETRAYALS_LIVE_HOSTED) return { lines: [groundedReply] }
   const request = new AbortController()
   const abort = () => request.abort(signal.reason)
   signal.addEventListener('abort', abort, { once: true })
   if (signal.aborted) abort()
   const timeout = setTimeout(() => request.abort(), IS_BETRAYALS_LIVE_HOSTED ? 42_000 : 15_000)
   try {
-    const response = await liveFetch(ballotReply ? '/screen' : '/chat', {
+    const bodyForRequest = groundedReply
+      ? {
+          ...turn,
+          context: '',
+          history: [],
+          speakers: turn.speakers.map(({ id, name }) => ({ id, name, context: '' })),
+        }
+      : turn
+    const response = await liveFetch(groundedReply ? '/screen' : '/chat', {
       method: 'POST',
       cache: 'no-store',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...turn, requestId }),
+      body: JSON.stringify({ ...bodyForRequest, requestId }),
       signal: request.signal,
     })
     const body: {
@@ -579,8 +601,8 @@ export async function sendBetrayalsLiveTurn(
           return { error: 'unavailable', uncertain: true }
       }
     }
-    if (ballotReply)
-      return body.cleared === true ? { lines: [ballotReply] } : { error: 'unavailable' }
+    if (groundedReply)
+      return body.cleared === true ? { lines: [groundedReply] } : { error: 'unavailable' }
     const lines = body?.lines
     if (
       !Array.isArray(lines) ||

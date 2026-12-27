@@ -1,6 +1,12 @@
 import { getById } from '../data/houseguests'
 import { buildLiveBallotMemory } from './betrayalsLiveBallots'
-import { publicCastleChatFacts, sharedVotePactFacts } from './betrayalsLiveFacts'
+import {
+  currentSharedVotePact,
+  publicCastleChatFacts,
+  sharedShieldFact,
+  sharedVotePactFacts,
+  shieldFactContext,
+} from './betrayalsLiveFacts'
 import { introvertDay } from './castleRoles'
 import { getCastleCharacter, getCastlePersonality } from './characterPersonality'
 import { betrayalsCastNames } from './localization/castNamesBg'
@@ -94,9 +100,10 @@ export function buildBetrayalsLivePrivateRoom(
   guestId: string,
   locale: BetrayalsLiveRoom['locale']
 ): BetrayalsLiveRoom | null {
+  const moves = socialMoveKinds(run)
   if (
     guestId === run.humanId ||
-    !socialMoveKinds(run).length ||
+    !moves.length ||
     introvertDay(run, run.humanId) ||
     run.presentation?.length ||
     run.pendingAdBreak
@@ -118,6 +125,11 @@ export function buildBetrayalsLivePrivateRoom(
   const { bond, reliability } = relationship(notes, guest.id, human.id)
   const name = (id: string) => names.get(id)
   const ballotMemory = buildLiveBallotMemory(run, (id, original) => name(id) ?? original)
+  const publicFacts = publicCastleChatFacts(run, view, name)
+  const votingOpen =
+    moves.includes('vote-plan') && !ballotMemory.tables.some(({ day }) => day === run.day)
+  const pact = votingOpen ? currentSharedVotePact(run, notes, guest.id, name) : undefined
+  const privateShield = sharedShieldFact(notes, human.id, guest.id, run.day)
   const recentTopics = notes
     .filter(
       ({ day, kind }) =>
@@ -144,15 +156,21 @@ export function buildBetrayalsLivePrivateRoom(
     locale,
     speakers: [{ id: guest.id, name: guestName, context: describeBetrayalsLiveSpeaker(guest.id) }],
     ballotMemory,
+    castleFacts: {
+      shieldWinners: publicFacts.shieldWinners,
+      privateShield,
+      privateVote: { open: votingOpen, pact },
+    },
     context: [
       `The player is ${human.name}. The current phase is ${run.phase}.`,
-      publicCastleChatFacts(run, view, name),
+      publicFacts.context,
+      sharedVotePactFacts(notes, ballotMemory, human.id, guest.id, name, pact),
+      privateShield && shieldFactContext[privateShield],
       `Your connection with the player is ${bond >= 0.24 ? 'established' : bond > 0 ? 'warming up' : bond < 0 ? 'strained' : 'unproven'}.`,
       reliability < 0 && 'The player has broken commitments to you before.',
       hasPersonalAlliance(notes, human.id, guest.id) && 'You share an active personal pact.',
       isKnownConclaveTeammate(run, guest.id) &&
         'You and the player know each other from the Conclave.',
-      sharedVotePactFacts(notes, ballotMemory, human.id, guest.id, run.day, name),
       ...recentTopics,
       `Guests still in the castle: ${active.map(({ id }) => names.get(id)).join(', ')}.`,
       'Opinions and allegations are uncertain. A conversation does not apply pacts, cast votes, transfer shields, or change game state.',

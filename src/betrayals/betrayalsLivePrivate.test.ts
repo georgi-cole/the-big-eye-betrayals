@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { answerBetrayalsLiveDecision } from './betrayalsLiveDecisions'
 import {
   buildBetrayalsLivePrivateRoom,
   recordBetrayalsLiveConnection,
@@ -103,6 +104,91 @@ describe('Betrayals Live private rooms', () => {
         'en'
       )?.context
     ).not.toContain('broke the shared vote pact')
+  })
+
+  it('uses the latest accepted pact and checks that its target is still eligible', () => {
+    const reply = (active: Run) =>
+      answerBetrayalsLiveDecision(
+        buildBetrayalsLivePrivateRoom(active, 'finn', 'en')!,
+        [],
+        'Are we still voting for Rae?',
+        'finn'
+      )?.text
+    const pact = run.social.at(-1)!
+    const revised: Run = {
+      ...run,
+      immunityId: undefined,
+      social: [
+        ...run.social,
+        { ...pact, suspectId: 'nova', witnessReportId: 'intel:1' },
+        { ...pact, accepted: false },
+      ],
+    }
+    expect(reply(run)).toBe('Our vote pact is for Rae. The ballot is still ahead.')
+    expect(reply(revised)).toBe('We agreed to vote for Nova if the witness speaks.')
+    const immune = { ...revised, immunityId: 'nova' }
+    expect(reply(immune)).toBe('Our pact was about Nova. They have Full Immunity now.')
+    expect(buildBetrayalsLivePrivateRoom(immune, 'finn', 'en')?.context).not.toContain(
+      'It only applies if the witness speaks.'
+    )
+    expect(
+      reply({
+        ...revised,
+        seats: run.seats.map((seat) =>
+          seat.id === 'nova' ? { ...seat, exit: { cause: 'night', day: run.day } } : seat
+        ),
+      })
+    ).toBe('Our pact was about Nova. They can’t be on the ballot now.')
+    expect(reply({ ...run, phase: 'cocktail' })).toBe(
+      'There’s no Round Table vote for us to plan right now.'
+    )
+  })
+
+  it('uses public Safety awards and firsthand handoffs without reading private shield ownership', () => {
+    const active: Run = {
+      ...run,
+      phase: 'shield-deals',
+      private: {
+        ...run.private,
+        nightShieldIds: ['player', 'rae'],
+        safetyStandings: {
+          day: run.day,
+          publicResults: true,
+          rows: [
+            { contestantId: 'finn', score: 2 },
+            { contestantId: 'nova', score: 1 },
+          ],
+        },
+      },
+      social: [
+        ...run.social,
+        { day: run.day, kind: 'shield-gift', actorId: 'finn', recipientId: 'player' },
+        { day: run.day, kind: 'shield-gift', actorId: 'nova', recipientId: 'rae' },
+      ],
+    }
+    const reply = (guestId: string, message: string, source = active) =>
+      answerBetrayalsLiveDecision(
+        buildBetrayalsLivePrivateRoom(source, guestId, 'en')!,
+        [],
+        message,
+        guestId
+      )?.text
+
+    expect(reply('finn', 'Who won the Night Shields?')).toBe(
+      'At Safety, Night Shields went to Finn and Nova.'
+    )
+    expect(reply('rae', 'Who has a Night Shield now?')).toBe(
+      'At Safety, Night Shields went to Finn and Nova. Shield handoffs can happen in private. Current holders aren’t announced.'
+    )
+    expect(reply('finn', 'Do you still have a Night Shield?')).toBe(
+      'I handed you a Night Shield earlier. That’s the handoff I can confirm.'
+    )
+    expect(reply('rae', 'Do you have a Night Shield?')).toBe('I’m keeping that to myself.')
+    const newOwners = { ...active, private: { ...active.private, nightShieldIds: ['finn'] } }
+    expect(reply('rae', 'Who has a Night Shield now?', newOwners)).toBe(
+      reply('rae', 'Who has a Night Shield now?')
+    )
+    expect(reply('nova', 'Do you have a Night Shield?')).toBe('I’m keeping that to myself.')
   })
 
   it('uses temporary ad Energy first, expires the remainder and bills a neutral reply once', () => {

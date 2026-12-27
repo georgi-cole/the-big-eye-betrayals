@@ -23,6 +23,8 @@ const rulesSources = [
   'src/betrayals/betrayalsLiveActions.ts',
   'src/betrayals/betrayalsLiveFacts.ts',
   'src/betrayals/betrayalsLiveBallots.ts',
+  'src/betrayals/betrayalsLiveDecisions.ts',
+  'src/betrayals/betrayalsLiveQuestions.ts',
   'src/betrayals/betrayalsLiveGroup.ts',
   'src/betrayals/betrayalsLiveReactions.ts',
   'src/betrayals/perception.ts',
