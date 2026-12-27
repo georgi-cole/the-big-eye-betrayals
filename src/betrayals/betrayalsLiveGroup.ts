@@ -68,6 +68,10 @@ export function buildBetrayalsLiveTableRoom(
     .filter(({ speakerId }) => openingSpeakers.has(speakerId))
     .slice(0, 2)
     .map(({ speakerId, argument }) => ({ speakerId, text: argument.slice(0, 280).trim() }))
+  const publicFacts = publicCastleChatFacts(run, viewFor(run, run.humanId), (id) => {
+    const seat = run.seats.find((guest) => guest.id === id)
+    return seat && castName(seat.id, seat.name)
+  })
   return {
     seasonId: run.id,
     day: run.day,
@@ -79,12 +83,10 @@ export function buildBetrayalsLiveTableRoom(
     tableGuests,
     opening,
     ballotMemory: buildLiveBallotMemory(run, castName),
+    castleFacts: { shieldWinners: publicFacts.shieldWinners },
     context: [
       `The living guests are debating who to banish. The player is ${cast.get(human.id)}.`,
-      publicCastleChatFacts(run, viewFor(run, run.humanId), (id) => {
-        const seat = run.seats.find((guest) => guest.id === id)
-        return seat && castName(seat.id, seat.name)
-      }),
+      publicFacts.context,
       `Guests still in the castle: ${[...cast.values()].join(', ')}.`,
       'Guests may question or dispute each other. Treat opinions and accusations as uncertain. The ballot is separate from the discussion.',
     ].join('\n'),
@@ -132,6 +134,7 @@ export function buildBetrayalsLiveAllianceRoom(
   if (!speakers.length) return
 
   const ballotMemory = buildLiveBallotMemory(run, castName)
+  const publicFacts = publicCastleChatFacts(run, view, name)
   const latest = ballotMemory.tables.at(-1)
   const sharedVotes =
     latest?.blind === false
@@ -151,10 +154,11 @@ export function buildBetrayalsLiveAllianceRoom(
     locale,
     speakers,
     ballotMemory,
+    castleFacts: { shieldWinners: publicFacts.shieldWinners },
     context: [
       `Private discussion of the ${group.name} alliance. Members present: ${group.memberIds.map(name).join(', ')}.`,
       `The player is ${name(run.humanId)}. The current phase is ${run.phase}.`,
-      publicCastleChatFacts(run, view, name),
+      publicFacts.context,
       ...sharedVotes.map(
         ({ voterId, targetId }) =>
           `On the public Day ${latest?.day} ballot, alliance member ${name(voterId)} voted against ${name(targetId)}.`

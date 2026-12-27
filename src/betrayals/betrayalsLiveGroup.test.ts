@@ -5,6 +5,7 @@ import {
   buildBetrayalsLiveTableRoom,
 } from './betrayalsLiveGroup'
 import { prepareBetrayalsLiveTurn } from './betrayalsLiveClient'
+import { answerBetrayalsLiveDecision } from './betrayalsLiveDecisions'
 import { explicitLiveReaction } from './betrayalsLiveReactions'
 import { BETRAYALS_AI_POOL } from './cast'
 import { betrayalsCastNames } from './localization/castNamesBg'
@@ -34,7 +35,7 @@ function makeRun(): Run {
 describe('Betrayals Live group rooms', () => {
   it('only opens a group to active members and keeps a blind ballot out of its dialogue', () => {
     const initial = makeRun()
-    const [human, ally, outsider] = initial.seats
+    const [human, ally, outsider, target] = initial.seats
     const group = {
       id: 'group-one',
       name: 'Evening Pact',
@@ -63,11 +64,24 @@ describe('Betrayals Live group rooms', () => {
           accepted: true,
           alliance: group,
         },
+        {
+          day: 1,
+          kind: 'vote-plan',
+          actorId: human.id,
+          recipientId: ally.id,
+          suspectId: target.id,
+          accepted: true,
+        },
       ],
     }
     const room = buildBetrayalsLiveAllianceRoom(active, group.id, 'en', displayName)
     expect(room?.speakers.map(({ id }) => id)).toEqual([ally.id])
     expect(room?.context).not.toContain('voted against')
+    expect(room?.castleFacts).not.toHaveProperty('privateVote')
+    expect(answerBetrayalsLiveDecision(room!, [], 'What’s our vote plan?', ally.id)).toBeUndefined()
+    expect(answerBetrayalsLiveDecision(room!, [], 'Who did you vote for?', ally.id)?.text).toBe(
+      'That was a secret ballot. The names stayed private.'
+    )
     expect(
       buildBetrayalsLiveAllianceRoom(
         { ...active, humanId: outsider.id },
@@ -209,6 +223,17 @@ describe('Betrayals Live group rooms', () => {
     expect(room.speakers.map(({ id }) => id)).not.toContain(noa.id)
     expect(names('Noa, care to elaborate?')).toEqual([noa.id, room.speakers[0].id])
     expect(names('@' + localized.get(noa.id) + '?')[0]).toBe(noa.id)
+    expect(
+      prepareBetrayalsLiveTurn(
+        room,
+        [
+          { speakerId: 'player', text: '@Noa, who did you vote for?' },
+          { speakerId: noa.id, text: 'I voted for Kian.', fromBallot: true },
+        ],
+        'Who exactly?',
+        false
+      ).speakers[0].id
+    ).toBe(noa.id)
     expect(names(room.speakers[0].name + ', @Noa, what did you see?')).toEqual([
       noa.id,
       room.speakers[0].id,

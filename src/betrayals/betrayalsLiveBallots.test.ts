@@ -56,6 +56,11 @@ describe('Live public vote memory', () => {
     expect(
       answerLiveBallotQuestion(room, [], 'How many votes do I need to banish Rey?', 'pax')
     ).toBeUndefined()
+    const conclaveQuestion = 'Who did you vote for at the Conclave?'
+    expect(answerLiveBallotQuestion(room, [], conclaveQuestion, 'pax')).toBeUndefined()
+    expect(prepareBetrayalsLiveTurn(room, [], conclaveQuestion, false).context).not.toContain(
+      'Official Round Table ballot'
+    )
     const turn = prepareBetrayalsLiveTurn(room, [], 'Why were there two votes for Rey?', false)
     expect(turn.context).toContain('Rey <- Georgi, Lux')
     expect(turn.context).not.toContain('Rey <- Kian')
@@ -99,5 +104,58 @@ describe('Live public vote memory', () => {
     expect(
       answerLiveBallotQuestion(room, [], 'Кой е гласувал за ' + target + ' вчера?', 'pax')
     ).toBe('На ден 2 гласовете за ' + target + ' дойдоха от теб и ' + second + '.')
+  })
+
+  it('carries the ballot and target through immediate clarifications of a particular day', () => {
+    const room = buildBetrayalsLivePrivateRoom(socialRun, 'pax', 'en')!
+    const history = [
+      { speakerId: 'player', text: 'How many votes did Rey get on Day 1?', day: 3 },
+      { speakerId: 'pax', text: 'Two votes.', day: 3 },
+    ]
+    expect(answerLiveBallotQuestion(room, history, 'And who exactly?', 'pax')).toBe(
+      'On Day 1, the votes for Rey came from Kian.'
+    )
+    expect(
+      answerLiveBallotQuestion(
+        room,
+        [...history, { speakerId: 'player', text: 'And who exactly?', day: 3 }],
+        'How many?',
+        'pax'
+      )
+    ).toBe('On Day 1, Rey got 2 votes.')
+
+    const switched = [...history, { speakerId: 'player', text: 'How was breakfast?', day: 3 }]
+    expect(answerLiveBallotQuestion(room, switched, 'Who exactly?', 'pax')).toBeUndefined()
+    expect(prepareBetrayalsLiveTurn(room, switched, 'Who exactly?', false).context).not.toContain(
+      'Official Round Table ballot for Day'
+    )
+    expect(
+      answerLiveBallotQuestion(
+        room,
+        [
+          ...history,
+          { speakerId: 'pax', text: 'I heard something at breakfast.', day: 3, fromOpener: true },
+        ],
+        'Who exactly?',
+        'pax'
+      )
+    ).toBeUndefined()
+    expect(answerLiveBallotQuestion({ ...room, day: 4 }, history, 'Who?', 'pax')).toBeUndefined()
+  })
+
+  it('uses the addressed guest’s recorded vote and never surfaces a sealed ballot', () => {
+    const room = buildBetrayalsLivePrivateRoom(socialRun, 'lux', 'fr')!
+    const question = 'Pour qui as-tu voté hier ?'
+    expect(answerLiveBallotQuestion(room, [], question, 'lux')).toBe(
+      'Au jour 2, j’ai voté contre Rey.'
+    )
+    const records = room.ballotMemory!
+    const sealed = {
+      ...room,
+      ballotMemory: { ...records, tables: [{ ...records.tables[1], blind: true }] },
+    }
+    expect(answerLiveBallotQuestion(sealed, [], question, 'lux')).toBe(
+      'Le scrutin était secret. Les noms sont restés confidentiels.'
+    )
   })
 })

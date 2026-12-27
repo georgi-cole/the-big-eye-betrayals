@@ -1,4 +1,9 @@
-import type { BetrayalsLiveLine, BetrayalsLiveRoom } from './betrayalsLiveClient'
+import type { BetrayalsLiveRoom } from './betrayalsLiveClient'
+import {
+  isLiveClarification,
+  previousLiveQuestion,
+  type LiveHistory,
+} from './betrayalsLiveQuestions'
 import type { Ballot, Run } from './run'
 
 type PublicTally = {
@@ -13,8 +18,6 @@ export type LiveBallotMemory = {
   guests: { id: string; name: string; originalName: string }[]
   tables: PublicTally[]
 }
-
-type LiveHistory = readonly (BetrayalsLiveLine & { day?: number })[]
 
 export function buildLiveBallotMemory(run: Run, castName: (id: string, name: string) => string) {
   const tables = new Map<number, PublicTally>(
@@ -46,13 +49,18 @@ export function buildLiveBallotMemory(run: Run, castName: (id: string, name: str
 }
 
 const ballotTopic = /\b(?:vot(?:e[ds]?|ing)|ballots?|scrutin|voix)\b|voté|глас|вот|бюлетин/iu
+const otherBallot =
+  /\b(?:(?:at|in|during) (?:the )?conclave|conclave (?:vote|ballot)|(?:night|fire) (?:vote|ballot)|vote to (?:end|keep playing)|au conclave)\b|(?:на|в) конклава|нощ(?:ен|ния) вот/iu
 const voterQuestion =
   /\bwho\s+(?:(?:else|actually)\s+)?voted\b|\bqui\s+(?:a|avait)\s+voté|ко[йи]\s+(?:е\s+|са\s+)?гласува/iu
 const tallyQuestion =
   /\bhow\s+many\s+votes\s+(?:did|were|went|for|against?)\b|\bcombien\s+de\s+voix\b|колко\s+(?:гласа|гласове)/iu
+const speakerVoteQuestion =
+  /\b(?:who(?:m)? did you (?:vote|end up voting) (?:for|against)|did you vote (?:for|against))\b|за кого (?:гласува|си гласувал)|(?:pour qui|contre qui) as-tu voté|as-tu voté (?:pour|contre)/iu
 const ballotTarget =
   /(?:\bvot(?:ed|es?)\s+(?:(?:were|went|cast)\s+)*(?:for|against?|out|to\s+banish)|voté\s+(?:pour|contre)|voix\s+(?:pour|contre)|(?:гласува\p{L}*|гласа|гласове)\s+(?:за|срещу))\s+([^.!?,;\n]+)/giu
 const targetPronoun = /^(?:him|her|them|него|нея|тях|lui|elle|eux)(?![\p{L}\p{M}])/iu
+type BallotQuestion = 'voters' | 'tally' | 'speaker-vote'
 
 function asksDirectly(message: string, pattern: RegExp) {
   const question = pattern.exec(message)
@@ -72,6 +80,13 @@ function asksDirectly(message: string, pattern: RegExp) {
   )
 }
 
+function ballotQuestion(message: string): BallotQuestion | undefined {
+  if (otherBallot.test(message)) return
+  if (asksDirectly(message, voterQuestion)) return 'voters'
+  if (asksDirectly(message, tallyQuestion)) return 'tally'
+  if (asksDirectly(message, speakerVoteQuestion)) return 'speaker-vote'
+}
+
 function namedGuest(memory: LiveBallotMemory, text: string, prefixOnly = false) {
   const prefix = prefixOnly ? '^' : '(?:^|[^\\p{L}\\p{M}\\p{N}_])'
   const matches = memory.guests.flatMap((guest) =>
@@ -89,24 +104,13 @@ function statedDay(message: string, today: number) {
   const explicit = /(?:\bday|\bjour|ден)\s+(\d{1,2})\b/iu.exec(message)
   if (explicit) return Number(explicit[1])
   if (/\b(?:yesterday|last night|hier)\b|вчера/iu.test(message)) return today - 1
-  if (/\btoday\b|aujourd'hui|днес/iu.test(message)) return today
+  if (/\b(?:today|tonight)\b|aujourd['’]hui|ce soir|днес|тази вечер/iu.test(message)) return today
   if (/\b(?:last|latest|most recent)\s+(?:round table|vote|ballot)\b/iu.test(message))
     return 'latest'
 }
 
-function lastPlayerBallotTopic(history: LiveHistory, today: number) {
-  const previous =
-    [...history]
-      .reverse()
-      .find(({ speakerId, day }) => speakerId === 'player' && (day === undefined || day === today))
-      ?.text ?? ''
-  return ballotTopic.test(previous) ? previous : ''
-}
-
-function findTable(room: BetrayalsLiveRoom, history: LiveHistory, message: string) {
-  const day =
-    statedDay(message, room.day) ?? statedDay(lastPlayerBallotTopic(history, room.day), room.day)
-  const tables = room.ballotMemory?.tables ?? []
+function findTable(memory: LiveBallotMemory, day?: number | 'latest') {
+  const { tables } = memory
   return typeof day === 'number' ? tables.find((table) => table.day === day) : tables.at(-1)
 }
 
@@ -114,9 +118,16 @@ export function liveBallotContext(room: BetrayalsLiveRoom, history: LiveHistory,
   const memory = room.ballotMemory
   if (!memory) return ''
   const rule =
-    'Use official ballot records for claims about past votes. Earlier dialogue, plans and guesses are unconfirmed.'
-  if (!ballotTopic.test(message) && !lastPlayerBallotTopic(history, room.day)) return rule
-  const table = findTable(room, history, message)
+    'Use official Round Table records for claims about past banishment votes. Earlier dialogue, plans and guesses are unconfirmed.'
+  if (otherBallot.test(message)) return rule
+  const previous = previousLiveQuestion(history, room.day)
+  const direct = ballotTopic.test(message)
+  const followsBallot = isLiveClarification(message) && ballotQuestion(previous)
+  if (!direct && !followsBallot) return rule
+  const day =
+    statedDay(message, room.day) ??
+    (ballotQuestion(previous) ? statedDay(previous, room.day) : undefined)
+  const table = findTable(memory, day)
   if (!table || table.blind || (!table.ballots && !table.tally))
     return rule + ' No public voter names are available for the requested ballot.'
 
@@ -156,6 +167,7 @@ const ballotReplyCopy = {
       `On Day ${day}, ${name} got ${count} ${count === 1 ? 'vote' : 'votes'}.`,
     voters: (day: number, name: string, voters: string) =>
       `On Day ${day}, the votes for ${name} came from ${voters}.`,
+    speakerVote: (day: number, name: string) => `On Day ${day}, I voted for ${name}.`,
   },
   bg: {
     secret: 'Това гласуване беше тайно. Имената останаха скрити.',
@@ -167,6 +179,7 @@ const ballotReplyCopy = {
       `На ден ${day} за ${name} имаше ${count} ${count === 1 ? 'глас' : 'гласа'}.`,
     voters: (day: number, name: string, voters: string) =>
       `На ден ${day} гласовете за ${name} дойдоха от ${voters}.`,
+    speakerVote: (day: number, name: string) => `На ден ${day} гласувах за ${name}.`,
   },
   fr: {
     secret: 'Le scrutin était secret. Les noms sont restés confidentiels.',
@@ -178,8 +191,25 @@ const ballotReplyCopy = {
       `Au jour ${day}, ${name} a reçu ${count} voix.`,
     voters: (day: number, name: string, voters: string) =>
       `Au jour ${day}, les voix contre ${name} venaient de ${voters}.`,
+    speakerVote: (day: number, name: string) => `Au jour ${day}, j’ai voté contre ${name}.`,
   },
 } as const
+
+export function answerLiveSpeakerBallot(
+  room: BetrayalsLiveRoom,
+  speakerId: string,
+  day?: number | 'latest'
+) {
+  const memory = room.ballotMemory
+  if (!memory) return
+  const table = findTable(memory, day)
+  if (!table) return
+  const copy = ballotReplyCopy[room.locale]
+  if (table.blind) return copy.secret
+  const vote = table.ballots?.find(({ voterId }) => voterId === speakerId)
+  const target = memory.guests.find(({ id }) => id === vote?.targetId)
+  return target ? copy.speakerVote(table.day, target.name) : copy.unavailable
+}
 
 export function answerLiveBallotQuestion(
   room: BetrayalsLiveRoom,
@@ -188,16 +218,29 @@ export function answerLiveBallotQuestion(
   speakerId: string
 ) {
   const memory = room.ballotMemory
-  const asksForVoters = asksDirectly(message, voterQuestion)
-  const asksForTally = asksDirectly(message, tallyQuestion)
-  if (!memory || (!asksForVoters && !asksForTally)) return
+  if (!memory) return
+  const previous = previousLiveQuestion(history, room.day)
+  const direct = ballotQuestion(message)
+  const earlier = ballotQuestion(previous)
+  if (!direct && (!earlier || !isLiveClarification(message))) return
 
+  const question = direct ? message : previous
+  const day = statedDay(message, room.day) ?? (earlier ? statedDay(previous, room.day) : undefined)
   const copy = ballotReplyCopy[room.locale]
-  const table = findTable(room, history, message)
+  if ((direct ?? earlier) === 'speaker-vote') {
+    return answerLiveSpeakerBallot(room, speakerId, day) ?? copy.unavailable
+  }
+  const asksForVoters =
+    direct === 'voters' ||
+    (!direct &&
+      (/\b(?:who|names|qui|noms)\b|ко[йи]|кого|имената/iu.test(message) ||
+        (earlier === 'voters' && !/\b(?:how many|combien)\b|колко/iu.test(message))))
+
+  const table = findTable(memory, day)
   if (!table) return copy.unavailable
   if (table.blind) return copy.secret
 
-  const refs = [...message.normalize().matchAll(ballotTarget)].map((match) => match[1])
+  const refs = [...question.normalize().matchAll(ballotTarget)].map((match) => match[1])
   const latestRef = refs.at(-1)
   const pronoun = latestRef?.split(/\s+/)[0].toLowerCase()
   const guestId =
@@ -212,11 +255,11 @@ export function answerLiveBallotQuestion(
       .reverse()
       .map((ref) => namedGuest(memory, ref, true))
       .find(Boolean) ??
-    (!latestRef && asksForTally
-      ? namedGuest(memory, message.slice(tallyQuestion.exec(message)?.index ?? 0).normalize())
+    (!latestRef && (direct ?? earlier) === 'tally'
+      ? namedGuest(memory, question.slice(tallyQuestion.exec(question)?.index ?? 0).normalize())
       : undefined) ??
     (latestRef && targetPronoun.test(latestRef)
-      ? [...lastPlayerBallotTopic(history, room.day).normalize().matchAll(ballotTarget)]
+      ? [...previous.normalize().matchAll(ballotTarget)]
           .reverse()
           .map((match) => namedGuest(memory, match[1], true))
           .find(Boolean)
