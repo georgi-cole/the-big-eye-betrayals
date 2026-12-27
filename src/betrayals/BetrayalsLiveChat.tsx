@@ -1,5 +1,13 @@
 import LiveVipGate from '../vip/LiveVipGate'
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type FormEvent,
+  type ReactNode,
+} from 'react'
 import { getVerifiedReplyAdUnit } from '../services/ads/admobBridge'
 import { LIVE_RECHARGE_ENERGY } from './socialResources'
 import { answerBetrayalsLiveDecision } from './betrayalsLiveDecisions'
@@ -29,7 +37,42 @@ import {
   type PublicDiscussionLine,
 } from './betrayalsLiveClient'
 import type { LiveConnectionOutcome, LiveTableReaction } from './run'
+import {
+  hasBetrayalsLiveConsent,
+  setBetrayalsLiveConsent,
+  subscribeBetrayalsLiveConsent,
+} from './betrayalsLiveConsent'
 import './BetrayalsLiveChat.css'
+
+const consentCopy = {
+  en: {
+    title: 'Live Chat privacy',
+    disclosure:
+      'To generate replies, your message, recent conversation and game context are sent through Supabase to OpenAI or Google Gemini. You can play with scripted actions instead. Avoid including personal information.',
+    allow: 'Allow Live Chat',
+    decline: 'Not now',
+    revoke: 'Turn off Live Chat',
+    policy: 'Privacy policy',
+  },
+  bg: {
+    title: 'Поверителност в Live Chat',
+    disclosure:
+      'За да се генерират отговори, съобщението ти, последните реплики и контекстът от играта се изпращат чрез Supabase до OpenAI или Google Gemini. Можеш да играеш с готовите действия. Не включвай лични данни.',
+    allow: 'Разреши Live Chat',
+    decline: 'Не сега',
+    revoke: 'Изключи Live Chat',
+    policy: 'Политика за поверителност',
+  },
+  fr: {
+    title: 'Confidentialité du chat en direct',
+    disclosure:
+      'Pour générer les réponses, votre message, les échanges récents et le contexte du jeu sont transmis via Supabase à OpenAI ou Google Gemini. Vous pouvez jouer avec les actions prédéfinies. Évitez les informations personnelles.',
+    allow: 'Autoriser le chat en direct',
+    decline: 'Pas maintenant',
+    revoke: 'Désactiver le chat en direct',
+    policy: 'Politique de confidentialité',
+  },
+}
 
 const copy = {
   en: {
@@ -345,6 +388,62 @@ export function BetrayalsLiveChat({
   const [recentAction, setRecentAction] = useState<{ threadDay: string; message: string }>()
   const [rewardWait, setRewardWait] = useState<{ threadDay: string; until: number }>()
   const [folded, setFolded] = useState(false)
+  const [showConsent, setShowConsent] = useState(true)
+  const consentTitle = useId()
+  const consent = consentCopy[room.locale]
+  const allowed = useSyncExternalStore(
+    subscribeBetrayalsLiveConsent,
+    () => hasBetrayalsLiveConsent(room.seasonId),
+    () => false
+  )
+  if (IS_BETRAYALS_LIVE_HOSTED && !allowed) {
+    return (
+      <section
+        className={
+          'betrayals-live-chat' + (publicDiscussion ? ' betrayals-live-chat--at-table' : '')
+        }
+        aria-label={consent.title}
+      >
+        {publicDiscussion?.renderTranscript({
+          rows: publicDiscussion.speeches.slice(0, publicDiscussion.visible),
+        })}
+        {showConsent ? (
+          <div className="betrayals-live-chat__privacy" aria-labelledby={consentTitle}>
+            <strong id={consentTitle}>{consent.title}</strong>
+            <p>{consent.disclosure}</p>
+            <a href={`${import.meta.env.BASE_URL}legal/privacy-policy.html`}>{consent.policy}</a>
+            <div className="betrayals-live-chat__toolbar">
+              <button
+                type="button"
+                className="betrayals-live-chat__send"
+                onClick={() => setBetrayalsLiveConsent(room.seasonId, true)}
+              >
+                {consent.allow}
+              </button>
+              <button
+                type="button"
+                className="betrayals-live-chat__secondary"
+                onClick={() => {
+                  setShowConsent(false)
+                  fallback?.onOpen()
+                }}
+              >
+                {consent.decline}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            className="betrayals-live-chat__secondary"
+            onClick={() => setShowConsent(true)}
+          >
+            {consent.title}
+          </button>
+        )}
+      </section>
+    )
+  }
   const thread = liveThreadKey(room)
   const threadDay = JSON.stringify([thread, room.day])
   // An old request can never arrive in a different room, day or audience.
@@ -777,6 +876,15 @@ function LiveThread({
         >
           <span aria-hidden="true" />
         </button>
+        {IS_BETRAYALS_LIVE_HOSTED && (
+          <button
+            type="button"
+            className="betrayals-live-chat__secondary"
+            onClick={() => setBetrayalsLiveConsent(room.seasonId, false)}
+          >
+            {consentCopy[room.locale].revoke}
+          </button>
+        )}
         {folded && fallback && (
           <button
             type="button"

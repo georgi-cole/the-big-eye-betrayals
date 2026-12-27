@@ -5,6 +5,8 @@ import { PLAYER_SAFETY_KEY } from '../safety/playerSafety'
 import {
   forgetBetrayalsLiveHistorySince,
   keepLiveHistory,
+  prepareBetrayalsLiveTurn,
+  sendBetrayalsLiveTurn,
   type BetrayalsLiveRoom,
 } from './betrayalsLiveClient'
 
@@ -75,6 +77,9 @@ describe('Betrayals Live chat', () => {
     vi.unstubAllGlobals()
   })
 
+  const allowLiveChat = () =>
+    fireEvent.click(screen.getByRole('button', { name: 'Allow Live Chat' }))
+
   const readyToChat = () =>
     waitFor(() => expect(screen.getByRole('textbox', { name: 'Your message' })).toBeEnabled())
 
@@ -85,6 +90,36 @@ describe('Betrayals Live chat', () => {
     expect(button).toBeEnabled()
     fireEvent.click(button)
   }
+
+  it('requires hosted AI permission before sending and stops after it is withdrawn', async () => {
+    beta.hosted = true
+    localStorage.setItem(PLAYER_SAFETY_KEY, JSON.stringify({ version: 1, ageBand: 'adult' }))
+    const onOpen = vi.fn()
+    const { rerender } = render(
+      <BetrayalsLiveChat room={privateRoom} fallback={{ label: 'Castle actions', onOpen }} />
+    )
+    expect(screen.getByText(/OpenAI or Google Gemini/)).toBeVisible()
+    expect(screen.queryByRole('textbox', { name: 'Your message' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Not now' }))
+    expect(onOpen).toHaveBeenCalledOnce()
+    expect(fetch).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Live Chat privacy' }))
+    allowLiveChat()
+    await readyToChat()
+
+    const otherSeason = { ...privateRoom, seasonId: 'other-live-season' }
+    rerender(<BetrayalsLiveChat room={otherSeason} />)
+    expect(screen.getByRole('button', { name: 'Allow Live Chat' })).toBeVisible()
+    rerender(<BetrayalsLiveChat room={privateRoom} />)
+    await readyToChat()
+    const requestsBeforeWithdrawal = vi.mocked(fetch).mock.calls.length
+    fireEvent.click(screen.getByRole('button', { name: 'Turn off Live Chat' }))
+    expect(screen.queryByRole('textbox', { name: 'Your message' })).toBeNull()
+    const turn = prepareBetrayalsLiveTurn(privateRoom, [], 'What happened?', false)
+    const result = await sendBetrayalsLiveTurn(turn, 'withdrawn', new AbortController().signal)
+    expect(result).toEqual({ error: 'unavailable' })
+    expect(fetch).toHaveBeenCalledTimes(requestsBeforeWithdrawal)
+  })
 
   it('keeps chat folded after a season revision while preserving the draft', async () => {
     const { rerender } = render(<BetrayalsLiveChat room={privateRoom} />)
@@ -113,6 +148,7 @@ describe('Betrayals Live chat', () => {
       .mockRejectedValueOnce(new Error('Connection interrupted'))
       .mockResolvedValueOnce(json({ lines: [{ speakerId: 'kian', text: reply }], energyCost: 1 }))
     const first = render(<BetrayalsLiveChat room={privateRoom} energy={2} onReply={onReply} />)
+    allowLiveChat()
     await readyToChat()
     await send('Did the vote change your mind?')
     await screen.findByRole('button', { name: 'Check reply' })
@@ -219,6 +255,7 @@ describe('Betrayals Live chat', () => {
     post.mockResolvedValueOnce(json({ lines: [{ speakerId: 'kian', text: 'I heard the same.' }] }))
 
     render(<BetrayalsLiveChat room={privateRoom} />)
+    allowLiveChat()
     await readyToChat()
     expect(screen.queryByRole('button', { name: 'AI settings' })).toBeNull()
     expect(screen.queryByLabelText('Gemini API key')).toBeNull()
@@ -289,6 +326,7 @@ describe('Betrayals Live chat', () => {
       },
     }
     const { rerender } = render(<BetrayalsLiveChat room={withPact} energy={2} onReply={onReply} />)
+    allowLiveChat()
     await readyToChat()
     await send('Who are you voting for?')
     const pactReply = 'Our vote pact is for Rey. The ballot is still ahead.'

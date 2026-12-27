@@ -195,6 +195,27 @@
   background: #201918;
 }
 
+.betrayals-live-chat__privacy {
+  display: grid;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.betrayals-live-chat__privacy p {
+  margin: 0;
+}
+
+.betrayals-live-chat__privacy a {
+  justify-self: start;
+  color: #f4d0a6;
+  text-decoration: underline;
+}
+
+.betrayals-live-chat__privacy .betrayals-live-chat__toolbar button {
+  min-height: 44px;
+}
+
 .betrayals-live-chat__toolbar {
   display: flex;
   align-items: center;
