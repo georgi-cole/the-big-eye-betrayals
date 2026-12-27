@@ -11,6 +11,8 @@ export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
     'Обсъждането на Кръглата маса трае до {minutes} минути. Изберете „Гласуване“, за да започнете по-рано. Когато времето изтече, посочвате кого да прогоните. Гласовете се разкриват преди присъдата.',
   'In the Inbox, use Open conversation to write your own reply or choose a quick answer. Quick answers use any listed Castle resources and save your Live turns.':
     'Във входящите отворете разговор, за да напишете свой отговор, или изберете бърз отговор. Бързите отговори използват посочените ресурси на замъка и пестят ходовете за разговор на живо.',
+  'Choose Allow Live Chat to enable AI replies for this play session. You can turn it off in any Live Chat or keep playing with Castle actions and quick replies.':
+    'Избери „Разреши Live Chat“, за да получаваш отговори от ИИ в тази игрова сесия. Можеш да изключиш функцията от всеки Live Chat или да продължиш с действията в замъка и бързите отговори.',
   'Opening a Live conversation moves the invitation to History. Choose a scripted reply from the Inbox to confirm a pact, a vote plan, or what you tell a guest about your Night Shield.':
     'Отварянето на разговор на живо премества поканата в историята. Избери готов отговор в пощата, за да потвърдиш пакт, план за гласуване или какво ще кажеш за нощния си щит.',
   'Read the public Round Table discussion and use its reply buttons freely. Send your own message to get Live replies in the same discussion. Address a guest by name to invite them to answer.':

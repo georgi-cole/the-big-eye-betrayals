@@ -20,6 +20,7 @@ const rulesSources = [
   'src/betrayals/RoundTableDiscussion.tsx',
   'src/betrayals/betrayalsLivePrivate.ts',
   'src/betrayals/betrayalsLiveClient.ts',
+  'src/betrayals/betrayalsLiveConsent.ts',
   'src/betrayals/betrayalsLiveActions.ts',
   'src/betrayals/betrayalsLiveFacts.ts',
   'src/betrayals/betrayalsLiveBallots.ts',
