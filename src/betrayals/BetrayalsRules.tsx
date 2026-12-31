@@ -244,6 +244,11 @@ function HandbookSpecials() {
         <h4>{t('Alliances and discussion')}</h4>
         <p>
           {t(
+            'Guests also talk to each other. A refused vote pitch can prompt a different approach, and Full Immunity can force a new plan. They may compare or pass on suspicions, not proof. Eavesdrop can uncover a rumor, but private conversations remain private.'
+          )}
+        </p>
+        <p>
+          {t(
             'Choose an alliance in Social, then tap a member to see their available actions. The leader can rename or dissolve the group and offer leadership roles. Officers can remove members. Regular members can suggest a removal, and anyone other than the leader can suggest a name.'
           )}
         </p>

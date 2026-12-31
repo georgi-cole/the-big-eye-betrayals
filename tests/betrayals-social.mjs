@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { castleSocialMoment, playCastleChoice } from '../src/betrayals/castleLife.ts'
 import { advanceDayBeat } from '../src/betrayals/daySocial.ts'
+import { backgroundFollowUp } from '../src/betrayals/backgroundConversation.ts'
 import { resolveChallenge } from '../src/betrayals/challenges.ts'
 import {
   applyCastleAllianceChange,
@@ -14,6 +15,7 @@ import {
   acknowledgeRole,
   advancePreparation,
   commandToken,
+  eligibleBanishmentTargets,
   PHASES,
   startRun,
 } from '../src/betrayals/run.ts'
@@ -1030,5 +1032,201 @@ test('NPCs build trust, carry suspicions, and make private vote commitments', ()
   }
   for (const expected of ['rapport', 'question', 'share-suspicion', 'vote-plan']) {
     assert.ok(moves.has(expected), 'NPCs should choose ' + expected)
+  }
+})
+
+function backgroundFixture() {
+  const opening = startRun(
+    { id: 'human', name: 'Human' },
+    'finn mimi rae nova kai zed ivy ash lux remy blue jax echo vee sol quinn aria dex rune bea nico kian pax noa rey'
+      .split(' ')
+      .slice(0, 24)
+      .map((id) => ({ id, name: id })),
+    { realityMode: 'tv', castleRoles: false },
+    { id: 'background', roleSeed: 514, publicSeed: 319 }
+  )
+  const dawn = acknowledgeRole(opening, commandToken(opening))
+  return advancePreparation(dawn, commandToken(dawn))
+}
+
+const closeContact = (id) => ({ id, bond: 0.24, reliability: 0 })
+const funded = (run, id) => ({
+  ...run,
+  socialWallets: recordSocialWallet(run, id, { energy: 15, influence: 100, info: 200 }),
+})
+
+test('a refused NPC pitch is followed by a single new private offer that can change the vote', () => {
+  const actor = 'finn'
+  const first = 'mimi'
+  const partner = 'rae'
+  const candidates = ['ivy', 'zed']
+  let run = backgroundFixture()
+  run = funded(exchange(run, actor, partner, 'rapport'), actor)
+  const before = chooseTarget(resolutionPerspective(run, partner, candidates), 'table')
+  const target = candidates.find((id) => id !== before)
+  run = exchange(run, actor, first, 'vote-plan', target)
+  assert.equal(run.social.at(-1)?.accepted, false)
+  const contacts = [closeContact(first), closeContact('human'), closeContact(partner)]
+  const followUp = backgroundFollowUp(run, actor, contacts)
+  assert.deepEqual(followUp, {
+    kind: 'vote-plan',
+    actorId: actor,
+    recipientId: partner,
+    suspectId: target,
+  })
+  const next = applySocialMove(run, commandToken(run), followUp)
+  assert.equal(next.social.at(-1)?.accepted, true)
+  assert.equal(chooseTarget(resolutionPerspective(next, partner, candidates), 'table'), target)
+  assert.deepEqual(getSocialView(next, 'human'), [])
+  assert.deepEqual(getSocialView(next, target), [])
+  assert.equal(backgroundFollowUp(next, actor, contacts), undefined)
+
+  // Prove the engine schedules the move in its existing action slot, not just
+  // that the planner returns it. Every other actor still has the same one-slot limit.
+  const scheduled = Array.from({ length: 60 }, (_, publicSeed) => {
+    const seeded = { ...run, publicSeed }
+    return advanceDayBeat(seeded).social.slice(run.social.length)
+  })
+  assert.ok(
+    scheduled.some((entries) =>
+      entries.some(
+        (entry) =>
+          entry.kind === 'vote-plan' &&
+          entry.actorId === actor &&
+          entry.recipientId === partner &&
+          entry.suspectId === target &&
+          entry.accepted
+      )
+    )
+  )
+  for (const entries of scheduled) {
+    assert.equal(new Set(entries.map(({ actorId }) => actorId)).size, entries.length)
+  }
+
+  let saved = ''
+  const storage = { getItem: () => saved, setItem: (_, value) => (saved = value) }
+  saveRun(storage, 'background', next)
+  const restored = restoreRun(storage, 'background')
+  assert.equal(restored.status, 'ready')
+  assert.deepEqual(
+    getSocialView(restored.run, partner),
+    JSON.parse(JSON.stringify(getSocialView(next, partner)))
+  )
+  assert.equal(backgroundFollowUp(restored.run, actor, contacts), undefined)
+})
+
+test('a newly immune target triggers one eligible replacement pitch, not an automatic commitment', () => {
+  const actor = 'finn'
+  const partner = 'rae'
+  const target = 'ivy'
+  let run = funded(exchange(backgroundFixture(), actor, partner, 'rapport'), actor)
+  run = exchange(run, actor, partner, 'vote-plan', target)
+  assert.equal(run.social.at(-1)?.accepted, true)
+  const contacts = [closeContact(partner)]
+  assert.equal(backgroundFollowUp(run, actor, contacts), undefined)
+  const announced = { ...run, phase: 'after-immunity', immunityId: target }
+  const pitch = backgroundFollowUp(announced, actor, contacts)
+  assert.equal(pitch.kind, 'vote-plan')
+  assert.equal(pitch.recipientId, partner)
+  assert.ok(eligibleBanishmentTargets(announced, partner).includes(pitch.suspectId))
+  assert.ok(eligibleBanishmentTargets(announced, actor).includes(pitch.suspectId))
+  assert.notEqual(pitch.suspectId, target)
+
+  const replacement = applySocialMove(announced, commandToken(announced), pitch)
+  assert.equal(replacement.social.at(-1)?.accepted, true)
+  assert.equal(
+    latestPact(getSocialView(replacement, actor), actor, partner, run.day).suspectId,
+    pitch.suspectId
+  )
+  assert.equal(backgroundFollowUp(replacement, actor, contacts), undefined)
+  assert.equal(
+    backgroundFollowUp({ ...announced, phase: 'round-table' }, actor, contacts),
+    undefined
+  )
+
+  // The other guest may still reject an alternative they strongly trust.
+  const protective = {
+    ...announced,
+    social: [
+      ...announced.social,
+      {
+        day: announced.day,
+        actorId: partner,
+        recipientId: pitch.suspectId,
+        kind: 'alliance',
+        accepted: true,
+      },
+      ...Array.from({ length: 3 }, () => ({
+        day: announced.day,
+        actorId: partner,
+        recipientId: pitch.suspectId,
+        kind: 'rapport',
+      })),
+    ],
+  }
+  const declined = applySocialMove(protective, commandToken(protective), pitch)
+  assert.equal(declined.social.at(-1)?.accepted, false)
+  assert.equal(backgroundFollowUp(declined, actor, contacts), undefined)
+})
+
+test('strategic and gossipy NPCs compare or relay a credible warning without making it public fact', () => {
+  const source = 'mimi'
+  const target = 'ivy'
+  const witness = 'rae'
+  const contact = 'kai'
+  for (const [actor, expected] of [
+    ['finn', 'ask-about'],
+    ['nova', 'share-suspicion'],
+  ]) {
+    let run = backgroundFixture()
+    for (const peer of [source, witness, contact]) run = exchange(run, actor, peer, 'rapport')
+    run = funded(run, actor)
+    const warning = {
+      day: run.day,
+      actorId: source,
+      recipientId: actor,
+      kind: 'share-suspicion',
+      suspectId: target,
+      reaction: 'landed',
+    }
+    run = { ...run, social: [...run.social, warning] }
+    const contacts = [closeContact(source), closeContact(witness), closeContact(contact)]
+    const followUp = backgroundFollowUp(run, actor, contacts)
+    assert.deepEqual(followUp, {
+      actorId: actor,
+      recipientId: witness,
+      kind: expected,
+      suspectId: target,
+    })
+    const after = applySocialMove(run, commandToken(run), followUp)
+    assert.equal(after.social.at(-1).kind, expected)
+    assert.equal(backgroundFollowUp(after, actor, contacts), undefined)
+    assert.deepEqual(getSocialView(after, 'human'), [])
+    assert.deepEqual(getSocialView(after, target), [])
+    assert.equal(backgroundFollowUp(run, 'zed', contacts), undefined)
+    assert.equal(backgroundFollowUp(run, 'human', contacts), undefined)
+    // An immunity winner is no longer eligible, and an unconvincing warning is not propagated.
+    assert.equal(backgroundFollowUp({ ...run, immunityId: target }, actor, contacts), undefined)
+    assert.equal(
+      backgroundFollowUp(
+        { ...run, social: [...run.social.slice(0, -1), { ...warning, reaction: 'unmoved' }] },
+        actor,
+        contacts
+      ),
+      undefined
+    )
+    assert.equal(backgroundFollowUp({ ...run, day: run.day + 2 }, actor, contacts), undefined)
+    if (expected === 'share-suspicion') {
+      const outcomes = Array.from({ length: 20 }, (_, publicSeed) =>
+        applyGeneralSocialMove({ ...after, publicSeed }, commandToken(after), 'eavesdrop')
+      )
+      assert.ok(
+        outcomes.some(
+          (outcome) =>
+            outcome.social.at(-1)?.kind === 'eavesdrop' &&
+            outcome.social.at(-1)?.suspectId === target
+        )
+      )
+    }
   }
 })
