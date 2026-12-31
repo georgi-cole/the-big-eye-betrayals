@@ -1,5 +1,6 @@
 import type { Run, SocialEntry } from './run.ts'
 import { CASTLE_ROLE_CATALOG, castleRoleFor } from './castleRoles.ts'
+import { describeCastleRoleIntel } from './roleAi.ts'
 
 export type GameLogEntry = {
   day: number
@@ -31,7 +32,7 @@ function departure(seat: Run['seats'][number]): GameLogEntry[] {
 
 function personalActivity(run: Run, entries: readonly SocialEntry[]): GameLogEntry[] {
   return entries.flatMap(
-    ({ day, actorId, recipientId, kind, accepted, alliance, shieldPlan, suspectId }) => {
+    ({ day, actorId, recipientId, kind, accepted, alliance, shieldPlan, suspectId, roleIntel }) => {
       if (
         kind === 'table-pressure' ||
         kind === 'secret-meeting' ||
@@ -39,6 +40,20 @@ function personalActivity(run: Run, entries: readonly SocialEntry[]): GameLogEnt
       )
         return []
       const guest = guestName(run, actorId === run.humanId ? recipientId : actorId)
+      if (kind === 'castle-role-intel' && roleIntel)
+        return [
+          {
+            day,
+            kind: 'conversation',
+            text: describeCastleRoleIntel(
+              roleIntel,
+              guest,
+              (id) => guestName(run, id),
+              (source, params) =>
+                source.replace(/\{(\w+)\}/g, (_, key: string) => String(params?.[key] ?? key))
+            ),
+          },
+        ]
       if (kind === 'lay-low') return [{ day, text: 'You laid low.', kind: 'conversation' }]
       if (kind === 'eavesdrop')
         return [{ day, text: 'You listened in on a castle conversation.', kind: 'conversation' }]
@@ -139,11 +154,13 @@ export function recordGameActivity(previous: Run | null, next: Run): Run {
     if (used.roleId === 'bad-witch') add('The Round Table fell asleep. The ballot was cancelled.')
     if (used.roleId === 'kamikaze') {
       const target = guestName(next, used.targetId)
-      if (!used.blocked) kamikazeVictim = used.targetId
+      if (!used.blocked && !used.mark) kamikazeVictim = used.targetId
       add(
-        used.blocked
-          ? `${target} was protected from the Kamikaze.`
-          : `${target} was taken out by the Kamikaze.`,
+        used.mark
+          ? target + ' was marked for scrutiny by the Kamikaze.'
+          : used.blocked
+            ? `${target} was protected from the Kamikaze.`
+            : `${target} was taken out by the Kamikaze.`,
         'departure'
       )
     }

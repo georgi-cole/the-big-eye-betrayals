@@ -96,6 +96,7 @@ const actionEconomy: Record<
   'request-doctor-ward': freeConversation,
   'castle-role-strategy': freeConversation,
   'table-pressure': { cost: { energy: 0, influence: 0, info: 0 } },
+  'castle-role-intel': freeConversation,
   'castle-role-rumor': { cost: { energy: 0, influence: 0, info: 0 } },
   'group-chat': { cost: { energy: 2, influence: 0, info: 0 } },
   'lay-low': { cost: { energy: 0, influence: 0, info: 0 } },

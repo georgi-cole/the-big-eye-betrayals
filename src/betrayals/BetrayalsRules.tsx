@@ -1,8 +1,13 @@
 import { useId, useState } from 'react'
-import { CASTLE_ROLE_CATALOG, ROLE_IMPACT_MIN_CAST, type CastleRoleId } from './castleRoles'
+import {
+  CASTLE_ROLE_CATALOG,
+  ROLE_IMPACT_MIN_CAST,
+  BALANCED_CASTLE_ROLE_COUNT,
+  type CastleRoleId,
+} from './castleRoles'
 import { HOLD_WALL_FIRST_DAY } from './challengeRotation'
-import { FINALE_CAST_SIZE, FINAL_SURVIVOR_COUNT, MIN_BETRAYERS } from './seasonPhases'
-import { ULTIMATUM_MIN_CAST } from './recruitment'
+import { FINALE_CAST_SIZE, FINAL_SURVIVOR_COUNT } from './seasonPhases'
+import { BALANCED_CONVERSION_MIN_CAST, BALANCED_START_BETRAYERS } from './conversionRules'
 import { BETRAYALS_RESOURCE_HELP } from './socialResourcePresentation'
 import { CONCLAVE_VOTE_PLANS_PER_DAY } from './dayMeetings'
 import {
@@ -58,16 +63,17 @@ const roleGroups = [
 
 const roleNotes: Partial<Record<CastleRoleId, string>> = {
   medium:
-    'When a publicly confirmed Loyal returns, they can be recruited only after a Betrayer is banished or killed.',
-  doctor: 'The ward lasts one night and works independently of shields.',
+    'A returning guest keeps their history. Confirmation of loyalty describes the moment it was revealed, and does not prevent later suspicion.',
+  doctor:
+    'The ward lasts one night, works independently of shields and cannot be placed on the same guest on consecutive nights.',
   'good-witch': 'If the Conclave is recruiting, the spell does not spend its charge.',
   illusionist:
     'The new recipient can be a Betrayer. Immunity, shields and the Doctor’s ward still apply.',
   extrasense: 'The guest’s allegiance and role name remain private.',
   mayor: 'Your vote counts once during a runoff.',
   politician: 'The guest votes freely during a runoff.',
-  'alpha-betrayer': 'Your vote counts once during a runoff.',
-  kamikaze: 'Immunity, shields and the Doctor’s ward still protect the target.',
+  kamikaze:
+    'The mark is a public lead for investigation. It does not reveal allegiance or eliminate the guest.',
 }
 
 function HandbookSpecials() {
@@ -79,12 +85,13 @@ function HandbookSpecials() {
         <h4>{t('Drama Mode')}</h4>
         <p>
           {t(
-            'Turn on Drama Mode in Settings before starting a season. Each new season deals three compatible Castle Roles from the active pool. Your own role is assigned afresh at the start of that season.'
+            'Turn on Drama Mode before starting a season. Each new season deals {count} compatible Castle Roles, balancing protection, investigation and influence.',
+            { count: BALANCED_CASTLE_ROLE_COUNT }
           )}
         </p>
         <p>
           {t(
-            'If you receive a special role, your starting allegiance follows that role. If you receive a standard role, all three Castle Roles go to other guests.'
+            'If you receive a special role, your starting allegiance follows that role. A standard role leaves all Castle Roles with other guests. Earlier saved seasons keep the role cards and rules they began with.'
           )}
         </p>
       </section>
@@ -108,7 +115,7 @@ function HandbookSpecials() {
                     <div key={id}>
                       <dt>{t(role.title)}</dt>
                       <dd>
-                        {castleRoleDescription(id, t)}
+                        {castleRoleDescription(id, t, true)}
                         {note && <span>{t(note)}</span>}
                       </dd>
                     </div>
@@ -145,7 +152,7 @@ function HandbookSpecials() {
         </p>
         <p>
           {t(
-            'The Medium can ask a guest whom to bring back or offer to revive an ally if they are murdered. An ally in danger can ask the Illusionist to redirect the letter. The castle chooses the new target, and shields still apply.'
+            'The Medium can ask whom to bring back. An ally in danger can ask the Illusionist to redirect the letter to one of two chosen decoys. Protection still applies.'
           )}
         </p>
         <p>
@@ -290,6 +297,11 @@ function HandbookSpecials() {
         </p>
         <p>
           {t(
+            'The Round Table opens with the leading accusations and responses. Expand the transcript to read the other positions, or intervene with a case, defence or witness. Anyone who is eligible can receive your vote.'
+          )}
+        </p>
+        <p>
+          {t(
             'The Round Table discussion lasts up to {minutes} minutes. Choose Voting to begin sooner. When time runs out, the ballot opens and you choose whom to banish. The votes are revealed before the verdict.',
             { minutes: ROUND_TABLE_DISCUSSION_MINUTES }
           )}
@@ -412,7 +424,7 @@ function HandbookChapter({ chapter }: { chapter: (typeof chapters)[number]['key'
           </p>
           <p>
             {t(
-              'An anonymous invitation lets you join the Betrayers or stay Loyal. You can tell an ally about the offer in Social if you stay Loyal.'
+              'An offer to change allegiance may arrive before the finale. Be careful about promises, because relationships and suspicions can carry over after a conversion.'
             )}
           </p>
           <p>
@@ -433,8 +445,8 @@ function HandbookChapter({ chapter }: { chapter: (typeof chapters)[number]['key'
       <>
         <p>
           {t(
-            'The season starts with at least {count} Betrayers. Keep your role secret. By day, you talk, compete and vote alongside the Loyals.',
-            { count: MIN_BETRAYERS }
+            'A new season starts with {count} Betrayers. Keep your role secret. By day, you talk, compete and vote alongside the Loyals.',
+            { count: BALANCED_START_BETRAYERS }
           )}
         </p>
         <section className="betrayals-rules__section">
@@ -461,8 +473,8 @@ function HandbookChapter({ chapter }: { chapter: (typeof chapters)[number]['key'
           </p>
           <p>
             {t(
-              'With two Betrayers and at least {invitationCast} guests, both can agree to send an anonymous invitation in place of the murder vote. A lone Betrayer can send an ultimatum while at least {ultimatumCast} guests remain. If the Loyal accepts, both vote on a murder that night. Full Immunity blocks both offers. The Conclave can attempt each kind once per season.',
-              { invitationCast: FINALE_CAST_SIZE + 2, ultimatumCast: ULTIMATUM_MIN_CAST }
+              'A lone Betrayer may send an ultimatum while at least {cast} guests remain. If the Loyal accepts, both vote on a murder that night. Full Immunity, Night Shields and protective wards can block the ultimatum.',
+              { cast: BALANCED_CONVERSION_MIN_CAST }
             )}
           </p>
         </section>
@@ -557,13 +569,13 @@ function HandbookChapter({ chapter }: { chapter: (typeof chapters)[number]['key'
         <h4>{t('The finale')}</h4>
         <p>
           {t(
-            'At {count} guests, play a shared round of Chain of Greed to grow the pot. An early Loyal sweep goes straight to one ranked pot challenge. The top {count} stand at the fire, and all Loyals who survived the sweep share the payout.',
+            'At {count} guests, play a shared round of Chain of Greed to grow the pot. Unless only Betrayers remain, the finalists must banish one guest without revealing their allegiance before deciding whether to end the season. An early Loyal sweep goes straight to a final pot challenge and winner reveal. All surviving Loyals share the payout.',
             { count: FINALE_CAST_SIZE }
           )}
         </p>
         <p>
           {t(
-            'At the Dark Forest fire, water ends the season when everyone chooses it. Any gasoline calls for another banishment. Roles stay sealed until the result. The season ends at {count} guests unless both are Betrayers.',
+            'At the Dark Forest fire, consider the previous votes and promises. You may back or question a guest before the next vote. Water ends the season when everyone chooses it. Any gasoline calls for another blind banishment. Roles stay sealed until the result. The season ends at {count} guests unless both are Betrayers.',
             { count: FINAL_SURVIVOR_COUNT }
           )}
         </p>

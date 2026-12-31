@@ -1339,15 +1339,14 @@ describe('Betrayals season review', () => {
     expect(bookmarks.getByRole('button', { name: 'Loyals', pressed: true })).toBeVisible()
     const loyal = rules.getByRole('article', { name: 'The Loyal' })
     expect(loyal).toHaveTextContent('Survive until every Betrayer is out of the castle.')
-    expect(loyal).toHaveTextContent(
-      'An anonymous invitation lets you join the Betrayers or stay Loyal.'
-    )
+    expect(loyal).toHaveTextContent('An offer to change allegiance may arrive before the finale.')
     fireEvent.click(bookmarks.getByRole('button', { name: 'Betrayers' }))
     const betrayer = rules.getByRole('article', { name: 'The Betrayer' })
-    expect(betrayer).toHaveTextContent('The season starts with at least 3 Betrayers')
+    expect(betrayer).toHaveTextContent('A new season starts with 3 Betrayers')
     expect(betrayer).toHaveTextContent('meet in the secret Conclave')
-    expect(betrayer).toHaveTextContent('both can agree to send an anonymous invitation')
-    expect(betrayer).toHaveTextContent('can send an ultimatum while at least 8 guests remain')
+    expect(betrayer).toHaveTextContent(
+      'A lone Betrayer may send an ultimatum while at least 10 guests remain'
+    )
     expect(betrayer).toHaveTextContent('both vote on a murder that night')
     expect(betrayer).not.toHaveTextContent(/\b4\b|\bfour\b/i)
     fireEvent.click(bookmarks.getByRole('button', { name: 'The Season' }))
@@ -1357,7 +1356,7 @@ describe('Betrayals season review', () => {
     fireEvent.click(bookmarks.getByRole('button', { name: 'Specials' }))
     const specials = within(rules.getByRole('article', { name: 'Specials' }))
     expect(specials.getByRole('heading', { name: 'Drama Mode' })).toBeVisible()
-    expect(specials.getByText(/assigned afresh at the start/)).toBeVisible()
+    expect(specials.getByText(/Each new season deals 4 compatible Castle Roles/)).toBeVisible()
     expect(specials.queryByText(/^\d+%$/)).not.toBeInTheDocument()
     expect(specials.getByText(/A Night Shield protects against the Conclave/)).toBeVisible()
     expect(specials.queryByText(/Public Shield/)).toBeNull()
@@ -2611,6 +2610,83 @@ describe('Betrayals season review', () => {
     expect(screen.queryByRole('button', { name: 'View season result' })).not.toBeInTheDocument()
   })
 
+  it('opens the compulsory balanced Final Five blind ballot on TV, without a fire option', () => {
+    const start = startRun(
+      { id: 'human', name: 'Georgi' },
+      BETRAYALS_AI_POOL,
+      { realityMode: 'off' },
+      { id: 'balanced-final-five-tv', roleSeed: 32, publicSeed: 12, ruleset: 'balanced-v2' }
+    )
+    const finalists = new Set(
+      [
+        ...new Set([
+          start.humanId,
+          start.private.betrayers[0],
+          ...start.seats
+            .filter(({ id }) => !start.private.betrayers.includes(id))
+            .map(({ id }) => id),
+        ]),
+      ].slice(0, 5)
+    )
+    saveRun(localStorage, 'edition-local', {
+      ...start,
+      day: 8,
+      phase: 'final-banishment',
+      seats: start.seats.map((seat) =>
+        finalists.has(seat.id) ? seat : { ...seat, exit: { cause: 'banished', day: 7 } }
+      ),
+    })
+    localStorage.setItem('betrayals.preferences.v1', JSON.stringify({ reducedMotion: true }))
+    render(<BetrayalsScreen />)
+    expect(
+      screen.getByText(
+        'The Final Five must banish one guest before the first fire vote. Their role stays sealed.'
+      )
+    ).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Enter the Dark Forest' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'End Season' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Lock vote' })).toBeVisible()
+  })
+
+  it('reveals every balanced sweep winner directly from the TV, without entering the forest to pour', async () => {
+    const start = startRun(
+      { id: 'human', name: 'Georgi' },
+      BETRAYALS_AI_POOL,
+      { realityMode: 'off' },
+      { id: 'balanced-sweep-tv', roleSeed: 32, publicSeed: 12, ruleset: 'balanced-v2' }
+    )
+    const betrayers = start.seats
+      .filter(({ id }) => id !== start.humanId)
+      .slice(0, 3)
+      .map(({ id }) => id)
+    const featured = start.seats
+      .filter(({ id }) => id !== start.humanId && !betrayers.includes(id))
+      .slice(0, 6)
+      .map(({ id }) => id)
+    const survivors = [...featured, start.humanId]
+    saveRun(localStorage, 'edition-local', {
+      ...start,
+      day: 8,
+      phase: 'end-vote',
+      pot: 700,
+      private: { ...start.private, betrayers },
+      loyalSweep: { finalists: featured.slice(0, 5) },
+      seats: start.seats.map((seat) =>
+        survivors.includes(seat.id) ? seat : { ...seat, exit: { cause: 'banished', day: 7 } }
+      ),
+    })
+    localStorage.setItem('betrayals.preferences.v1', JSON.stringify({ reducedMotion: true }))
+    render(<BetrayalsScreen />)
+    expect(screen.queryByRole('button', { name: 'Enter the Dark Forest' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Pour water' })).not.toBeInTheDocument()
+    await clickAndSave(screen.getByRole('button', { name: 'Reveal the winners' }))
+    const restored = restoreRun(localStorage, 'edition-local')
+    expect(restored.status).toBe('ready')
+    if (restored.status !== 'ready') throw new Error('Missing settled sweep')
+    expect(restored.run.phase).toBe('settled')
+    expect(restored.run.fireVotes).toBeUndefined()
+    expect(new Set(Object.keys(restored.run.result!.payouts))).toEqual(new Set(survivors))
+  })
   it('offers offline Dark Forest voting and continues the sealed banishment on the castle TV', async () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
     const started = startRun(
@@ -2799,7 +2875,7 @@ describe('Betrayals season review', () => {
     await finishCinematic()
     const chamber = screen.getByRole('dialog', { name: 'Round Table' })
     expect(within(chamber).getByRole('log', { name: 'Round Table conversation' })).toBeVisible()
-    expect(within(chamber).getByText('Public discussion')).toBeVisible()
+    expect(within(chamber).getByText('Main discussion')).toBeVisible()
     const tv = within(screen.getByRole('region', { name: 'Faux TV' }))
     expect(tv.queryByRole('log')).not.toBeInTheDocument()
     fireEvent.click(within(chamber).getByRole('button', { name: 'Back to castle' }))

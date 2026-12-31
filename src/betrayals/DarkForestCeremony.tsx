@@ -1,4 +1,12 @@
-import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react'
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import BetrayalsCinematicSkipButton from './BetrayalsCinematicSkipButton'
 import { SoundManager } from '../services/sound/SoundManager'
 import { DarkForestFilm } from './DarkForestFilm'
@@ -39,6 +47,8 @@ type CeremonyProps = {
       onVote: (choice: EndVote['choice']) => void
       onBack: () => void
       canVote?: boolean
+      balanced?: boolean
+      statement?: ReactNode
       arriving?: boolean
     }
   | { votes: readonly EndVote[]; onContinue: () => void }
@@ -203,7 +213,20 @@ export function DarkForestCeremony(props: CeremonyProps) {
           <div className="dark-forest__controls">
             {'onVote' in props ? (
               <>
-                {props.canVote === false ? (
+                {props.balanced && rules === 'loyal-sweep' ? (
+                  <>
+                    <ForestCaption>
+                      <p>{t(fireInstructions(rules, true))}</p>
+                    </ForestCaption>
+                    <button
+                      type="button"
+                      className="betrayals-ceremony-action--primary"
+                      onClick={() => props.onVote('end')}
+                    >
+                      {t('Reveal the winners')}
+                    </button>
+                  </>
+                ) : props.canVote === false ? (
                   <button
                     type="button"
                     className="dark-forest__continue"
@@ -216,6 +239,7 @@ export function DarkForestCeremony(props: CeremonyProps) {
                     <ForestCaption>
                       <p>{t(fireInstructions(rules))}</p>
                     </ForestCaption>
+                    {props.statement}
                     <div className="dark-forest__choices">
                       <button
                         type="button"

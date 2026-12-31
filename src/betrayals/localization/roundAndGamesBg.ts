@@ -6,6 +6,20 @@ export const betrayalsRoundAndGamesBg: Readonly<Record<string, string>> = {
   'Day {day}': 'Ден {day}',
   'Back to castle': 'Обратно в замъка',
   'The floor is yours': 'Думата е твоя',
+  'An additional vote was counted.': 'Беше преброен един допълнителен глас.',
+  '{name} defended you at the table.': '{name} те защити на Кръглата маса.',
+  '{count} guests defended you at the table.': '{count} гости те защитиха на Кръглата маса.',
+  'Other guests cast {count} first-round ballots for {name} after your case.':
+    'След твоето обвинение други гости подадоха {count} гласа за {name} в първия тур.',
+  'Main discussion': 'Основно обсъждане',
+  'Main cases': 'Основни подозрения',
+  'Full transcript': 'Пълен разговор',
+  'Other public statements': 'Други публични изказвания',
+  'The guests already heard these statements. Reading them does not change the vote.':
+    'Гостите вече чуха тези изказвания. Прочитането им не променя гласуването.',
+  '{name} did not keep your vote agreement.': '{name} не спази уговорката ви за гласуване.',
+  '{count} guests did not keep your vote agreements.':
+    '{count} гости не спазиха уговорките ви за гласуване.',
   'Public discussion': 'Публично обсъждане',
   Discussion: 'Обсъждане',
   '{visible} / {total} heard': 'Чути изказвания: {visible} от {total}',

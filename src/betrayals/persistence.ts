@@ -22,6 +22,9 @@ import { isSecretMeetingAgenda } from './dayMeetings.ts'
 import {
   CASTLE_ROLE_CATALOG,
   COLUMBUS_GROUP_SIZE,
+  BALANCED_COLUMBUS_GROUP_SIZE,
+  compatibleBalancedCastleRoles,
+  ILLUSIONIST_GROUP_SIZE,
   INFLUENCE_ROLE_MAX_USES,
   MAYOR_LAST_DAY,
   MAYOR_MAX_USES,
@@ -55,7 +58,7 @@ import {
   isLiveTableReaction,
   liveConnectionDailyLimit,
 } from './run.ts'
-import { fireRulesFor } from './fireRules.ts'
+import { fireRulesFor, validFinaleHistory } from './fireRules.ts'
 import { prepareVotePlans } from './votePlans.ts'
 import {
   FINALE_CAST_SIZE,
@@ -535,13 +538,19 @@ function validRoleDisclosures(
       )
         return false
       if (roleStrategyId === 'columbus-share') {
-        const survey = asObject(card.used)
+        const surveys = Array.isArray(card.columbusReadings) ? card.columbusReadings : [card.used]
         if (
           roleStrategyReply !== undefined ||
           typeof roleStrategySurveyBetrayer !== 'boolean' ||
-          survey?.roleId !== 'columbus' ||
-          !onOrBefore(survey.day, entry.day) ||
-          survey.hasBetrayer !== roleStrategySurveyBetrayer
+          !surveys.some((value: unknown) => {
+            const survey = asObject(value)
+            return (
+              survey?.roleId === 'columbus' &&
+              typeof entry.day === 'number' &&
+              onOrBefore(survey.day, entry.day) &&
+              survey.hasBetrayer === roleStrategySurveyBetrayer
+            )
+          })
         )
           return false
       } else if (
@@ -555,6 +564,58 @@ function validRoleDisclosures(
       const key = JSON.stringify([entry.day, recipientId, roleStrategyId])
       if (strategies.has(key)) return false
       strategies.add(key)
+      continue
+    }
+    if (entry?.kind === 'castle-role-intel') {
+      const note = asObject(entry.roleIntel)
+      const owner = Array.isArray(roles)
+        ? roles.map(asObject).find((role) => role?.guestId === entry.actorId)
+        : undefined
+      if (
+        !note ||
+        !owner ||
+        owner.balanced !== true ||
+        owner.roleId !== note.role ||
+        entry.actorId === humanId ||
+        !onOrBefore(entry.day, day) ||
+        !onOrBefore(note.night, entry.day) ||
+        !validIds([entry.actorId, entry.recipientId], ids, 2, 2)
+      )
+        return false
+      if (note.kind === 'survey') {
+        if (
+          note.role !== 'columbus' ||
+          !validIds(
+            note.guestIds,
+            ids,
+            BALANCED_COLUMBUS_GROUP_SIZE,
+            BALANCED_COLUMBUS_GROUP_SIZE
+          ) ||
+          (note.guestIds as string[]).includes(entry.actorId as string) ||
+          typeof note.hasBetrayer !== 'boolean'
+        )
+          return false
+      } else {
+        if (typeof note.targetId !== 'string' || !ids.has(note.targetId)) return false
+        if (note.kind === 'ward-plan' || note.kind === 'ward-saved') {
+          if (note.role !== 'doctor' && note.role !== 'dark-angel') return false
+        } else if (note.kind === 'reading') {
+          if (
+            note.role !== 'extrasense' ||
+            typeof note.hasRole !== 'boolean' ||
+            (note.recentActivity !== undefined && typeof note.recentActivity !== 'boolean')
+          )
+            return false
+        } else if (note.kind === 'diva') {
+          if (
+            note.role !== 'diva' ||
+            typeof note.shield !== 'boolean' ||
+            (note.voteId !== undefined &&
+              (typeof note.voteId !== 'string' || !ids.has(note.voteId)))
+          )
+            return false
+        } else return false
+      }
       continue
     }
     if (entry?.kind !== 'reveal-castle-role' && entry?.kind !== 'castle-role-rumor') continue
@@ -958,6 +1019,8 @@ function validInvestigation(value: unknown, ids: Set<string>, humanId: string, d
         Array.isArray(vote.ballots) &&
         vote.ballots.length > 0 &&
         validTableCount({ round: 1, ballots: vote.ballots, tiedIds: [] }, ids) &&
+        (vote.firstBallots === undefined ||
+          validTableCount({ round: 1, ballots: vote.firstBallots, tiedIds: [] }, ids)) &&
         (vote.remarks === undefined || validTableImpressions(vote.remarks))
       )
     })
@@ -1003,6 +1066,9 @@ function validTableArguments(
       typeof argument.speakerId !== 'string' ||
       typeof argument.targetId !== 'string' ||
       (argument.speakerId !== humanId && speakers.has(argument.speakerId)) ||
+      (argument.briefing !== undefined &&
+        (argument.speakerId === humanId ||
+          (argument.briefing !== 'main' && argument.briefing !== 'other'))) ||
       (argument.exchange !== undefined &&
         (argument.exchange !== true || argument.speakerId !== humanId)) ||
       (argument.speakerId === humanId &&
@@ -1242,15 +1308,27 @@ function validCastleRoleUse(
   roleId: CastleRoleId,
   guestId: string,
   seats: Set<string>,
-  day: number
+  day: number,
+  balanced = false
 ): boolean {
   const item = asObject(use)
   if (!item || item.roleId !== roleId || !validCastleRoleDay(item.day, day)) return false
   if (roleId === 'columbus')
     return (
-      validIds(item.guestIds, seats, COLUMBUS_GROUP_SIZE, COLUMBUS_GROUP_SIZE) &&
+      validIds(
+        item.guestIds,
+        seats,
+        balanced ? BALANCED_COLUMBUS_GROUP_SIZE : COLUMBUS_GROUP_SIZE,
+        balanced ? BALANCED_COLUMBUS_GROUP_SIZE : COLUMBUS_GROUP_SIZE
+      ) &&
       !(item.guestIds as string[]).includes(guestId) &&
       typeof item.hasBetrayer === 'boolean'
+    )
+  if (roleId === 'illusionist' && item.guestIds !== undefined)
+    return (
+      balanced &&
+      item.targetId === undefined &&
+      validIds(item.guestIds, seats, ILLUSIONIST_GROUP_SIZE, ILLUSIONIST_GROUP_SIZE)
     )
   if (roleId === 'fatigued') return item.challenge === 'immunity' || item.challenge === 'safety'
   if (
@@ -1275,7 +1353,10 @@ function validCastleRoleUse(
       (item.rememberedVote === undefined ||
         (typeof item.rememberedVote === 'string' && seats.has(item.rememberedVote)))
     )
-  if (roleId === 'dark-angel') return item.targetId !== guestId
+  if (roleId === 'dark-angel')
+    return balanced
+      ? item.ward === true && (item.saved === undefined || item.saved === true)
+      : item.targetId !== guestId && item.ward === undefined
   if (roleId === 'politician')
     return (
       typeof item.voterId === 'string' &&
@@ -1286,8 +1367,14 @@ function validCastleRoleUse(
   if (roleId === 'diva')
     return (
       item.targetId !== guestId &&
-      (item.fact === 'shield' ||
+      ((item.fact === 'shield' &&
+        (item.subjectId === undefined ||
+          (balanced && typeof item.subjectId === 'string' && seats.has(item.subjectId)))) ||
         item.fact === 'quiet' ||
+        (item.fact === 'no-shield' &&
+          balanced &&
+          (item.subjectId === undefined ||
+            (typeof item.subjectId === 'string' && seats.has(item.subjectId)))) ||
         (item.fact === 'ballot' && typeof item.subjectId === 'string' && seats.has(item.subjectId)))
     )
   if (roleId === 'last-will')
@@ -1296,10 +1383,18 @@ function validCastleRoleUse(
       (item.allegiance === 'loyal' || item.allegiance === 'betrayer') &&
       (item.revealedRole === undefined || isCastleRoleId(item.revealedRole))
     )
-  if (roleId === 'kamikaze') return item.targetId !== guestId && typeof item.blocked === 'boolean'
+  if (roleId === 'kamikaze')
+    return (
+      item.targetId !== guestId &&
+      typeof item.blocked === 'boolean' &&
+      (balanced ? item.mark === true && item.blocked === false : item.mark === undefined)
+    )
   return (
-    roleId === 'doctor' ||
-    (roleId === 'extrasense' && item.targetId !== guestId && typeof item.hasRole === 'boolean')
+    (roleId === 'doctor' && (item.saved === undefined || item.saved === true)) ||
+    (roleId === 'extrasense' &&
+      item.targetId !== guestId &&
+      typeof item.hasRole === 'boolean' &&
+      (item.recentActivity === undefined || (balanced && typeof item.recentActivity === 'boolean')))
   )
 }
 
@@ -1307,7 +1402,9 @@ function validCastleRoles(
   value: unknown,
   seats: Set<string>,
   betrayers: ReadonlySet<string>,
-  day: number
+  day: number,
+  humanId: string,
+  balanced: boolean
 ): boolean {
   if (!Array.isArray(value)) return false
   const roles: CastleRoleId[] = []
@@ -1323,6 +1420,7 @@ function validCastleRoles(
     ) {
       return false
     }
+    if (card.balanced !== (balanced ? true : undefined)) return false
     if (card.status !== 'ready' && card.status !== 'used' && card.status !== 'retired') return false
 
     const startingBetrayer = CASTLE_ROLE_CATALOG[card.roleId].faction === 'betrayer'
@@ -1336,6 +1434,7 @@ function validCastleRoles(
       (card.status === 'used' && card.used === undefined) ||
       (card.roleId === 'cursed' && card.used !== undefined && card.status !== 'retired') ||
       (card.roleId === 'change-of-heart' && card.used !== undefined && card.status !== 'retired') ||
+      (balanced && card.boundBetrayerId !== undefined) ||
       (card.boundBetrayerId !== undefined &&
         (card.roleId !== 'dark-angel' ||
           typeof card.boundBetrayerId !== 'string' ||
@@ -1359,7 +1458,7 @@ function validCastleRoles(
           !validCastleRoleDay(usedDay, day) ||
           card.influenceUses > usedDay)) ||
       (card.used !== undefined &&
-        (!validCastleRoleUse(card.used, card.roleId, card.guestId, seats, day) ||
+        (!validCastleRoleUse(card.used, card.roleId, card.guestId, seats, day, balanced) ||
           card.passedDay === usedDay))
     ) {
       return false
@@ -1380,20 +1479,65 @@ function validCastleRoles(
         if (
           !reading ||
           !validCastleRoleDay(reading.day, beforeDay - 1) ||
-          !validCastleRoleUse(reading, 'extrasense', card.guestId, seats, day) ||
+          !validCastleRoleUse(reading, 'extrasense', card.guestId, seats, day, balanced) ||
           (index === 0 &&
             (reading.day !== usedDay ||
               reading.targetId !== used.targetId ||
-              reading.hasRole !== used.hasRole))
+              reading.hasRole !== used.hasRole ||
+              reading.recentActivity !== used.recentActivity))
         )
           return false
         beforeDay = reading.day
       }
     }
+    if (card.columbusReadings !== undefined) {
+      if (
+        !balanced ||
+        card.roleId !== 'columbus' ||
+        !used ||
+        !Array.isArray(card.columbusReadings) ||
+        card.columbusReadings.length < 1 ||
+        card.columbusReadings.length > 2
+      )
+        return false
+      let beforeDay = day + 1
+      for (const [index, raw] of card.columbusReadings.entries()) {
+        const reading = asObject(raw)
+        if (
+          !reading ||
+          !validCastleRoleDay(reading.day, beforeDay - 1) ||
+          !validCastleRoleUse(reading, 'columbus', card.guestId, seats, day, true) ||
+          (index === 0 &&
+            (reading.day !== usedDay ||
+              JSON.stringify(reading.guestIds) !== JSON.stringify(used.guestIds) ||
+              reading.hasBetrayer !== used.hasBetrayer))
+        )
+          return false
+        beforeDay = reading.day
+      }
+    }
+    if (
+      card.previousUse !== undefined &&
+      ((card.roleId !== 'mayor' && card.roleId !== 'politician') ||
+        !used ||
+        typeof usedDay !== 'number' ||
+        !validCastleRoleUse(
+          card.previousUse,
+          card.roleId,
+          card.guestId,
+          seats,
+          usedDay - 1,
+          balanced
+        ))
+    )
+      return false
     roles.push(card.roleId)
     guests.add(card.guestId)
   }
-  return compatibleCastleRoleLineup(roles)
+  const humanRole = value.map(asObject).find((card) => card?.guestId === humanId)?.roleId
+  return balanced
+    ? compatibleBalancedCastleRoles(roles, isCastleRoleId(humanRole) ? humanRole : undefined)
+    : compatibleCastleRoleLineup(roles)
 }
 
 function validNightCastleEffect(run: Run): boolean {
@@ -1466,6 +1610,7 @@ function validRecruitment(run: Run, raw: unknown, ids: Set<string>) {
   const state = asObject(raw)
   if (
     !state ||
+    (run.ruleset === 'balanced-v2' && state.invitationUsed !== undefined) ||
     (state.invitationUsed !== undefined && state.invitationUsed !== true) ||
     (state.ultimatumUsed !== undefined && state.ultimatumUsed !== true) ||
     !validIds(state.invitedIds, ids, 0, 2) ||
@@ -1532,6 +1677,8 @@ function validRecruitment(run: Run, raw: unknown, ids: Set<string>) {
   const offer = asObject(state.pending)
   return Boolean(
     offer &&
+    (run.ruleset !== 'balanced-v2' ||
+      (offer.kind === 'ultimatum' && living.length >= 10 && run.private.betrayers.length < 4)) &&
     run.phase === 'night' &&
     !run.private.conclaveVote &&
     !run.private.humanRecruitmentOffered &&
@@ -1646,7 +1793,9 @@ function validPendingPrize(run: Run): boolean {
     !(
       (prize.phase === 'immunity' && run.phase === 'after-immunity') ||
       (prize.phase === 'safety' && run.phase === 'shield-deals') ||
-      (prize.phase === 'final-challenge' && run.phase === 'end-vote')
+      (prize.phase === 'final-challenge' &&
+        (run.phase === 'end-vote' ||
+          (run.ruleset === 'balanced-v2' && run.phase === 'final-banishment')))
     ) ||
     !Array.isArray(run.challengeHistory) ||
     run.challengeHistory.at(-1) !== prize.gameKey
@@ -1677,7 +1826,13 @@ function validPendingPrize(run: Run): boolean {
 
 function isRun(value: unknown): value is Run {
   const item = asObject(value)
-  if (!item || item.edition !== 'betrayals' || item.version !== RULES_VERSION) return false
+  if (
+    !item ||
+    item.edition !== 'betrayals' ||
+    item.version !== RULES_VERSION ||
+    (item.ruleset !== undefined && item.ruleset !== 'balanced-v2')
+  )
+    return false
   if (
     typeof item.id !== 'string' ||
     !item.id ||
@@ -1740,7 +1895,7 @@ function isRun(value: unknown): value is Run {
       hidden.betrayers,
       ids,
       MIN_BETRAYERS,
-      MAX_BETRAYERS + LEGACY_RECRUITMENT_END_DAY + 2
+      item.ruleset === 'balanced-v2' ? 4 : MAX_BETRAYERS + LEGACY_RECRUITMENT_END_DAY + 2
     ) &&
     (hidden.humanConclaveGuestIds === undefined ||
       (validIds(
@@ -1758,8 +1913,16 @@ function isRun(value: unknown): value is Run {
     ) &&
     validRecruitment(value as Run, hidden.recruitment, ids) &&
     validLoyalSweep(value as Run, item.loyalSweep) &&
+    validFinaleHistory(value as Run) &&
     (options.castleRoles === true
-      ? validCastleRoles(hidden.castleRoles, ids, new Set(hidden.betrayers as string[]), item.day)
+      ? validCastleRoles(
+          hidden.castleRoles,
+          ids,
+          new Set(hidden.betrayers as string[]),
+          item.day,
+          item.humanId,
+          item.ruleset === 'balanced-v2'
+        )
       : hidden.castleRoles === undefined) &&
     (hidden.departurePower === undefined ||
       (options.castleRoles === true &&
@@ -1802,6 +1965,10 @@ function isRun(value: unknown): value is Run {
     (item.runoffIds === undefined || validIds(item.runoffIds, ids, 2, CAST_SIZE)) &&
     (item.tableRound === undefined || validTableRound(item.tableRound)) &&
     validTableCount(item.tableCount, ids) &&
+    (item.tableFirstBallots === undefined ||
+      validTableCount({ round: 1, ballots: item.tableFirstBallots, tiedIds: [] }, ids)) &&
+    (lastTable?.firstBallots === undefined ||
+      validTableCount({ round: 1, ballots: lastTable.firstBallots, tiedIds: [] }, ids)) &&
     (item.tableDeadline === undefined ||
       (typeof item.tableDeadline === 'number' &&
         Number.isSafeInteger(item.tableDeadline) &&

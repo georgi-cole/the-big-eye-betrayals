@@ -53,12 +53,21 @@ const roleGuide: Partial<Record<RoleCard['roleId'], string>> = {
     'On even-numbered days, you can answer incoming messages and vote as usual. Social reopens the next day.',
   fatigued:
     'You must sit out one trial each day. Play for Immunity and skip the Shield Trial, or select Save energy for shields to skip Immunity.',
-  diva: 'During Social, pick one guest each day for a private, truthful answer about their shield or most recent vote. They keep their allegiance secret.',
+  diva: 'After Safety, pick one guest each day for a private, truthful answer about their shield or most recent vote. They keep their allegiance secret.',
 }
 
 export function CastleRoleResult({ role, label }: RoleResultProps) {
   const { t } = useBetrayalsLanguage()
   const used = role.used
+  if (used?.roleId === 'doctor' && used.saved)
+    return (
+      <p>
+        {t('Night {day}. Your ward saved {target}.', {
+          day: used.day,
+          target: label(used.targetId),
+        })}
+      </p>
+    )
   if (used?.roleId === 'doctor')
     return (
       <p>
@@ -74,6 +83,13 @@ export function CastleRoleResult({ role, label }: RoleResultProps) {
             : 'Night {day}. {target} held no Castle Role.',
           { day: used.day, target: label(used.targetId) }
         )}
+        {used.recentActivity !== undefined &&
+          ' ' +
+            t(
+              used.recentActivity
+                ? 'Recent magical activity detected.'
+                : 'No recent magical activity detected.'
+            )}
       </p>
     )
   if (used?.roleId === 'good-witch')
@@ -95,6 +111,18 @@ export function CastleRoleResult({ role, label }: RoleResultProps) {
     )
   if (used?.roleId === 'diva') {
     const target = label(used.targetId)
+    if (used.fact === 'no-shield')
+      return (
+        <p>
+          {t('{target}: "I have no Night Shield."', { target })}
+          {used.subjectId &&
+            ' ' +
+              t('{target}: "I last voted for {subject}."', {
+                target,
+                subject: label(used.subjectId),
+              })}
+        </p>
+      )
     if (used.fact === 'shield') return <p>{t('{target}: “I have a Night Shield.”', { target })}</p>
     if (used.fact === 'ballot' && used.subjectId)
       return (
@@ -119,6 +147,17 @@ export function CastleRoleResult({ role, label }: RoleResultProps) {
       </p>
     )
   }
+  if (used?.roleId === 'dark-angel' && used.ward)
+    return (
+      <p>
+        {t(
+          used.saved
+            ? 'Night {day}. Your ward saved {target}.'
+            : 'Night {day}. You warded {target}.',
+          { day: used.day, target: label(used.targetId) }
+        )}
+      </p>
+    )
   if (used?.roleId === 'dark-angel')
     return <p>{t('Night {day}. The bond deflected a nomination.', { day: used.day })}</p>
   return null
@@ -133,13 +172,32 @@ export function CastleRoleCard({
 }: RoleResultProps & { eligible: boolean; day: number; expanded?: boolean }) {
   const { t } = useBetrayalsLanguage()
   const { title } = CASTLE_ROLE_CATALOG[role.roleId]
-  const guide = roleGuide[role.roleId]
+  const guide =
+    role.balanced &&
+    [
+      'doctor',
+      'extrasense',
+      'columbus',
+      'dark-angel',
+      'illusionist',
+      'kamikaze',
+      'introvert',
+      'fatigued',
+      'diva',
+      'last-will',
+      'cursed',
+      'change-of-heart',
+      'alpha-betrayer',
+    ].includes(role.roleId)
+      ? undefined
+      : roleGuide[role.roleId]
   const isMayor = role.roleId === 'mayor'
   const renews =
     role.roleId === 'doctor' ||
     role.roleId === 'extrasense' ||
     role.roleId === 'diva' ||
-    role.roleId === 'fatigued'
+    role.roleId === 'fatigued' ||
+    (role.roleId === 'columbus' && role.balanced)
   const lastsToFinalFive =
     role.roleId === 'extrasense' ||
     role.roleId === 'columbus' ||
@@ -150,7 +208,9 @@ export function CastleRoleCard({
     ? mayorUsesRemaining(role)
     : role.roleId === 'alpha-betrayer' || role.roleId === 'politician'
       ? influenceUsesRemaining(role)
-      : undefined
+      : role.roleId === 'columbus' && role.balanced
+        ? 2 - (role.columbusReadings?.length ?? Number(Boolean(role.used)))
+        : undefined
   let state = t('Expired')
   if (role.status === 'retired') state = t('Retired')
   else if (remaining === 0 || (role.status === 'used' && remaining === undefined && !renews))
@@ -160,7 +220,16 @@ export function CastleRoleCard({
   else if (role.used?.day === day)
     state = t(role.roleId === 'diva' || role.roleId === 'fatigued' ? 'Used today' : 'Used tonight')
   else if (eligible) {
-    state = role.passedDay === day ? t(isMayor ? 'Skipped today' : 'Skipped tonight') : t('Ready')
+    state =
+      role.passedDay === day
+        ? t(
+            role.roleId === 'introvert'
+              ? 'Quiet day'
+              : isMayor || role.roleId === 'diva'
+                ? 'Skipped today'
+                : 'Skipped tonight'
+          )
+        : t('Ready')
   }
 
   return (
@@ -168,9 +237,9 @@ export function CastleRoleCard({
       <strong>
         {t(title)} · {state}
       </strong>
-      <p>{castleRoleDescription(role.roleId, t)}</p>
+      <p>{castleRoleDescription(role.roleId, t, role.balanced)}</p>
       {expanded && guide && <p>{t(guide)}</p>}
-      {expanded && guide && (
+      {expanded && (
         <p>
           {lastsToFinalFive
             ? t('Available until the Final Five.')

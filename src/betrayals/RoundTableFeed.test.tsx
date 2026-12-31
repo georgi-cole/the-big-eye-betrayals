@@ -85,6 +85,26 @@ describe('Round Table broadcast', () => {
     expect(onSway).toHaveBeenLastCalledWith(null)
   })
 
+  it('counts the Mayor extra vote anonymously in the balanced ruleset', () => {
+    const run = { ...createRound(), ruleset: 'balanced-v2' as const }
+    const [, a, b, c] = run.seats
+    run.tableCount = {
+      round: 1,
+      ballots: [
+        { voterId: b.id, targetId: a.id, weight: 2 },
+        { voterId: c.id, targetId: a.id },
+      ],
+      tiedIds: [],
+    }
+    render(<RoundTableFeed run={run} reducedMotion />)
+    expect(screen.getByText('An additional vote was counted.')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'All Votes' }))
+    const review = within(screen.getByRole('dialog', { name: 'All Round Table votes' }))
+    expect(review.getByText('3 votes cast')).toBeVisible()
+    expect(review.queryByLabelText('double vote')).toBeNull()
+    expect(review.getByLabelText('3 votes')).toBeVisible()
+  })
+
   it('holds the revote until the count is shown and summarizes a large tie', () => {
     vi.useFakeTimers()
     const run = createRound()

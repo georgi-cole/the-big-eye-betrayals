@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { getIncomingInteractions } from '../incoming'
 import { applyRoleCoordinationMove, roleFollowUpFor } from '../roleCoordination'
-import { castleRoleFor, CASTLE_ROLE_PLAYTEST } from '../castleRoles'
+import { castleRoleFor, CASTLE_ROLE_PLAYTEST, compatibleBalancedCastleRoles } from '../castleRoles'
 import { dayCastleRole, resolveDayCastleRole } from '../castleRoleEvents'
 import { getConclaveView, revealDawn } from '../night'
 import { challengeGame } from '../challengeRotation'
@@ -80,6 +80,24 @@ describe('targeted fix previews', () => {
           expect.objectContaining({ id: action })
         )
       }
+    }
+  })
+
+  it('previews every role with its balanced lineup in current-rules QA', () => {
+    for (const id of rolePlaytestIds) {
+      const role = rolePlaytestCases[id].role
+      const { run: preview } = prepareRolePlaytest({ ...run, ruleset: 'balanced-v2' }, id)
+      expect(preview.private.betrayers).toHaveLength(3)
+      expect(castleRoleFor(preview, preview.humanId)).toMatchObject({
+        roleId: role,
+        balanced: true,
+      })
+      expect(
+        compatibleBalancedCastleRoles(
+          preview.private.castleRoles?.map(({ roleId }) => roleId) ?? [],
+          role
+        )
+      ).toBe(true)
     }
   })
 

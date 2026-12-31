@@ -2,7 +2,8 @@ import { createCastleJudgment } from './castleJudgment.ts'
 import type { CastleJudgment } from './castleJudgment.ts'
 import {
   castleRoleFor,
-  COLUMBUS_GROUP_SIZE,
+  columbusGroupSize,
+  columbusReadingsFor,
   extrasenseReadingsFor,
   MAYOR_LAST_DAY,
   type NightPower,
@@ -38,6 +39,16 @@ export function aiDoctorTarget(run: Run, doctorId: string, ids: readonly string[
       (requested.risk === 'exposed' || doctorRequestPriority(run, doctorId, requested.id) >= 0.23)
     )
       return requested.id
+  }
+  const plan = [...judgment.entries]
+    .reverse()
+    .find(
+      ({ day, actorId, roleIntel }) =>
+        day === run.day && actorId === doctorId && roleIntel?.kind === 'ward-plan'
+    )?.roleIntel
+  if (plan?.kind === 'ward-plan') {
+    const planned = candidates.find(({ id, risk }) => id === plan.targetId && risk === 'exposed')
+    if (planned) return planned.id
   }
   return candidates[0]?.id
 }
@@ -85,7 +96,8 @@ export function aiDivaTarget(run: Run, actorId: string, ids: readonly string[]) 
 export function aiSurveyGroup(run: Run, actorId: string, ids: readonly string[]) {
   const judgment = createCastleJudgment(run, actorId)
   const [lead, ...rest] = judgment.rank('columbus', ids)
-  if (!lead || rest.length < COLUMBUS_GROUP_SIZE - 1) return
+  const size = columbusGroupSize(run)
+  if (!lead || rest.length < size - 1) return
   const anchors = [...rest]
     .reverse()
     .filter((guest) => guest.verifiedLoyal || judgment.standBy(guest.id))
@@ -94,8 +106,14 @@ export function aiSurveyGroup(run: Run, actorId: string, ids: readonly string[])
     judgment.mood === 'afraid' || judgment.traits.riskTolerance < 0.53
       ? anchors
       : [...(additionalLead ? [additionalLead] : []), ...anchors]
+  const previous = columbusReadingsFor(castleRoleFor(run, actorId))[0]
+  if (previous?.hasBetrayer && run.ruleset === 'balanced-v2') {
+    // Substitute cleared or trusted anchors rather than spend the second check identically.
+    const revisited = rest.find(({ id }) => previous.guestIds.includes(id) && id !== lead.id)
+    if (revisited) preferred.unshift(revisited)
+  }
   return [...new Set([lead, ...preferred, ...[...rest].reverse()])]
-    .slice(0, COLUMBUS_GROUP_SIZE)
+    .slice(0, size)
     .map(({ id }) => id)
 }
 

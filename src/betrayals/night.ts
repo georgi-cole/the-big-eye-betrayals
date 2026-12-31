@@ -11,6 +11,7 @@ import type { Ballot } from './table.ts'
 import { deliverNightDecision } from './dayFlow.ts'
 import { hasPaidNightShield, pendingPaidNightShieldPurchase } from './economy.ts'
 import { createCastleJudgment } from './castleJudgment.ts'
+import { canConvertCastleGuest } from './conversionRules.ts'
 import {
   aiAlphaDouble,
   aiDoctorTarget,
@@ -29,7 +30,9 @@ import { openLoyalSweep } from './settlement.ts'
 import {
   activeDoctorWard,
   castleRoleFor,
-  doctorSelfWardUsed,
+  doctorWardAllowed,
+  ILLUSIONIST_GROUP_SIZE,
+  replaceCastleRole,
   eligibleCastleRole,
   isConcealedSecretBetrayer,
   passCastleRole,
@@ -98,22 +101,41 @@ function activeSecretBetrayer(run: Run) {
 }
 
 type NightRolePrompt =
-  | { roleId: 'doctor' | 'extrasense' | 'columbus'; targetIds: string[] }
-  | { roleId: NightPower; targetIds?: never }
+  | { roleId: 'doctor' | 'extrasense' | 'dark-angel' | 'columbus'; targetIds: string[] }
+  | { roleId: 'illusionist'; targetIds?: string[] }
+  | { roleId: 'good-witch'; targetIds?: never }
 
 function nightRoleFor(run: Run, actorId: string): NightRolePrompt | undefined {
   // The player's options must not disclose that recruitment is scheduled.
   if (run.phase !== 'night' || run.private.conclaveVote || recruitmentPending(run)) return
   const card = castleRoleFor(run, actorId)
   if (!card || card.passedDay === run.day || !eligibleCastleRole(run, actorId, card.roleId)) return
-  if (card.roleId === 'good-witch' || card.roleId === 'illusionist') return { roleId: card.roleId }
-  if (card.roleId !== 'doctor' && card.roleId !== 'extrasense' && card.roleId !== 'columbus') return
+  if (card.roleId === 'good-witch') return { roleId: card.roleId }
+  if (card.roleId === 'illusionist')
+    return run.ruleset === 'balanced-v2'
+      ? {
+          roleId: 'illusionist',
+          targetIds: run.seats
+            .filter(({ id, exit }) => !exit && !openingNightProtected(run, id))
+            .map(({ id }) => id),
+        }
+      : { roleId: 'illusionist' }
+  if (
+    card.roleId !== 'doctor' &&
+    card.roleId !== 'extrasense' &&
+    card.roleId !== 'columbus' &&
+    (card.roleId !== 'dark-angel' || run.ruleset !== 'balanced-v2')
+  )
+    return
   return {
     roleId: card.roleId,
     targetIds: run.seats
       .filter(
         ({ id, exit }) =>
-          !exit && (id !== actorId || (card.roleId === 'doctor' && !doctorSelfWardUsed(card)))
+          !exit &&
+          (card.roleId === 'doctor'
+            ? doctorWardAllowed(run, card, id)
+            : card.roleId === 'dark-angel' || id !== actorId)
       )
       .map(({ id }) => id),
   }
@@ -142,7 +164,33 @@ export function resolveNightCastleRole(
       ? spendCastleRole(run, run.humanId, { roleId: prompt.roleId, guestIds: choice })
       : run
   }
-  if (prompt.roleId === 'doctor' || prompt.roleId === 'extrasense') {
+  if (prompt.roleId === 'illusionist' && prompt.targetIds) {
+    if (
+      !Array.isArray(choice) ||
+      choice.length !== ILLUSIONIST_GROUP_SIZE ||
+      new Set(choice).size !== ILLUSIONIST_GROUP_SIZE ||
+      !choice.every((id) => prompt.targetIds?.includes(id))
+    )
+      return run
+    // Commit the two destinations, but resolve the murder before revealing the chosen recipient.
+    const committed = spendCastleRole(run, run.humanId, { roleId: 'illusionist', guestIds: choice })
+    if (committed === run) return run
+    const resolved = resolveConclaveBallot(
+      committed,
+      { ...token, revision: committed.revision },
+      undefined,
+      'illusionist'
+    )
+    // A replacement or blocked proposal must not consume the one-time decoy.
+    const redirected = resolved.private.pendingNight?.castleEffect?.kind === 'illusionist'
+    const original = castleRoleFor(run, run.humanId)
+    return redirected || !original ? resolved : replaceCastleRole(resolved, original)
+  }
+  if (
+    prompt.roleId === 'doctor' ||
+    prompt.roleId === 'extrasense' ||
+    prompt.roleId === 'dark-angel'
+  ) {
     return typeof choice === 'string' && prompt.targetIds.includes(choice)
       ? spendCastleRole(run, run.humanId, { roleId: prompt.roleId, targetId: choice })
       : run
@@ -155,9 +203,9 @@ function spendAiNightRoles(run: Run) {
   if (!run.private.castleRoles?.length) return run
   let next = run
   for (const { id } of run.seats) {
-    if (id === run.humanId || (run.day < 3 && shieldRoll(run, id, 11369) >= 0.25)) continue
+    if (id === run.humanId) continue
     const prompt = nightRoleFor(next, id)
-    if (!prompt?.targetIds) continue
+    if (!prompt?.targetIds || prompt.roleId === 'illusionist') continue
     if (prompt.roleId === 'columbus') {
       const guestIds = aiSurveyGroup(next, id, prompt.targetIds)
       if (guestIds) next = spendCastleRole(next, id, { roleId: 'columbus', guestIds })
@@ -166,7 +214,11 @@ function spendAiNightRoles(run: Run) {
     const targetId =
       prompt.roleId === 'doctor'
         ? aiDoctorTarget(next, id, prompt.targetIds)
-        : aiExtrasenseTarget(next, id, prompt.targetIds)
+        : prompt.roleId === 'dark-angel'
+          ? aiWitchOrRedirect(next, id, 'good-witch')
+            ? aiDoctorTarget(next, id, prompt.targetIds)
+            : undefined
+          : aiExtrasenseTarget(next, id, prompt.targetIds)
     if (targetId) next = spendCastleRole(next, id, { roleId: prompt.roleId, targetId })
   }
   // The Night command commits these private preparations in the same revision.
@@ -231,13 +283,18 @@ export function nightTargets(run: Run, actorId: string): string[] {
 
 function darkAngelWard(run: Run, voterId: string) {
   return run.private.castleRoles?.find(
-    ({ used }) => used?.roleId === 'dark-angel' && used.day === run.day && used.targetId === voterId
+    ({ used }) =>
+      used?.roleId === 'dark-angel' &&
+      !used.ward &&
+      used.day === run.day &&
+      used.targetId === voterId
   )?.guestId
 }
 
 function protectDarkAngel(run: Run, ballots: readonly Ballot[]): Run {
   const angel = run.private.castleRoles?.find(({ roleId }) => roleId === 'dark-angel')
   if (
+    run.ruleset === 'balanced-v2' ||
     !angel?.boundBetrayerId ||
     !eligibleCastleRole(run, angel.guestId, 'dark-angel') ||
     !ballots.some(
@@ -263,7 +320,7 @@ function alphaNominations(run: Run, nominations: Ballot[], humanDouble: boolean)
     !majorityTarget(base, nominations.length) && support >= Math.max(...base.values()) - 1
   const use =
     alpha.guestId === run.humanId
-      ? humanDouble
+      ? humanDouble && (run.ruleset !== 'balanced-v2' || useful)
       : useful &&
         aiAlphaDouble(run, alpha.guestId, ballot.targetId, support === Math.max(...base.values()))
   if (!use) return { run, nominations }
@@ -410,10 +467,24 @@ function resolveNightBallot(
   if (witch) return cancelMurder(run, witch)
 
   const leaders = leadingTargets(tally)
-  const byDraw = leaders.length > 1
-  const originalTargetId = byDraw
-    ? seededPick(mulberry32(run.publicSeed ^ Math.imul(run.day, 1229)), leaders.sort())
-    : (leaders[0] ?? null)
+  const alpha =
+    run.ruleset === 'balanced-v2' && leaders.length > 1
+      ? run.private.castleRoles?.find((card) => card.roleId === 'alpha-betrayer')
+      : undefined
+  const castingVote =
+    alpha &&
+    choices.find(({ voterId, targetId }) => voterId === alpha.guestId && leaders.includes(targetId))
+  const decisive =
+    castingVote &&
+    (alpha.used?.day === run.day || eligibleCastleRole(run, alpha.guestId, 'alpha-betrayer'))
+  if (decisive && alpha.used?.day !== run.day)
+    run = recordCastleRoleUse(run, alpha, { roleId: 'alpha-betrayer', day: run.day })
+  const byDraw = leaders.length > 1 && !decisive
+  const originalTargetId = decisive
+    ? castingVote.targetId
+    : byDraw
+      ? seededPick(mulberry32(run.publicSeed ^ Math.imul(run.day, 1229)), leaders.sort())
+      : (leaders[0] ?? null)
   return resolveNightTarget(run, originalTargetId, byDraw, power)
 }
 
@@ -429,12 +500,31 @@ function resolveNightTarget(
   let castleEffect: NonNullable<Run['private']['pendingNight']>['castleEffect']
   const illusionist = power === 'illusionist' ? run.humanId : aiNightPower(run, 'illusionist')
   if (originalTargetId && illusionist) {
-    const candidates = run.seats.filter(
+    let candidates = run.seats.filter(
       ({ id, exit }) => !exit && id !== originalTargetId && !openingNightProtected(run, id)
     )
-    const spent = candidates.length
-      ? spendCastleRole(prepared, illusionist, { roleId: 'illusionist' })
-      : prepared
+    const card = castleRoleFor(prepared, illusionist)
+    let spent = prepared
+    if (run.ruleset === 'balanced-v2') {
+      const committed =
+        card?.used?.roleId === 'illusionist' && card.used.day === run.day
+          ? card.used.guestIds
+          : undefined
+      if (committed && card) {
+        candidates = candidates.filter(({ id }) => committed.includes(id))
+        if (candidates.length) spent = replaceCastleRole(prepared, card)
+      } else {
+        const ranked = createCastleJudgment(prepared, illusionist).rank(
+          'kamikaze',
+          candidates.map(({ id }) => id)
+        )
+        const ids = ranked.slice(0, ILLUSIONIST_GROUP_SIZE).map(({ id }) => id)
+        spent = spendCastleRole(prepared, illusionist, { roleId: 'illusionist', guestIds: ids })
+        candidates = candidates.filter(({ id }) => ids.includes(id))
+      }
+    } else if (candidates.length) {
+      spent = spendCastleRole(prepared, illusionist, { roleId: 'illusionist' })
+    }
     if (spent !== prepared) {
       const random = mulberry32(
         (run.private.recruitmentSeed ?? hashId(run.id)) ^ Math.imul(run.day, 16217)
@@ -451,8 +541,23 @@ function resolveNightTarget(
       activeDoctorWard(prepared, targetId) ||
       isConcealedSecretBetrayer(prepared, targetId))
   )
+  if (run.ruleset === 'balanced-v2' && targetId && protectedTarget) {
+    for (const card of prepared.private.castleRoles ?? []) {
+      const used = card.used
+      if (
+        (used?.roleId === 'doctor' || (used?.roleId === 'dark-angel' && used.ward)) &&
+        used.day === run.day &&
+        used.targetId === targetId &&
+        targetId !== run.immunityId &&
+        !hasNightShield(prepared, targetId) &&
+        !isConcealedSecretBetrayer(prepared, targetId)
+      )
+        prepared = replaceCastleRole(prepared, { ...card, used: { ...used, saved: true } })
+    }
+  }
   if (
     targetId &&
+    canConvertCastleGuest(prepared) &&
     !castleEffect &&
     !protectedTarget &&
     eligibleCastleRole(prepared, targetId, 'cursed')

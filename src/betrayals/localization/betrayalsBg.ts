@@ -24,6 +24,7 @@ import { settingsAndStoreBg } from './settingsAndStoreBg'
 import { betrayalsSocialBg } from './socialBg'
 import { roleStrategyBg } from './roleStrategyBg'
 import { roleJudgmentBg } from '../roleJudgmentCopy'
+import { roleOverhaulBg } from './roleOverhaulBg'
 import { dayMeetingsBg } from './dayMeetingsBg'
 
 const qaFollowupBg = Object.fromEntries([
@@ -147,6 +148,7 @@ export const betrayalsBg: Readonly<Record<string, string>> = {
   ...firstSeasonOpeningBg,
   ...settingsAndStoreBg,
   ...gridOfLuckEventsBg,
+  ...roleOverhaulBg,
   ...((import.meta.env.DEV || IS_BETRAYALS_QA_BUILD) && {
     'Open Castle QA': 'Отвори тестовото меню на замъка',
   }),

@@ -4,8 +4,14 @@ import { mulberry32 } from '../store/rng.ts'
 import { confrontationBanishmentPressure } from './betrayerConfrontation.ts'
 import { incidentPressure } from './intel.ts'
 import { investigationPressure } from './investigationEvidence.ts'
+import { publicCaseMemory } from './publicCaseMemory.ts'
 import { nightShieldReads } from './nightShields.ts'
-import { castleRoleFor } from './castleRoles.ts'
+import {
+  castleRoleFor,
+  columbusReadingsFor,
+  extrasenseReadingsFor,
+  publicLoyalReturn,
+} from './castleRoles.ts'
 import { createCastleJudgment, type CastleJudgment } from './castleJudgment.ts'
 import { getSocialView, hasAlliance, relationship } from './perception.ts'
 import { hashId, viewFor } from './run.ts'
@@ -28,10 +34,12 @@ type Perspective = {
   dawnClue?: string
   eligibleIds: readonly string[]
   evidence?: ReadonlyMap<string, number>
+  publicMemory?: ReadonlyMap<string, number>
   tableRound?: number
   tablePressure?: ReadonlyMap<string, number>
   tableDebate?: {
     size: number
+    focused?: true
     heard: ReadonlyMap<string, readonly TableArgument[]>
   }
   shieldReads?: ReturnType<typeof nightShieldReads>
@@ -60,22 +68,71 @@ export function resolutionPerspective(
   }
   const reading = castleRoleFor(run, actorId)?.used
   const ownConversations = getSocialView(run, actorId)
+  const roleCard = castleRoleFor(run, actorId)
+  const addEvidence = (id: string, value: number) =>
+    evidence.set(id, (evidence.get(id) ?? 0) + value)
   if (reading?.roleId === 'columbus') {
-    const fade = Math.max(0, 1 - (run.day - reading.day - 1) * 0.18)
-    // A positive result implicates the group collectively. A clear group is stronger evidence.
-    const weight = (reading.hasBetrayer ? 0.09 : -0.32) * Math.min(1, fade)
-    for (const id of reading.guestIds) evidence.set(id, (evidence.get(id) ?? 0) + weight)
-  } else if (reading?.roleId === 'extrasense' && !reading.hasRole && run.day <= reading.day + 1) {
-    const claimed = run.social.some(
-      (entry) =>
-        entry.kind === 'reveal-castle-role' &&
-        entry.actorId === reading.targetId &&
-        entry.recipientId === actorId &&
-        entry.day === reading.day
-    )
-    if (claimed) evidence.set(reading.targetId, (evidence.get(reading.targetId) ?? 0) + 0.08)
+    // A clear group is more informative than a group containing an unknown number of Betrayers.
+    for (const result of columbusReadingsFor(roleCard)) {
+      const fade = Math.max(0, 1 - (run.day - result.day - 1) * 0.18)
+      const weight = (result.hasBetrayer ? 0.09 : -0.32) * Math.min(1, fade)
+      for (const id of result.guestIds) addEvidence(id, weight)
+    }
+  } else if (reading?.roleId === 'extrasense') {
+    for (const result of extrasenseReadingsFor(roleCard)) {
+      if (run.day > result.day + 2) continue
+      const claimed = ownConversations.some(
+        (entry) =>
+          ((entry.kind === 'reveal-castle-role' &&
+            entry.actorId === result.targetId &&
+            entry.recipientId === actorId) ||
+            (entry.kind === 'ask-special-role' &&
+              entry.recipientId === result.targetId &&
+              entry.actorId === actorId &&
+              entry.roleClaim &&
+              entry.roleClaim !== 'withheld' &&
+              entry.roleClaim !== 'loyal')) &&
+          entry.day <= result.day
+      )
+      if (!result.hasRole && claimed)
+        addEvidence(result.targetId, run.ruleset === 'balanced-v2' ? 0.28 : 0.08)
+      // Magical activity is a clue worth following, never a definitive alignment check.
+      if (run.ruleset === 'balanced-v2' && result.recentActivity && !claimed)
+        addEvidence(result.targetId, 0.07)
+    }
   }
-  if (reading?.roleId === 'diva' && reading.day === run.day && reading.fact === 'ballot') {
+  // An Introvert spends quiet days studying already-public unexplained switches.
+  if (run.ruleset === 'balanced-v2' && roleCard?.roleId === 'introvert') {
+    const cases = run.lastTable?.blind === false ? (run.lastTable.campaigns ?? []) : []
+    const ballots = run.lastTable?.firstBallots ?? run.lastTable?.revealedBallots ?? []
+    for (const claim of cases) {
+      const ballot = ballots.find(({ voterId }) => voterId === claim.speakerId)
+      if (ballot && ballot.targetId !== claim.targetId) addEvidence(claim.speakerId, 0.12)
+    }
+  }
+  // Shared readings only affect their recipient, and credibility fades with time.
+  for (const { kind, actorId: speaker, recipientId, roleIntel: note, day } of ownConversations) {
+    if (kind !== 'castle-role-intel' || recipientId !== actorId || !note || day < run.day - 2)
+      continue
+    const credibility = Math.max(
+      0.05,
+      0.24 + relationship(ownConversations, actorId, speaker).bond * 0.45
+    )
+    if (note.kind === 'survey')
+      for (const id of note.guestIds)
+        addEvidence(id, (note.hasBetrayer ? 0.12 : -0.46) * credibility)
+    if (note.kind === 'reading' && note.recentActivity)
+      addEvidence(note.targetId, 0.12 * credibility)
+    if (note.kind === 'ward-saved') addEvidence(speaker, -0.13 * credibility)
+  }
+  if (
+    reading?.roleId === 'diva' &&
+    reading.day === run.day &&
+    (reading.fact === 'ballot' ||
+      reading.fact === 'no-shield' ||
+      (run.ruleset === 'balanced-v2' && reading.fact === 'shield')) &&
+    reading.subjectId
+  ) {
     const opposed =
       reading.subjectId === actorId ||
       ownConversations.some(
@@ -91,8 +148,18 @@ export function resolutionPerspective(
   }
   const will = run.private.castleRoles?.find(({ used }) => used?.roleId === 'last-will')?.used
   if (will?.roleId === 'last-will') {
-    const weight = will.allegiance === 'betrayer' ? 1.3 : -0.9
+    const fade = run.ruleset === 'balanced-v2' ? Math.max(0.2, 1 - (run.day - will.day) * 0.12) : 1
+    const weight = (will.allegiance === 'betrayer' ? 1.3 : -0.9) * fade
     evidence.set(will.targetId, (evidence.get(will.targetId) ?? 0) + weight)
+  }
+  if (run.ruleset === 'balanced-v2') {
+    for (const id of eligibleIds) {
+      const returned = publicLoyalReturn(run, id)
+      if (returned) addEvidence(id, -0.55 * Math.max(0.1, 1 - (run.day - returned.day) * 0.15))
+    }
+    const kamikaze = run.private.castleRoles?.find(({ used }) => used?.roleId === 'kamikaze')?.used
+    if (kamikaze?.roleId === 'kamikaze' && kamikaze.mark && run.day <= kamikaze.day + 2)
+      addEvidence(kamikaze.targetId, 0.24)
   }
   const finale = run.dayFlow?.finale
   const finalVote = run.phase === 'final-banishment' || run.phase === 'end-vote'
@@ -128,6 +195,10 @@ export function resolutionPerspective(
         ? conclaveMeetingHistory(run.social, run.humanId, run.day).latestVotePlan?.[0]
         : undefined,
     publicTally: publicTable?.tally ?? {},
+    publicMemory:
+      run.ruleset === 'balanced-v2' && view.role === 'loyal'
+        ? publicCaseMemory(run, actorId)
+        : undefined,
     revealedBallots: publicTable?.revealedBallots,
     campaigns: run.lastTable?.campaigns,
     dawnClue: morningExit
@@ -276,7 +347,16 @@ function scoreChoice(
     context === 'table' && perspective.tableDebate
       ? Math.min(1, Math.max(0, (perspective.tableDebate.size - 7) / 9))
       : 0
-  const uncertainty = random() * (0.64 - crowdedTable * 0.1)
+  // A focused discussion gives the room common evidence to weigh. Seeded
+  // temperament still breaks close calls, but an unsupported hunch is weaker.
+  const evidenceLed = perspective.publicMemory !== undefined
+  const uncertainty =
+    random() *
+    (evidenceLed && context !== 'night'
+      ? 0.33 - crowdedTable * 0.04
+      : perspective.tableDebate?.focused
+        ? 0.34 - crowdedTable * 0.04
+        : 0.64 - crowdedTable * 0.1)
   const publicHeat = Math.min(0.55, (publicTally[id] ?? 0) / 12) * (1 - crowdedTable * 0.35)
   if (context === 'night') {
     const rivalVote = perspective.revealedBallots?.find(({ voterId }) => voterId === id)?.targetId
@@ -319,7 +399,8 @@ function scoreChoice(
   const weightOfCase =
     Math.max(0, privateCase, publicArgument) + Math.min(0, privateCase, publicArgument)
   const evidence =
-    (perspective.evidence?.get(id) ?? 0) * (0.86 + 0.36 * personality.strategicCalculation)
+    ((perspective.evidence?.get(id) ?? 0) + (perspective.publicMemory?.get(id) ?? 0)) *
+    (0.86 + 0.36 * personality.strategicCalculation)
   const dawnClue = perspective.dawnClue === id ? 0.08 : 0
   const suspicion = evidence + weightOfCase + dawnClue
   const teammateCost =
@@ -348,7 +429,10 @@ function scoreChoice(
   if (context === 'case') return read
 
   const rumorSupport = Math.min(0.16, (signals.rumors.get(id)?.size ?? 0) * 0.065)
-  const momentum = (publicHeat + rumorSupport) * (0.7 + (1 - personality.riskTolerance) * 0.4)
+  const momentum =
+    (publicHeat + rumorSupport) *
+    (0.7 + (1 - personality.riskTolerance) * 0.4) *
+    (evidenceLed ? (suspicion >= 0.12 ? 0.65 : 0.3) : 1)
   const pact = perspective.phase === 'final-banishment' ? 0 : (signals.pactSupport.get(id) ?? 0)
   const danger = Math.min(1, (publicTally[actorId] ?? 0) / 4)
   const viability = Math.min(1, momentum + pact + Math.max(0, suspicion))
@@ -364,8 +448,10 @@ function scoreChoice(
     const alliance = hasAlliance(ownConversations, actorId, id) ? 0.11 * personality.loyalty : 0
     const trustedCase = current.allySupport * (0.08 + 0.13 * personality.loyalty)
     const socialMomentum =
-      current.lead * (0.04 + crowdedTable * 0.07) +
-      current.agreement * (0.08 + crowdedTable * 0.06) * (1 - independent * 0.45) -
+      current.lead * (0.04 + crowdedTable * 0.07 + (perspective.tableDebate.focused ? 0.07 : 0)) +
+      current.agreement *
+        (0.08 + crowdedTable * 0.06 + (perspective.tableDebate.focused ? 0.04 : 0)) *
+        (1 - independent * 0.45) -
       current.defense * 0.14
     const viableAlternative = Math.min(
       1,
@@ -380,7 +466,14 @@ function scoreChoice(
     currentPressure = socialMomentum + trustedCase + defensiveVote - alliance
   }
   return (
-    read + momentum + pact + selfPreservation + provisional + finale + currentPressure - bond * 0.22
+    read +
+    momentum +
+    pact * (evidenceLed ? 0.78 : 1) +
+    selfPreservation +
+    provisional +
+    finale +
+    currentPressure -
+    bond * 0.22
   )
 }
 
@@ -413,6 +506,7 @@ export function strongestCase(perspective: Perspective) {
     ...perspective.eligibleIds.map(
       (id) =>
         (perspective.evidence?.get(id) ?? 0) +
+        (perspective.publicMemory?.get(id) ?? 0) +
         (signals.caseFor.get(id) ?? 0) -
         (signals.caseAgainst.get(id) ?? 0) +
         (perspective.dawnClue === id ? 0.08 : 0) +

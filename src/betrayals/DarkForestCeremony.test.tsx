@@ -141,3 +141,26 @@ it('keeps the clearing title free and uses the ceremony plaques for voting', () 
     'betrayals-ceremony-action--secondary'
   )
 })
+
+it('closes a balanced loyal sweep without asking for a pointless fire vote', () => {
+  const onVote = vi.fn()
+  render(
+    <DarkForestCeremony
+      guests={[{ id: 'echo', name: 'Echo' }]}
+      images={new Map()}
+      rules="loyal-sweep"
+      balanced
+      arriving={false}
+      onVote={onVote}
+      onBack={() => {}}
+    />
+  )
+  expect(screen.queryByRole('button', { name: /water/i })).not.toBeInTheDocument()
+  expect(
+    screen.getByText(
+      'The Loyals won the hunt. Everyone who survived shares the pot. Reveal the winners.'
+    )
+  ).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'Reveal the winners' }))
+  expect(onVote).toHaveBeenCalledExactlyOnceWith('end')
+})

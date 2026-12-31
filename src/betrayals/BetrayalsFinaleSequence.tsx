@@ -9,7 +9,8 @@ import {
 } from './FinaleFilmOverlays'
 import { forestOutcome, type FilmState, type FinaleFilmRequest } from './finaleFilmMedia'
 import type { EndVote, Run } from './run'
-import { fireRulesFor } from './fireRules'
+import { fireRulesFor, requiresOpeningBlindBallot } from './fireRules'
+import { FinaleStatement } from './FinaleStatement'
 import { useBetrayalsLanguage } from './localization/useBetrayalsLanguage'
 
 export function BetrayalsFinaleSequence({
@@ -19,6 +20,7 @@ export function BetrayalsFinaleSequence({
   playerPortrait,
   canVote,
   onVote,
+  onPosition,
   onBack,
   onReveal,
   onContinue,
@@ -30,6 +32,7 @@ export function BetrayalsFinaleSequence({
   playerPortrait?: string
   canVote: boolean
   onVote: (vote: EndVote['choice']) => void
+  onPosition?: (guestId: string, stance: 'trust' | 'doubt') => void
   onBack: () => void
   onReveal: () => void
   onContinue: () => void
@@ -44,6 +47,10 @@ export function BetrayalsFinaleSequence({
   const images = state.kind === 'ready' ? state.images : undefined
   const guests = request.cast.map((guest) => ({ ...guest, name: castName(guest.id, guest.name) }))
   const rules = fireRulesFor(run)
+  const balanced = run.ruleset === 'balanced-v2'
+  const statement = balanced && onPosition && rules === 'standard' && (
+    <FinaleStatement run={run} onPosition={onPosition} />
+  )
   switch (request.kind) {
     case 'decision':
       return images ? (
@@ -52,12 +59,16 @@ export function BetrayalsFinaleSequence({
           images={images}
           canVote={canVote}
           rules={rules}
+          balanced={balanced}
+          statement={statement}
           arriving={!run.lastTable?.blind}
           onVote={onVote}
           onBack={onBack}
         />
       ) : (
-        <FinaleBroadcast scene={{ kind: 'decision', canVote, onVote, onBack, rules }} />
+        <FinaleBroadcast
+          scene={{ kind: 'decision', canVote, onVote, onBack, rules, balanced, statement }}
+        />
       )
     case 'votes': {
       const votes = run.fireVotes ?? []
@@ -80,7 +91,14 @@ export function BetrayalsFinaleSequence({
         <FinaleBroadcast scene={{ kind: 'table', onContinue }} />
       )
     case 'ballot':
-      return <ForestBallot guests={guests} controls={ballot} />
+      return (
+        <ForestBallot
+          guests={guests}
+          controls={ballot}
+          firstBlind={requiresOpeningBlindBallot(run)}
+          statement={statement}
+        />
+      )
     case 'exile': {
       if (!request.exile) return null
       const guest = { ...request.exile, name: castName(request.exile.id, request.exile.name) }
@@ -94,6 +112,10 @@ export function BetrayalsFinaleSequence({
       const result = forestOutcome(run, guests, playerPortrait)
       const outcome = {
         ...result,
+        winners: result.winners.map((guest) => ({
+          ...guest,
+          name: castName(guest.id, guest.name),
+        })),
         traitors: result.traitors.map((guest) => ({
           ...guest,
           name: castName(guest.id, guest.name),

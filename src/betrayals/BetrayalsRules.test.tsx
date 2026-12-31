@@ -34,7 +34,7 @@ it('explains Drama, recruitment and finale rules without exposing the role odds'
   expect(protection).toBeInstanceOf(HTMLDetailsElement)
   protection?.setAttribute('open', '')
   expect(specials.getByText('Лекар')).toBeVisible()
-  expect(specials.getByText(/Пази по един гост всяка нощ/)).toBeVisible()
+  expect(specials.getByText(/Защитавай по един гост на нощ/)).toBeVisible()
   expect(specials.queryByText('Ясновидец')).not.toBeInTheDocument()
   const shields = specials.getByText(/можеш да гледаш реклама на екрана с резултатите/)
   expect(shields).toHaveTextContent('Когато резултатите от изпитанието за щит са поверителни')
@@ -42,7 +42,7 @@ it('explains Drama, recruitment and finale rules without exposing the role odds'
   expect(shields).toHaveTextContent('Гостите могат да предадат щитовете си на друг.')
 
   fireEvent.click(chapters.getByRole('button', { name: 'Лоялни' }))
-  expect(screen.getByText(/^Анонимната покана ти дава избор/)).toBeVisible()
+  expect(screen.getByText(/^Преди финала може да получите предложение/)).toBeVisible()
   expect(screen.getByText(/^При ултиматум последният Предател/)).toBeVisible()
 
   fireEvent.click(chapters.getByRole('button', { name: 'Сезонът' }))

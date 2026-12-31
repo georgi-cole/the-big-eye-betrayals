@@ -553,8 +553,7 @@
 
 .finale-window__winners {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(max(3.2rem, 18%), 1fr));
   gap: clamp(0.22rem, 1.55cqw, 0.85rem);
   width: 100%;
 }

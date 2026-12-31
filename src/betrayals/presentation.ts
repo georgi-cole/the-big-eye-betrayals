@@ -74,7 +74,9 @@ export function presentationAfter(
         ? ['nightfall', 'conclave-arrival']
         : ['nightfall']
     case 'final-challenge':
-      return after.loyalSweep && after.phase === 'end-vote' ? ['final-five'] : []
+      return after.loyalSweep && after.phase === 'end-vote' && after.ruleset !== 'balanced-v2'
+        ? ['final-five']
+        : []
     case 'night': {
       if (after.loyalSweep) return []
       const decision = after.private.pendingNight
@@ -201,9 +203,11 @@ export function departurePowerBroadcasts(
         {
           guestId,
           text: t(
-            used.blocked
-              ? '{trigger} used Kamikaze to try to take another guest along. {target} stayed in the game.'
-              : '{trigger} used Kamikaze to take another guest along. {target} was eliminated.',
+            used.mark
+              ? '{trigger} marked {target} for scrutiny with Kamikaze.'
+              : used.blocked
+                ? '{trigger} used Kamikaze to try to take another guest along. {target} stayed in the game.'
+                : '{trigger} used Kamikaze to take another guest along. {target} was eliminated.',
             { trigger, target }
           ),
         },
