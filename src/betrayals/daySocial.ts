@@ -14,6 +14,7 @@ import { settleUnansweredVoteOffers } from './votePlans.ts'
 import { prepareDayCastleRoles } from './castleRoleEvents.ts'
 import { createCastleJudgment } from './castleJudgment.ts'
 import { introvertDay } from './castleRoles.ts'
+import { backgroundFollowUp } from './backgroundConversation.ts'
 
 export function advanceDayBeat(run: Run): Run {
   if (run.presentation?.length || run.private.departurePower || hasRequiredIncoming(run)) return run
@@ -111,6 +112,8 @@ export function advanceDayBeat(run: Run): Run {
     if (contact.bond < 0.38 && roll < 0.32 + personality.warmth * 0.46)
       offer('rapport', 0.17 + personality.warmth * 0.48 + contact.compatibility * 0.13)
     if (suspectId) offer('question', 0.17 + personality.strategicCalculation * 0.23, suspectId)
+    const followUp = backgroundFollowUp(active, actor.id, contacts)
+    if (followUp) options.push({ move: followUp, preference: 2 })
     options.sort((a, b) => b.preference - a.preference)
     for (const { move } of options) {
       const next = applySocialMove(active, commandToken(active), move)

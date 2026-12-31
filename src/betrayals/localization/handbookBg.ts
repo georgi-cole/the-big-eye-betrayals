@@ -113,6 +113,8 @@ export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
     'В „Столици“ всички гости отговарят на девет въпроса. Печели този с най-много точки общо.',
   'Solo Rush immunity protects through the early cuts. The highest bank in the final round wins.':
     'Имунитетът в соло рунда предпазва при ранните отпадания. Печели гостът с най-голяма банка във финалния рунд.',
+  'Guests also talk to each other. A refused vote pitch can prompt a different approach, and Full Immunity can force a new plan. They may compare or pass on suspicions, not proof. Eavesdrop can uncover a rumor, but private conversations remain private.':
+    'Гостите разговарят и помежду си. При отказ за общ вот могат да потърсят друг съюзник, а пълният имунитет може да наложи нов план. Те могат да сверяват или споделят подозрения, но не и да ги представят като доказателство. Подслушването може да разкрие слух, но личните разговори остават поверителни.',
   'Alliances and discussion': 'Съюзи и обсъждане',
   'Choose an alliance in Social, then tap a member to see their available actions. The leader can rename or dissolve the group and offer leadership roles. Officers can remove members. Regular members can suggest a removal, and anyone other than the leader can suggest a name.':
     'Избери съюз в меню „Общуване“ и докосни негов член, за да видиш възможните действия. Водачът може да преименува или разпусне съюза и да предлага ръководни роли. Водачът и заместникът му могат да отстраняват членове. Редовните членове могат да предлагат отстраняване, а всеки освен водача може да предложи име.',

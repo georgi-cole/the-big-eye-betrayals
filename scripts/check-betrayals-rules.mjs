@@ -70,6 +70,7 @@ const rulesSources = [
   'src/minigames/socialChallenges/rps/rules.ts',
   'src/betrayals/challengePrizes.ts',
   'src/betrayals/daySocial.ts',
+  'src/betrayals/backgroundConversation.ts',
   'src/betrayals/dayFlow.ts',
   'src/betrayals/dayAftermath.ts',
   'src/betrayals/dayMeetings.ts',
