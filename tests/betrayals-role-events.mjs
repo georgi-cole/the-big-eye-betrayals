@@ -440,7 +440,7 @@ test('The Fatigued can spend each day’s energy on either trial', () => {
 })
 
 test('Diva receives one truthful private answer each day', () => {
-  const run = fixture('diva', 'social')
+  const run = fixture('diva', 'shield-deals')
   const [guest] = run.seats.slice(1)
   run.private.nightShieldIds = [guest.id]
   assert.equal(revealableCastleRole(run), undefined)

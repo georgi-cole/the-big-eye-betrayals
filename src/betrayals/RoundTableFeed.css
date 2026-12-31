@@ -371,3 +371,10 @@
     animation: none;
   }
 }
+
+.round-table-feed__extra-vote {
+  margin: 0.35rem 0 0;
+  text-align: center;
+  color: #e8c89d;
+  font-size: 0.78rem;
+}

@@ -4,11 +4,13 @@ import type { SocialWallet } from './socialResources.ts'
 import { hasPaidNightShield } from './economy.ts'
 import { MAX_BETRAYERS, MIN_BETRAYERS, NIGHT_SHIELD_COUNT } from './seasonPhases.ts'
 import { rewindOffer } from './seasonRewards.ts'
+import { BALANCED_START_BETRAYERS } from './conversionRules.ts'
 import {
   CASTLE_ROLE_CATALOG,
   CASTLE_ROLE_PLAYTEST,
   DRAMA_ROLE_ODDS,
   dealCastleRoles,
+  dealBalancedCastleRoles,
   isCastleRoleId,
   isConcealedSecretBetrayer,
   publicLoyalReturn,
@@ -166,6 +168,7 @@ export type SocialEntry = {
     | 'request-doctor-ward'
     | 'castle-role-strategy'
     | 'castle-role-rumor'
+    | 'castle-role-intel'
     | 'table-pressure'
     | (typeof BETRAYER_SOCIAL_MOVES)[number]
     | (typeof NIGHT_SHIELD_MOVES)[number]
@@ -173,6 +176,7 @@ export type SocialEntry = {
   liveConnection?: { requestId: string; outcome: LiveConnectionOutcome }
   liveTable?: { requestId: string; reaction: LiveTableReaction; directed?: true }
   tablePressure?: import('./tableConsequences.ts').TablePressure
+  roleIntel?: import('./roleAi.ts').CastleRoleIntel
   roleClaim?: CastleRoleId | 'loyal' | 'withheld'
   roleReadingNight?: number
   roleReadingHasRole?: boolean
@@ -205,6 +209,7 @@ export type TableReceipt = {
   tally: Record<string, number>
   tiedByDraw: boolean
   revealedBallots?: Ballot[]
+  firstBallots?: Ballot[]
   campaigns?: TableArgument[]
   witnesses?: { speakerId: string; targetId: string }[]
   defenses?: { speakerId: string; targetId: string }[]
@@ -256,6 +261,7 @@ export type TableArgument = TableSway & {
   speakerId: string
   basis: 'impression' | 'conversation' | 'record'
   exchange?: true
+  briefing?: 'main' | 'other'
 }
 
 export type CaseReview = {
@@ -268,6 +274,8 @@ export type CaseReview = {
 export type Run = {
   edition: 'betrayals'
   version: typeof RULES_VERSION
+  /** A missing value keeps the rules of seasons saved before the rebalance. */
+  ruleset?: 'balanced-v2'
   id: string
   seasonNumber?: number
   firstSeasonOpening?: FirstSeasonOpening
@@ -354,6 +362,7 @@ export type Run = {
   runoffIds?: string[]
   tableRound?: number
   tableCount?: TableCount
+  tableFirstBallots?: Ballot[]
   tableSway?: TableSway | null
   tableDeadline?: number
   tableArguments?: TableArgument[]
@@ -361,6 +370,8 @@ export type Run = {
   lastTable?: TableReceipt
   lastDawn?: { day: number; eliminatedId: string | null }
   fireVotes?: readonly EndVote[]
+  fireRounds?: readonly { votes: EndVote[]; remainingIds: string[] }[]
+  finalBanishments?: string[]
   loyalSweep?: { finalists?: readonly string[] }
   result?: {
     reason: 'last-betrayer' | 'unanimous' | 'final-two' | 'betrayers-only'
@@ -390,7 +401,7 @@ export function eligibleBanishmentTargets(run: Run, voterId: string): string[] {
     )
     .map(({ id }) => id)
     .filter((id) => {
-      if (voterId === run.humanId) return true
+      if (run.ruleset === 'balanced-v2' || voterId === run.humanId) return true
       const returned = publicLoyalReturn(run, id)
       return !returned || returned.laterBetrayerExit === 'public'
     })
@@ -413,6 +424,7 @@ export function startRun(
     roleSeed: number
     publicSeed: number
     previewCastleRole?: CastleRolePreview
+    ruleset?: 'balanced-v2' | 'legacy'
     opening?: FirstSeasonOpening
   }
 ): Run {
@@ -444,7 +456,14 @@ export function startRun(
     : sampled
   const privateRandom = mulberry32(entropy.roleSeed)
   const openingRoll = privateRandom()
-  const betrayerCount = openingRoll < 0.25 ? MIN_BETRAYERS : openingRoll < 0.85 ? 4 : MAX_BETRAYERS
+  const balanced = entropy.ruleset === 'balanced-v2'
+  const betrayerCount = balanced
+    ? BALANCED_START_BETRAYERS
+    : openingRoll < 0.25
+      ? MIN_BETRAYERS
+      : openingRoll < 0.85
+        ? 4
+        : MAX_BETRAYERS
   const seats = [human, ...roster].map(({ id, name, portrait }) => ({ id, name, portrait }))
 
   const roleSeats =
@@ -479,13 +498,15 @@ export function startRun(
         guestIds.filter((id) => !betrayers.includes(id))
       )
     }
-    castleRoles = dealCastleRoles(roleRandom, guestIds, betrayers, { guestId: human.id, roleId })
+    const deal = balanced ? dealBalancedCastleRoles : dealCastleRoles
+    castleRoles = deal(roleRandom, guestIds, betrayers, { guestId: human.id, roleId })
   }
   const secret = castleRoles?.find(({ roleId }) => roleId === 'secret-betrayer')
 
   return {
     edition: 'betrayals',
     version: RULES_VERSION,
+    ...(balanced && { ruleset: 'balanced-v2' as const }),
     id: entropy.id,
     ...(entropy.opening && { firstSeasonOpening: entropy.opening }),
     revision: 0,

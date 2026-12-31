@@ -1,0 +1,54 @@
+.finale-statement,
+.finale-statement__record {
+  width: min(100%, 21rem);
+  margin: 0;
+  padding: 0.4rem 0.65rem;
+  border: 1px solid #ad785a96;
+  border-radius: 0.2rem;
+  background: #160e0de8;
+  color: #f2dfc8;
+  font:
+    500 0.8rem / 1.3 system-ui,
+    sans-serif;
+}
+
+.finale-statement summary {
+  cursor: pointer;
+  padding-block: 0.15rem;
+  font-weight: 600;
+}
+
+.finale-statement label {
+  display: grid;
+  gap: 0.25rem;
+  margin-top: 0.35rem;
+}
+
+.finale-statement select {
+  min-height: 2rem;
+  border: 1px solid #ad785a96;
+  border-radius: 0.2rem;
+  background: #251817;
+  color: #f2dfc8;
+  font: inherit;
+}
+
+.finale-statement__memory {
+  margin: 0.35rem 0;
+  color: #e6c6a5;
+}
+
+.finale-statement__actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+
+/* The extra statement is optional and must not hide the ballot on a short screen. */
+.finale-window__ballot:has(.finale-statement[open]),
+.dark-forest__controls:has(.finale-statement[open]) {
+  max-height: 76%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}

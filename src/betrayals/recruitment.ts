@@ -7,6 +7,7 @@ import { getSocialView, hasAlliance, relationship } from './perception.ts'
 import { activeBetrayerIds, hashId, isCurrentCommand } from './run.ts'
 import type { CommandToken, Run } from './run.ts'
 import { FINALE_CAST_SIZE } from './seasonPhases.ts'
+import { canConvertCastleGuest, BALANCED_CONVERSION_MIN_CAST } from './conversionRules.ts'
 import {
   activeDoctorWard,
   castleRoleFor,
@@ -74,10 +75,15 @@ function availableRecruitment(run: Run) {
   const actors = activeBetrayerIds(run)
   const state = run.private.recruitment
   if (state?.ultimatumAnswer?.day === run.day) return
+  const balanced = run.ruleset === 'balanced-v2'
+  if (balanced && !canConvertCastleGuest(run)) return
   const kind =
-    actors.length === 1 && living >= ULTIMATUM_MIN_CAST && !state?.ultimatumUsed
+    actors.length === 1 &&
+    living >= (balanced ? BALANCED_CONVERSION_MIN_CAST : ULTIMATUM_MIN_CAST) &&
+    !state?.ultimatumUsed
       ? 'ultimatum'
-      : actors.length === 2 &&
+      : !balanced &&
+          actors.length === 2 &&
           living > FINALE_CAST_SIZE + 1 &&
           !state?.invitationUsed &&
           state?.rejectedProposalDay !== run.day
@@ -118,6 +124,7 @@ export function recruitmentFor(run: Run, actorId: string | null): RecruitmentVie
     }
   }
   if (
+    run.ruleset !== 'balanced-v2' &&
     run.private.humanRecruitmentOffered &&
     legacyRecruiterId(run) &&
     livingLoyals(run).includes(actorId)
@@ -282,6 +289,7 @@ export function recruitmentAnswerFor(run: Run, actorId: string | null) {
 }
 
 function completeRecruitment(run: Run, offer: RecruitmentOffer, accept: boolean): Run {
+  if (accept && !canConvertCastleGuest(run)) return run
   const recruited = accept ? retireCastleRole(run, offer.targetId) : run
   const refused = !accept && offer.kind === 'ultimatum'
   // Ultimatums already saved at a smaller cast retain their original terms.

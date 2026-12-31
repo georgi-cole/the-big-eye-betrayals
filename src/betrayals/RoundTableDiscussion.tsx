@@ -7,7 +7,8 @@ import {
   tableChoiceUsed,
   tableDiscussion,
   tableInteractions,
-  tableTargets,
+  tableMainTopics,
+  tableDiscussionTargets,
 } from './table'
 import {
   MAX_TABLE_INTERACTIONS,
@@ -80,6 +81,7 @@ function TableTranscript({
   transcriptRef,
   seats,
   humanId,
+  additional,
   onBehind,
 }: LiveTableTranscript & {
   scriptedThinking: boolean
@@ -88,6 +90,7 @@ function TableTranscript({
   transcriptRef: RefObject<HTMLDivElement | null>
   seats: ReadonlyMap<string, Seat>
   humanId: string
+  additional?: LiveTableTranscript['rows']
   onBehind: (behind: boolean) => void
 }) {
   const { t } = useBetrayalsLanguage()
@@ -95,9 +98,41 @@ function TableTranscript({
     const transcript = transcriptRef.current
     if (visible && transcript && followLatestRef.current)
       transcript.scrollTop = transcript.scrollHeight
-  }, [followLatestRef, rows, scriptedThinking, thinkingSpeaker, transcriptRef, visible])
+  }, [additional, followLatestRef, rows, scriptedThinking, thinkingSpeaker, transcriptRef, visible])
 
   const thinking = thinkingSpeaker && seats.get(thinkingSpeaker)
+  function renderRow(row: LiveTableTranscript['rows'][number], index: number, extra = false) {
+    const player = row.speakerId === livePlayerId
+    const guest = seats.get(player ? humanId : row.speakerId)
+    const scripted = 'targetId' in row
+    return (
+      <article
+        key={row.speakerId + ':' + index + ':' + row.text}
+        data-current={(!extra && index === rows.length - 1) || undefined}
+        data-pending={row === pending || undefined}
+      >
+        <Portrait guest={guest} />
+        <div>
+          <header>
+            <strong>{player ? t('You') : guest?.name}</strong>
+            {scripted ? (
+              <span>
+                {' '}
+                {t(row.verb ?? 'names')} {seats.get(row.targetId)?.name}
+              </span>
+            ) : (
+              !player && (
+                <span className="betrayals-live-chat__source">
+                  {t(row.fromBallot ? 'Vote record' : 'Live')}
+                </span>
+              )
+            )}
+          </header>
+          <p>{row.text}</p>
+        </div>
+      </article>
+    )
+  }
   return (
     <div
       ref={transcriptRef}
@@ -112,38 +147,16 @@ function TableTranscript({
         onBehind(!atEnd)
       }}
     >
-      {rows.map((row, index) => {
-        const player = row.speakerId === livePlayerId
-        const guest = seats.get(player ? humanId : row.speakerId)
-        const scripted = 'targetId' in row
-        return (
-          <article
-            key={row.speakerId + ':' + index + ':' + row.text}
-            data-current={index === rows.length - 1 || undefined}
-            data-pending={row === pending || undefined}
-          >
-            <Portrait guest={guest} />
-            <div>
-              <header>
-                <strong>{player ? t('You') : guest?.name}</strong>
-                {scripted ? (
-                  <span>
-                    {' '}
-                    {t(row.verb ?? 'names')} {seats.get(row.targetId)?.name}
-                  </span>
-                ) : (
-                  !player && (
-                    <span className="betrayals-live-chat__source">
-                      {t(row.fromBallot ? 'Vote record' : 'Live')}
-                    </span>
-                  )
-                )}
-              </header>
-              <p>{row.text}</p>
-            </div>
-          </article>
-        )
-      })}
+      {rows.map((row, index) => renderRow(row, index))}
+      {additional && additional.length > 0 && (
+        <section className="round-table-room__supplement" aria-label={t('Other public statements')}>
+          <h3>{t('Other public statements')}</h3>
+          <p>
+            {t('The guests already heard these statements. Reading them does not change the vote.')}
+          </p>
+          {additional.map((row, index) => renderRow(row, index, true))}
+        </section>
+      )}
       {(thinking || scriptedThinking) && (
         <div
           className="round-table-room__typing"
@@ -200,6 +213,18 @@ export function RoundTableDiscussion({
       })),
     [speeches]
   )
+  const extraLines = useMemo(
+    () =>
+      tableDiscussion(run, t, 'other').map(({ speakerId, targetId, argument, verb }) => ({
+        speakerId,
+        targetId,
+        text: argument,
+        verb,
+      })),
+    [run, t]
+  )
+  const mainTopics = useMemo(() => tableMainTopics(run), [run])
+  const [fullTranscript, setFullTranscript] = useState(false)
   const [caseOpen, setCaseOpen] = useState(false)
   const [clockTime, setClockTime] = useState(() => Date.now())
   const secondsLeft =
@@ -215,7 +240,7 @@ export function RoundTableDiscussion({
       lead?.suspectId ??
       (hasRealityMode
         ? caseReports(run).find(({ report }) =>
-            tableTargets(run, run.humanId).includes(report.guestId)
+            tableDiscussionTargets(run, run.humanId).includes(report.guestId)
           )?.report.guestId
         : undefined) ??
       ''
@@ -248,8 +273,8 @@ export function RoundTableDiscussion({
   const speakerId = speeches[visible - 1]?.speakerId
   const interactions = tableInteractions(run)
   const canInteract = secondsLeft > 0 && interactions < MAX_TABLE_INTERACTIONS
-  const canListen = moreTableGuests(run)
-  const candidates = tableTargets(run, run.humanId)
+  const canListen = run.ruleset !== 'balanced-v2' && moreTableGuests(run)
+  const candidates = tableDiscussionTargets(run, run.humanId)
   const target = candidates.includes(targetId) ? seats.get(targetId) : undefined
   const accounts = hasRealityMode && target ? caseReports(run, target.id) : []
   const arranged = hasRealityMode
@@ -363,6 +388,7 @@ export function RoundTableDiscussion({
         transcriptRef={transcriptRef}
         seats={seats}
         humanId={run.humanId}
+        additional={fullTranscript ? extraLines : undefined}
         onBehind={(behind) => {
           followLatest.current = !behind
           setBehind(behind)
@@ -443,7 +469,11 @@ export function RoundTableDiscussion({
           </div>
         )}
 
-        <section className="round-table-room__body" aria-label={t('Round Table proceedings')}>
+        <section
+          className="round-table-room__body"
+          data-focused={(!caseOpen && mainTopics.length > 0) || undefined}
+          aria-label={t('Round Table proceedings')}
+        >
           <div className="round-table-room__status">
             <span>
               {caseOpen
@@ -451,7 +481,7 @@ export function RoundTableDiscussion({
                     remaining: MAX_TABLE_INTERACTIONS - interactions,
                     total: MAX_TABLE_INTERACTIONS,
                   })
-                : t('Public discussion')}
+                : t(run.ruleset === 'balanced-v2' ? 'Main discussion' : 'Public discussion')}
             </span>
             {caseOpen ? (
               <button type="button" onClick={() => setCaseOpen(false)}>
@@ -461,6 +491,13 @@ export function RoundTableDiscussion({
               <span>{t('{visible} / {total} heard', { visible, total: speeches.length })}</span>
             )}
           </div>
+
+          {!caseOpen && mainTopics.length > 0 && (
+            <p className="round-table-room__main-cases">
+              <strong>{t('Main cases')}</strong>
+              <span>{mainTopics.map(name).join(' · ')}</span>
+            </p>
+          )}
 
           <div className="round-table-room__discussion" hidden={caseOpen}>
             {open && liveRoom ? (
@@ -622,7 +659,20 @@ export function RoundTableDiscussion({
                   {t('Latest')}
                 </button>
               )}
-              {complete && canListen && secondsLeft > 0 && (
+              {complete && run.ruleset === 'balanced-v2' && extraLines.length > 0 && (
+                <button
+                  className="betrayals-ceremony-action--secondary"
+                  type="button"
+                  aria-expanded={fullTranscript}
+                  onClick={() => {
+                    catchUp()
+                    setFullTranscript(!fullTranscript)
+                  }}
+                >
+                  {t(fullTranscript ? 'Main discussion' : 'Full transcript')}
+                </button>
+              )}
+              {complete && run.ruleset !== 'balanced-v2' && canListen && secondsLeft > 0 && (
                 <button
                   className="betrayals-ceremony-action--secondary"
                   type="button"

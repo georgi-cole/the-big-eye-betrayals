@@ -4,10 +4,11 @@ import { isCurrentCommand, viewFor } from './run.ts'
 import type { CommandToken, Run } from './run.ts'
 import { openShieldDeals } from './dayAftermath.ts'
 import { prepareVotePlans } from './votePlans.ts'
-import { walletsAfterChallenge } from './socialResources.ts'
+import { walletsAfterChallenge, recordSocialWallet } from './socialResources.ts'
 import { openCastleMoment } from './castleLife.ts'
 import { recordBetrayalsChallengeRewards } from './economy.ts'
 import { FINALE_CAST_SIZE, NIGHT_SHIELD_COUNT } from './seasonPhases.ts'
+import { requiresOpeningBlindBallot } from './fireRules.ts'
 import { castleRoleFor, eligibleCastleRole, recordCastleRoleUse } from './castleRoles.ts'
 import { calculateChallengePrize } from './challengePrizes.ts'
 import type { ReactMinigameCompletion } from '../minigames/competitionResult.ts'
@@ -175,6 +176,19 @@ export function resolveChallenge(
       challenge,
     })
   }
+  if (
+    run.ruleset === 'balanced-v2' &&
+    run.phase !== 'final-challenge' &&
+    tired &&
+    standings.some(({ contestantId, forfeited }) => contestantId === tired.guestId && !forfeited) &&
+    castleRoleFor(afterChallenge, tired.guestId)?.used?.day === run.day
+  ) {
+    // The role exchanges the second challenge opportunity for social resources, not free immunity.
+    afterChallenge = {
+      ...afterChallenge,
+      socialWallets: recordSocialWallet(afterChallenge, tired.guestId, { energy: 2, info: 25 }),
+    }
+  }
   if (run.phase === 'immunity') {
     const next: Run = {
       ...afterChallenge,
@@ -219,7 +233,7 @@ export function resolveChallenge(
     run,
     {
       ...afterChallenge,
-      phase: 'end-vote',
+      phase: requiresOpeningBlindBallot(run) ? 'final-banishment' : 'end-vote',
       loyalSweep,
       // Played Chain rounds show their own team scoreboard. A forfeited round finishes offscreen.
       ...(voluntaryForfeit &&

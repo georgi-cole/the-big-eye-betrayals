@@ -8,6 +8,7 @@ import {
   shieldFactContext,
 } from './betrayalsLiveFacts'
 import { introvertDay } from './castleRoles'
+import { describeCastleRoleIntel } from './roleAi'
 import { getCastleCharacter, getCastlePersonality } from './characterPersonality'
 import { betrayalsCastNames } from './localization/castNamesBg'
 import { between, getSocialView, hasPersonalAlliance, relationship } from './perception'
@@ -146,6 +147,21 @@ export function buildBetrayalsLivePrivateRoom(
       return [`${speaker} asked for an opinion on ${subject}.`]
     })
 
+  const roleNotes = notes
+    .filter(
+      ({ kind, day, roleIntel }) => kind === 'castle-role-intel' && day >= run.day - 2 && roleIntel
+    )
+    .slice(-3)
+    .map(({ actorId, roleIntel }) =>
+      describeCastleRoleIntel(
+        roleIntel!,
+        name(actorId) ?? actorId,
+        (id) => name(id) ?? id,
+        (source, params) =>
+          source.replace(/\{(\w+)\}/g, (token, key: string) => String(params?.[key] ?? token))
+      )
+    )
+
   return {
     seasonId: run.id,
     day: run.day,
@@ -172,6 +188,9 @@ export function buildBetrayalsLivePrivateRoom(
       isKnownConclaveTeammate(run, guest.id) &&
         'You and the player know each other from the Conclave.',
       ...recentTopics,
+      ...roleNotes,
+      roleNotes.length > 0 &&
+        'These are private claims shared between you and the player. Treat them as claims, not public evidence and do not invent further role knowledge.',
       `Guests still in the castle: ${active.map(({ id }) => names.get(id)).join(', ')}.`,
       'Opinions and allegations are uncertain. A conversation does not apply pacts, cast votes, transfer shields, or change game state.',
     ]

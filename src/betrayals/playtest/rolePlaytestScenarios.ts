@@ -1,9 +1,11 @@
 import {
   CASTLE_ROLE_CATALOG,
   CHANGE_OF_HEART_CAST,
+  dealBalancedCastleRoles,
   type CastleRoleId,
   type CastleRoleCard,
 } from '../castleRoles'
+import { mulberry32 } from '../../store/rng'
 import { commandToken, type Run, type SocialEntry } from '../run'
 import { recordSocialWallet } from '../socialResources'
 import { revealCastleRole } from '../roleDisclosure'
@@ -161,6 +163,7 @@ export function prepareRolePlaytest(
   const { role, panel } = rolePlaytestCases[id]
   const day = id === 'introvert-inbox' ? 6 : 5
   const { humanId } = base
+  const balanced = base.ruleset === 'balanced-v2'
   const betrayer = CASTLE_ROLE_CATALOG[role].faction === 'betrayer'
   const hasPublicCase = id === 'medium-record' || id === 'medium-inbox'
   const contactPact = {
@@ -214,7 +217,7 @@ export function prepareRolePlaytest(
     guestId: humanId,
     roleId: role,
     status: 'ready',
-    ...(role === 'dark-angel' ? { boundBetrayerId: 'jax' } : {}),
+    ...(balanced ? { balanced: true } : role === 'dark-angel' ? { boundBetrayerId: 'jax' } : {}),
   }
   if (id === 'extrasense-check') {
     const reading = { roleId: 'extrasense', day: day - 1, targetId: 'dex', hasRole: false } as const
@@ -227,11 +230,27 @@ export function prepareRolePlaytest(
       used: {
         roleId: 'columbus',
         day: day - 1,
-        guestIds: ['mimi', 'jax', 'remy', 'dex', 'sol'],
+        guestIds: balanced ? ['mimi', 'jax', 'remy'] : ['mimi', 'jax', 'remy', 'dex', 'sol'],
         hasBetrayer: true,
       },
     }
 
+  const betrayers = balanced
+    ? betrayer
+      ? [humanId, contact, 'jax']
+      : ['ash', 'jax', 'rae']
+    : betrayer
+      ? [humanId, contact, 'ash', 'jax']
+      : ['ash', 'jax', 'rae', 'quinn']
+  const cards = balanced
+    ? dealBalancedCastleRoles(
+        mulberry32(base.publicSeed),
+        base.seats.map(({ id }) => id),
+        betrayers,
+        { guestId: humanId, roleId: role }
+      ).map((dealt) => (dealt.guestId === humanId ? card : dealt))
+    : [card]
+  const secret = cards.find(({ roleId }) => roleId === 'secret-betrayer')
   const run: Run = {
     ...base,
     day,
@@ -242,9 +261,11 @@ export function prepareRolePlaytest(
           ? 'night-resolved'
           : role === 'change-of-heart'
             ? 'dawn'
-            : panel === 'inbox'
-              ? 'after-immunity'
-              : 'social',
+            : role === 'diva'
+              ? 'shield-deals'
+              : panel === 'inbox'
+                ? 'after-immunity'
+                : 'social',
     dayFlow: { day, castleDay: true },
     options: { ...base.options, castleRoles: true, realityMode: 'tv' },
     seats: base.seats.map((seat, index) => {
@@ -259,11 +280,15 @@ export function prepareRolePlaytest(
     }),
     private: {
       ...base.private,
-      betrayers: betrayer ? [humanId, contact, 'ash', 'jax'] : ['ash', 'jax', 'rae', 'quinn'],
-      castleRoles: [card],
-      humanConclaveGuestIds: betrayer ? [contact, 'ash', 'jax'] : undefined,
+      betrayers,
+      castleRoles: cards,
+      humanConclaveGuestIds: betrayer
+        ? balanced
+          ? [humanId, contact, 'jax']
+          : [contact, 'ash', 'jax']
+        : undefined,
       nightShieldIds: role === 'diva' ? ['remy'] : [],
-      hiddenBetrayerIds: role === 'secret-betrayer' ? [humanId] : undefined,
+      hiddenBetrayerIds: secret ? [secret.guestId] : undefined,
       pendingNight:
         role === 'cursed'
           ? { targetId: humanId, blocked: true, castleEffect: { kind: 'cursed' } }

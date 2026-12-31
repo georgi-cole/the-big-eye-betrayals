@@ -183,8 +183,12 @@ export function ForestBallot({
   guests,
   controls,
   onContinue,
+  firstBlind = false,
+  statement,
 }: {
   guests: readonly ForestMember[]
+  firstBlind?: boolean
+  statement?: ReactNode
   controls?: ForestBallotControls
   onContinue?: () => void
 }) {
@@ -197,9 +201,11 @@ export function ForestBallot({
       ? 'The votes are sealed. The banished guest keeps their role hidden.'
       : controls.runoff
         ? 'The ballot tied. Choose among the tied guests.'
-        : candidates.length
-          ? 'Choose one guest to banish. Their role stays sealed.'
-          : 'The remaining guests are ready to cast their votes.'
+        : firstBlind
+          ? 'The Final Five must banish one guest before the first fire vote. Their role stays sealed.'
+          : candidates.length
+            ? 'Choose one guest to banish. Their role stays sealed.'
+            : 'The remaining guests are ready to cast their votes.'
   return (
     <FinaleWindow label={title} phase={controls ? 'ballot' : 'table'}>
       <div className="dark-forest__picture finale-window__table-art" aria-hidden="true">
@@ -233,6 +239,7 @@ export function ForestBallot({
               ))}
             </div>
           ))}
+        {!controls?.count && !controls?.runoff && statement}
         <button
           type="button"
           className="betrayals-ceremony-action--primary"
@@ -389,7 +396,7 @@ function verdictTiming(beat: VerdictBeat, outcome: ForestOutcome): [number, Verd
       return [FOREST_LOYAL_REVEAL_MS, { kind: 'winners' }]
     case 'winners':
       return [
-        FOREST_WINNER_SHOT_MS * Math.max(1, outcome.winners.length),
+        FOREST_WINNER_SHOT_MS * Math.max(1, Math.min(5, outcome.winners.length)),
         outcome.traitors.length ? { kind: 'traitor', index: 0 } : { kind: 'summary' },
       ]
     case 'betrayer-winner':
@@ -504,7 +511,7 @@ export function ForestVictory({
           images={images}
           shotKey="victory"
           onFeatured={setFeaturedWinner}
-          shot={{ kind: 'victory', guests: outcome.winners }}
+          shot={{ kind: 'victory', guests: outcome.winners.slice(0, 5) }}
         />
       )}
       {beat.kind === 'winners' && (
@@ -549,6 +556,8 @@ export function ForestVictory({
 type BroadcastScene =
   | {
       kind: 'decision'
+      balanced?: boolean
+      statement?: ReactNode
       rules?: FireRules
       canVote?: boolean
       onVote: (vote: EndVote['choice']) => void
@@ -588,15 +597,20 @@ export function FinaleBroadcast({ scene }: { scene: BroadcastScene }) {
   if (scene.kind === 'decision') {
     const rules = scene.rules ?? 'standard'
     const choices = fireButtonCopy(rules)
-    message = fireInstructions(rules)
+    message = fireInstructions(rules, scene.balanced)
     actions = (
       <>
-        {scene.canVote === false ? (
+        {scene.balanced && rules === 'loyal-sweep' ? (
+          <button type="button" onClick={() => scene.onVote('end')}>
+            {t('Reveal the winners')}
+          </button>
+        ) : scene.canVote === false ? (
           <button type="button" onClick={() => scene.onVote('end')}>
             {t('Watch the ceremony')}
           </button>
         ) : (
           <>
+            {scene.statement}
             <button type="button" aria-label={t(choices.water)} onClick={() => scene.onVote('end')}>
               {t('Water')}
             </button>

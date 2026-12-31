@@ -97,6 +97,27 @@ describe('Live public vote memory', () => {
     ).not.toContain('Rey <-')
   })
 
+  it('anonymizes the balanced Mayor bonus without losing the official tally', () => {
+    const run: Run = { ...socialRun, ruleset: 'balanced-v2' }
+    const room = buildBetrayalsLivePrivateRoom(run, 'pax', 'en')!
+    const memory = buildLiveBallotMemory(run, (_id, name) => name)
+    expect(memory.tables[0].ballots).toEqual([{ voterId: 'kian', targetId: 'rey' }])
+    expect(answerLiveBallotQuestion(room, [], 'How many votes did Rey get on Day 1?', 'pax')).toBe(
+      'On Day 1, Rey got 2 votes.'
+    )
+    expect(answerLiveBallotQuestion(room, [], 'Who voted for Rey on Day 1?', 'pax')).toBe(
+      'On Day 1, the votes for Rey came from Kian. The extra vote was anonymous.'
+    )
+    const turn = prepareBetrayalsLiveTurn(
+      room,
+      [],
+      'Why were there two votes for Rey on Day 1?',
+      false
+    )
+    expect(turn.context).not.toContain('Kian (2 votes)')
+    expect(turn.context).toContain('The extra vote is anonymous.')
+  })
+
   it('answers in Bulgarian using the season’s localized guest names', () => {
     const room = buildBetrayalsLivePrivateRoom(socialRun, 'pax', 'bg')!
     const target = room.ballotMemory?.guests.find(({ id }) => id === 'rey')?.name

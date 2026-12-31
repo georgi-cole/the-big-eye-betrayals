@@ -1,4 +1,14 @@
 export const betrayalsSeasonBg: Readonly<Record<string, string>> = {
+  'The Loyals won the hunt. Everyone who survived shares the pot. Reveal the winners.':
+    'Лоялните спечелиха лова. Всички оцелели си поделят наградата. Разкрийте победителите.',
+  'The Final Five must banish one guest before the first fire vote. Their role stays sealed.':
+    'Последните петима трябва да изгонят един гост преди първото гласуване край огъня. Ролята му остава тайна.',
+  'Make a final statement': 'Направи финално изказване',
+  'Promises kept: {kept} · Broken: {broke} · Votes against you: {votes}':
+    'Спазени обещания: {kept} · Нарушени: {broke} · Гласове срещу теб: {votes}',
+  'Previous pour': 'Предишен избор',
+  'You backed {name}.': 'Подкрепи {name}.',
+  'You questioned {name}.': 'Изрази съмнение относно {name}.',
   'Your role': 'Твоята роля',
   Opening: 'Начало',
   Council: 'Съвет',
@@ -417,6 +427,8 @@ export const betrayalsSeasonBg: Readonly<Record<string, string>> = {
     'Финалът още не се е заредил. Можеш да продължиш да гледаш сезона.',
   'One last challenge adds to the pot. The top five go to the fire, and all surviving Loyals share the payout.':
     'Последно изпитание увеличава наградния фонд. Първите петима застават край огъня, а всички оцелели Лоялни поделят наградата.',
+  '{game} adds the team bank to the pot. A blind banishment follows before the fire.':
+    'Общата печалба от {game} влиза в наградния фонд. Преди огъня следва прогонване без разкриване на ролята.',
   '{game} adds the team bank to the pot. The Dark Forest ceremony follows.':
     'Общата печалба от {game} влиза в наградния фонд. Следва церемонията в Тъмната гора.',
   'Only Betrayers remain.': 'Останаха само Предатели.',

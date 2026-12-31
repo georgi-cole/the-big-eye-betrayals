@@ -1,6 +1,41 @@
 import { BETRAYALS_RESOURCE_HELP } from '../socialResourcePresentation'
 
 export const betrayalsHandbookBg: Readonly<Record<string, string>> = {
+  'The Introvert is taking a quiet day. You gained 75 Info and your Inbox is still open.':
+    'Интровертът си дава почивка. Получи 75 информация и входящата ти поща остава отворена.',
+  'A returning guest keeps their history. Confirmation of loyalty describes the moment it was revealed, and does not prevent later suspicion.':
+    'Завърналият се гост запазва историята си. Потвърдената вярност важи за момента на разкриването и не изключва бъдещи подозрения.',
+  'The ward lasts one night, works independently of shields and cannot be placed on the same guest on consecutive nights.':
+    'Защитата трае една нощ, действа независимо от щитовете и не може да бъде поставена на един и същ гост в две поредни нощи.',
+  'The mark is a public lead for investigation. It does not reveal allegiance or eliminate the guest.':
+    'Знакът е публична следа за разследване. Той не разкрива принадлежността и не елиминира госта.',
+  'Turn on Drama Mode before starting a season. Each new season deals {count} compatible Castle Roles, balancing protection, investigation and influence.':
+    'Включи режим „Драма“ преди началото на сезона. Всеки нов сезон раздава {count} съвместими роли, като балансира защитата, разследването и влиянието.',
+  'If you receive a special role, your starting allegiance follows that role. A standard role leaves all Castle Roles with other guests. Earlier saved seasons keep the role cards and rules they began with.':
+    'Ако получите специална роля, началната ви принадлежност зависи от нея. При стандартна роля всички специални роли се падат на други гости. По-рано запазените сезони запазват първоначалните си роли и правила.',
+  'The Medium can ask whom to bring back. An ally in danger can ask the Illusionist to redirect the letter to one of two chosen decoys. Protection still applies.':
+    'Медиумът може да попита кого да върне. Застрашен съюзник може да поиска от Илюзиониста да пренасочи писмото към един от двама избрани гости. Защитите остават в сила.',
+  'An offer to change allegiance may arrive before the finale. Be careful about promises, because relationships and suspicions can carry over after a conversion.':
+    'Преди финала може да получите предложение да смените страната си. Внимавайте с обещанията, защото отношенията и подозренията могат да се запазят след преминаването.',
+  'A new season starts with {count} Betrayers. Keep your role secret. By day, you talk, compete and vote alongside the Loyals.':
+    'Новият сезон започва с {count} Предатели. Пазете ролята си в тайна. През деня разговаряте, състезавате се и гласувате заедно с Верните.',
+  'A lone Betrayer may send an ultimatum while at least {cast} guests remain. If the Loyal accepts, both vote on a murder that night. Full Immunity, Night Shields and protective wards can block the ultimatum.':
+    'Последният Предател може да отправи ултиматум, докато остават поне {cast} гости. Ако Верният приеме, двамата гласуват за убийство същата нощ. Пълният имунитет, нощните щитове и защитните сили могат да блокират ултиматума.',
+  'The Round Table opens with the leading accusations and responses. Expand the transcript to read the other positions, or intervene with a case, defence or witness. Anyone who is eligible can receive your vote.':
+    'Кръглата маса започва с основните обвинения и отговори. Разгънете разговора, за да прочетете останалите мнения, или се намесете с обвинение, защита или свидетел. Можете да гласувате за всеки допустим гост.',
+  'At {count} guests, play a shared round of Chain of Greed to grow the pot. Unless only Betrayers remain, the finalists must banish one guest without revealing their allegiance before deciding whether to end the season. An early Loyal sweep goes straight to a final pot challenge and winner reveal. All surviving Loyals share the payout.':
+    'При {count} гости изиграйте общ кръг на Веригата на алчността, за да увеличите наградата. Освен ако не са останали само Предатели, финалистите първо прогонват един гост, без да разкриват принадлежността му. При ранна победа на Лоялните след последното предизвикателство се разкриват победителите. Всички оцелели Лоялни споделят наградата.',
+  'At the Dark Forest fire, consider the previous votes and promises. You may back or question a guest before the next vote. Water ends the season when everyone chooses it. Any gasoline calls for another blind banishment. Roles stay sealed until the result. The season ends at {count} guests unless both are Betrayers.':
+    'При огъня в Тъмната гора обмисли предишните гласове и обещания. Можеш да подкрепиш или поставиш под съмнение гост преди следващото гласуване. Водата приключва сезона, ако всички я изберат. Всеки избор на бензин води до ново прогонване със скрита принадлежност. Ролите остават скрити до резултата. Сезонът приключва при {count} гости, освен ако и двамата са Предатели.',
+  'Choose {size} possible decoys for the letter. Protection still applies. {selected}/{size} selected.':
+    'Изберете {size} възможни получатели на писмото. Защитите остават в сила. Избрани {selected}/{size}.',
+  'The Decoy': 'Примамката',
+  'Select a guest to mark for scrutiny, or press Play to pass.':
+    'Изберете гост за разследване или натиснете „Играй“, за да пропуснете.',
+  'Mark for scrutiny': 'Отбележи за разследване',
+  Mark: 'Отбележи',
+  'One last challenge adds to the pot. All surviving Loyals share the payout.':
+    'Последното предизвикателство увеличава наградата. Всички оцелели Верни я споделят.',
   'Choose a guest in Social to see your connection. Use a Castle action or talk to them in real time in your own words. Either can build trust or put a relationship under strain.':
     'Избери гост в „Общуване“, за да видиш отношенията ви. Използвай действие в замъка или говори с госта в реално време със свои думи. И двата начина могат да укрепят доверието или да обтегнат отношенията ви.',
   'Keep Live conversations respectful. The Big Eye gives a warning, then a final warning. A third breach suspends Live Chat. You can still play with Castle actions and quick replies.':

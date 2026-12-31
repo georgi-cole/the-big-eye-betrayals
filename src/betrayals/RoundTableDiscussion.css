@@ -132,6 +132,10 @@
   border-top: 1px solid #e9b97b60;
 }
 
+.round-table-room__body[data-focused] {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+
 .round-table-room__status {
   padding-block: 8px;
 }
@@ -181,6 +185,41 @@
   color: inherit;
   text-decoration: underline;
   text-underline-offset: 0.22em;
+}
+
+/* Keep the short accumulation of cases visible as the conversation scrolls. */
+.round-table-room__main-cases {
+  display: flex;
+  gap: 0.4rem 0.75rem;
+  align-items: baseline;
+  flex-wrap: wrap;
+  margin: 0 0 0.4rem;
+  padding: 0.35rem 0.65rem;
+  border-inline-start: 2px solid #dcb180;
+  background: #422d267f;
+  color: #f9e4cc;
+  font-size: 0.78rem;
+}
+
+.round-table-room__main-cases strong {
+  color: var(--room-gold);
+}
+
+.round-table-room__supplement {
+  margin-block: 0.7rem 0;
+  border-block-start: 1px solid #bd89656b;
+}
+
+.round-table-room__supplement h3 {
+  margin-block: 0.55rem 0.2rem;
+  color: var(--room-gold);
+  font-size: 0.9rem;
+}
+
+.round-table-room__supplement > p {
+  margin-block: 0 0.5rem;
+  color: #dcc6b8;
+  font-size: 0.76rem;
 }
 
 .round-table-room__status span + span {
@@ -491,6 +530,52 @@
 .round-table-room[data-motion='reduced'] .round-table-room__transcript article[data-current],
 .betrayals-layout[data-betrayals-motion='reduced'][data-round-table-view='return'] .betrayals-cast {
   animation: none;
+}
+
+/* On compact phones, give the case and actual dialogue priority over the establishing shot. */
+@media (max-width: 480px) and (max-height: 700px) {
+  .round-table-room__frame {
+    gap: 6px;
+    padding-block: max(8px, var(--app-safe-area-top)) max(8px, var(--safe-bottom));
+  }
+
+  .round-table-room__head h2 {
+    font-size: clamp(1.6rem, 7.5vw, 2.2rem);
+  }
+
+  .round-table-room__frame .round-table-room__shot {
+    height: clamp(64px, 14dvh, 100px);
+  }
+
+  .round-table-room__status {
+    padding-block: 4px;
+    gap: 3px 6px;
+  }
+
+  .round-table-room__main-cases {
+    padding: 0.25rem 0.5rem;
+    margin-block-end: 0.2rem;
+  }
+
+  .round-table-room__transcript article {
+    grid-template-columns: 32px minmax(0, 1fr);
+    gap: 8px;
+    padding: 7px 6px;
+  }
+
+  .round-table-room__transcript img,
+  .round-table-room__transcript .round-table-room__initial {
+    width: 32px;
+  }
+
+  .round-table-room__transcript article p {
+    font-size: 0.98rem;
+  }
+
+  .round-table-room__footer {
+    gap: 4px;
+    padding-top: 5px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
