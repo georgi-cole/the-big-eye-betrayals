@@ -313,6 +313,32 @@ describe('Betrayals Live chat', () => {
     expect(screen.getByText(correction)).toBeVisible()
   })
 
+  it('answers a new competition result in an open conversation using the updated room', async () => {
+    const waiting: BetrayalsLiveRoom = { ...privateRoom, castleFacts: { shieldWinners: [] } }
+    const { rerender } = render(<BetrayalsLiveChat room={waiting} />)
+    await readyToChat()
+    await send('Who just won?')
+    expect(
+      await screen.findByText('There is no announced Immunity winner yet today.')
+    ).toBeVisible()
+    rerender(
+      <BetrayalsLiveChat
+        room={{
+          ...waiting,
+          revision: 1,
+          castleFacts: { shieldWinners: [], immunityWinner: 'Rae' },
+        }}
+      />
+    )
+    await readyToChat()
+    await send('Who just won?')
+    expect(
+      await screen.findByText('Rae won Full Immunity. We cannot banish them today.')
+    ).toBeVisible()
+    expect(post).not.toHaveBeenCalled()
+    expect(screen.getByText('There is no announced Immunity winner yet today.')).toBeVisible()
+  })
+
   it('screens a private vote-pact conversation through a plan change and the published vote', async () => {
     beta.hosted = true
     localStorage.setItem(PLAYER_SAFETY_KEY, JSON.stringify({ version: 1, ageBand: 'adult' }))

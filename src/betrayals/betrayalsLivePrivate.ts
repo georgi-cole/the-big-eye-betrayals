@@ -9,6 +9,7 @@ import {
 } from './betrayalsLiveFacts'
 import { introvertDay } from './castleRoles'
 import { getCastleCharacter, getCastlePersonality } from './characterPersonality'
+import { castleLiveVoice } from './castleLiveCharacter'
 import { betrayalsCastNames } from './localization/castNamesBg'
 import { between, getSocialView, hasPersonalAlliance, relationship } from './perception'
 import {
@@ -24,15 +25,19 @@ import { recordSocialWallet } from './socialResources'
 import { isKnownConclaveTeammate, socialMoveKinds } from './social'
 import type { BetrayalsLiveRoom } from './betrayalsLiveClient'
 
-export function describeBetrayalsLiveSpeaker(guestId: string): string {
+export function describeBetrayalsLiveSpeaker(
+  guestId: string,
+  locale: BetrayalsLiveRoom['locale'] = 'en'
+): string {
   const character = getCastleCharacter(guestId)
   const profile = getById(guestId)
   const personality = getCastlePersonality(guestId)
 
   return [
     profile?.sex && `Gender for grammar: ${profile.sex}.`,
-    character?.bio.en,
+    castleLiveVoice(guestId, locale),
     character && `Voice: ${character.voice}. Values: ${character.values.join(' and ')}.`,
+    character?.bio[locale === 'bg' ? 'bg' : 'en'],
     `Speech is ${personality.warmth >= 0.6 ? 'warm' : 'reserved'} and ${
       personality.assertiveness >= 0.6 ? 'direct' : 'measured'
     }.`,
@@ -105,6 +110,7 @@ export function buildBetrayalsLivePrivateRoom(
     guestId === run.humanId ||
     !moves.length ||
     introvertDay(run, run.humanId) ||
+    run.pendingChallengePrize ||
     run.presentation?.length ||
     run.pendingAdBreak
   )
@@ -154,10 +160,12 @@ export function buildBetrayalsLivePrivateRoom(
     scope: `private:${guest.id}`,
     ...((run.phase === 'cocktail' || run.phase === 'night') && { afterVote: true as const }),
     locale,
-    speakers: [{ id: guest.id, name: guestName, context: describeBetrayalsLiveSpeaker(guest.id) }],
+    speakers: [
+      { id: guest.id, name: guestName, context: describeBetrayalsLiveSpeaker(guest.id, locale) },
+    ],
     ballotMemory,
     castleFacts: {
-      shieldWinners: publicFacts.shieldWinners,
+      ...publicFacts.facts,
       privateShield,
       privateVote: { open: votingOpen, pact },
     },
@@ -168,6 +176,8 @@ export function buildBetrayalsLivePrivateRoom(
       privateShield && shieldFactContext[privateShield],
       `Your connection with the player is ${bond >= 0.24 ? 'established' : bond > 0 ? 'warming up' : bond < 0 ? 'strained' : 'unproven'}.`,
       reliability < 0 && 'The player has broken commitments to you before.',
+      reliability > 0 &&
+        'The player has shown they can follow through on commitments. You remember that.',
       hasPersonalAlliance(notes, human.id, guest.id) && 'You share an active personal pact.',
       isKnownConclaveTeammate(run, guest.id) &&
         'You and the player know each other from the Conclave.',

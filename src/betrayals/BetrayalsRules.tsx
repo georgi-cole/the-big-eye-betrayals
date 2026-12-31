@@ -218,7 +218,7 @@ function HandbookSpecials() {
           </p>
           <p>
             {t(
-              'Ask about a past vote to check the public Round Table record. In a private chat, you can follow up on a vote pact you made with that guest. Ask who won Night Shields at Safety to check the announced awards. Secret ballots and private shield handoffs stay hidden.'
+              'Ask guests about the latest announced Immunity, Safety, banishment or Dawn result, or check a past public vote. In a private chat, follow up on your shared vote pact. Guests may rethink a plan when a target gains Full Immunity. Secret ballots, private Safety results and shield handoffs stay hidden.'
             )}
           </p>
           <p>

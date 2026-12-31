@@ -47,7 +47,7 @@ export function buildBetrayalsLiveTableRoom(
       return {
         id,
         name: displayName,
-        context: [stance, describeBetrayalsLiveSpeaker(id)].filter(Boolean).join(' '),
+        context: [stance, describeBetrayalsLiveSpeaker(id, locale)].filter(Boolean).join(' '),
         ...(displayName !== name && { aliases: [name] }),
       }
     })
@@ -83,7 +83,7 @@ export function buildBetrayalsLiveTableRoom(
     tableGuests,
     opening,
     ballotMemory: buildLiveBallotMemory(run, castName),
-    castleFacts: { shieldWinners: publicFacts.shieldWinners },
+    castleFacts: publicFacts.facts,
     context: [
       `The living guests are debating who to banish. The player is ${cast.get(human.id)}.`,
       publicFacts.context,
@@ -102,6 +102,7 @@ export function buildBetrayalsLiveAllianceRoom(
   if (
     !generalSocialOpen(run) ||
     introvertDay(run, run.humanId) ||
+    run.pendingChallengePrize ||
     run.presentation?.length ||
     run.pendingAdBreak
   )
@@ -128,7 +129,13 @@ export function buildBetrayalsLiveAllianceRoom(
     .flatMap((id) => {
       const guest = active.get(id)
       return guest
-        ? [{ id, name: castName(id, guest.name), context: describeBetrayalsLiveSpeaker(id) }]
+        ? [
+            {
+              id,
+              name: castName(id, guest.name),
+              context: describeBetrayalsLiveSpeaker(id, locale),
+            },
+          ]
         : []
     })
   if (!speakers.length) return
@@ -154,7 +161,7 @@ export function buildBetrayalsLiveAllianceRoom(
     locale,
     speakers,
     ballotMemory,
-    castleFacts: { shieldWinners: publicFacts.shieldWinners },
+    castleFacts: publicFacts.facts,
     context: [
       `Private discussion of the ${group.name} alliance. Members present: ${group.memberIds.map(name).join(', ')}.`,
       `The player is ${name(run.humanId)}. The current phase is ${run.phase}.`,
@@ -190,7 +197,7 @@ export function buildBetrayalsLiveConclaveRoom(
       name,
       context: concealed
         ? 'A guarded hooded guest. Keep your identity concealed and speak cautiously.'
-        : describeBetrayalsLiveSpeaker(id),
+        : describeBetrayalsLiveSpeaker(id, locale),
     }))
   if (!speakers.length) return
 
@@ -203,6 +210,10 @@ export function buildBetrayalsLiveConclaveRoom(
   const shortlist = run.seats
     .filter(({ id, exit }) => targets.has(id) && !exit)
     .map(({ id, name }) => castName(id, name))
+  const publicFacts = publicCastleChatFacts(run, viewFor(run, run.humanId), (id) => {
+    const guest = run.seats.find((seat) => seat.id === id)
+    return guest && castName(guest.id, guest.name)
+  })
   return {
     seasonId: run.id,
     day: run.day,
@@ -211,8 +222,10 @@ export function buildBetrayalsLiveConclaveRoom(
     scope: `conclave:${run.day}`,
     locale,
     speakers,
+    castleFacts: publicFacts.facts,
     context: [
       `The private Conclave is weighing its Night nomination. The player is ${human.name}.`,
+      publicFacts.context,
       `Eligible nominees: ${shortlist.join(', ')}.`,
       'Betrayers can debate nominees and the risk of a Night Shield. Keep guesses and secondhand reports uncertain. Hooded identities are unknown. The actual choice is made on the ballot.',
       ...briefing,

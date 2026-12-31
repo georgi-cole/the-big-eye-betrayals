@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { answerBetrayalsLiveDecision } from './betrayalsLiveDecisions'
+import { BETRAYALS_AI_POOL } from './cast'
+import { castleLiveVoice } from './castleLiveCharacter'
 import {
   buildBetrayalsLivePrivateRoom,
   recordBetrayalsLiveConnection,
@@ -51,6 +53,88 @@ const run: Run = {
 }
 
 describe('Betrayals Live private rooms', () => {
+  it('grounds immediate results across room revisions and never names a private Safety winner', () => {
+    const reply = (active: Run, message: string) =>
+      answerBetrayalsLiveDecision(
+        buildBetrayalsLivePrivateRoom(active, 'finn', 'en')!,
+        [],
+        message,
+        'finn'
+      )?.text
+    expect(reply({ ...run, immunityId: undefined }, 'Who just won?')).toBe(
+      'There is no announced Immunity winner yet today.'
+    )
+    const immune = { ...run, immunityId: 'rae' }
+    expect(reply(immune, 'Who just won?')).toContain('Rae won Full Immunity.')
+    expect(reply(immune, 'Who won Immunity?')).toContain('Our pact was about Rae.')
+    const safety: Run = {
+      ...immune,
+      phase: 'shield-deals',
+      private: {
+        ...immune.private,
+        nightShieldIds: ['nova', 'finn'],
+        safetyStandings: {
+          day: run.day,
+          rewardedReveal: true,
+          rows: [
+            { contestantId: 'nova', score: 9 },
+            { contestantId: 'finn', score: 8 },
+          ],
+        },
+      },
+    }
+    expect(reply(safety, 'Who just won?')).toBe('Safety is over. The winners were kept private.')
+    const announced: Run = {
+      ...safety,
+      private: {
+        ...safety.private,
+        safetyStandings: { ...safety.private.safetyStandings!, publicResults: true },
+      },
+    }
+    expect(reply(announced, 'Who just won?')).toBe(
+      'At Safety, Night Shields went to Nova and Finn.'
+    )
+    expect(reply(announced, 'Who won Immunity?')).toContain('Rae won Full Immunity.')
+  })
+
+  it('answers Dawn and public banishment without disclosing a hidden cause or blind allegiance', () => {
+    const active: Run = { ...run, lastDawn: { day: run.day, eliminatedId: 'ivy' } }
+    const reply = (source: Run, message: string) =>
+      answerBetrayalsLiveDecision(
+        buildBetrayalsLivePrivateRoom(source, 'finn', 'en')!,
+        [],
+        message,
+        'finn'
+      )?.text
+    expect(reply(active, 'Who was murdered last night?')).toBe('Ivy did not return at Dawn.')
+    const banished: Run = {
+      ...run,
+      seats: run.seats.map((seat) =>
+        seat.id === 'ivy'
+          ? { ...seat, exit: { cause: 'banished', day: 1, revealedRole: 'loyal' } }
+          : seat
+      ),
+      lastTable: { banishedId: 'ivy', tally: { ivy: 2 }, tiedByDraw: false, blind: true },
+    }
+    expect(reply(banished, 'Who was banished?')).toBe('On Day 1, Ivy was banished.')
+    expect(
+      reply(
+        { ...banished, lastTable: { ...banished.lastTable!, blind: false } },
+        'Who was banished?'
+      )
+    ).toContain('revealed as a Loyal')
+  })
+
+  it('gives every castle guest an individual voice in each supported language', () => {
+    for (const locale of ['en', 'bg', 'fr'] as const) {
+      const voices = BETRAYALS_AI_POOL.map(({ id }) => castleLiveVoice(id, locale))
+      expect(voices.every(Boolean)).toBe(true)
+      expect(new Set(voices).size).toBe(BETRAYALS_AI_POOL.length)
+      expect(buildBetrayalsLivePrivateRoom(run, 'finn', locale)?.speakers[0].context).toContain(
+        castleLiveVoice('finn', locale)
+      )
+    }
+  })
   it('grounds the guest in shared memories and public state without exposing unseen commitments or roles', () => {
     const room = buildBetrayalsLivePrivateRoom(run, 'finn', 'en')
     expect(room).toMatchObject({ seasonId: run.id, day: 2, room: 'private', scope: 'private:finn' })

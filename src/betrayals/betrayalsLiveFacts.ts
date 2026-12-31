@@ -12,25 +12,68 @@ type LiveVotePact = {
 
 export type LiveCastleFacts = {
   shieldWinners: string[]
+  immunityWinner?: string
+  safetyFinished?: true
+  banished?: { name: string; day: number; role?: 'loyal' | 'betrayer' }
+  dawn?: { day: number; departed?: string }
   privateShield?: 'has' | 'none' | 'gave' | 'received'
   privateVote?: { open: boolean; pact?: LiveVotePact }
 }
 
 export function publicCastleChatFacts(run: Run, view: CastleView, name: NameFor) {
+  // Only announcements and public exits belong in the shared room. The rewarded
+  // Safety reveal is a player-only view, and shield transfers remain private.
   const immune = view.seats.find(({ fullImmunity }) => fullImmunity)
-  const banished = view.seats.find(({ id }) => id === run.lastTable?.banishedId)
-  const shieldWinners = view.publicNightShieldWinnerIds.flatMap((id) => name(id) ?? [])
-  const revealed = banished?.exit?.revealedRole
-  return {
+  const immunityWinner =
+    immune && run.pendingChallengePrize?.phase !== 'immunity' ? name(immune.id) : undefined
+  const safetyFinished =
+    run.private.safetyStandings?.day === run.day &&
+    run.pendingChallengePrize?.phase !== 'safety' &&
+    !run.presentation?.includes('safety-results')
+  const shieldWinners = safetyFinished
+    ? view.publicNightShieldWinnerIds.flatMap((id) => name(id) ?? [])
+    : []
+  const seat = view.seats.find(({ id }) => id === run.lastTable?.banishedId)
+  const banishedName = seat && name(seat.id)
+  const banished =
+    seat?.exit?.cause === 'banished' && banishedName
+      ? {
+          name: banishedName,
+          day: seat.exit.day,
+          role: run.lastTable?.blind ? undefined : seat.exit.revealedRole,
+        }
+      : undefined
+  const dawn =
+    run.lastDawn?.day === run.day
+      ? {
+          day: run.lastDawn.day,
+          departed: run.lastDawn.eliminatedId ? name(run.lastDawn.eliminatedId) : undefined,
+        }
+      : undefined
+  const facts: LiveCastleFacts = {
     shieldWinners,
+    immunityWinner,
+    ...(safetyFinished && { safetyFinished: true as const }),
+    banished,
+    dawn,
+  }
+  return {
+    facts,
     context: [
-      immune && `${name(immune.id)} has Full Immunity.`,
+      immunityWinner &&
+        `${immunityWinner} has Full Immunity and cannot receive a banishment vote today.`,
+      safetyFinished &&
+        (shieldWinners.length
+          ? `Public Safety awards: ${shieldWinners.join(', ')} won Night Shields. Current holders may differ.`
+          : 'Safety has finished. The winners were not publicly announced.'),
       banished &&
-        `Day ${banished.exit?.day}: ${name(banished.id)} was banished${
-          revealed ? ' and publicly revealed as ' + revealed : ''
+        `Day ${banished.day}: ${banished.name} was banished${
+          banished.role ? ' and publicly revealed as ' + banished.role : ''
         }.`,
-      shieldWinners.length > 0 &&
-        `Public Safety awards: ${shieldWinners.join(', ')} won Night Shields. Current holders may differ.`,
+      dawn &&
+        (dawn.departed
+          ? `Day ${dawn.day}: ${dawn.departed} did not return at Dawn.`
+          : `Day ${dawn.day}: nobody was lost overnight.`),
     ]
       .filter(Boolean)
       .join(' '),
