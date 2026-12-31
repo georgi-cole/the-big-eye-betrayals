@@ -77,8 +77,17 @@ describe('Betrayals Live chat', () => {
     vi.unstubAllGlobals()
   })
 
-  const allowLiveChat = () =>
-    fireEvent.click(screen.getByRole('button', { name: 'Allow Live Chat' }))
+  const askForConsent = (message = 'Hello') => {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Your message' }), {
+      target: { value: message },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+  }
+
+  const allowLiveChat = () => {
+    askForConsent()
+    fireEvent.click(screen.getByRole('button', { name: 'Allow Live' }))
+  }
 
   const readyToChat = () =>
     waitFor(() => expect(screen.getByRole('textbox', { name: 'Your message' })).toBeEnabled())
@@ -91,34 +100,98 @@ describe('Betrayals Live chat', () => {
     fireEvent.click(button)
   }
 
-  it('requires hosted AI permission before sending and stops after it is withdrawn', async () => {
+  it('asks only on first send; persists permission per profile, but never transfers it', async () => {
     beta.hosted = true
     localStorage.setItem(PLAYER_SAFETY_KEY, JSON.stringify({ version: 1, ageBand: 'adult' }))
+    const room = { ...privateRoom, consentProfileId: 'profile-a' }
     const onOpen = vi.fn()
-    const { rerender } = render(
-      <BetrayalsLiveChat room={privateRoom} fallback={{ label: 'Castle actions', onOpen }} />
+    const first = render(
+      <BetrayalsLiveChat room={room} fallback={{ label: 'Castle actions', onOpen }} />
     )
+    expect(screen.getByRole('textbox', { name: 'Your message' })).toBeVisible()
+    expect(screen.queryByText(/OpenAI or Google Gemini/)).toBeNull()
+    expect(fetch).not.toHaveBeenCalled()
+    askForConsent('My first message')
     expect(screen.getByText(/OpenAI or Google Gemini/)).toBeVisible()
-    expect(screen.queryByRole('textbox', { name: 'Your message' })).toBeNull()
+    expect(fetch).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Not now' }))
     expect(onOpen).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('textbox', { name: 'Your message' })).toBeNull()
     expect(fetch).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: 'Live Chat privacy' }))
-    allowLiveChat()
+    fireEvent.click(screen.getByRole('button', { name: 'Enable Live' }))
+    expect(screen.getByText(/OpenAI or Google Gemini/)).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Allow Live' }))
     await readyToChat()
+    first.unmount()
 
-    const otherSeason = { ...privateRoom, seasonId: 'other-live-season' }
-    rerender(<BetrayalsLiveChat room={otherSeason} />)
-    expect(screen.getByRole('button', { name: 'Allow Live Chat' })).toBeVisible()
-    rerender(<BetrayalsLiveChat room={privateRoom} />)
+    sessionStorage.clear()
+    const otherSeason = { ...room, seasonId: 'other-live-season' }
+    const second = render(<BetrayalsLiveChat room={otherSeason} />)
+    await readyToChat()
+    expect(screen.queryByText(/OpenAI or Google Gemini/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Turn off Live' })).toBeVisible()
+    const otherProfile = { ...otherSeason, consentProfileId: 'profile-b' }
+    second.rerender(<BetrayalsLiveChat room={otherProfile} />)
+    expect(screen.queryByRole('button', { name: 'Turn off Live' })).toBeNull()
+    const requestsBeforeAttempt = vi.mocked(fetch).mock.calls.length
+    askForConsent('A different player')
+    expect(screen.getByText(/OpenAI or Google Gemini/)).toBeVisible()
+    expect(fetch).toHaveBeenCalledTimes(requestsBeforeAttempt)
+    second.rerender(<BetrayalsLiveChat room={room} />)
     await readyToChat()
     const requestsBeforeWithdrawal = vi.mocked(fetch).mock.calls.length
-    fireEvent.click(screen.getByRole('button', { name: 'Turn off Live Chat' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Turn off Live' }))
     expect(screen.queryByRole('textbox', { name: 'Your message' })).toBeNull()
-    const turn = prepareBetrayalsLiveTurn(privateRoom, [], 'What happened?', false)
-    const result = await sendBetrayalsLiveTurn(turn, 'withdrawn', new AbortController().signal)
+    const turn = prepareBetrayalsLiveTurn(room, [], 'What happened?', false)
+    const result = await sendBetrayalsLiveTurn(
+      turn,
+      'withdrawn',
+      new AbortController().signal,
+      undefined,
+      room
+    )
     expect(result).toEqual({ error: 'unavailable' })
     expect(fetch).toHaveBeenCalledTimes(requestsBeforeWithdrawal)
+    second.unmount()
+    sessionStorage.clear()
+    render(<BetrayalsLiveChat room={otherSeason} />)
+    expect(screen.getByRole('button', { name: 'Enable Live' })).toBeVisible()
+    expect(screen.queryByText(/OpenAI or Google Gemini/)).toBeNull()
+    expect(fetch).toHaveBeenCalledTimes(requestsBeforeWithdrawal)
+  })
+
+  it('preserves the first draft after permission without sending it before explicit approval', async () => {
+    beta.hosted = true
+    localStorage.setItem(PLAYER_SAFETY_KEY, JSON.stringify({ version: 1, ageBand: 'adult' }))
+    const room = { ...privateRoom, consentProfileId: 'profile-first' }
+    const firstMessage = 'Who did you speak to?'
+    render(<BetrayalsLiveChat room={room} />)
+    askForConsent(firstMessage)
+    expect(fetch).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Allow Live' }))
+    await readyToChat()
+    expect(screen.getByRole('textbox', { name: 'Your message' })).toHaveValue(firstMessage)
+    expect(post).not.toHaveBeenCalled()
+    post.mockResolvedValueOnce(json({ lines: [{ speakerId: 'kian', text: 'I spoke to Ivy.' }] }))
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    expect(await screen.findByText('I spoke to Ivy.')).toBeVisible()
+    expect(JSON.parse(String(post.mock.calls[0][0].body))).not.toHaveProperty('consentProfileId')
+  })
+
+  it('keeps non-profile consent session-scoped and does not upgrade old grants', async () => {
+    beta.hosted = true
+    localStorage.setItem(PLAYER_SAFETY_KEY, JSON.stringify({ version: 1, ageBand: 'adult' }))
+    sessionStorage.setItem('betrayals-live:ai-permission:v1:' + privateRoom.seasonId, 'granted')
+    const first = render(<BetrayalsLiveChat room={privateRoom} />)
+    expect(screen.queryByRole('button', { name: 'Turn off Live' })).toBeNull()
+    expect(fetch).not.toHaveBeenCalled()
+    allowLiveChat()
+    await readyToChat()
+    first.unmount()
+    sessionStorage.clear()
+    render(<BetrayalsLiveChat room={privateRoom} />)
+    expect(screen.queryByRole('button', { name: 'Turn off Live' })).toBeNull()
+    expect(screen.getByRole('textbox', { name: 'Your message' })).toBeVisible()
   })
 
   it('keeps chat folded after a season revision while preserving the draft', async () => {

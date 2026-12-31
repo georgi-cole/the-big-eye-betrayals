@@ -185,7 +185,7 @@ function HandbookSpecials() {
           {IS_BETRAYALS_LIVE_HOSTED && (
             <p>
               {t(
-                'Choose Allow Live Chat to enable AI replies for this play session. You can turn it off in any Live Chat or keep playing with Castle actions and quick replies.'
+                'The first time you send a Live message, choose Allow Live. Your permission stays with your profile on this device. Turn off Live at any time and keep playing with Castle actions and quick replies.'
               )}
             </p>
           )}

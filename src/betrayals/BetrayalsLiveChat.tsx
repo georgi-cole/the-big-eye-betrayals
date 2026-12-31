@@ -38,7 +38,8 @@ import {
 } from './betrayalsLiveClient'
 import type { LiveConnectionOutcome, LiveTableReaction } from './run'
 import {
-  hasBetrayalsLiveConsent,
+  getBetrayalsLiveConsent,
+  type LiveConsentState,
   setBetrayalsLiveConsent,
   subscribeBetrayalsLiveConsent,
 } from './betrayalsLiveConsent'
@@ -48,28 +49,31 @@ const consentCopy = {
   en: {
     title: 'Live Chat privacy',
     disclosure:
-      'To generate replies, your message, recent conversation and game context are sent through Supabase to OpenAI or Google Gemini. You can play with scripted actions instead. Avoid including personal information.',
-    allow: 'Allow Live Chat',
+      'For AI replies, your messages, recent chat and game context go via Supabase to OpenAI or Google Gemini. Avoid personal details.',
+    allow: 'Allow Live',
+    enable: 'Enable Live',
     decline: 'Not now',
-    revoke: 'Turn off Live Chat',
+    revoke: 'Turn off Live',
     policy: 'Privacy policy',
   },
   bg: {
     title: 'Поверителност в Live Chat',
     disclosure:
-      'За да се генерират отговори, съобщението ти, последните реплики и контекстът от играта се изпращат чрез Supabase до OpenAI или Google Gemini. Можеш да играеш с готовите действия. Не включвай лични данни.',
-    allow: 'Разреши Live Chat',
+      'За ИИ отговори изпращаме съобщенията ти, скорошния разговор и игровия контекст чрез Supabase до OpenAI или Google Gemini. Не споделяй лични данни.',
+    allow: 'Разреши Live',
+    enable: 'Включи Live',
     decline: 'Не сега',
-    revoke: 'Изключи Live Chat',
+    revoke: 'Изключи Live',
     policy: 'Политика за поверителност',
   },
   fr: {
     title: 'Confidentialité du chat en direct',
     disclosure:
-      'Pour générer les réponses, votre message, les échanges récents et le contexte du jeu sont transmis via Supabase à OpenAI ou Google Gemini. Vous pouvez jouer avec les actions prédéfinies. Évitez les informations personnelles.',
-    allow: 'Autoriser le chat en direct',
+      'Pour les réponses IA, vos messages, échanges récents et contexte du jeu passent par Supabase vers OpenAI ou Google Gemini. Évitez les données personnelles.',
+    allow: 'Autoriser le direct',
+    enable: 'Activer le direct',
     decline: 'Pas maintenant',
-    revoke: 'Désactiver le chat en direct',
+    revoke: 'Désactiver le direct',
     policy: 'Politique de confidentialité',
   },
 }
@@ -388,64 +392,30 @@ export function BetrayalsLiveChat({
   const [recentAction, setRecentAction] = useState<{ threadDay: string; message: string }>()
   const [rewardWait, setRewardWait] = useState<{ threadDay: string; until: number }>()
   const [folded, setFolded] = useState(false)
-  const [showConsent, setShowConsent] = useState(true)
-  const consentTitle = useId()
-  const consent = consentCopy[room.locale]
-  const allowed = useSyncExternalStore(
+  const consentState = useSyncExternalStore(
     subscribeBetrayalsLiveConsent,
-    () => hasBetrayalsLiveConsent(room.seasonId),
-    () => false
+    () => getBetrayalsLiveConsent(room),
+    () => 'unasked' as const
   )
-  if (IS_BETRAYALS_LIVE_HOSTED && !allowed) {
+  const thread = JSON.stringify([room.consentProfileId ?? null, liveThreadKey(room)])
+  const threadDay = JSON.stringify([thread, room.day])
+  const draft = drafts[thread] ?? ''
+  const updateDraft = (value: string) => setDrafts((previous) => ({ ...previous, [thread]: value }))
+  if (IS_BETRAYALS_LIVE_HOSTED && consentState !== 'granted') {
     return (
-      <section
-        className={
-          'betrayals-live-chat' + (publicDiscussion ? ' betrayals-live-chat--at-table' : '')
-        }
-        aria-label={consent.title}
-      >
-        {publicDiscussion?.renderTranscript({
-          rows: publicDiscussion.speeches.slice(0, publicDiscussion.visible),
-        })}
-        {showConsent ? (
-          <div className="betrayals-live-chat__privacy" aria-labelledby={consentTitle}>
-            <strong id={consentTitle}>{consent.title}</strong>
-            <p>{consent.disclosure}</p>
-            <a href={`${import.meta.env.BASE_URL}legal/privacy-policy.html`}>{consent.policy}</a>
-            <div className="betrayals-live-chat__toolbar">
-              <button
-                type="button"
-                className="betrayals-live-chat__send"
-                onClick={() => setBetrayalsLiveConsent(room.seasonId, true)}
-              >
-                {consent.allow}
-              </button>
-              <button
-                type="button"
-                className="betrayals-live-chat__secondary"
-                onClick={() => {
-                  setShowConsent(false)
-                  fallback?.onOpen()
-                }}
-              >
-                {consent.decline}
-              </button>
-            </div>
-          </div>
-        ) : (
-          <button
-            type="button"
-            className="betrayals-live-chat__secondary"
-            onClick={() => setShowConsent(true)}
-          >
-            {consent.title}
-          </button>
-        )}
-      </section>
+      <LiveConsentEntry
+        key={threadDay}
+        room={room}
+        state={consentState}
+        draft={draft}
+        onDraftChange={updateDraft}
+        folded={folded}
+        onToggleFold={() => setFolded((previous) => !previous)}
+        fallback={fallback}
+        publicDiscussion={publicDiscussion}
+      />
     )
   }
-  const thread = liveThreadKey(room)
-  const threadDay = JSON.stringify([thread, room.day])
   // An old request can never arrive in a different room, day or audience.
   return (
     <LiveThread
@@ -461,11 +431,173 @@ export function BetrayalsLiveChat({
       onActionMessage={(message) => setRecentAction(message ? { threadDay, message } : undefined)}
       rewardWaitUntil={rewardWait?.threadDay === threadDay ? rewardWait.until : undefined}
       onRewardWait={(until) => setRewardWait(until ? { threadDay, until } : undefined)}
-      draft={drafts[thread] ?? ''}
+      draft={draft}
       folded={folded}
       onToggleFold={() => setFolded((previous) => !previous)}
-      onDraftChange={(value) => setDrafts((previous) => ({ ...previous, [thread]: value }))}
+      onDraftChange={updateDraft}
     />
+  )
+}
+
+// The unapproved view never mounts LiveThread: no status, AI, reward or account request
+// is started before the player explicitly grants permission for this profile.
+function LiveConsentEntry({
+  room,
+  state,
+  draft,
+  onDraftChange,
+  folded,
+  onToggleFold,
+  fallback,
+  publicDiscussion,
+}: {
+  room: BetrayalsLiveRoom
+  state: LiveConsentState
+  draft: string
+  onDraftChange: (value: string) => void
+  folded: boolean
+  onToggleFold: () => void
+  fallback?: LiveFallback
+  publicDiscussion?: PublicDiscussion
+}) {
+  const [showConsent, setShowConsent] = useState(false)
+  const consentTitle = useId()
+  const inputId = useId()
+  const bodyId = useId()
+  const consent = consentCopy[room.locale]
+  const ui = copy[room.locale]
+  const canListen = room.room === 'conclave' && room.speakers.length > 1
+  const requestConsent = () => setShowConsent(true)
+  return (
+    <section
+      className={
+        'betrayals-live-chat' +
+        (room.room === 'private' ? ' betrayals-live-chat--private' : '') +
+        (publicDiscussion ? ' betrayals-live-chat--at-table' : '')
+      }
+      aria-label={ui.chat}
+    >
+      <div className="betrayals-live-chat__fold-row">
+        <button
+          type="button"
+          className="betrayals-live-chat__fold"
+          aria-label={folded ? ui.expand : ui.fold}
+          aria-expanded={!folded}
+          aria-controls={bodyId}
+          onClick={onToggleFold}
+        >
+          <span aria-hidden="true" />
+        </button>
+        {state === 'disabled' && (
+          <button
+            type="button"
+            className="betrayals-live-chat__revoke"
+            onClick={() => {
+              if (folded) onToggleFold()
+              requestConsent()
+            }}
+          >
+            {consent.enable}
+          </button>
+        )}
+        {folded && fallback && (
+          <button
+            type="button"
+            className="betrayals-live-chat__secondary"
+            onClick={fallback.onOpen}
+          >
+            {fallback.label}
+          </button>
+        )}
+      </div>
+      {publicDiscussion?.renderTranscript({
+        rows: publicDiscussion.speeches.slice(0, publicDiscussion.visible),
+      })}
+      <footer
+        id={bodyId}
+        className="betrayals-live-chat__footer"
+        hidden={folded || (state === 'disabled' && !showConsent)}
+      >
+        {showConsent ? (
+          <div className="betrayals-live-chat__privacy" aria-labelledby={consentTitle}>
+            <strong id={consentTitle}>{consent.title}</strong>
+            <p>{consent.disclosure}</p>
+            <a href={`${import.meta.env.BASE_URL}legal/privacy-policy.html`}>{consent.policy}</a>
+            <div className="betrayals-live-chat__toolbar">
+              <button
+                type="button"
+                className="betrayals-live-chat__send"
+                onClick={() => setBetrayalsLiveConsent(room, true)}
+              >
+                {consent.allow}
+              </button>
+              <button
+                type="button"
+                className="betrayals-live-chat__secondary"
+                onClick={() => {
+                  setShowConsent(false)
+                  setBetrayalsLiveConsent(room, false)
+                  onDraftChange('')
+                  fallback?.onOpen()
+                }}
+              >
+                {consent.decline}
+              </button>
+            </div>
+          </div>
+        ) : state === 'unasked' ? (
+          <>
+            <form
+              className="betrayals-live-chat__composer"
+              onSubmit={(event) => {
+                event.preventDefault()
+                if (draft.trim()) requestConsent()
+              }}
+            >
+              <label className="betrayals-live-chat__label" htmlFor={inputId}>
+                {ui.message}
+              </label>
+              <div className="betrayals-live-chat__compose-line">
+                <textarea
+                  id={inputId}
+                  rows={1}
+                  maxLength={liveMessageLimit}
+                  placeholder={publicDiscussion ? ui.atTable : ui.placeholder}
+                  value={draft}
+                  onChange={(event) => onDraftChange(event.currentTarget.value)}
+                  onKeyDown={(event) => {
+                    if (
+                      event.key === 'Enter' &&
+                      !event.shiftKey &&
+                      !event.nativeEvent.isComposing
+                    ) {
+                      event.preventDefault()
+                      if (draft.trim()) requestConsent()
+                    }
+                  }}
+                />
+                <button
+                  type="submit"
+                  className="betrayals-live-chat__send"
+                  disabled={!draft.trim()}
+                >
+                  {ui.send}
+                </button>
+              </div>
+            </form>
+            {canListen && (
+              <button
+                type="button"
+                className="betrayals-live-chat__secondary"
+                onClick={requestConsent}
+              >
+                {ui.hear}
+              </button>
+            )}
+          </>
+        ) : null}
+      </footer>
+    </section>
   )
 }
 
@@ -681,7 +813,13 @@ function LiveThread({
     if (table) setThinkingSpeaker(turn.speakers[0]?.id)
     setNotice(null)
     setConnectionError(undefined)
-    const result = await sendBetrayalsLiveTurn(turn, attempt.id, controller.signal, groundedReply)
+    const result = await sendBetrayalsLiveTurn(
+      turn,
+      attempt.id,
+      controller.signal,
+      groundedReply,
+      room
+    )
     if (controller.signal.aborted) return
     pendingRequest.current = null
     setPending(false)
@@ -879,8 +1017,8 @@ function LiveThread({
         {IS_BETRAYALS_LIVE_HOSTED && (
           <button
             type="button"
-            className="betrayals-live-chat__secondary"
-            onClick={() => setBetrayalsLiveConsent(room.seasonId, false)}
+            className="betrayals-live-chat__revoke"
+            onClick={() => setBetrayalsLiveConsent(room, false)}
           >
             {consentCopy[room.locale].revoke}
           </button>

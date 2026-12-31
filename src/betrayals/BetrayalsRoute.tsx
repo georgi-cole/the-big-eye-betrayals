@@ -35,7 +35,9 @@ export default function BetrayalsRoute() {
     <BetrayalsScreen
       key={profile?.id ?? 'no-profile'}
       profiles={{
-        player: profile ? { id: profile.id, name: profile.name, portrait } : undefined,
+        player: profile
+          ? { id: profile.id, name: profile.name, portrait, accountId: profile.playerAccountId }
+          : undefined,
         wallet: profile
           ? createBetrayalsWallet(store, profile.id, profile.eyeoleans ?? 0)
           : undefined,

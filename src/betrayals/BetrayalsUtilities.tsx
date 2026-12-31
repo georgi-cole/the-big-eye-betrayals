@@ -12,7 +12,7 @@ import type { BetrayalsWallet } from './profileWallet'
 import './betrayalsUtilities.css'
 
 export type BetrayalsProfileControls = {
-  player?: { id: string; name: string; portrait?: string }
+  player?: { id: string; name: string; portrait?: string; accountId?: string }
   wallet?: BetrayalsWallet
   openProfile: () => void
   openWalletProfile?: () => void

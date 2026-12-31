@@ -418,6 +418,9 @@ export default function BetrayalsScreen({
   playtestSetup?: BetrayalsPlaytestSetup
 }) {
   const player = profiles?.player
+  const consentProfileId = player
+    ? JSON.stringify([player.id, player.accountId ?? null])
+    : undefined
   const saveId = playtestRun?.id ?? (player ? 'profile-' + player.id : legacySave)
   const tutorialProgress = useBetrayalsTutorialProgress(saveId)
   const [run, setRun] = useState<Run | null>(() => restore(saveId) ?? playtestRun ?? null)
@@ -1757,6 +1760,7 @@ export default function BetrayalsScreen({
     return (
       room && {
         ...room,
+        consentProfileId,
         revision: run.revision,
         context:
           'You started this conversation with the following message to the player: ' +
@@ -1841,7 +1845,7 @@ export default function BetrayalsScreen({
     (conclaveChoice || conclaveVerdict) && !showSealedBallot && !sealedVerdict
       ? conclaveGuests(run, viewerId).map(presentGuest)
       : []
-  const conclaveLiveRoom =
+  const conclaveRoom =
     liveChatEnabled &&
     participating &&
     !cue &&
@@ -1854,6 +1858,7 @@ export default function BetrayalsScreen({
     conclaveLine
       ? buildBetrayalsLiveConclaveRoom(run, conclave, visibleConclaveGuests, language, castName)
       : undefined
+  const conclaveLiveRoom = conclaveRoom && { ...conclaveRoom, consentProfileId }
   const showConclaveDialog =
     !prize &&
     !qaOpen &&
@@ -1869,10 +1874,11 @@ export default function BetrayalsScreen({
   const discussionKey = run.id + ':' + run.day
   const discussionVisible =
     !prize && discussion && !cue && !qaOpen && closedDiscussion !== discussionKey
-  const tableLiveRoom =
+  const tableRoom =
     liveChatEnabled && participating && discussionVisible
       ? buildBetrayalsLiveTableRoom(run, language, t, castName)
       : undefined
+  const tableLiveRoom = tableRoom && { ...tableRoom, consentProfileId }
   const cinematicSource =
     shownCue &&
     !forestOverlay &&
@@ -3914,7 +3920,7 @@ export default function BetrayalsScreen({
                     return (
                       room && (
                         <BetrayalsLiveChat
-                          room={{ ...room, revision: run.revision }}
+                          room={{ ...room, consentProfileId, revision: run.revision }}
                           energy={socialResources.energy}
                           recharge={liveRecharge}
                           offerAction={(message) => {
@@ -3961,7 +3967,7 @@ export default function BetrayalsScreen({
                     if (!room) return
                     return (
                       <BetrayalsLiveChat
-                        room={room}
+                        room={{ ...room, consentProfileId }}
                         energy={socialResources.energy}
                         recharge={liveRecharge}
                         onReply={(id, _outcome, cost) => {

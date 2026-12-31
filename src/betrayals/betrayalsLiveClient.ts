@@ -2,7 +2,7 @@ import type { LiveVipPurchaseProof } from './commerce/purchaseService'
 import { liveBallotContext, type LiveBallotMemory } from './betrayalsLiveBallots'
 import type { LiveCastleFacts } from './betrayalsLiveFacts'
 import { isLiveClarification } from './betrayalsLiveQuestions'
-import { hasBetrayalsLiveConsent } from './betrayalsLiveConsent'
+import { hasBetrayalsLiveConsent, type LiveConsentScope } from './betrayalsLiveConsent'
 import { getBackendConfig } from '../services/backend/config'
 import { authenticatedBackend } from '../services/backend/supabaseTransport'
 import { canUseAdultServices } from '../safety/playerSafety'
@@ -26,6 +26,8 @@ export type LiveTableRead = { tone: LiveTableReaction | 'neutral'; targetId: str
 type BetrayalsLiveSpeaker = { id: string; name: string; context: string; aliases?: string[] }
 export type BetrayalsLiveRoom = {
   seasonId: string
+  /** Local profile identity; never serialized in the provider request. */
+  consentProfileId?: string
   day: number
   room: 'private' | 'table' | 'conclave' | 'alliance'
   scope: string
@@ -552,9 +554,13 @@ export async function sendBetrayalsLiveTurn(
   turn: ReturnType<typeof prepareBetrayalsLiveTurn>,
   requestId: string,
   signal: AbortSignal,
-  groundedReply?: BetrayalsLiveLine
+  groundedReply?: BetrayalsLiveLine,
+  consentScope: LiveConsentScope = turn
 ): Promise<LiveResult> {
-  if (IS_BETRAYALS_LIVE_HOSTED && !hasBetrayalsLiveConsent(turn.seasonId))
+  if (
+    IS_BETRAYALS_LIVE_HOSTED &&
+    (consentScope.seasonId !== turn.seasonId || !hasBetrayalsLiveConsent(consentScope))
+  )
     return { error: 'unavailable' }
   if (groundedReply && !IS_BETRAYALS_LIVE_HOSTED) return { lines: [groundedReply] }
   const request = new AbortController()
