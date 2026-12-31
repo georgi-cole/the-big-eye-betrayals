@@ -9,6 +9,13 @@ export const MAYOR_MAX_USES = 2
 export const INFLUENCE_ROLE_MAX_USES = 2
 export const MAYOR_LAST_DAY = 10
 export const COLUMBUS_GROUP_SIZE = 5
+export const BALANCED_COLUMBUS_GROUP_SIZE = 3
+export const ILLUSIONIST_GROUP_SIZE = 2
+export const BALANCED_CASTLE_ROLE_COUNT = 4
+
+export function columbusGroupSize(run: Pick<Run, 'ruleset'>): number {
+  return run.ruleset === 'balanced-v2' ? BALANCED_COLUMBUS_GROUP_SIZE : COLUMBUS_GROUP_SIZE
+}
 export const ROLE_IMPACT_MIN_CAST = 8
 export const SECRET_BETRAYER_CAST = 17
 export const CHANGE_OF_HEART_CAST = 13
@@ -128,10 +135,17 @@ export type CastleRolePreview = CastleRoleId | 'loyal' | 'betrayer'
 export type NightPower = 'good-witch' | 'illusionist'
 
 export type CastleRoleUse =
-  | { roleId: 'doctor'; day: number; targetId: string }
-  | { roleId: 'extrasense'; day: number; targetId: string; hasRole: boolean }
+  | { roleId: 'doctor'; day: number; targetId: string; saved?: true }
+  | {
+      roleId: 'extrasense'
+      day: number
+      targetId: string
+      hasRole: boolean
+      recentActivity?: boolean
+    }
   | { roleId: 'columbus'; day: number; guestIds: readonly string[]; hasBetrayer: boolean }
-  | { roleId: 'mayor' | 'cursed' | NightPower; day: number }
+  | { roleId: 'mayor' | 'cursed' | 'good-witch'; day: number }
+  | { roleId: 'illusionist'; day: number; guestIds?: readonly string[] }
   | { roleId: 'secret-betrayer' | 'alpha-betrayer' | 'bad-witch' | 'change-of-heart'; day: number }
   | { roleId: 'fatigued'; day: number; challenge: 'immunity' | 'safety' }
   | {
@@ -142,13 +156,13 @@ export type CastleRoleUse =
       publicLoyal?: true
       laterBetrayerExit?: 'hidden' | 'public'
     }
-  | { roleId: 'dark-angel'; day: number; targetId: string }
+  | { roleId: 'dark-angel'; day: number; targetId: string; ward?: true; saved?: true }
   | { roleId: 'politician'; day: number; voterId: string; targetId: string }
   | {
       roleId: 'diva'
       day: number
       targetId: string
-      fact: 'shield' | 'ballot' | 'quiet'
+      fact: 'shield' | 'no-shield' | 'ballot' | 'quiet'
       subjectId?: string
     }
   | {
@@ -158,11 +172,12 @@ export type CastleRoleUse =
       allegiance: Role
       revealedRole?: CastleRoleId
     }
-  | { roleId: 'kamikaze'; day: number; targetId: string; blocked: boolean }
+  | { roleId: 'kamikaze'; day: number; targetId: string; blocked: boolean; mark?: true }
 
 type CastleRoleChoice =
-  | { roleId: 'doctor' | 'extrasense'; targetId: string }
+  | { roleId: 'doctor' | 'extrasense' | 'dark-angel'; targetId: string }
   | { roleId: 'columbus'; guestIds: readonly string[] }
+  | { roleId: 'illusionist'; guestIds: readonly string[] }
   | { roleId: 'mayor' | NightPower }
 
 export type CastleRoleCard = {
@@ -170,7 +185,11 @@ export type CastleRoleCard = {
   guestId: string
   status: 'ready' | 'used' | 'retired'
   used?: CastleRoleUse
+  /** Retains the rules at the time the role was dealt for the role guide. */
+  balanced?: true
   extrasenseReadings?: readonly ExtrasenseReading[]
+  columbusReadings?: readonly ColumbusReading[]
+  previousUse?: CastleRoleUse
   passedDay?: number
   selfWardUsed?: true
   mayorUses?: number
@@ -179,6 +198,12 @@ export type CastleRoleCard = {
 }
 
 type ExtrasenseReading = Extract<CastleRoleUse, { roleId: 'extrasense' }>
+type ColumbusReading = Extract<CastleRoleUse, { roleId: 'columbus' }>
+
+export function columbusReadingsFor(card?: CastleRoleCard): readonly ColumbusReading[] {
+  if (card?.roleId !== 'columbus') return []
+  return card.columbusReadings ?? (card.used?.roleId === 'columbus' ? [card.used] : [])
+}
 
 export function extrasenseReadingsFor(card?: CastleRoleCard): readonly ExtrasenseReading[] {
   if (card?.roleId !== 'extrasense') return []
@@ -272,6 +297,82 @@ export function dealCastleRoles(
   })
 }
 
+const balancedProtection: readonly CastleRoleId[] = [
+  'doctor',
+  'good-witch',
+  'dark-angel',
+  'illusionist',
+]
+const balancedInvestigation: readonly CastleRoleId[] = [
+  'extrasense',
+  'columbus',
+  'diva',
+  'introvert',
+]
+const balancedInfluence: readonly CastleRoleId[] = [
+  'mayor',
+  'politician',
+  'last-will',
+  'kamikaze',
+  'alpha-betrayer',
+]
+const balancedRecurring: readonly CastleRoleId[] = ['doctor', 'extrasense', 'diva']
+const balancedDisruptions: readonly CastleRoleId[] = [
+  'bad-witch',
+  'good-witch',
+  'medium',
+  'illusionist',
+]
+
+export function compatibleBalancedCastleRoles(
+  roles: readonly CastleRoleId[],
+  playerRole?: CastleRoleId
+): boolean {
+  return (
+    roles.length === BALANCED_CASTLE_ROLE_COUNT &&
+    new Set(roles).size === roles.length &&
+    roles.filter((role) => CASTLE_ROLE_CATALOG[role].faction === 'betrayer').length <= 1 &&
+    incompatible.every(([left, right]) => !roles.includes(left) || !roles.includes(right)) &&
+    roles.filter((role) => balancedDisruptions.includes(role)).length <= 1 &&
+    roles.some((role) => balancedProtection.includes(role)) &&
+    roles.some((role) => balancedInvestigation.includes(role)) &&
+    roles.some((role) => balancedInfluence.includes(role)) &&
+    roles.some((role) => role !== playerRole && balancedRecurring.includes(role)) &&
+    (!playerRole || roles.includes(playerRole))
+  )
+}
+
+const balancedLineups = CASTLE_ROLE_PLAYTEST.flatMap((first, index) =>
+  CASTLE_ROLE_PLAYTEST.slice(index + 1).flatMap((second, offset) =>
+    CASTLE_ROLE_PLAYTEST.slice(index + offset + 2).flatMap((third, last) =>
+      CASTLE_ROLE_PLAYTEST.slice(index + offset + last + 3)
+        .map((fourth): CastleRoleId[] => [first, second, third, fourth])
+        .filter((roles) => compatibleBalancedCastleRoles(roles))
+    )
+  )
+)
+
+export function dealBalancedCastleRoles(
+  random: () => number,
+  guestIds: readonly string[],
+  betrayers: readonly string[],
+  player: { guestId: string; roleId?: CastleRoleId }
+): CastleRoleCard[] {
+  const availableLineups = balancedLineups.filter((roles) =>
+    compatibleBalancedCastleRoles(roles, player.roleId)
+  )
+  const roles = seededPick(random, availableLineups)
+  const available = guestIds.filter((id) => id !== player.guestId)
+  return roles.map((roleId) => {
+    const faction = CASTLE_ROLE_CATALOG[roleId].faction
+    const eligible = available.filter((id) => betrayers.includes(id) === (faction === 'betrayer'))
+    const guestId = roleId === player.roleId ? player.guestId : seededPick(random, eligible)
+    const index = available.indexOf(guestId)
+    if (index >= 0) available.splice(index, 1)
+    return { roleId, guestId, status: 'ready', balanced: true }
+  })
+}
+
 export function castleRoleFor(run: Run, actorId: string | null): CastleRoleCard | undefined {
   return run.private.castleRoles?.find(({ guestId }) => guestId === actorId)
 }
@@ -305,6 +406,7 @@ function hasRoleUseAvailable(card: CastleRoleCard, day: number): boolean {
   if (card.roleId === 'mayor') return day <= MAYOR_LAST_DAY && mayorUsesRemaining(card) > 0
   if (card.roleId === 'alpha-betrayer' || card.roleId === 'politician')
     return influenceUsesRemaining(card) > 0
+  if (card.roleId === 'columbus' && card.balanced) return columbusReadingsFor(card).length < 2
   return (
     card.status === 'ready' ||
     card.roleId === 'doctor' ||
@@ -316,7 +418,10 @@ function hasRoleUseAvailable(card: CastleRoleCard, day: number): boolean {
 
 export function activeDoctorWard(run: Run, targetId: string) {
   return run.private.castleRoles?.some(
-    ({ used }) => used?.roleId === 'doctor' && used.day === run.day && used.targetId === targetId
+    ({ used }) =>
+      (used?.roleId === 'doctor' || (used?.roleId === 'dark-angel' && used.ward)) &&
+      used.day === run.day &&
+      used.targetId === targetId
   )
 }
 
@@ -362,8 +467,47 @@ export function recordCastleRoleUse(run: Run, card: CastleRoleCard, used: Castle
     ...card,
     status: 'used',
     used,
+    ...(used.roleId === 'politician' && { previousUse: card.used }),
     ...(influence && { influenceUses: INFLUENCE_ROLE_MAX_USES - influenceUsesRemaining(card) + 1 }),
   })
+}
+
+/** The spell cancels the table, so neither the human nor an AI spends an unused ballot power. */
+export function refundCanceledTablePowers(run: Run): Run {
+  let next = run
+  for (const card of run.private.castleRoles ?? []) {
+    if (card.used?.day !== run.day || (card.roleId !== 'mayor' && card.roleId !== 'politician'))
+      continue
+    const remaining =
+      card.roleId === 'mayor'
+        ? MAYOR_MAX_USES - mayorUsesRemaining(card) - 1
+        : INFLUENCE_ROLE_MAX_USES - influenceUsesRemaining(card) - 1
+    // Older saves lack the earlier-use receipt; preserve a usable record on the preceding day.
+    const prior =
+      remaining > 0
+        ? (card.previousUse ?? { ...card.used, day: Math.max(1, run.day - 1) })
+        : undefined
+    next = replaceCastleRole(next, {
+      ...card,
+      used: prior,
+      status: prior ? 'used' : 'ready',
+      previousUse: undefined,
+      ...(card.roleId === 'mayor'
+        ? { mayorUses: remaining || undefined }
+        : { influenceUses: remaining || undefined }),
+    })
+  }
+  return next
+}
+
+export function doctorWardAllowed(run: Run, card: CastleRoleCard, targetId: string): boolean {
+  if (targetId === card.guestId && doctorSelfWardUsed(card)) return false
+  return (
+    run.ruleset !== 'balanced-v2' ||
+    card.used?.roleId !== 'doctor' ||
+    card.used.day !== run.day - 1 ||
+    card.used.targetId !== targetId
+  )
 }
 
 export function introvertDay(run: Run, id: string): boolean {
@@ -409,6 +553,7 @@ function canChooseCastleRole(run: Run, card: CastleRoleCard): boolean {
   return (
     (card.roleId === 'extrasense' ||
       card.roleId === 'doctor' ||
+      (card.roleId === 'dark-angel' && run.ruleset === 'balanced-v2') ||
       card.roleId === 'good-witch' ||
       card.roleId === 'illusionist' ||
       card.roleId === 'columbus') &&
@@ -429,17 +574,28 @@ export function spendCastleRole(run: Run, actorId: string, choice: CastleRoleCho
     const { roleId, targetId } = choice
     if (!run.seats.some(({ id, exit }) => id === targetId && !exit)) return run
     if (roleId === 'extrasense' && actorId === targetId) return run
-    if (roleId === 'doctor' && actorId === targetId && doctorSelfWardUsed(card)) return run
+    if (roleId === 'doctor' && !doctorWardAllowed(run, card, targetId)) return run
     const targetCard = castleRoleFor(run, targetId)
     used =
       roleId === 'doctor'
         ? { roleId, day, targetId }
-        : { roleId, day, targetId, hasRole: Boolean(targetCard && targetCard.status !== 'retired') }
-  } else if (choice.roleId === 'columbus') {
+        : roleId === 'dark-angel'
+          ? { roleId, day, targetId, ward: true }
+          : {
+              roleId,
+              day,
+              targetId,
+              hasRole: Boolean(targetCard && targetCard.status !== 'retired'),
+              ...(run.ruleset === 'balanced-v2' && {
+                recentActivity: Boolean(targetCard?.used && targetCard.used.day >= day - 1),
+              }),
+            }
+  } else if ('guestIds' in choice && choice.roleId === 'columbus') {
     const { guestIds } = choice
+    const size = columbusGroupSize(run)
     if (
-      guestIds.length !== COLUMBUS_GROUP_SIZE ||
-      new Set(guestIds).size !== COLUMBUS_GROUP_SIZE ||
+      guestIds.length !== size ||
+      new Set(guestIds).size !== size ||
       guestIds.some(
         (id) => id === actorId || !run.seats.some((seat) => seat.id === id && !seat.exit)
       )
@@ -451,6 +607,14 @@ export function spendCastleRole(run: Run, actorId: string, choice: CastleRoleCho
       guestIds: [...guestIds],
       hasBetrayer: guestIds.some((id) => run.private.betrayers.includes(id)),
     }
+  } else if ('guestIds' in choice && choice.roleId === 'illusionist') {
+    if (
+      choice.guestIds.length !== ILLUSIONIST_GROUP_SIZE ||
+      new Set(choice.guestIds).size !== ILLUSIONIST_GROUP_SIZE ||
+      choice.guestIds.some((id) => !run.seats.some((seat) => seat.id === id && !seat.exit))
+    )
+      return run
+    used = { roleId: 'illusionist', day, guestIds: [...choice.guestIds] }
   } else used = { roleId: choice.roleId, day }
 
   const spent = replaceCastleRole(
@@ -462,8 +626,11 @@ export function spendCastleRole(run: Run, actorId: string, choice: CastleRoleCho
       ...(used.roleId === 'extrasense'
         ? { extrasenseReadings: [used, ...extrasenseReadingsFor(card)] }
         : {}),
+      ...(used.roleId === 'columbus' && card.balanced
+        ? { columbusReadings: [used, ...columbusReadingsFor(card)] }
+        : {}),
       ...(used.roleId === 'mayor'
-        ? { mayorUses: MAYOR_MAX_USES - mayorUsesRemaining(card) + 1 }
+        ? { mayorUses: MAYOR_MAX_USES - mayorUsesRemaining(card) + 1, previousUse: card.used }
         : {}),
       ...(used.roleId === 'doctor' && (used.targetId === actorId || doctorSelfWardUsed(card))
         ? { selfWardUsed: true }

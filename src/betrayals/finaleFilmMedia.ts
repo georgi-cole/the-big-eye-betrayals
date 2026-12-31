@@ -82,7 +82,20 @@ export function forestOutcome(
     walletPayouts: Object.fromEntries(
       Object.keys(payouts).map((id) => [id, seasonVictoryAmount(run, id)])
     ),
-    winners: cast.filter(({ id }) => Object.hasOwn(payouts, id)),
+    winners: [
+      ...cast.filter(({ id }) => Object.hasOwn(payouts, id)),
+      ...(run.ruleset === 'balanced-v2' && run.loyalSweep
+        ? run.seats
+            .filter(
+              ({ id }) => Object.hasOwn(payouts, id) && !cast.some((guest) => guest.id === id)
+            )
+            .map((seat) => ({
+              ...seat,
+              human: seat.id === run.humanId,
+              portrait: seat.portrait ?? (seat.id === run.humanId ? playerPortrait : undefined),
+            }))
+        : []),
+    ],
     traitors: [...new Set(run.private.betrayers)].flatMap((id) => {
       const seat = run.seats.find((guest) => guest.id === id)
       if (!seat) return []
@@ -126,7 +139,13 @@ export function finaleFilmRequest(
   if (!cast.length || cast.length > FINALE_CAST_SIZE) return null
   const cue = run.presentation?.[0]
   const request = { id: run.id, cast }
-  if (!cue && run.phase === 'end-vote' && decisionOpen) return { ...request, kind: 'decision' }
+  if (
+    !cue &&
+    run.phase === 'end-vote' &&
+    decisionOpen &&
+    !(run.ruleset === 'balanced-v2' && run.loyalSweep)
+  )
+    return { ...request, kind: 'decision' }
   if (cue === 'fire-verdict' && run.fireVotes?.length) return { ...request, kind: 'votes' }
   if (cue === 'round-table' && run.phase === 'final-banishment')
     return { ...request, kind: 'table' }

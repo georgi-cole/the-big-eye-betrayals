@@ -1,3 +1,4 @@
+import { describeCastleRoleIntel } from './roleAi'
 import { useEffect, useRef, useState } from 'react'
 import type { Player } from '../types'
 import type { BetrayalsTutorialLesson } from './betrayalsTutorialLessons'
@@ -511,6 +512,8 @@ function exchangeText(
         role: t(CASTLE_ROLE_CATALOG[claim].title),
       })
     }
+    case 'castle-role-intel':
+      return entry.roleIntel ? describeCastleRoleIntel(entry.roleIntel, person, label, t) : ''
     case 'share-extrasense-reading':
     case 'answer-extrasense-question':
       if (entry.roleReadingNight)
@@ -1007,14 +1010,16 @@ function CastleWire({
               const allianceAction =
                 entry.allianceChange && allianceActionCards[entry.allianceChange]
               const roleAction =
-                entry.kind === 'castle-role-strategy' && entry.roleStrategyId
-                  ? roleStrategyTitle(entry.roleStrategyId)
-                  : entry.kind === 'request-doctor-ward'
-                    ? 'Ask for protection'
-                    : entry.kind === 'share-extrasense-reading' ||
-                        entry.kind === 'answer-extrasense-question'
-                      ? 'Extrasense readings'
-                      : undefined
+                entry.kind === 'castle-role-intel'
+                  ? 'Castle Role'
+                  : entry.kind === 'castle-role-strategy' && entry.roleStrategyId
+                    ? roleStrategyTitle(entry.roleStrategyId)
+                    : entry.kind === 'request-doctor-ward'
+                      ? 'Ask for protection'
+                      : entry.kind === 'share-extrasense-reading' ||
+                          entry.kind === 'answer-extrasense-question'
+                        ? 'Extrasense readings'
+                        : undefined
               const group =
                 !showHistory && entry.kind === 'group-chat' && entry.actorId === actorId
                   ? notes

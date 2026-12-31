@@ -60,6 +60,7 @@ function CountFeed({
   reducedMotion,
   onComplete,
   recap,
+  anonymousDouble = false,
 }: {
   count: TableCount
   actionsTarget?: HTMLElement | null
@@ -67,6 +68,7 @@ function CountFeed({
   reducedMotion?: boolean
   onComplete?: () => void
   recap?: string
+  anonymousDouble?: boolean
 }) {
   const { t, castName } = useBetrayalsLanguage()
   const { ballots, round, tiedIds } = count
@@ -77,7 +79,11 @@ function CountFeed({
   const complete = Boolean(recap || reducedMotion) || shot > shots || !shots
   const visible = complete ? ballots.length : Math.min(shot * perShot, ballots.length)
   const notified = useRef(false)
-  const revealed = ballots.slice(0, visible)
+  const extraVote = anonymousDouble && ballots.some(({ weight }) => weight === 2)
+  const openBallots = extraVote
+    ? ballots.map(({ voterId, targetId }) => ({ voterId, targetId }))
+    : ballots
+  const revealed = (complete ? ballots : openBallots).slice(0, visible)
   const { rows: leaders, hiddenTie } = tableLeaderboard(revealed, visibleLeaders)
   const totals = reviewOpen ? tableLeaderboard(ballots, Infinity).rows : []
 
@@ -85,7 +91,7 @@ function CountFeed({
     seats.map((seat) => [seat.id, { ...seat, name: castName(seat.id, seat.name) }])
   )
   const featured = Array.from({ length: shots }, (_, index) =>
-    featuredBallot(ballots, index * perShot, Math.min((index + 1) * perShot, ballots.length))
+    featuredBallot(openBallots, index * perShot, Math.min((index + 1) * perShot, ballots.length))
   )
   const ballot = featured[shot - 1]
   const featuredIds = featured.map(({ voterId }) => voterId)
@@ -169,6 +175,11 @@ function CountFeed({
               </p>
             )}
           </div>
+          {complete && extraVote && (
+            <p className="round-table-feed__extra-vote" role="status">
+              {t('An additional vote was counted.')}
+            </p>
+          )}
           <p className="round-table-feed__sr-only" role="status">
             {complete &&
               (tiedIds.length
@@ -208,6 +219,11 @@ function CountFeed({
                 </header>
                 <div className="round-table-ballot__ledger" tabIndex={0}>
                   {recap && <p className="round-table-ballot__recap">{recap}</p>}
+                  {extraVote && (
+                    <p className="round-table-ballot__recap">
+                      {t('An additional vote was counted.')}
+                    </p>
+                  )}
                   <ul className="round-table-ballot__ranking" aria-label={t('All vote totals')}>
                     {totals.map(({ id, votes }) => (
                       <li key={id}>
@@ -234,14 +250,18 @@ function CountFeed({
                           seat={cast.get(targetId)}
                           name={cast.get(targetId)?.name ?? t('Contestant')}
                         >
-                          {weight === 2 && <small aria-label={t('double vote')}> x2</small>}
+                          {!anonymousDouble && weight === 2 && (
+                            <small aria-label={t('double vote')}> x2</small>
+                          )}
                         </BallotGuest>
                       </li>
                     ))}
                   </ol>
                 </div>
                 <strong className="round-table-ballot__vote-count">
-                  {t('{count} votes cast', { count: ballots.length })}
+                  {t('{count} votes cast', {
+                    count: ballots.reduce((sum, { weight }) => sum + (weight ?? 1), 0),
+                  })}
                 </strong>
               </div>
             ) : (
@@ -266,7 +286,9 @@ function CountFeed({
                       <p>
                         <BallotGuest seat={voter} name={voter.name} /> {t('voted for')}{' '}
                         <BallotGuest seat={nominee} name={nominee.name}>
-                          {ballot?.weight === 2 && <small aria-label={t('double vote')}> x2</small>}
+                          {!anonymousDouble && ballot?.weight === 2 && (
+                            <small aria-label={t('double vote')}> x2</small>
+                          )}
                         </BallotGuest>
                       </p>
                     </div>
@@ -317,16 +339,70 @@ export function RoundTableFeed(props: RoundTableFeedProps) {
       ? t('A draw decided the banishment.')
       : t('{count} votes decided the banishment.', { count })
     if (!revealedBallots?.length) return null
+    const first = run.lastTable.firstBallots ?? revealedBallots
+    const knownAftermath: string[] = []
+    if (run.ruleset === 'balanced-v2') {
+      const defendedBy = [
+        ...new Set(
+          run.lastTable.defenses
+            ?.filter(({ targetId }) => targetId === run.humanId)
+            .map(({ speakerId }) => speakerId) ?? []
+        ),
+      ]
+      const guestName = (id: string) => run.seats.find((seat) => seat.id === id)?.name ?? t('Guest')
+      if (defendedBy.length === 1)
+        knownAftermath.push(
+          t('{name} defended you at the table.', { name: guestName(defendedBy[0]) })
+        )
+      else if (defendedBy.length > 1)
+        knownAftermath.push(
+          t('{count} guests defended you at the table.', { count: defendedBy.length })
+        )
+      const brokenPacts = new Set(
+        run.social.flatMap(({ kind, day, actorId, recipientId, pledgeResult }) => {
+          if (kind !== 'vote-plan' || day !== run.day || !pledgeResult || pledgeResult === 'void')
+            return []
+          if (actorId === run.humanId && !pledgeResult.recipient) return [recipientId]
+          if (recipientId === run.humanId && !pledgeResult.actor) return [actorId]
+          return []
+        })
+      )
+      if (brokenPacts.size === 1)
+        knownAftermath.push(
+          t('{name} did not keep your vote agreement.', { name: guestName([...brokenPacts][0]) })
+        )
+      else if (brokenPacts.size > 1)
+        knownAftermath.push(
+          t('{count} guests did not keep your vote agreements.', { count: brokenPacts.size })
+        )
+      const claim = run.lastTable.campaigns
+        ?.filter(({ speakerId, investigation }) => speakerId === run.humanId && !investigation)
+        .at(-1)
+      if (claim) {
+        const matching = first.filter(
+          ({ voterId, targetId }) => voterId !== run.humanId && targetId === claim.targetId
+        ).length
+        if (matching > 0)
+          knownAftermath.push(
+            t('Other guests cast {count} first-round ballots for {name} after your case.', {
+              name: guestName(claim.targetId),
+              count: matching,
+            })
+          )
+      }
+    }
     return (
       <CountFeed
         key={`${run.id}:${run.day}:cocktail`}
         count={{ round: 1, ballots: revealedBallots, tiedIds: [] }}
         seats={run.seats}
         actionsTarget={actionsTarget}
+        anonymousDouble={run.ruleset === 'balanced-v2'}
         recap={[
           t('{name} was banished.', { name: guest?.name ?? t('A guest') }),
           role && t('They were a {role}.', { role: t(role === 'betrayer' ? 'Betrayer' : 'Loyal') }),
           result,
+          ...knownAftermath,
         ]
           .filter(Boolean)
           .join(' ')}
@@ -341,6 +417,7 @@ export function RoundTableFeed(props: RoundTableFeedProps) {
         actionsTarget={actionsTarget}
         seats={run.seats}
         reducedMotion={immediate}
+        anonymousDouble={run.ruleset === 'balanced-v2'}
         onComplete={onCountComplete}
       />
     )

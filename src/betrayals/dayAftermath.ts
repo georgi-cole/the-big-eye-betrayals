@@ -9,7 +9,7 @@ import { settleDayWitnesses } from './investigation.ts'
 import { prepareVotePlans, settleUnansweredVoteOffers } from './votePlans.ts'
 import { openAfternoonInvestigation } from './castleIncidents.ts'
 import { closeCastleMoment, openCastleMoment } from './castleLife.ts'
-import { preparePolitician } from './castleRoleEvents.ts'
+import { prepareDayCastleRoles, preparePolitician } from './castleRoleEvents.ts'
 import { pendingPaidNightShieldPurchase } from './economy.ts'
 
 export function openShieldDeals(run: Run): Run {
@@ -77,12 +77,13 @@ export function advanceDayAftermath(run: Run, token: CommandToken): Run {
       resolveSafetyPledge(finishShieldConversations(closeCastleMoment(settleOptionalContacts(run))))
     )
     const standings = next.private.safetyStandings
+    const advised = prepareDayCastleRoles(next)
     return preparePolitician({
-      ...next,
+      ...advised,
       revision: run.revision + 1,
       phase: 'round-table',
       private: {
-        ...next.private,
+        ...advised.private,
         safetyStandings: standings && { ...standings, dealsClosed: true },
       },
     })

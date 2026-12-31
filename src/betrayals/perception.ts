@@ -72,6 +72,11 @@ export function relationship(entries: readonly SocialEntry[], observerId: string
       if (outcome === 'strained') liveConnection -= checkInTrust[0]
     }
     if (entry.kind === 'group-chat') connection += 0.08
+    if (entry.kind === 'castle-role-intel' && observerId === entry.recipientId)
+      connection +=
+        entry.roleIntel?.kind === 'ward-saved' && entry.roleIntel.targetId === observerId
+          ? 0.19
+          : 0.045
     if (entry.kind === 'table-pressure' && entry.tablePressure === 'defense') {
       connection += entry.recipientId === observerId ? 0.12 : 0.045
       if (entry.recipientId === observerId) reliability = clamp(reliability + 0.035, -0.36, 0.24)

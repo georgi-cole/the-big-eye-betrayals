@@ -1,8 +1,8 @@
 import {
   CASTLE_ROLE_CATALOG,
-  COLUMBUS_GROUP_SIZE,
+  columbusGroupSize,
   castleRoleFor,
-  doctorSelfWardUsed,
+  doctorWardAllowed,
   eligibleCastleRole,
   introvertDay,
 } from './castleRoles.ts'
@@ -149,9 +149,7 @@ const strategies: Record<RoleStrategyId, StrategySpec> = {
       nightAvailable(context)
         ? targetOptions(
             context,
-            context.livingIds.filter(
-              (id) => id !== context.run.humanId || !doctorSelfWardUsed(context.card)
-            )
+            context.livingIds.filter((id) => doctorWardAllowed(context.run, context.card, id))
           )
         : undefined,
     request: {
@@ -277,7 +275,7 @@ const strategies: Record<RoleStrategyId, StrategySpec> = {
     role: 'illusionist',
     title: 'Discuss redirecting the letter',
     description:
-      'Consider your one redirect. The castle chooses a different recipient, so it only helps the original target.',
+      'Consider your one redirect. A different guest will receive the letter, but protection still counts.',
     options: (context) => (nightAvailable(context) ? {} : undefined),
     request: {
       promise: true,
@@ -290,8 +288,7 @@ const strategies: Record<RoleStrategyId, StrategySpec> = {
   'kamikaze-pick': {
     role: 'kamikaze',
     title: 'Discuss a last target',
-    description:
-      'Compare cases before deciding who to take down if you leave. Protections may stop it.',
+    description: 'Compare cases before deciding whom to target if you leave.',
     targetPrompt: 'Who would be worth the risk?',
     options: (context) =>
       available(context)
@@ -311,10 +308,10 @@ const strategies: Record<RoleStrategyId, StrategySpec> = {
     role: 'columbus',
     title: 'Discuss who belongs in the survey',
     description:
-      'Talk over one guest to include in tonight’s five-person survey. The reading only says if the group contains a Betrayer.',
+      'Talk over one guest to include in your next survey. The reading only says if the group contains a Betrayer.',
     targetPrompt: 'Who should be in the group?',
     options: (context) =>
-      nightAvailable(context) && context.livingIds.length > COLUMBUS_GROUP_SIZE
+      nightAvailable(context) && context.livingIds.length > columbusGroupSize(context.run)
         ? targetOptions(
             context,
             context.livingIds.filter((id) => id !== context.run.humanId)
@@ -383,8 +380,7 @@ const strategies: Record<RoleStrategyId, StrategySpec> = {
   'dark-angel-ward': {
     role: 'dark-angel',
     title: 'Discuss backup protection',
-    description:
-      'Talk through other ways to stay safe tonight. Your private ward only covers one Betrayer and cannot be reassigned.',
+    description: 'Talk through your one-time ward and other ways to stay safe tonight.',
     options: (context) => (nightAvailable(context) ? {} : undefined),
   },
 }

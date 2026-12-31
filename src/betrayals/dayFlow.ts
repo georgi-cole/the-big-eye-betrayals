@@ -3,6 +3,7 @@ import { mulberry32 } from '../store/rng.ts'
 import { openInvestigationDay } from './castleIncidents.ts'
 import { openCastleMoment } from './castleLife.ts'
 import type { DayFlow } from './dayFlowState.ts'
+import { fireRulesFor } from './fireRules.ts'
 import {
   addIntelReport,
   firsthandAt,
@@ -324,6 +325,21 @@ export function finaleMemory(run: Run, id: string) {
   return { kept, broke: commitments.length - kept, againstYou }
 }
 
+export function canRecordFinalePosition(run: Run): boolean {
+  const phase =
+    run.phase === 'final-banishment' ||
+    (run.ruleset === 'balanced-v2' && run.phase === 'end-vote' && fireRulesFor(run) === 'standard')
+  return (
+    phase &&
+    Boolean(run.dayFlow) &&
+    !run.dayFlow?.finale &&
+    !run.pendingChallengePrize &&
+    !run.tableCount &&
+    !run.runoffIds &&
+    !run.presentation?.length &&
+    isActiveGuest(run, run.humanId)
+  )
+}
 export function recordFinalePosition(
   run: Run,
   token: CommandToken,
@@ -332,13 +348,8 @@ export function recordFinalePosition(
 ): Run {
   if (
     !isCurrentCommand(run, token) ||
-    run.phase !== 'final-banishment' ||
+    !canRecordFinalePosition(run) ||
     !run.dayFlow ||
-    run.dayFlow.finale ||
-    run.tableCount ||
-    run.runoffIds ||
-    run.presentation?.length ||
-    !isActiveGuest(run, run.humanId) ||
     !eligibleBanishmentTargets(run, run.humanId).includes(guestId)
   )
     return run

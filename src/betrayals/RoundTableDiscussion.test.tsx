@@ -155,6 +155,43 @@ describe('Round Table premium interactions', () => {
     expect(livePosts).toHaveBeenCalledOnce()
   })
 
+  it('opens the read-only transcript without changing the engine or delaying voting', () => {
+    let run: Run = {
+      ...discussionRun(),
+      witnessLead: undefined,
+      investigation: undefined,
+      ruleset: 'balanced-v2',
+    }
+    for (let seed = 1; seed < 100; seed++) {
+      run = { ...run, publicSeed: seed }
+      if (moreTableGuests(run)) break
+    }
+    const listen = vi.fn()
+    const onSway = vi.fn()
+    render(
+      <RoundTableDiscussion
+        run={run}
+        open
+        art="/table.webp"
+        reducedMotion
+        onBack={vi.fn()}
+        onListen={listen}
+        onSway={onSway}
+      />
+    )
+    const chat = screen.getByRole('log', { name: 'Round Table conversation' })
+    const before = within(chat).getAllByRole('article').length
+    fireEvent.click(screen.getByRole('button', { name: 'Full transcript' }))
+    expect(within(chat).getAllByRole('article').length).toBeGreaterThan(before)
+    expect(screen.getByRole('button', { name: 'Main discussion' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Voting' })).toBeEnabled()
+    expect(listen).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Main discussion' }))
+    expect(within(chat).getAllByRole('article')).toHaveLength(before)
+    fireEvent.click(screen.getByRole('button', { name: 'Voting' }))
+    expect(onSway).toHaveBeenCalledWith(null)
+  })
+
   it('keeps the five-minute deadline when you step out and opens the ballot without casting a vote', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-07-07T12:00:00Z'))

@@ -11,6 +11,7 @@ type PublicTally = {
   blind: boolean
   ballots?: readonly Ballot[]
   tally?: Readonly<Record<string, number>>
+  anonymousBonus?: boolean
 }
 
 export type LiveBallotMemory = {
@@ -20,10 +21,30 @@ export type LiveBallotMemory = {
 }
 
 export function buildLiveBallotMemory(run: Run, castName: (id: string, name: string) => string) {
+  const anonymousMayor = run.ruleset === 'balanced-v2'
+  function publicBallots(ballots: readonly Ballot[] | undefined) {
+    return anonymousMayor
+      ? ballots?.map(({ voterId, targetId }) => ({ voterId, targetId }))
+      : ballots
+  }
+  function publicTally(ballots: readonly Ballot[]) {
+    const tally: Record<string, number> = {}
+    for (const { targetId, weight } of ballots)
+      tally[targetId] = (tally[targetId] ?? 0) + (weight ?? 1)
+    return tally
+  }
   const tables = new Map<number, PublicTally>(
     (run.investigation?.votes ?? []).map(({ day, ballots }) => [
       day,
-      { day, blind: false, ballots },
+      {
+        day,
+        blind: false,
+        ballots: publicBallots(ballots),
+        ...(anonymousMayor && {
+          tally: publicTally(ballots),
+          anonymousBonus: ballots.some(({ weight }) => weight === 2),
+        }),
+      },
     ])
   )
   const receipt = run.lastTable
@@ -35,8 +56,13 @@ export function buildLiveBallotMemory(run: Run, castName: (id: string, name: str
       tables.set(day, {
         day,
         blind: false,
-        ballots: receipt.revealedBallots ?? tables.get(day)?.ballots,
+        ballots: publicBallots(receipt.revealedBallots) ?? tables.get(day)?.ballots,
         tally: receipt.tally,
+        ...(anonymousMayor && {
+          anonymousBonus:
+            receipt.revealedBallots?.some(({ weight }) => weight === 2) ??
+            tables.get(day)?.anonymousBonus,
+        }),
       })
     }
   }
@@ -151,6 +177,8 @@ export function liveBallotContext(room: BetrayalsLiveRoom, history: LiveHistory,
     `Official Round Table ballot for Day ${table.day}.`,
     record && `Target <- recorded voters: ${record}.`,
     tally && `Totals: ${tally}.`,
+    table.anonymousBonus &&
+      'The extra vote is anonymous. Never identify its owner from these records.',
   ]
     .filter(Boolean)
     .join(' ')
@@ -161,6 +189,7 @@ const ballotReplyCopy = {
     secret: 'That was a secret ballot. The names stayed private.',
     unavailable: "I don't have a public record with those vote details.",
     clarify: 'Whose votes do you want me to check?',
+    anonymous: 'The extra vote was anonymous.',
     player: 'you',
     speaker: 'me',
     count: (day: number, name: string, count: number) =>
@@ -170,6 +199,7 @@ const ballotReplyCopy = {
     speakerVote: (day: number, name: string) => `On Day ${day}, I voted for ${name}.`,
   },
   bg: {
+    anonymous: 'Допълнителният глас беше анонимен.',
     secret: 'Това гласуване беше тайно. Имената останаха скрити.',
     unavailable: 'Мога да се опра само на обявените гласове. За това гласуване нямам запис.',
     clarify: 'За кого да проверя гласовете?',
@@ -182,6 +212,7 @@ const ballotReplyCopy = {
     speakerVote: (day: number, name: string) => `На ден ${day} гласувах за ${name}.`,
   },
   fr: {
+    anonymous: 'La voix supplémentaire était anonyme.',
     secret: 'Le scrutin était secret. Les noms sont restés confidentiels.',
     unavailable: 'Je me fie aux votes révélés. Je n’ai pas le relevé de ce scrutin.',
     clarify: 'Pour qui dois-je vérifier les votes ?',
@@ -269,7 +300,12 @@ export function answerLiveBallotQuestion(
   const ballots = table.ballots?.filter(({ targetId }) => targetId === target.id) ?? []
   const ballotCount = ballots.reduce((sum, { weight }) => sum + (weight ?? 1), 0)
   const count = table.tally?.[target.id] ?? ballotCount
-  if ((!table.ballots && !table.tally) || (asksForVoters && count !== ballotCount))
+  if (
+    (!table.ballots && !table.tally) ||
+    (asksForVoters &&
+      (!table.ballots ||
+        (count !== ballotCount && !(table.anonymousBonus && count === ballotCount + 1))))
+  )
     return copy.unavailable
   if (!asksForVoters || !count) return copy.count(table.day, target.name, count)
 
@@ -282,5 +318,9 @@ export function answerLiveBallotQuestion(
       return name ? [name] : []
     })
   )
-  return copy.voters(table.day, target.name, voters)
+  if (!voters) return copy.unavailable
+  return (
+    copy.voters(table.day, target.name, voters) +
+    (table.anonymousBonus && count > ballotCount ? ' ' + copy.anonymous : '')
+  )
 }

@@ -21,9 +21,14 @@ export function tableObservation(
   const targetVote = ballots.find(({ voterId }) => voterId === targetId)
   if (targetVote?.targetId === speakerId) return { kind: 'vote-against-me' }
 
+  // An accusation can be compared with the free first ballot. A runoff
+  // restricts candidates and cannot be evidence of a changed opinion.
+  const freelyChosen = (table.firstBallots ?? table.revealedBallots ?? []).find(
+    ({ voterId }) => voterId === targetId
+  )
   const before = table.campaigns?.filter((claim) => claim.speakerId === targetId).at(-1)
-  if (before && targetVote && before.targetId !== targetVote.targetId)
-    return { kind: 'changed-case', topicId: before.targetId, voteId: targetVote.targetId }
+  if (before && freelyChosen && before.targetId !== freelyChosen.targetId)
+    return { kind: 'changed-case', topicId: before.targetId, voteId: freelyChosen.targetId }
 
   const dawn = run.lastDawn?.day === run.day ? run.lastDawn.eliminatedId : null
   if (dawn && ballots.some((vote) => vote.voterId === dawn && vote.targetId === targetId))
@@ -37,12 +42,18 @@ export function tableObservation(
     return { kind: 'my-vote' }
 
   const tableDay = run.seats.find(({ id }) => id === table.banishedId)?.exit?.day ?? run.day - 1
-  const earlier = run.investigation?.votes
+  const earlierRecord = run.investigation?.votes
     .filter(({ day }) => day < tableDay)
     .sort((left, right) => right.day - left.day)[0]
-    ?.ballots.find(({ voterId }) => voterId === targetId)
-  if (targetVote && earlier && targetVote.targetId !== earlier.targetId)
-    return { kind: 'voting-pattern', voteId: targetVote.targetId, earlierVoteId: earlier.targetId }
+  const earlier = (earlierRecord?.firstBallots ?? earlierRecord?.ballots)?.find(
+    ({ voterId }) => voterId === targetId
+  )
+  if (freelyChosen && earlier && freelyChosen.targetId !== earlier.targetId)
+    return {
+      kind: 'voting-pattern',
+      voteId: freelyChosen.targetId,
+      earlierVoteId: earlier.targetId,
+    }
 
   const defense = table.defenses?.find(({ speakerId: defender }) => defender === targetId)
   if (defense) return { kind: 'stood-up-for', guestId: defense.targetId }

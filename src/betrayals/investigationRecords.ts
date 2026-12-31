@@ -146,7 +146,7 @@ export type Investigation = {
   shares: SharedReport[]
   notes: Record<string, PersonalRead>
   saved: string[]
-  votes: { day: number; ballots: Ballot[]; remarks?: TableImpression[] }[]
+  votes: { day: number; ballots: Ballot[]; firstBallots?: Ballot[]; remarks?: TableImpression[] }[]
 }
 
 const empty: Investigation = {
@@ -188,14 +188,25 @@ export function isVoteClaim(
   return Boolean(claim?.topicId && (claim.behavior === 'lobbied' || claim.behavior === 'defended'))
 }
 
-export function archiveInvestigationVotes(run: Run, blind: boolean, ballots?: Ballot[]) {
+export function archiveInvestigationVotes(
+  run: Run,
+  blind: boolean,
+  ballots?: Ballot[],
+  firstBallots?: Ballot[]
+) {
   if (blind || !ballots?.length) return run.investigation
   const state = investigationFor(run)
   if (state.votes.some(({ day }) => day === run.day)) return state
   const remarks = (run.tableArguments ?? []).flatMap(({ speakerId, tone, stance, basis }) =>
     speakerId === run.humanId ? [] : [{ speakerId, tone, basis, ...(stance ? { stance } : {}) }]
   )
-  return { ...state, votes: [...state.votes, { day: run.day, ballots, remarks }] }
+  return {
+    ...state,
+    votes: [
+      ...state.votes,
+      { day: run.day, ballots, ...(firstBallots && { firstBallots }), remarks },
+    ],
+  }
 }
 
 export function guestName(seats: readonly Seat[], id: string) {

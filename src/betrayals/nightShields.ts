@@ -1,3 +1,4 @@
+import { castleRoleFor } from './castleRoles.ts'
 import { getSocialPersonality } from '../social/socialPersonalityBank.ts'
 import { mulberry32 } from '../store/rng.ts'
 import { getSocialView, rapport } from './perception.ts'
@@ -182,6 +183,44 @@ export function nightShieldReads(run: Run, observerId: string): Map<string, Shie
     }
     read.conflicting ||= read.protected > 0 && read.exposed > 0
     reads.set(id, read)
+  }
+  if (run.ruleset === 'balanced-v2') {
+    // Divas know the answer as of their reading, and a confidant only hears a claim.
+    const addRoleRead = (id: string, shield: boolean, weight: number, firsthand: boolean) => {
+      const read = reads.get(id) ?? {
+        protected: 0,
+        exposed: 0,
+        conflicting: false,
+        witnessedGift: false,
+        firsthand: false,
+      }
+      if (shield) read.protected = Math.max(read.protected, weight)
+      else read.exposed = Math.max(read.exposed, weight)
+      read.conflicting ||= read.protected > 0 && read.exposed > 0
+      read.firsthand ||= firsthand
+      reads.set(id, read)
+    }
+    const used = castleRoleFor(run, observerId)?.used
+    if (
+      used?.roleId === 'diva' &&
+      used.day === run.day &&
+      (used.fact === 'shield' || used.fact === 'no-shield')
+    )
+      addRoleRead(used.targetId, used.fact === 'shield', 0.8, true)
+    for (const { kind, actorId, recipientId, roleIntel } of notes) {
+      if (
+        kind === 'castle-role-intel' &&
+        recipientId === observerId &&
+        roleIntel?.kind === 'diva' &&
+        roleIntel.night === run.day
+      )
+        addRoleRead(
+          roleIntel.targetId,
+          roleIntel.shield,
+          0.25 + rapport(run.social, observerId, actorId) * 0.45,
+          false
+        )
+    }
   }
   for (const id of publicNightShieldWinners(run)) {
     if (id === observerId || reads.has(id)) continue

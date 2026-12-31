@@ -30,7 +30,11 @@ function RolePreview({
   situation: RolePlaytestSituation
 }) {
   const [preview] = useState(() =>
-    prepareRolePlaytest(retestRun('darkness', 'role-' + take), id, situation)
+    prepareRolePlaytest(
+      { ...retestRun('darkness', 'role-' + take), ruleset: 'balanced-v2' },
+      id,
+      situation
+    )
   )
   return <BetrayalsScreen playtestRun={preview.run} playtestSetup={preview.setup} />
 }

@@ -13,6 +13,7 @@ import {
 } from './finaleFilmMedia'
 import { startRun } from './run'
 import { settleRun } from './settlement'
+import { presentationAfter } from './presentation'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -193,4 +194,32 @@ it('offers the broadcast fallback when a media request stops responding', async 
   expect(result.current?.kind).toBe('loading')
   await act(async () => vi.advanceTimersByTimeAsync(18_000))
   expect(result.current?.kind).toBe('offline')
+})
+
+it('retains every balanced sweep winner, including guests not in the featured forest cast', () => {
+  const base = startRun(
+    { id: 'human', name: 'Player' },
+    BETRAYALS_AI_POOL,
+    { realityMode: 'off' },
+    { id: 'forest-sweep', roleSeed: 19, publicSeed: 24, ruleset: 'balanced-v2' }
+  )
+  const survivors = base.seats.filter(({ id }) => !base.private.betrayers.includes(id)).slice(0, 7)
+  const run = {
+    ...base,
+    seats: base.seats.map((seat) =>
+      survivors.includes(seat) ? seat : { ...seat, exit: { cause: 'banished' as const, day: 2 } }
+    ),
+    loyalSweep: { finalists: survivors.slice(0, 5).map(({ id }) => id) },
+    presentation: [],
+    pot: 70,
+  }
+  const completed = { ...run, phase: 'end-vote' as const }
+  expect(presentationAfter({ ...run, phase: 'final-challenge' }, completed)).toEqual([])
+  expect(finaleFilmRequest(completed, true)).toBeNull()
+  const settled = { ...settleRun(run, 'last-betrayer'), presentation: ['finale' as const] }
+  const request = finaleFilmRequest(settled, false)
+  expect(request?.cast.length).toBeLessThanOrEqual(5)
+  expect(forestOutcome(settled, request?.cast ?? []).winners.map(({ id }) => id)).toEqual(
+    survivors.map(({ id }) => id)
+  )
 })

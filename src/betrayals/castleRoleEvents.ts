@@ -9,6 +9,9 @@ import {
   SECRET_BETRAYER_CAST,
 } from './castleRoles.ts'
 import { hasPaidNightShield } from './economy.ts'
+import { canConvertCastleGuest } from './conversionRules.ts'
+import { prepareAiRoleConversations } from './roleAi.ts'
+import { recordSocialWallet } from './socialResources.ts'
 import { mediumRevivalTargets } from './mediumReturnOpinion.ts'
 import { fulfillRoleStrategy } from './roleStrategyEffects.ts'
 import { activeBetrayerIds, eligibleBanishmentTargets, isCurrentCommand } from './run.ts'
@@ -38,10 +41,11 @@ export function dayCastleRole(
   if (
     roleId === 'change-of-heart' &&
     run.phase === 'dawn' &&
+    canConvertCastleGuest(run) &&
     run.seats.filter(({ exit }) => !exit).length <= CHANGE_OF_HEART_CAST
   )
     return { roleId, targets: [] }
-  if (roleId === 'diva' && run.phase === 'social')
+  if (roleId === 'diva' && run.phase === 'shield-deals')
     return {
       roleId,
       targets: run.seats.filter(({ id, exit }) => !exit && id !== actorId).map(({ id }) => id),
@@ -83,16 +87,25 @@ function applyDayRole(run: Run, actorId: string, roleId: DayPower, targetId?: st
     }
     return fulfillRoleStrategy(revived, actorId, { kind: 'medium', targetId })
   }
-  const shield = run.private.nightShieldIds.includes(targetId)
-  const votedFor = run.lastTable?.revealedBallots?.find(
-    ({ voterId }) => voterId === targetId
-  )?.targetId
+  const shield = run.private.nightShieldIds.includes(targetId) || hasPaidNightShield(run, targetId)
+  const votedFor =
+    [...(run.investigation?.votes ?? [])]
+      .reverse()
+      .flatMap(({ ballots }) => ballots.filter(({ voterId }) => voterId === targetId))
+      .at(0)?.targetId ??
+    run.lastTable?.revealedBallots?.find(({ voterId }) => voterId === targetId)?.targetId
   return recordCastleRoleUse(run, card, {
     roleId,
     day,
     targetId,
-    fact: shield ? 'shield' : votedFor ? 'ballot' : 'quiet',
-    ...(!shield && votedFor && { subjectId: votedFor }),
+    fact: shield
+      ? 'shield'
+      : run.ruleset === 'balanced-v2'
+        ? 'no-shield'
+        : votedFor
+          ? 'ballot'
+          : 'quiet',
+    ...((!shield || run.ruleset === 'balanced-v2') && votedFor && { subjectId: votedFor }),
   })
 }
 
@@ -109,6 +122,17 @@ export function resolveDayCastleRole(
 
 export function prepareDayCastleRoles(run: Run): Run {
   let next = run
+  if (run.ruleset === 'balanced-v2' && run.phase === 'dawn' && run.day % 2 === 0) {
+    const introvert = run.private.castleRoles?.find(({ roleId }) => roleId === 'introvert')
+    if (
+      introvert &&
+      eligibleCastleRole(run, introvert.guestId, 'introvert') &&
+      introvert.passedDay !== run.day
+    ) {
+      next = replaceCastleRole(next, { ...introvert, passedDay: run.day })
+      next = { ...next, socialWallets: recordSocialWallet(next, introvert.guestId, { info: 75 }) }
+    }
+  }
   for (const { guestId } of run.private.castleRoles ?? []) {
     if (guestId === run.humanId) continue
     const prompt = dayCastleRole(next, guestId)
@@ -123,7 +147,7 @@ export function prepareDayCastleRoles(run: Run): Run {
         : aiMediumTarget(next, guestId, prompt.targets)
     if (target) next = applyDayRole(next, guestId, prompt.roleId, target)
   }
-  return next
+  return prepareAiRoleConversations(next)
 }
 
 export function unsealSecretBetrayer(run: Run): Run {
@@ -225,6 +249,16 @@ function applyDeparturePower(run: Run, targetId?: string): Run {
       targetId,
       allegiance: run.private.betrayers.includes(targetId) ? 'betrayer' : 'loyal',
       ...(targetRole && targetRole.status !== 'retired' && { revealedRole: targetRole.roleId }),
+    })
+  }
+  if (run.ruleset === 'balanced-v2') {
+    // Suspicion, not an extra execution. The target still gets a fair vote.
+    return recordCastleRoleUse(next, card, {
+      roleId: 'kamikaze',
+      day: run.day,
+      targetId,
+      blocked: false,
+      mark: true,
     })
   }
   const blocked =
